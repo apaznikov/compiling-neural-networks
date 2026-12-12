@@ -1,0 +1,6 @@
+# A dense layer: matmul, bias, relu
+input x[64, 128]
+param W[128, 256]
+param b[256]
+h = relu(x @ W + b)
+output h

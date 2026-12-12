@@ -1,0 +1,8 @@
+# One attention head: scores, softmax over keys, weighted sum of values
+input q[64, 32]
+input k[64, 32]
+input v[64, 32]
+s = q @ k.T * 0.17677669
+p = softmax(s, axis=1)
+o = p @ v
+output o

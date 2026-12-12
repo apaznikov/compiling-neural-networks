@@ -1,0 +1,8 @@
+# Minimal reproducer: fusion puts the add into the kernel of relu (kernel 1),
+# which then reads the matmul result before the matmul kernel (kernel 2) has run.
+input x[4, 4]
+param W[4, 4]
+a = relu(x)
+h = x @ W
+y = a + h
+output y

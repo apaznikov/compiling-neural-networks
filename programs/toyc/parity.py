@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Check that the Python twin (toyc.py) and the page's compiler (site-src/js/toyc.js) agree.
+
+For every program in examples/ (and the reproducers in repro/) it compares, between the
+two implementations: the SSA text and the log after each pass, kernel counts, the cost
+model, the buffer plan, the emitted C, the sampled inputs, and the interpreter outputs.
+It then compiles the C that toyc emits with clang -O2, runs it on the same inputs and
+compares with the interpreter. A few malformed programs check that both parsers report
+the same error. The record is TSV on standard output (see programs/README.md).
+
+Environment: CLANG (default clang), BENCH_CPU (a CPU to pin the C runs to with taskset),
+WORK (a scratch directory, default a temporary one).
+"""
+import json
+import os
+import pathlib
+import platform
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import toyc  # noqa: E402
+
+CLANG = os.environ.get('CLANG', 'clang')
+CPU = os.environ.get('BENCH_CPU')
+WORK = pathlib.Path(os.environ.get('WORK') or tempfile.mkdtemp(prefix='toyc-parity-'))
+WORK.mkdir(parents=True, exist_ok=True)
+
+BAD = {
+    'undefined_name': 'input x[4, 4]\ny = relu(z)\n',
+    'inner_mismatch': 'input x[4, 3]\nparam W[4, 4]\ny = x @ W\n',
+    'no_broadcast': 'input x[4, 3]\ninput z[4, 2]\ny = x + z\n',
+    'bad_dimension': 'input x[4, 0]\n',
+    'ends_early': 'input x[4, 4]\ny = x +\n',
+    'axis_range': 'input x[4, 4]\ny = sum(x, axis=2)\n',
+    'unknown_function': 'input x[4, 4]\ny = cosh(x)\n',
+    'trailing_token': 'input x[4, 4]\ny = relu(x) x\n',
+    'defined_twice': 'input x[4, 4]\nparam x[4]\n',
+}
+
+
+def js(*args):
+    r = subprocess.run(['node', str(HERE / 'run_js.js'), *args], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else 'node failed')
+    return json.loads(r.stdout)
+
+
+def f32(d):
+    return {k: np.asarray(v, dtype=np.float32) for k, v in d.items()}
+
+
+def diff(a, b):
+    """(max abs difference, fraction of elements that are bit-identical) between result sets."""
+    if set(a) != set(b):
+        return float('nan'), 0.0
+    m, same, tot = 0.0, 0, 0
+    for k in a:
+        x, y = a[k].astype(np.float32), b[k].astype(np.float32)
+        d = np.abs(x.astype(np.float64) - y.astype(np.float64))
+        m = max(m, float(np.max(d)) if d.size else 0.0)
+        same += int(np.sum(x.view(np.uint32) == y.view(np.uint32)))
+        tot += x.size
+    return m, same / max(tot, 1)
+
+
+HARNESS = r'''
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include "model.c"
+static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
+static int cmp(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+int main(int argc, char **argv) {
+  FILE *f = fopen(argv[1], "rb");
+%(alloc)s
+  fclose(f);
+  model(%(call)s);
+  FILE *o = fopen(argv[2], "wb");
+%(write)s
+  fclose(o);
+  double t[%(reps)d];
+  for (int r = 0; r < %(reps)d; r++) { double t0 = now(); model(%(call)s); t[r] = now() - t0; }
+  qsort(t, %(reps)d, sizeof(double), cmp);
+  printf("%%.6f\n", t[%(reps)d / 2] * 1e3);
+  return 0;
+}
+'''
+
+
+def run_c(g, inputs, tag):
+    """Compile the C toyc emits for graph g, run it on inputs; returns (outputs, median ms)."""
+    src = toyc.codegen_c(g)
+    gp, ins, tmp = toyc.c_signature(g)
+    d = WORK / tag
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'model.c').write_text(src + '\n')
+    alloc, call, write = [], [], []
+    for n in ins:
+        m = toyc.size(n['shape'])
+        alloc.append(f"  float *in{n['id']} = malloc({m} * 4); if (fread(in{n['id']}, 4, {m}, f) != {m}) return 2;")
+        call.append(f"in{n['id']}")
+    for o in gp['outputs'] + tmp:
+        m = toyc.size(gp['nodes'][o]['shape'])
+        alloc.append(f"  float *b{o} = calloc({m}, 4);")
+        call.append(f'b{o}')
+    for o in gp['outputs']:
+        write.append(f"  fwrite(b{o}, 4, {toyc.size(gp['nodes'][o]['shape'])}, o);")
+    (d / 'main.c').write_text(HARNESS % {'alloc': '\n'.join(alloc), 'call': ', '.join(call), 'write': '\n'.join(write), 'reps': 21})
+    with open(d / 'in.bin', 'wb') as fh:
+        for n in ins:
+            fh.write(inputs[n['name']].astype(np.float32).tobytes())
+    subprocess.run([CLANG, '-O2', '-std=c11', '-o', str(d / 'model'), str(d / 'main.c'), '-lm'], check=True,
+                   capture_output=True, text=True)
+    cmd = ([] if not CPU else ['taskset', '-c', CPU]) + [str(d / 'model'), str(d / 'in.bin'), str(d / 'out.bin')]
+    r = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    raw = np.fromfile(d / 'out.bin', dtype=np.float32)
+    outs, pos = {}, 0
+    for o in gp['outputs']:
+        m = toyc.size(gp['nodes'][o]['shape'])
+        outs[toyc.label(gp, o)] = raw[pos:pos + m]
+        pos += m
+    return outs, float(r.stdout.strip())
+
+
+def strip_plan(p):
+    return {'assign': {str(k): v for k, v in p['assign'].items()}, 'buffers': p['buffers'], 'naive': p['naive'],
+            'planned': p['planned'], 'log': p['log']}
+
+
+def main():
+    clang_v = subprocess.run([CLANG, '--version'], capture_output=True, text=True).stdout.splitlines()[0]
+    node_v = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
+    print(f'# python\t{platform.python_version()}')
+    print(f'# numpy\t{np.__version__}')
+    print(f'# node\t{node_v}')
+    print(f'# clang\t{clang_v}')
+    print('# c_flags\t-O2 -std=c11 (no -march: no FMA contraction, so float sums keep the interpreter order)')
+    print(f'# bench_cpu\t{CPU or "unpinned"}')
+    print('# seed\t1 (toyc sample(), the LCG of toyc.js)')
+
+    progs = sorted((HERE / 'examples').glob('*.toy')) + sorted((HERE / 'repro').glob('*.toy'))
+    passes, comp, outs, crun, fails = [], [], [], [], []
+    for p in progs:
+        name = p.stem if p.parent.name == 'examples' else 'repro/' + p.stem
+        J = js(str(p))
+        g0 = toyc.compile(p.read_text())
+        st = toyc.pipeline(g0)
+        for s, sj in zip(st, J['stages']):
+            te = toyc.to_text(s['g'], groups=True) == sj['text']
+            le = s['log'] == sj['log']
+            passes.append([name, s['name'], len(s['g']['nodes']), len(s['log']), int(te), int(le)])
+            if not (te and le):
+                fails.append(f'{name}/{s["name"]}')
+        dec = next(s['g'] for s in st if s['name'] == 'decompose')
+        last = st[-1]['g']
+        cu, cf = toyc.cost(dec), toyc.cost(last)
+        pl = toyc.plan(last)
+        cost_eq = int(cu == J['cost_unfused'] and cf == J['cost_fused'])
+        plan_eq = int(strip_plan(pl) == J['plan_fused'])
+        c_eq = int(toyc.codegen_c(last) == J['c'])
+        comp.append([name, J['kernels_unfused'], J['kernels_fused'], int(len(toyc.kernels(dec)) == J['kernels_unfused'] and len(toyc.kernels(last)) == J['kernels_fused']),
+                     cf['flops'], cu['bytes'], cf['bytes'], cu['intermediate'], cf['intermediate'], pl['naive'], pl['planned'],
+                     cost_eq, plan_eq, c_eq])
+        inputs = toyc.sample(g0, 1)
+        same_in = all(np.array_equal(inputs[k].view(np.uint32), np.asarray(v, np.float32).view(np.uint32)) for k, v in J['inputs'].items())
+        ref = toyc.run(g0, inputs)
+        for graph, pyres, jsres in [('source', ref, J['run_source']), ('fused', toyc.run(last, inputs), J['run_fused'])]:
+            m, frac = diff(pyres, f32(jsres))
+            outs.append([name, graph, 'python_vs_js', int(same_in), f'{m:.3e}', f'{frac:.6f}', 'ok'])
+        if '__error' in J['run_compiled']:
+            outs.append([name, 'fused', 'js_compiled_vs_py_source', int(same_in), 'nan', '0', J['run_compiled']['__error']])
+        else:
+            m, frac = diff(ref, f32(J['run_compiled']))
+            outs.append([name, 'fused', 'js_compiled_vs_py_source', int(same_in), f'{m:.3e}', f'{frac:.6f}', 'ok' if m < 1e-4 else 'WRONG'])
+        # C emitted by toyc, unfused and fused, against the interpreter on the source graph
+        for tag, g in [('unfused', dec), ('fused', last)]:
+            try:
+                res, ms = run_c(g, inputs, f"{name.replace('/', '_')}_{tag}")
+                m, frac = diff(ref, res)
+                status = 'ok' if m < 1e-4 else 'WRONG'
+            except subprocess.CalledProcessError as e:
+                m, frac, ms, status = float('nan'), 0.0, float('nan'), 'error: ' + (e.stderr or '').strip().splitlines()[0][:80]
+            crun.append([name, tag, len(toyc.kernels(g if tag == 'fused' else toyc.unfused(g))), f'{m:.3e}', f'{frac:.6f}', f'{ms:.4f}', status])
+
+    errs = []
+    for tag, src in BAD.items():
+        fp = WORK / f'bad_{tag}.toy'
+        fp.write_text(src)
+        je = js('--error', str(fp))['error']
+        try:
+            toyc.compile(src)
+            pe = None
+        except toyc.ParseError as e:
+            pe = {'message': str(e), 'line': e.line}
+        errs.append([tag, je['message'] if je else '', pe['message'] if pe else '', int(bool(je and pe and je['message'] == pe['message']))])
+
+    print('table\tpasses')
+    print('example\tstage\tnodes\tlog_lines\ttext_equal\tlog_equal')
+    for r in passes:
+        print('\t'.join(map(str, r)))
+    print('table\tcompile')
+    print('example\tkernels_unfused\tkernels_fused\tkernels_equal\tflops\tbytes_unfused\tbytes_fused\tintermediate_unfused\tintermediate_fused\tplan_naive\tplan_planned\tcost_equal\tplan_equal\tc_equal')
+    for r in comp:
+        print('\t'.join(map(str, r)))
+    print('table\toutputs')
+    print('example\tgraph\tcompare\tinputs_identical\tmax_abs_diff\tbit_identical\tstatus')
+    for r in outs:
+        print('\t'.join(map(str, r)))
+    print('table\tc_run')
+    print('example\tvariant\tkernels\tmax_abs_diff\tbit_identical\tms_median\tstatus')
+    for r in crun:
+        print('\t'.join(map(str, r)))
+    print('table\terrors')
+    print('case\tjs_message\tpy_message\tequal')
+    for r in errs:
+        print('\t'.join(map(str, r)))
+    if fails:
+        print('pass text or log differs: ' + ', '.join(fails), file=sys.stderr)
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

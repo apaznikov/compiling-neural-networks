@@ -1,0 +1,9 @@
+# Layer normalisation over the last axis
+input x[64, 256]
+param gamma[256]
+param beta[256]
+mu = mean(x, axis=1)
+d = x - mu
+var = mean(d * d, axis=1)
+y = d / sqrt(var + 0.00001) * gamma + beta
+output y

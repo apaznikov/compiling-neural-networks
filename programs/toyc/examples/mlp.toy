@@ -1,0 +1,9 @@
+# A two-layer perceptron: gelu between the layers, softmax at the end
+input x[32, 64]
+param W1[64, 128]
+param b1[128]
+param W2[128, 10]
+param b2[10]
+h = gelu(x @ W1 + b1)
+y = softmax(h @ W2 + b2, axis=1)
+output y

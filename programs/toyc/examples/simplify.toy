@@ -1,0 +1,9 @@
+# Rewrites that keep the meaning: folding, identities, a repeated value, a dead one
+input x[16, 32]
+scale = 2 * 0.5
+y = relu(relu(x * scale + 0))
+z = -(-y)
+t = (z.T).T / 1
+dead = tanh(x)
+u = exp(t) + exp(t)
+output u

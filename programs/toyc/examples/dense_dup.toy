@@ -1,0 +1,9 @@
+# A dense layer written carelessly: the matmul appears twice and one value is never used
+input x[64, 128]
+param W[128, 256]
+param b[256]
+a = x @ W + b
+c = x @ W + b
+unused = exp(a)
+h = relu(a) * 0.5 + relu(c) * 0.5
+output h
