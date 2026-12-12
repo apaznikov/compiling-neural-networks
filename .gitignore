@@ -1,0 +1,4 @@
+programs/**/bin/
+programs/**/*.o
+__pycache__/
+.leak-patterns

@@ -1,0 +1,168 @@
+/* Compiling neural networks: the "Bauhaus print" style.
+   Off-white paper (graphite at night), heavy black rules, three primaries with fixed meanings:
+   red for the thing being studied and the slow or unoptimised case, blue for the answer and
+   the optimised case, yellow for model values and highlights. Jost for text (it has Cyrillic,
+   so both languages share one face), IBM Plex Mono for code and numbers. Every widget takes
+   its colours from these tokens. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f1ea,#161616);--s1:light-dark(#ebe6db,#1e1e1e);--s2:light-dark(#fbf9f4,#232323);
+  --ink:light-dark(#111111,#f2efe8);--mut:light-dark(#55524c,#a9a59c);--ln:light-dark(#111111,#f2efe8);--ln2:light-dark(#cfc8b8,#3a3a3a);
+  --r:light-dark(#bd2618,#ff5a45);--b:light-dark(#1f4fa3,#6c97ff);--y:light-dark(#f0bd1d,#ffd34d);--yt:light-dark(#7d5d00,#ffd34d);
+  --off:light-dark(#e2dccd,#2b2b2b);--code:light-dark(#fbf9f4,#111111);--acc:var(--b);
+  /* text on a red or blue fill; text on a yellow fill is always black */
+  --on:light-dark(#ffffff,#111111);--ony:#111111;--sh:light-dark(#111111,#000000);
+  /* syntax colours */
+  --hk:light-dark(#1f4fa3,#8fb0ff);--ht:light-dark(#7d5d00,#ffd34d);--hn:light-dark(#a3360f,#ff9a7a);
+  --hs:light-dark(#2f6b2f,#9fd38f);--hc:light-dark(#6a665e,#8f8b82);--hf:light-dark(#c8291a,#ff7a66);
+  --hp:light-dark(#7a3f8f,#e39be8);--hv:light-dark(#0f6a70,#5fd0d2);
+  --sans:Jost,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--rule:3px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--sans);overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,5vw,56px);line-height:1;max-width:18ch}
+h2{font-size:clamp(28px,3.2vw,38px);line-height:1.05;margin-bottom:14px;max-width:28ch}
+h3{font-size:21px;font-weight:700;line-height:1.25;margin:22px 0 8px}
+p,li{max-width:68ch}p{margin:0 0 14px}a{color:var(--b)}
+pre,code,kbd,.mono,.num,.kv b{font-family:var(--mono)}
+code{font-size:max(.86em,13px);background:var(--code);border:1.5px solid var(--ln2);padding:0 5px;overflow-wrap:anywhere}
+pre{margin:0;overflow-x:auto;background:var(--code);border:var(--rule) solid var(--ln);padding:14px 16px;font-size:13.5px;line-height:1.62;tab-size:4}
+pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
+pre .k{color:var(--hk);font-weight:600}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{color:var(--hs)}
+pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
+.codebox{position:relative;margin:14px 0}.codebox .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);padding:0 2px 6px}
+.codebox .bar a{color:var(--mut)}.codebox .bar>:first-child{overflow-wrap:anywhere}.codebox .bar .copy{flex:none}.copy{font:inherit;font-size:13px;font-weight:600;min-height:32px;padding:0 10px;border:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer}
+.band{padding-block:clamp(32px,4.5vw,68px);padding-inline:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}.alt{background:var(--s1)}
+/* a band in solid blue: cards inside it keep the paper colour */
+.blue{background:var(--b);color:var(--on)}.blue a{color:var(--on)}
+.blue pre,.blue .co,.blue .panel,.blue .run,.blue code{color:var(--ink)}.blue .co a,.blue .panel a{color:var(--b)}.blue .codebox .bar,.blue .codebox .bar a{color:var(--on)}
+.m{color:var(--mut)}.cap{color:var(--mut);font-size:15px;margin-top:10px}.lbl{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+.kv:empty,.bars:empty{display:none}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3.2vw,48px);align-items:start}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel{background:var(--s2);color:var(--ink);border:var(--rule) solid var(--ln);padding:clamp(14px,2vw,22px);position:relative}
+/* the yellow corner square marks the chapter's main picture */
+.panel.mark::before{content:"";position:absolute;right:calc(-1 * var(--rule));top:calc(-1 * var(--rule));width:32px;height:32px;background:var(--y);border-left:var(--rule) solid var(--ln);border-bottom:var(--rule) solid var(--ln)}
+/* the picture starts below the square, so the square never covers a corner of it */
+.panel.mark{padding-top:34px}
+.scroll{overflow-x:auto}
+
+/* top bar and chapter strip */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:var(--rule) solid var(--ln)}
+.top .w{display:flex;gap:6px 18px;align-items:center;padding:8px max(5vw,16px);max-width:none}
+.top .brand{font-weight:800;color:var(--ink);text-decoration:none;margin-right:auto;white-space:nowrap}
+.top .strip{display:flex;gap:0;align-items:center;border:2px solid var(--ln)}
+.top .strip a{display:block;width:17px;height:17px;background:var(--bg);border-right:2px solid var(--ln)}.top .strip a:last-child{border-right:0}
+.top .strip a:nth-child(3n+1).on{background:var(--r)}.top .strip a:nth-child(3n+2).on{background:var(--b)}.top .strip a:nth-child(3n).on{background:var(--y)}
+.top .strip a:hover{background:var(--off)}
+.top .lang{font-size:14px;color:var(--mut)}.top .lang a{color:var(--ink)}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:8px;z-index:9;background:var(--bg);padding:6px 10px}
+@media(max-width:820px){.top .strip{display:none}}
+.top .lang{white-space:nowrap}@media(max-width:520px){.top a.lang{display:none}}
+@media(min-width:901px){.toc{position:sticky;top:45px;z-index:4}}
+.toc{background:var(--bg);border-bottom:1.5px solid var(--ln2)}
+.toc .w{display:flex;gap:4px 18px;overflow-x:auto;padding:8px max(5vw,16px);max-width:none;font-size:14px;white-space:nowrap}
+.toc a{color:var(--mut);text-decoration:none;flex:none}.toc a:hover{color:var(--r)}
+
+/* chapter hero: a red edge on the right, like the specimen */
+.hero{background:linear-gradient(90deg,var(--bg) 0 calc(100% - 14px),var(--r) 0)}
+.eyebrow{font-size:15px;color:var(--r);font-weight:700;margin-bottom:10px}
+.lead{font-size:19px;margin-top:16px}
+.hg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:start}
+
+/* controls */
+.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 15px;border:var(--rule) solid var(--ln);border-radius:0;background:var(--s2);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--off)}.btn.on{background:var(--b);color:var(--on)}
+.btn.pri{background:var(--r);color:var(--on)}.btn:disabled{opacity:.45;cursor:default}
+/* focus: an ink ring with a yellow band inside it. Yellow alone is about 1.5:1 on the paper;
+   the ink ring is visible on every ground, the yellow keeps the course's colour */
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--y)}
+input[type=range]{width:100%;height:32px;accent-color:var(--r)}
+select,input[type=number],input[type=text],textarea{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:2px solid var(--ln);border-radius:0;background:var(--s2);color:var(--ink)}
+textarea{font-family:var(--mono);font-size:14px;line-height:1.6;padding:10px 12px;width:100%;resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+
+/* key figures: a strip of boxes, the first one yellow */
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:0;border:var(--rule) solid var(--ln)}
+.kv div{padding:8px 12px;font-size:14px;color:var(--mut);border-right:var(--rule) solid var(--ln);background:var(--s2)}.kv div:last-child{border-right:0}
+.kv div:first-child{background:var(--y);color:var(--ony)}.kv div:first-child b{color:var(--ony)}
+/* a figure never runs out of its box: in a narrow box it shrinks to about ten characters' width */
+.kv div{container-type:inline-size}
+.kv b{display:block;font-size:min(clamp(26px,3vw,38px),16cqi);line-height:1.1;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* figures */
+.fig{position:relative;min-height:300px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:var(--sans);font-size:14px}svg text:not([fill]){fill:var(--ink)}svg .ax{font-family:var(--mono);font-size:13px;fill:var(--mut)}
+svg .lb{paint-order:stroke;stroke:var(--s2);stroke-width:6px;stroke-linejoin:round}
+.bars{display:grid;gap:8px}.br{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,7em);gap:10px;align-items:center;font-size:14px}
+/* the value column is fixed so that bars stay comparable from row to row; a long label breaks rather than run into its bar */
+.br>span:first-child{overflow-wrap:anywhere}
+.br .t{height:24px;background:var(--off);position:relative;overflow:hidden;border:2px solid var(--ln)}.br .t i{position:absolute;inset:0 auto 0 0;background:var(--r)}
+.br .t i.lo{background:var(--b)}.br .t i.md{background:repeating-linear-gradient(90deg,var(--y) 0 8px,transparent 8px 12px)}
+.br .v{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+
+/* callouts: predict (red square), think (yellow triangle), check (blue circle) */
+.co{border:var(--rule) solid var(--ln);background:var(--s2);color:var(--ink);padding:clamp(16px,2.2vw,24px);margin:20px 0}
+.co>h3:first-child,.co>.h{margin-top:0;font-size:18px;font-weight:800;display:flex;gap:10px;align-items:center}
+.co .h::before{content:"";width:14px;height:14px;background:var(--r);flex:none}
+.co.think .h::before{background:var(--y);clip-path:polygon(50% 0,100% 100%,0 100%)}.co.check .h::before{background:var(--b);border-radius:50%}
+.opts{display:grid;gap:8px;margin:12px 0}.opts .btn{text-align:left;padding:10px 14px;min-height:44px;line-height:1.4;font-weight:500}
+.opts .btn b{font-family:var(--mono);margin-right:8px;color:var(--r)}.opts .btn.on b{color:var(--on)}
+.opts .btn.right{box-shadow:inset 8px 0 0 var(--b)}.opts .btn.wrong{box-shadow:inset 8px 0 0 var(--r)}
+.ans{margin-top:10px;padding:12px 16px;border:2px solid var(--ln);border-left:10px solid var(--b);background:var(--s2)}
+details.reveal summary{cursor:pointer;color:var(--b);font-weight:600;min-height:32px}
+
+/* provenance */
+/* a tag is one box; a long one wraps inside its box instead of running past a narrow panel */
+.tag{display:inline-block;font:500 13px/1.55 var(--mono);padding:0 8px;border:2px solid;vertical-align:2px;max-width:100%}
+.tag.rec{color:var(--on);background:var(--b);border-color:var(--b)}.tag.mod{color:var(--ony);background:var(--y);border-color:var(--y)}.tag.live{color:var(--on);background:var(--r);border-color:var(--r)}
+.run{margin:16px 0;border:var(--rule) solid var(--ln);overflow:hidden;background:var(--code)}
+.run .rh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:2px solid var(--ln);background:var(--s2);font-size:14px}
+.run .rh a{color:var(--mut)}.run pre{border:0;max-height:420px}
+.status{font-size:15px;padding:12px 14px;background:var(--s1);border:2px solid var(--ln);margin-bottom:14px}
+
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--ln2);vertical-align:top}
+thead th{border-bottom:var(--rule) solid var(--ln)}
+th{font-weight:600;color:var(--mut);font-size:14px}td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* the chapter map: a grid of print blocks with big numerals in turn red, blue, yellow */
+.map{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));border-top:var(--rule) solid var(--ln);border-left:var(--rule) solid var(--ln)}
+.map li{border-right:var(--rule) solid var(--ln);border-bottom:var(--rule) solid var(--ln);background:var(--s2);max-width:none}
+.map a{display:flex;flex-direction:column;gap:4px;padding:14px 16px 18px;min-height:150px;color:inherit;text-decoration:none;height:100%}
+.map a:hover{background:var(--off)}
+.map .n{font:800 46px/1 var(--sans)}.map .t{font-weight:700;line-height:1.25}.map .d{font-size:14px;color:var(--mut);line-height:1.4}
+.map li:nth-child(3n+1) .n{color:var(--r)}.map li:nth-child(3n+2) .n{color:var(--b)}.map li:nth-child(3n) .n{color:var(--yt)}
+.map li.now{background:var(--r)}.map li.now a{color:var(--on)}.map li.now .n,.map li.now .d{color:var(--on)!important}
+.map li.new .t::after{content:"new";margin-left:8px;font:600 12px/1 var(--mono);padding:2px 6px;background:var(--y);color:var(--ony);vertical-align:3px}
+html[lang=ru] .map li.new .t::after{content:"новое"}
+
+/* prev/next and footer */
+.pn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pn a{display:block;padding:14px 16px;border:var(--rule) solid var(--ln);text-decoration:none;color:var(--ink);background:var(--s2);font-weight:700}
+.pn a span{display:block;font-size:14px;font-weight:500;color:var(--mut)}.pn a.nx{text-align:right}.pn a:hover{background:var(--y);color:var(--ony)}.pn a:hover span{color:var(--ony)}
+.ft{background:var(--ink);color:var(--bg);font-size:14px}.ft .w{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}.ft a{color:var(--bg)}
+.noscript{padding:12px 14px;border:2px dashed var(--ln);color:var(--mut)}
+
+@media(max-width:900px){.hg,.g2,.g3{grid-template-columns:minmax(0,1fr)}.hero{background:linear-gradient(90deg,var(--bg) 0 calc(100% - 8px),var(--r) 0)}}
+@media(max-width:600px){body{font-size:16px}.br{grid-template-columns:minmax(0,6em) minmax(0,1fr) minmax(0,7em)}.pn{grid-template-columns:minmax(0,1fr)}table{font-size:13px}
+ .kv div{border-right:0;border-bottom:var(--rule) solid var(--ln)}.kv div:last-child{border-bottom:0}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* print: light tokens whatever the screen uses; backgrounds are not printed, so text that sits on a
+   fill (blue band, tags, footer, current chapter) turns to ink; answer options stay, other buttons go */
+@media print{:root{color-scheme:light}
+ .top,.toc,.pn,.btn,.copy,.skip{display:none}.opts .btn{display:block;border-width:1.5px}
+ .band{padding:12px 0}body{background:#fff;color:#000}.hero,.blue,.alt{background:#fff;color:#000}
+ .blue a,.blue .codebox .bar,.blue .codebox .bar a,.ft,.ft a{color:#000}.ft{background:none;border-top:var(--rule) solid #000}
+ .tag{background:none!important;color:#000!important;border-color:currentColor!important}
+ .map li.now{background:none}.map li.now a,.map li.now .n,.map li.now .d{color:inherit!important}
+ .btn.on,.opts .btn.on{background:none;color:#000;outline:2px solid #000}.opts .btn.on b{color:#000}
+ pre,.run pre{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere}
+ .panel,.co,.kv,.codebox,.run,figure,tr{break-inside:avoid}h2,h3{break-after:avoid}
+ .idx .shapes i,.kv div:first-child,.panel.mark::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
