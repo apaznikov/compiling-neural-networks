@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a network asks of a computer · Compiling neural networks</title>
+<meta name="description" content="Tensors, FLOPs and bytes of common layers, arithmetic intensity and the roofline: which wall each operation of a transformer block hits, in a model you can set and in your own browser.">
+<link rel="alternate" hreflang="ru" href="ru/demands.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class="on"></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/demands.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: one token, one weight matrix</a><a href="#tensors">Tensors and their sizes</a><a href="#costs">What one layer costs: FLOPs and bytes</a><a href="#roofline">Two walls: the roofline</a><a href="#block">Which wall a whole model hits</a><a href="#batch">Batch size, inference and training</a><a href="#few">Most time in a few operations, most operations memory-bound</a><a href="#live">Your browser's roofline</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
+<main id="main">
+
+<style>
+#rfF{min-height:430px}#rlF{min-height:340px}#btF{min-height:320px}#lvF{min-height:340px}
+.stk{display:flex;height:36px;border:3px solid var(--ln);background:var(--off);margin-top:12px}
+.stk i{display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--r);color:var(--on);font:600 13px/1 var(--mono);font-style:normal;border-right:2px solid var(--ln);flex:none}
+.stk i:last-child{border-right:0}.stk i.cb{background:var(--b)}
+.lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:2px 12px;font-size:14px;margin-top:10px;color:var(--mut)}
+.lg span b{font-family:var(--mono);color:var(--ink);margin-right:6px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin-top:6px}
+.sl output{font:600 15px/1 var(--mono);text-align:right;white-space:nowrap}
+.ctl{display:grid;gap:12px;margin-top:18px}
+.fx{font-size:14px;line-height:1.55}
+.lvl{display:grid;gap:6px;margin-top:12px}
+.lvl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 10px;border:2px solid var(--ln);background:var(--s2);font-size:15px}
+.lvl div.fit{background:var(--b);color:var(--on)}.lvl div span:last-child{text-align:right;font-family:var(--mono);font-size:14px;white-space:nowrap}
+.kv{grid-template-columns:repeat(auto-fit,minmax(8em,1fr))}#rlKv,#lvKv{grid-template-columns:repeat(2,minmax(0,1fr))}#rlKv div:nth-child(-n+2),#lvKv div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}.kv b{font-size:clamp(18px,2vw,24px)}
+.prm{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));gap:10px;margin:12px 0}
+.prm input{width:100%}
+.sh3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.sh3 .stk{margin-top:4px}
+#bkT td:first-child{font-family:var(--mono)}#bkT tr.cb td:first-child{color:var(--b);font-weight:700}#bkT tr.mb td:first-child{color:var(--r);font-weight:700}
+@media(max-width:600px){.sh3{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 1</div>
+<div class="hg">
+<div>
+<h1>What a network asks of a computer</h1>
+<p class="lead">Every operation of a network asks for two things: arithmetic and memory traffic. Whichever takes longer sets its time. In the picture, the twelve operations of one transformer block are placed on a roofline: the blue ones are limited by arithmetic, the red ones by memory. Change the batch, the sequence and the mode, and watch them cross over.</p>
+<div class="ctl">
+<div><span class="lbl">Mode</span><div class="row" id="hMode"></div></div>
+<div><span class="lbl">Device (a model; the third one is measured below)</span><div class="row" id="hDev"></div></div>
+<div><label class="lbl" for="hB">Batch: sequences processed together</label><div class="sl"><input type="range" id="hB" min="0" max="8" step="1" value="0"><output id="hBo" for="hB"></output></div></div>
+<div><label class="lbl" for="hL">Sequence length (context, when decoding)</label><div class="sl"><input type="range" id="hL" min="6" max="14" step="1" value="11"><output id="hLo" for="hL"></output></div></div>
+<div><span class="lbl">Model width d</span><div class="row" id="hD"></div></div>
+</div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="rfF"><svg id="rfG" role="img" aria-label="A roofline: attainable operations per second against arithmetic intensity, with the operations of one transformer block placed on it"></svg></div></div>
+<div class="lbl" style="margin-top:14px">Where the time of one block goes <span class="tag mod">model</span></div>
+<div class="stk" id="hBar"></div>
+<div class="lg" id="hLg"></div>
+<div class="kv" id="hKv" style="margin-top:14px"></div>
+<p class="cap" id="hCap"></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: one token, one weight matrix</h2>
+<p>A language model is generating text, one token at a time, for a single user. One of its layers multiplies the token's vector of 4096 numbers by a weight matrix of 4096 × 4096, stored in bf16 (2 bytes a number). The GPU does about 1000 trillion operations a second on matrix units and reads memory at about 3.3 TB/s.</p>
+<p>The product is 2 · 4096 · 4096 ≈ 33.5 million floating-point operations, and the matrix is 33.5 MB.</p>
+</div>
+<div class="co predict" id="p-decode" data-right="b">
+  <div class="h">Predict</div>
+  <p>What limits the time of this product?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Arithmetic: 33.5 million operations is the larger job</button>
+    <button class="btn" data-o="b"><b>B</b>Memory: every weight is read for just two operations</button>
+    <button class="btn" data-o="c"><b>C</b>Neither: on a GPU the two take about the same time</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The arithmetic takes <span id="pC"></span>, reading the weights <span id="pM"></span>, about <span id="pR"></span> times longer <span class="tag mod">model</span>. Each weight is used once per token, for one multiply and one add: 2 operations per 2 bytes, an intensity of 1 operation per byte, while this GPU needs about 300 per byte to keep its arithmetic busy. Choose Decode in the picture above: every operation turns red. This is why serving systems batch many users' tokens through the same weights.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="tensors">Tensors and their sizes</h2>
+<p>A tensor is an array with a shape and an element type: an image batch of 32 × 3 × 224 × 224 in fp32, a weight matrix of 4096 × 11008 in bf16, a cache of keys and values. Its size in bytes is the product of the shape times the bytes per element, and that one number already decides a lot: whether the tensor fits in a core's cache, in a GPU's on-chip memory, or only in main memory.</p>
+<p>Element types shrink this number: bf16 and fp16 take 2 bytes, int8 and fp8 one. Fewer bytes mean less memory traffic as well as less storage, which is why lower precision speeds up exactly the operations that are limited by memory (chapter 13).</p>
+<p class="m">The memory levels are typical sizes of recent hardware, written as "about": they vary by a factor of a few between products.</p>
+</div>
+<div>
+<div class="row" id="tsP"></div>
+<div class="row" style="margin-top:12px">
+<div><label class="lbl" for="tsS">Shape</label><input type="text" id="tsS" value="4096, 11008" style="width:12em" autocomplete="off" spellcheck="false"></div>
+<div><span class="lbl">Element type</span><div class="row" id="tsT"></div></div>
+</div>
+<div class="kv" id="tsKv" style="margin-top:14px"></div>
+<div class="lvl" id="tsL"></div>
+<p class="cap" id="tsC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="costs">What one layer costs: FLOPs and bytes</h2>
+<p>For each layer, count two things. FLOPs: floating-point operations, a multiply and an add counted as two. Bytes: the least memory traffic the layer can get away with, reading each input once and writing each output once. Their ratio is the layer's <b>arithmetic intensity</b>, in FLOPs per byte.</p>
+<p>A dense layer multiplies <code>x[M, K]</code> by <code>W[K, N]</code>: 2·M·K·N FLOPs over M·K + K·N + M·N elements, so its intensity grows with the sizes. A convolution is a matrix product in disguise: unfold every k × k patch of the input into a row (im2col) and multiply by the filters as a matrix. Attention is two products with a softmax between them. Layer norm, softmax and elementwise operations do a handful of FLOPs per element they read, whatever the size, and an embedding lookup does none at all.</p>
+<p>The last sentence under the results comes from the course's toy compiler: the same layer written in its language, costed by <code>TC.cost</code> with one kernel per operation. Where it reads more bytes than the minimum, every intermediate value made a round trip through memory: that difference is what fusion (chapter 5) removes.</p>
+</div>
+<div class="panel">
+<div class="row" id="lcK"></div>
+<div class="prm" id="lcP"></div>
+<div><span class="lbl">Bytes per element</span><div class="row" id="lcS"></div></div>
+<div class="kv" id="lcKv" style="margin-top:14px"></div>
+<pre class="fx" id="lcF" style="margin-top:12px"></pre>
+<p class="cap" id="lcC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="roofline">Two walls: the roofline</h2>
+<p>A processor has two speeds that matter here: how many FLOPs a second its arithmetic units can do (the peak P) and how many bytes a second its memory can deliver (the bandwidth B). An operation of intensity I needs at least F/P seconds for arithmetic and F/(I·B) for traffic, so the best it can reach is</p>
+<p style="font:600 19px var(--mono)">attainable = min(P, I · B)</p>
+<p>On log axes this is a slanted line (memory-bound) meeting a flat one (compute-bound) at the <b>ridge</b>, I = P/B. An operation left of the ridge waits for memory, and faster arithmetic does not help it; one right of the ridge waits for arithmetic, and faster memory does not help it. This picture is the roofline model, named and drawn in "Roofline: an insightful visual performance model for multicore architectures" (Communications of the ACM, 2009).</p>
+<p>Ridges keep moving right: arithmetic peaks have grown faster than memory bandwidth for decades, and matrix units widened the gap. On a recent data-centre GPU the ridge sits near 300 FLOPs a byte, on a server CPU near 10 to 20. The sliders are a model you set; the presets are "about" figures, not any one product's data sheet.</p>
+</div>
+<div>
+<div class="row" id="rlDev"></div>
+<div class="ctl">
+<div><label class="lbl" for="rlP">Peak arithmetic P</label><div class="sl"><input type="range" id="rlP" min="9" max="15.5" step="0.01" value="15"><output id="rlPo" for="rlP"></output></div></div>
+<div><label class="lbl" for="rlB">Memory bandwidth B</label><div class="sl"><input type="range" id="rlB" min="9" max="13" step="0.01" value="12.5"><output id="rlBo" for="rlB"></output></div></div>
+<div><label class="lbl" for="rlI">Intensity of one operation</label><div class="sl"><input type="range" id="rlI" min="-2" max="4" step="0.05" value="0"><output id="rlIo" for="rlI"></output></div></div>
+</div>
+<div class="panel" style="margin-top:14px"><div class="fig" id="rlF"><svg id="rlG" role="img" aria-label="A roofline with one operation you place"></svg></div></div>
+<div class="kv" id="rlKv" style="margin-top:14px"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="block">Which wall a whole model hits</h2>
+<div class="g2">
+<div>
+<p>A transformer block is twelve operations: layer norm, a projection to queries, keys and values, the scores Q·Kᵀ, a softmax, the product with V, an output projection, a residual add, then a second layer norm, a feed-forward network of two matrix products with a GELU between them, and a second residual add. The table costs each one for the settings of the picture at the top, and places it against the device's ridge.</p>
+<p>Look at the pattern rather than the numbers. The four weight products (QKV, output, FFN up and down) have intensity proportional to the number of tokens processed at once; with thousands of tokens they are far right of the ridge. The two attention products have intensity proportional to the head size, not to the batch, and on a GPU they sit left of the ridge in every mode. Everything else (normalisation, softmax, activation, residual) stays near 1 FLOP per byte forever.</p>
+</div>
+<div>
+<p class="m">The model counts the attention products without the causal mask's saving, the softmax as 5 FLOPs per element and GELU as 10, and a training step as forward plus a backward that costs about twice the forward in both FLOPs and bytes. It ignores kernel launch overhead, which matters for small decode steps (the GPU course's chapter on <a href="https://apaznikov.github.io/gpu-from-the-inside/profiling.html">profiling</a> shows how to see it).</p>
+<div class="row" id="bkMode"></div>
+<div class="row" id="bkDev" style="margin-top:8px"></div>
+</div>
+</div>
+<div class="scroll" style="margin-top:18px"><table class="stack" id="bkT"></table></div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="batch">Batch size, inference and training</h2>
+<p>The intensity of a dense layer <code>[T, d] @ [d, d]</code> is 2·T·d² FLOPs over s·(2·T·d + d²) bytes. For few tokens T, the weights dominate the traffic and the intensity is about 2T/s: linear in the batch. Once T approaches d, the activations dominate and the intensity levels off near d/s.</p>
+<p>That is the whole story of serving language models. Decoding one token per sequence, a batch of one sits deep in the memory-bound region; the same weights read for 64 users cost the same bytes and do 64 times the work. Attention while decoding does not benefit: each sequence reads its own cache of keys and values, so its intensity stays near 2/s whatever the batch.</p>
+<p>Training processes whole sequences of a large batch at once, so its weight products sit far right of the ridge. Backward costs about twice the forward (one product for the gradient of the input, one for the gradient of the weight), which gives the rule of thumb of about 6 FLOPs per parameter per token used in "Scaling Laws for Neural Language Models". What training adds instead is memory: every activation the backward pass needs must be kept until it runs.</p>
+</div>
+<div>
+<div><label class="lbl" for="btD">Model width d</label><div class="sl"><input type="range" id="btD" min="9" max="14" step="1" value="12"><output id="btDo" for="btD"></output></div></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="btF"><svg id="btG" role="img" aria-label="Intensity of a dense layer and of decode attention against the number of tokens, with the ridges of a CPU and a GPU"></svg></div></div>
+<div class="kv" id="btKv" style="margin-top:14px"></div>
+<p class="cap" id="btC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="few">Most time in a few operations, most operations memory-bound</h2>
+<p>Both statements are true of a typical model, and together they explain what a compiler for neural networks works on. Count operations, and most of them are cheap elementwise or normalising steps that hit the memory wall. Count time, and most of it goes into a few large matrix products that hit the arithmetic wall, if they are big enough.</p>
+<p>So a compiler has two jobs of different kinds. The few heavy products must run near the arithmetic peak: tiling, vectorisation, matrix units (chapters 6 to 11), or a call to a vendor library. The many light operations must stop paying for memory: fuse them into their neighbours so their inputs and outputs never travel (chapter 5). The upper bound on what fusion can give is visible in the bars: if every red operation became free, the block would run in the blue share of its time.</p>
+<p>The toy compiler gives the same picture on a program of its own: one transformer block with one attention head, decomposed into primitive operations and costed by <code>TC.cost</code> with one kernel per operation.</p>
+</div>
+<div>
+<div class="sh3" id="foB"></div>
+<p class="cap" id="foC"></p>
+<div class="lbl" style="margin-top:18px">The toy block, one kernel per operation: share of each kind <span class="tag mod">model</span></div>
+<div class="scroll"><table id="foT"></table></div>
+<p class="cap" id="foTC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="live">Your browser's roofline</h2>
+<p>The two walls can be measured. One loop sums a large array of float32 numbers: it does one add per 4 bytes, far left of any ridge, so its speed is the memory bandwidth one thread of JavaScript gets. A second loop runs eight independent chains of multiply-adds on values that stay in registers: no memory at all, so its speed is the arithmetic peak of the same thread. A third run repeats the first on an array small enough to stay in cache.</p>
+<p>Then the toy compiler's generated JavaScript for four small programs is timed and placed on that roofline: a matrix product, a relu, a softmax and a layer norm, with FLOPs and bytes from <code>TC.cost</code>. Expect the light ones near the slanted line and the product well below the flat one: generated loops with no tiling or vectorisation are far from the peak, which is what chapters 6 to 8 work on. <span class="tag live">live, your browser</span></p>
+<p class="m">One thread of a scripting language reaches a small part of what the machine can do, so the ridge of this roofline is not your processor's. The method is the one a profiler uses.</p>
+<div class="row"><button class="btn pri" id="lvR" type="button">Measure this browser</button></div>
+<p class="cap" id="lvC"></p>
+</div>
+<div>
+<div class="panel"><div class="fig" id="lvF"><svg id="lvG" role="img" aria-label="The roofline measured in your browser, with the toy compiler's kernels placed on it"></svg></div></div>
+<div class="kv" id="lvKv" style="margin-top:14px"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>Weights are quantised from bf16 to int8, halving their bytes; the arithmetic is still done in bf16 after the weights are widened on load. How much faster does the model become when decoding one token for one user, and when processing a prompt of 4096 tokens?</p>
+<details class="reveal"><summary>Answer</summary><p>Decoding at batch 1, the weight products are deep in the memory-bound region and their time is the time to read the weights: halving those bytes makes them nearly twice as fast, and they are most of the time. The prompt is a different regime: its weight products are compute-bound, the arithmetic is unchanged, so they gain almost nothing; only the memory-bound remainder (attention, normalisation) changes, and int8 weights do not touch that. To speed up the prompt, the arithmetic itself must be cheaper, for instance int8 or fp8 matrix units with a higher peak. The same change of type moves one regime and not the other, which is why quantisation results are always quoted with the batch size.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>Tensor compilers carry these two numbers for every operation. XLA's HLO cost analysis (<code>HloCostAnalysis</code>) counts FLOPs, transcendental operations and bytes accessed for each instruction, and its GPU backend uses such estimates when deciding what to fuse. TorchInductor sends matrix products to vendor libraries or to its own templates and generates Triton code for the memory-bound rest, mostly to fuse it, as its design note "TorchInductor: a PyTorch-native Compiler with Define-by-Run IR and Symbolic Shapes" describes. TVM's auto-scheduler and MetaSchedule use learned cost models whose features include FLOPs and bytes touched per buffer (chapter 12).</p>
+<p>Profilers draw the roofline from measured counters: NVIDIA Nsight Compute shows a roofline chart for each kernel, and Intel Advisor has a roofline analysis for CPU loops. The GPU course shows how to read them in its chapter on <a href="https://apaznikov.github.io/gpu-from-the-inside/profiling.html">profiling</a>. Chapter 2 starts on the other end: getting the graph out of the model so that a compiler can do any of this.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="index.html"><span>Previous</span>Overview</a><a class="nx" href="capture.html"><span>Next</span>From model to graph</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/toyc.js"></script><script src="js/demands.js"></script>
+</body>
+</html>

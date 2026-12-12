@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>От модели к графу · Компиляция нейросетей</title>
+<meta name="description" content="Трассировка, захват байткода и экспорт: маленькая функция на Python в шести режимах захвата прямо на странице, с подставными значениями, которые записывают граф для игрушечного компилятора, разрывами графа, охранами и символьными размерами.">
+<link rel="alternate" hreflang="en" href="../capture.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class="on"></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../capture.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Прежде чем читать дальше: трасса на новых данных</a><a href="#knows">Что знает подставное значение</a><a href="#tracing">Трассировка: циклы исчезают, ветвления застывают</a><a href="#dynamo">Чтение байткода: TorchDynamo</a><a href="#guards">Охраны: можно ли повторно использовать граф из кэша?</a><a href="#export">Экспорт: один граф или ошибка</a><a href="#compare">Пять механизмов, семь программ</a><a href="#recorded">Записано: настоящие инструменты на маленьком перцептроне</a><a href="#think">Подумайте</a><a href="#real">В настоящих компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+#src{min-height:230px}
+#gF{min-height:400px}
+#args{width:100%;font-family:var(--mono);font-size:14px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);overflow-wrap:anywhere}
+.ok{margin-top:8px;font-size:15px;color:var(--mut)}
+.stdout{font:500 14px/1.45 var(--mono);border:2px solid var(--ln);background:var(--code);padding:6px 10px;min-height:44px;display:grid;gap:2px;overflow-x:auto}
+.stdout .w8{display:inline-block;min-width:9.5em;font-family:var(--sans);font-size:13px;color:var(--mut)}
+.stdout code{border:0;background:none;padding:0}
+.segs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 46px 10px 0;min-height:44px}
+.segs .sg{font:600 14px/1 var(--mono)}
+.segs .btn.sg{min-height:40px;padding:0 10px}
+.segs span.sg{padding:9px 8px;border:2px dashed var(--ln);flex:none}
+.segs span.br{background:var(--y);color:var(--ony);border:2px solid var(--ln)}
+.segs span.er{background:var(--r);color:var(--on);border:2px solid var(--ln)}
+.segs span.none{color:var(--mut)}
+.lst{margin-top:14px;border:3px solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;max-height:520px;overflow-y:auto}
+.lst .ln,.dyl .ln{display:grid;grid-template-columns:2.2em 3.2em minmax(0,1fr);gap:4px;align-items:baseline;padding:1px 8px 1px 0}
+.lst .ln code,.dyl .ln code{border:0;background:none;padding:0;white-space:pre;font-size:13.5px;overflow-wrap:normal}
+.lst .no,.dyl .no{color:var(--mut);text-align:right;font-size:13px}
+.lst .ch,.dyl .ch{display:flex;gap:2px}
+.ch i{font:700 13px/18px var(--mono);font-style:normal;min-width:18px;text-align:center;border:1.5px solid var(--ln)}
+.ch i.c1{background:var(--b);color:var(--on)}.ch i.c2{background:var(--s2);color:var(--ink)}.ch i.py{background:var(--y);color:var(--ony);padding:0 2px}
+.ln.hot{background:color-mix(in srgb,var(--y) 22%,transparent)}
+.lst .ev{margin:0 8px 3px 5.6em;padding:3px 8px;font:500 13px/1.4 var(--sans);border-left:5px solid var(--ln2);background:var(--s2);display:flex;gap:8px}
+.lst .ev b{font-family:var(--mono)}
+.ev.warn,.ev.bake{border-left-color:var(--y)}.ev.break{border-left-color:var(--r)}.ev.error,.ev.viol{border-left-color:var(--r);background:color-mix(in srgb,var(--r) 12%,var(--s2))}
+.ev.guard{border-left-color:var(--b)}.ev.side,.ev.unroll,.ev.info{border-left-color:var(--mut)}
+#ir,#toy{max-height:380px;font-size:13px}
+.kt td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.kt td.k{font-size:13px;line-height:1.3}.kt td.k b{display:block;font-size:13px}.kt td.k small{display:block;font:500 13px var(--mono);color:var(--mut);overflow-wrap:anywhere}
+.kt td.er{box-shadow:inset 5px 0 0 var(--r)}.kt td.bk{box-shadow:inset 5px 0 0 var(--y)}.kt td.nd{box-shadow:inset 5px 0 0 var(--b)}.kt td.vl{box-shadow:inset 5px 0 0 var(--ln2)}.kt td.vl.wn{box-shadow:inset 5px 0 0 var(--y)}.kt td.sd{box-shadow:inset 5px 0 0 var(--mut)}
+#lpF{min-height:420px}
+#lpI{max-height:260px;font-size:13px}
+.sl{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:10px;align-items:center}
+.sl output{font:600 15px var(--mono);text-align:right}
+.dyl{border:3px solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;padding:4px 0}
+#dyP{font-size:13px}
+#gsT td,#gsT th{font-size:14px}#gsT small{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+#gsT .hit{color:var(--b);font-weight:700}#gsT .cmp,#rcT .cmp{color:var(--r);font-weight:700}
+#rxT td,#rcT td{font-size:14px}#rxT code,#rcT code{white-space:nowrap}#rxT small{font-size:13px;overflow-wrap:anywhere}
+.ents{display:grid;gap:6px;margin-top:8px}
+.ent{border:2px solid var(--ln);background:var(--s2);padding:6px 10px;font-size:14px}
+.ent b{display:inline-block;min-width:1.6em;padding:0 4px;margin-right:8px;background:var(--b);color:var(--on);text-align:center;font-family:var(--mono)}
+.ent ul{margin:4px 0 0;padding-left:18px;font:500 13px/1.45 var(--mono)}.ent li{overflow-wrap:anywhere;max-width:none}.ent li.dyn,.ent li.sym{color:var(--b)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--r)}
+#gsB{width:5.5em}
+.dms{display:grid;gap:6px;margin:10px 0}
+.dm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:4px 8px;border:2px solid var(--ln);background:var(--s2);font-size:14px}
+.dm select{min-height:40px;font-size:14px}
+.verd{margin-top:10px;padding:10px 14px;border:3px solid var(--ln);font-weight:600}
+.verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}
+#exL{font-size:14px;padding-left:18px;margin:8px 0 0}#exL li{margin-bottom:4px}
+#exO{font-size:13px;max-height:360px}
+.rg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:15px}.rg span{min-width:8.5em}.rg input{width:5.5em}.rg output{font:500 14px var(--mono);color:var(--mut)}
+.cm{overflow-x:auto}
+.cm table{min-width:820px;font-size:13px}
+.cm th[scope=row]{font:600 13px var(--mono);color:var(--ink);white-space:nowrap}
+.cm td{padding:3px}
+.cm td button{width:100%;min-height:44px;font:600 13px/1.25 var(--sans);border:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;padding:4px 6px;text-align:left}
+.cm td.gr button{background:var(--b);color:var(--on)}.cm td.op button{background:var(--s2);box-shadow:inset 12px 0 0 var(--b);padding-left:18px}
+.cm td.sp button{background:var(--y);color:var(--ony)}.cm td.bk button{background:var(--s2);border-style:dashed;box-shadow:inset 12px 0 0 var(--y);padding-left:18px}.cm td.er button{background:var(--r);color:var(--on)}
+.cm td button:hover{outline:3px solid var(--ink);outline-offset:-3px}
+.lg2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lg2 span{display:inline-flex;gap:6px;align-items:center}.lg2 i{width:16px;height:16px;border:2px solid var(--ln);display:inline-block}
+@media(max-width:600px){.lst .ln,.dyl .ln{grid-template-columns:1.8em 2.6em minmax(0,1fr)}.lst .ev{margin-left:2em}#gF{min-height:340px}#lpF{min-height:340px}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 2</div>
+<div class="hg">
+<div>
+<h1>От модели к графу</h1>
+<p class="lead">Компилятору нужна модель в виде графа, а модель — функция на Python. Здесь маленькая функция на Python выполняется в шести режимах захвата, и в каждом свои подставные значения, которые записывают, что с ними делают. Измените функцию: поставьте <code>if</code> на значение тензора, цикл, <code>print</code> — и посмотрите, что записывает каждый режим, где он останавливается и что должен проверить, прежде чем повторно использовать результат.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<span class="lbl">Чем захватывать</span>
+<div id="mode" style="margin-bottom:12px"></div>
+<label class="lbl" for="src">Модель на подмножестве Python</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<label class="lbl" for="args" style="margin-top:10px">Аргументы вызова</label>
+<input type="text" id="args" spellcheck="false" autocomplete="off" autocapitalize="off">
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="lbl" style="margin-top:12px">Напечатано</div>
+<div class="stdout" id="out"></div>
+</div>
+<div>
+<div class="panel mark">
+<div class="segs" id="segs" aria-label="Захваченные графы"></div>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="Захваченный граф: входы — жёлтые круги, операции — блоки; пунктиром — узлы, вычисляемые для Python, а не для выхода"></svg></div>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+<div class="lst" id="lst" aria-label="Функция построчно, с тем, что сделал захват на каждой строке"></div>
+</div>
+</div>
+<div class="g2" style="margin-top:22px">
+<div><div class="lbl">Выбранный граф в SSA-тексте игрушечного компилятора (<code>TC.toText</code>)</div><pre data-hl="mlir" id="ir"></pre></div>
+<div><div class="lbl">Тот же граф как игрушечная программа</div><pre data-hl="toy" id="toy"></pre><p class="cap" id="toyC"></p></div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: трасса на новых данных</h2>
+<p>Эту функцию один раз трассируют через <code>torch.jit.trace</code> на входе, для которого <code>h.sum()</code> заметно больше 100. Потом трассированную функцию вызывают на входе в десять раз меньше, где сумма меньше 100.</p>
+<div class="codebox"><div class="bar"><span>трассируется один раз</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">model</span>(x, W):
+    h = <span class="f">relu</span>(x @ W)
+    <span class="k">if</span> h.<span class="f">sum</span>() &gt; <span class="n">100</span>:
+        h = h / <span class="n">2</span>
+    <span class="k">return</span> <span class="f">tanh</span>(h)
+
+traced = torch.jit.<span class="f">trace</span>(model, (x, W))
+<span class="f">traced</span>(x / <span class="n">10</span>, W)</code></pre></div>
+</div>
+<div class="co predict" id="p-trace" data-right="b">
+  <div class="h">Предскажите</div>
+  <p>Что сделает второй вызов?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Выдаст ошибку: вход идёт по пути, которого трасса не видела</button>
+    <button class="btn" data-o="b"><b>B</b>Вернёт результат, вычисленный так, будто сумма по-прежнему больше 100, без всякой ошибки</button>
+    <button class="btn" data-o="c"><b>C</b>Заметит новый путь, трассирует заново и вернёт верный результат</button>
+    <button class="btn" data-o="d"><b>D</b>Будет прав: трасса записала обе ветви и выбирает одну при выполнении</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Трасса — это запись операций, выполненных за один прогон. <code>if</code> решил Python во время трассировки, поэтому в графе есть <code>h / 2</code> и нет никакого ветвления; трассировка один раз напечатала <code>TracerWarning</code>, а трасса повторяет те же операции на любом входе. На этой странице повтор отличается от eager-выполнения на величину до <span id="pD"></span> при выходах по модулю до <span id="pM"></span>: в трассе ничто этого не замечает. Документация <code>torch.jit.trace</code> предупреждает именно об этом; механизмы дальше в главе существуют, чтобы это поймать — охранами, разрывами графа или ошибкой.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="knows">Что знает подставное значение</h2>
+<p>Чтобы получить граф из функции на Python, фреймворк выполняет функцию с чем-то вместо настоящих тензоров и смотрит, что с этим происходит. Что знает подставное значение, то и можно захватить. Python постоянно задаёт своим значениям вопросы: истинно ли это, какого оно размера, какое это число. На каждый вопрос нужен ответ, прежде чем Python пойдёт дальше.</p>
+<p><b>torch.jit.trace</b> передаёт настоящие тензоры и записывает каждую операцию над ними. Каждый вопрос получает настоящий ответ, и каждый ответ застывает в трассе. <b>torch.fx</b> передаёт объекты <code>Proxy</code>, которые не хранят ничего — ни значений, ни форм. Каждая операция над Proxy добавляет узел и возвращает другой Proxy, даже <code>x.shape[0]</code>; вопрос, требующий питоновского <code>bool</code> или <code>int</code>, останавливает трассировку. <b>JAX</b> передаёт абстрактные значения, которые знают форму и тип, но не содержимое: вопросы о формах получают ответы, вопросы о значениях — ошибки. <b>TorchDynamo</b> читает байткод функции со значениями, знающими свои формы (фейковые тензоры): вопрос о форме становится охраной, вопрос о значении заканчивает граф в этом месте.</p>
+</div>
+<div>
+<p class="m">Таблица задаёт пять вопросов значению <code>x = randn(8, 64)</code> в каждом режиме. Ячейки не набраны вручную: каждая запускает трассировщик этой страницы.</p>
+<div class="scroll"><table class="kt stack" id="knT"></table></div>
+<p class="cap" id="knC">Левая кромка: серая — обычное значение; жёлтая — ответ с предупреждением или разрывом графа; красная — ошибка; синяя — ответ является узлом графа, а не значением.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="tracing">Трассировка: циклы исчезают, ветвления застывают</h2>
+<div class="g2">
+<div>
+<p>Трассировщик записывает операции, а не код. Цикл Python по <code>range(n)</code> выполняется во время трассировки, поэтому граф получает тело <i>n</i> раз подряд: цикла больше нет, число повторений зафиксировано, а большое <i>n</i> даёт большой граф, который должен обойти каждый следующий проход. От <code>if</code>, решённого во время трассировки, остаётся только выбранная ветвь. Это <i>специализация</i>: граф верен для входов, которые приняли бы те же решения, и нигде не записано, какие это входы.</p>
+<p>Чтобы управление потоком уцелело, программа должна сказать об этом операцией, которую трассировщик может записать целиком. В JAX есть <code>jax.lax.cond</code>, <code>jax.lax.while_loop</code>, <code>jax.lax.fori_loop</code> и <code>jax.lax.scan</code> (описаны в «Control flow and logical operators with JIT»); каждая принимает функции Python, трассирует их один раз как подграфы и кладёт в jaxpr одну операцию с этими подграфами. <code>fori_loop</code> с границами, известными при трассировке, становится <code>scan</code>, иначе — <code>while</code>, как сказано в его документации. Аналог в PyTorch для ветвлений — <code>torch.cond</code>, для <code>torch.compile</code> и <code>torch.export</code>. Поэлементному выбору управление потоком не нужно вовсе: <code>where(c, a, b)</code> вычисляет обе стороны и выбирает, и его записывает любой трассировщик.</p>
+<p>Переключайтесь между двумя формами и двигайте <i>n</i>.</p>
+</div>
+<div>
+<div class="row" id="lpM"></div>
+<div class="sl" style="margin-top:10px"><label for="lpN">n</label><input type="range" id="lpN" min="1" max="8" value="3"><output id="lpNv">3</output></div>
+<pre data-hl="python" id="lpS"></pre>
+<div class="panel" style="margin-top:12px"><div class="fig" id="lpF"><svg id="lpG" role="img" aria-label="Граф цикла в духе jaxpr"></svg></div></div>
+<div class="kv" id="lpK" style="margin-top:12px"></div>
+<p class="cap" id="lpC"></p>
+<pre data-hl="mlir" id="lpI"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="dynamo">Чтение байткода: TorchDynamo</h2>
+<p>TorchDynamo, входная часть <code>torch.compile</code>, не выполняет функцию с подставными значениями. Он ставит перехватчик в вычисление кадров CPython (API из PEP 523) и при вызове функции сам интерпретирует её байткод, инструкцию за инструкцией, храня символьное значение для каждой ячейки стека и каждой переменной. Операции над тензорами попадают в FX-граф. Работа на уровне Python — поиск глобального имени, вызов вспомогательной функции, цикл по списку Python — просто выполняется во время этого символьного прогона и оставляет в графе только свой результат.</p>
+<p>Встретив то, что нельзя положить в граф, — переход, зависящий от значения тензора, <code>.item()</code> или <code>print</code>, — он не падает. Он заканчивает граф в этом месте (<b>разрыв графа</b>), компилирует то, что есть, и переписывает функцию: вызвать скомпилированный граф, выполнить проблемную инструкцию обычным Python, затем вызвать <i>функцию продолжения</i> с остатком исходной функции, которую Dynamo в свою очередь захватит при первом её запуске. Эту схему описывают страницы документации «Dynamo Overview» и «Dynamo Deep-Dive»; <code>torch._dynamo.explain</code> сообщает графы и причину каждого разрыва.</p>
+<p>Цена разрыва — граница: всё, что её пересекает, пишется в память, и никакое слияние через неё не дотянется. Листинг справа следует программе в начале страницы.</p>
+</div>
+<div>
+<div class="lbl">Программа из начала страницы так, как её делит Dynamo (цифры — граф; py — выполняется в Python)</div>
+<div class="dyl" id="dyL"></div>
+<pre data-hl="python" id="dyP" style="margin-top:12px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="guards">Охраны: можно ли повторно использовать граф из кэша?</h2>
+<div class="g2">
+<div>
+<p>Граф, захваченный при одном вызове, верен только для входов, которые приняли бы те же решения. Dynamo записывает эти условия как <b>охраны</b> (guards) и проверяет их при каждом следующем вызове, прежде чем запустить граф из кэша: тип, dtype, устройство и размеры каждого входного тензора, значение каждого int, float или глобального имени Python, которое прочитал захват, идентичность найденных функций и модулей. Если все охраны записи выполнены, запись выполняется; если ни одна запись не подходит, Dynamo захватывает и компилирует заново и добавляет новую запись в кэш функции. У jit-трассы охран нет: она выполняется на чём угодно.</p>
+<p>С размерами обращаются особо. По умолчанию первая компиляция считает каждый размер константой. Когда следующий вызов не проходит охрану только потому, что изменился размер, Dynamo перекомпилирует с этим измерением в символьном виде, и новая охрана — диапазон <code>2 &lt;= size</code>, так что следующие размеры используют её повторно («automatic dynamic shapes» в документации PyTorch «Dynamic Shapes»). Размеры 0 и 1 остаются специализированными, потому что broadcasting обращается с 1 иначе. <code>dynamic=False</code> выключает это; <code>torch._dynamo.mark_dynamic(x, 0)</code> делает измерение символьным с первого вызова. Число записей на функцию ограничено (<code>torch._dynamo.config.cache_size_limit</code>, 8 в PyTorch 2.6, с версии 2.7 называется <code>recompile_limit</code>); сверх него функция выполняется в eager-режиме. Глава 13 взвешивает <a href="shapes.html#symbolic">специализацию против символьного кода</a>.</p>
+<p>Выберите программу и настройку, затем вызывайте её с разными размерами пакета. За виджетом стоит модель, описанная выше, на трассировщике этой страницы; раздел «Записано» сравнивает её с настоящим прогоном.</p>
+</div>
+<div>
+<div class="row" id="gsP"></div>
+<div class="row" id="gsS" style="margin-top:8px"></div>
+<pre data-hl="python" id="gsCode" style="margin-top:10px"></pre>
+<div class="row" style="margin-top:10px">
+<label for="gsB" class="chk">пакет</label><input type="number" id="gsB" min="1" max="256" value="8">
+<span id="gsVw" class="chk"><input type="checkbox" id="gsV"><label for="gsV" id="gsVl"></label></span>
+<button class="btn pri" id="gsC" type="button">Вызвать</button>
+<button class="btn" id="gsR" type="button">Вызовы 4, 8, 16, 7, 33, 8</button>
+<button class="btn" id="gsX" type="button">Сбросить</button>
+</div>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div class="scroll"><table class="stack" id="gsT"></table></div>
+<div><div class="lbl">Кэш: записи и их охраны</div><p class="cap" id="gsK" style="margin-top:0"></p><div class="ents" id="gsE"></div></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="export">Экспорт: один граф или ошибка</h2>
+<p><code>torch.export</code> захватывает для развёртывания: результат должен работать без Python, поэтому отступать некуда. Разрыв графа — ошибка, ветвление по значению нужно записать через <code>torch.cond</code>, а экспортированная программа записывает свои предположения о входах вместо того, чтобы охранять кэш. Размеры статичны, если вызов не говорит иного через <code>dynamic_shapes</code>, с <code>torch.export.Dim("batch", min=…, max=…)</code> на каждое измерение. Затем экспорт проверяет, что программа действительно работает для каждого размера из диапазона: операция, требующая, чтобы символьный размер равнялся константе, или ветвление по размеру, идущее не одинаково на всём диапазоне, сообщается как нарушение ограничения с предлагаемым исправлением (документация «torch.export» и её раздел о динамических формах).</p>
+<p>Отметьте измерения динамическими и сузьте диапазоны. Проверки выполняются на трассировщике этой страницы: каждая операция сравнивает символьные размеры, которые должны совпадать, а каждое решение Python по размеру проверяется на всём объявленном диапазоне.</p>
+<p><b>ONNX</b> — более старый путь к файлу. Модель ONNX — граф операторов из версионированных наборов операторов, с тензорами, чьи измерения могут быть именованными символами, и с операторами <code>If</code>, <code>Loop</code> и <code>Scan</code>, несущими подграфы (спецификация ONNX, документы «Open Neural Network Exchange - ONNX» об IR и операторах). Исходный экспортёр PyTorch, <code>torch.onnx.export</code>, трассирует трассировщиком TorchScript и наследует его специализацию; его новый режим, <code>dynamo=True</code>, начинает с <code>torch.export</code> («TorchDynamo-based ONNX Exporter»).</p>
+</div>
+<div>
+<div class="row" id="exP"></div>
+<pre data-hl="python" id="exCode" style="margin-top:10px"></pre>
+<div class="dms" id="exD"></div>
+<div class="rg"><span><code>Dim("batch")</code></span><label for="exB0">min</label><input type="number" id="exB0" min="0" max="512" value="2"><label for="exB1">max</label><input type="number" id="exB1" min="1" max="512" value="64"><output id="exBv"></output></div>
+<div class="rg"><span><code>Dim("seq")</code></span><label for="exS0">min</label><input type="number" id="exS0" min="0" max="512" value="2"><label for="exS1">max</label><input type="number" id="exS1" min="1" max="512" value="64"><output id="exSv"></output></div>
+<div class="verd" id="exV" aria-live="polite"></div>
+<ul id="exL"></ul>
+<pre data-hl="mlir" id="exO" style="margin-top:10px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="compare">Пять механизмов, семь программ</h2>
+<p>Каждая ячейка запускает одну из программ начала страницы в одном режиме на трассировщике этой страницы. Читайте столбец, чтобы увидеть, какие механизмы переживают конструкцию; читайте строку, чтобы увидеть привычки механизма.</p>
+<div class="lg2"><span><i style="background:var(--b)"></i>один граф</span><span><i style="background:var(--s2);box-shadow:inset 6px 0 0 var(--b)"></i>один граф с операцией управления потоком</span><span><i style="background:var(--y)"></i>граф, но что-то зашито или потеряно</span><span><i style="background:var(--s2);border-style:dashed;box-shadow:inset 6px 0 0 var(--y)"></i>несколько графов, между ними Python</span><span><i style="background:var(--r)"></i>ошибка</span></div>
+<div class="cm"><table id="cmT"></table></div>
+<p class="cap">Выберите ячейку, чтобы открыть этот случай в трассировщике в начале страницы.</p>
+<div class="g2" style="margin-top:18px">
+<div>
+<h3>Два механизма, не смоделированные здесь</h3>
+<p><b>torch.jit.script</b> компилирует исходный текст функции, а не её выполнение, в TorchScript — статически типизированное подмножество Python. Управление потоком сохраняется как узлы <code>prim::If</code> и <code>prim::Loop</code> ценой отказа от Python вне этого подмножества. Документация TorchScript теперь направляет новые работы к <code>torch.export</code>.</p>
+<p><b>torch.onnx.export</b> в исходном виде — это <code>torch.jit.trace</code> с последующим переводом в операторы ONNX, поэтому его столбец совпал бы с первой строкой; с <code>dynamo=True</code> — с последней.</p>
+</div>
+<div>
+<h3>Что каждый теряет и как с этим справляется</h3>
+<p>Управление потоком, зависящее от данных: трассировщик его замораживает (jit.trace), отвергает (fx, JAX, export) или делит граф вокруг него (Dynamo); лекарство — операция, сохраняющая обе стороны (<code>where</code>, <code>cond</code>, <code>while_loop</code>). Побочные эффекты Python: они выполняются один раз при захвате и исчезают (трассировщики) или разрывают граф (Dynamo). Формы: замороженные (jit.trace и <code>jit</code> в JAX, который трассирует заново для каждого нового сочетания форм), символьные с самого начала (fx, который вообще не знает форм) или сначала специализированные и обобщаемые при провале охраны (Dynamo).</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="recorded">Записано: настоящие инструменты на маленьком перцептроне</h2>
+<div class="g2">
+<div>
+<p>Одна программа прогнала настоящие входные части PyTorch 2.6 на трёх маленьких функциях: перцептрон из двух линейных слоёв с GELU между ними, <code>branchy</code> с <code>if</code> по сумме и <code>with_item</code> с <code>.item()</code> и <code>print</code>. Всё ниже — её вывод без правок. <span class="tag rec">записано</span></p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L20">programs/gpu/capture.py · 20-46</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">
+
+<span class="k">class</span> <span class="f">MLP</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, d_in=<span class="n">128</span>, d_hidden=<span class="n">512</span>, d_out=<span class="n">128</span>):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.fc1 = nn.<span class="f">Linear</span>(d_in, d_hidden)
+        self.act = nn.<span class="f">GELU</span>()
+        self.fc2 = nn.<span class="f">Linear</span>(d_hidden, d_out)
+
+    <span class="k">def</span> <span class="f">forward</span>(self, x):
+        <span class="k">return</span> self.<span class="f">fc2</span>(self.<span class="f">act</span>(self.<span class="f">fc1</span>(x)))
+
+
+<span class="k">def</span> <span class="f">branchy</span>(x):
+    <span class="c"># The branch taken depends on the values in x, not on its shape.</span>
+    y = torch.<span class="f">sin</span>(x)
+    <span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
+        <span class="k">return</span> y * <span class="n">2</span>
+    <span class="k">return</span> y - <span class="n">1</span>
+
+
+<span class="k">def</span> <span class="f">with_item</span>(x):
+    <span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
+    y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
+    s = y.<span class="f">sum</span>().<span class="f">item</span>()
+    <span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))
+    <span class="k">return</span> y / s</code></pre></div>
+<p><b>torch.fx</b> записывает перцептрон на уровне модулей: узлы <code>call_module</code> для <code>fc1</code>, <code>act</code> и <code>fc2</code>, без форм и без весов, потому что Proxy не знает ни того, ни другого. Код, который он порождает обратно из графа, — снова обычный Python, и именно это делает FX инструментом для переписывания программ.</p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_fx_graph.txt">исходная запись: gpu_capture_fx_graph.txt</a></div><pre><code>graph():
+    %x : [num_users=1] = placeholder[target=x]
+    %fc1 : [num_users=1] = call_module[target=fc1](args = (%x,), kwargs = {})
+    %act : [num_users=1] = call_module[target=act](args = (%fc1,), kwargs = {})
+    %fc2 : [num_users=1] = call_module[target=fc2](args = (%act,), kwargs = {})
+    return fc2</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_fx_code.py">исходная запись: gpu_capture_fx_code.py</a></div><pre><code><span class="k">def</span> <span class="f">forward</span>(self, x):
+    fc1 = self.<span class="f">fc1</span>(x);  x = <span class="k">None</span>
+    act = self.<span class="f">act</span>(fc1);  fc1 = <span class="k">None</span>
+    fc2 = self.<span class="f">fc2</span>(act);  act = <span class="k">None</span>
+    <span class="k">return</span> fc2</code></pre></div>
+</div>
+<div>
+<p><b>torch.export</b> того же перцептрона — объект другого рода. Параметры подняты во входы (<code>p_fc1_weight</code> …), каждое значение несёт dtype и форму, операции — операторы ATen, а не модули, а <code>Range constraints</code> пуст: ни одно измерение не объявлено динамическим, так что каждый размер — константа. Разложение до набора Core ATen превращает каждый <code>linear</code> в <code>permute</code> и <code>addmm</code> — словарь, который должен реализовать бэкенд.</p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_export.txt">исходная запись: gpu_capture_export.txt</a></div><pre><code>=== torch.export.<span class="f">export</span>(MLP)
+ExportedProgram:
+    <span class="k">class</span> <span class="f">GraphModule</span>(torch.nn.Module):
+        <span class="k">def</span> <span class="f">forward</span>(self, p_fc1_weight: <span class="s">&quot;f32[512, 128]&quot;</span>, p_fc1_bias: <span class="s">&quot;f32[512]&quot;</span>, p_fc2_weight: <span class="s">&quot;f32[128, 512]&quot;</span>, p_fc2_bias: <span class="s">&quot;f32[128]&quot;</span>, x: <span class="s">&quot;f32[32, 128]&quot;</span>):
+             <span class="c"># File: /w/programs/gpu/capture.py:30 in forward, code: return self.fc2(self.act(self.fc1(x)))</span>
+            linear: <span class="s">&quot;f32[32, 512]&quot;</span> = torch.ops.aten.linear.<span class="f">default</span>(x, p_fc1_weight, p_fc1_bias);  x = p_fc1_weight = p_fc1_bias = <span class="k">None</span>
+            gelu: <span class="s">&quot;f32[32, 512]&quot;</span> = torch.ops.aten.gelu.<span class="f">default</span>(linear);  linear = <span class="k">None</span>
+            linear_1: <span class="s">&quot;f32[32, 128]&quot;</span> = torch.ops.aten.linear.<span class="f">default</span>(gelu, p_fc2_weight, p_fc2_bias);  gelu = p_fc2_weight = p_fc2_bias = <span class="k">None</span>
+            <span class="k">return</span> (linear_1,)
+Range constraints: {}
+=== .<span class="f">run_decompositions</span>() (Core ATen)
+ExportedProgram:
+    <span class="k">class</span> <span class="f">GraphModule</span>(torch.nn.Module):
+        <span class="k">def</span> <span class="f">forward</span>(self, p_fc1_weight: <span class="s">&quot;f32[512, 128]&quot;</span>, p_fc1_bias: <span class="s">&quot;f32[512]&quot;</span>, p_fc2_weight: <span class="s">&quot;f32[128, 512]&quot;</span>, p_fc2_bias: <span class="s">&quot;f32[128]&quot;</span>, x: <span class="s">&quot;f32[32, 128]&quot;</span>):
+             <span class="c"># File: /w/programs/gpu/capture.py:30 in forward, code: return self.fc2(self.act(self.fc1(x)))</span>
+            permute: <span class="s">&quot;f32[128, 512]&quot;</span> = torch.ops.aten.permute.<span class="f">default</span>(p_fc1_weight, [<span class="n">1</span>, <span class="n">0</span>]);  p_fc1_weight = <span class="k">None</span>
+            addmm: <span class="s">&quot;f32[32, 512]&quot;</span> = torch.ops.aten.addmm.<span class="f">default</span>(p_fc1_bias, x, permute);  p_fc1_bias = x = permute = <span class="k">None</span>
+            gelu: <span class="s">&quot;f32[32, 512]&quot;</span> = torch.ops.aten.gelu.<span class="f">default</span>(addmm);  addmm = <span class="k">None</span>
+            permute_1: <span class="s">&quot;f32[512, 128]&quot;</span> = torch.ops.aten.permute.<span class="f">default</span>(p_fc2_weight, [<span class="n">1</span>, <span class="n">0</span>]);  p_fc2_weight = <span class="k">None</span>
+            addmm_1: <span class="s">&quot;f32[32, 128]&quot;</span> = torch.ops.aten.addmm.<span class="f">default</span>(p_fc2_bias, gelu, permute_1);  p_fc2_bias = gelu = permute_1 = <span class="k">None</span>
+            <span class="k">return</span> (addmm_1,)</code></pre></div>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<h3>Ветвление по данным</h3>
+<p>На <code>branchy</code> и FX, и export останавливаются на <code>if</code> с ошибками ниже. Трассировщик этой страницы печатает те же тексты в той же ситуации; сообщение export указывает на <code>cond</code>, как и виджет экспорта выше.</p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_fx_branch.txt">исходная запись: gpu_capture_fx_branch.txt</a></div><pre><code>symbolic_trace(branchy) failed:
+torch.fx.proxy.TraceError: symbolically traced variables cannot be used as inputs to control flow</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_export_branch.txt">исходная запись: gpu_capture_export_branch.txt</a></div><pre><code>torch.export.export(Branchy) failed:
+torch._dynamo.exc.UserError: Dynamic control flow is not supported at the moment. Please use functorch.experimental.control_flow.cond to explicitly capture the control flow. For more information about this error, see: https://pytorch.org/docs/main/generated/exportdb/index.html#cond-operands</code></pre></div>
+<p>Dynamo вместо этого делит. <code>torch._dynamo.explain</code> сообщает для каждой функции два графа и один разрыв. В <code>branchy</code> первый граф вычисляет сравнение и возвращает его, Python выполняет переход, а второй граф содержит выполненную ветвь. В <code>with_item</code> первый граф заканчивается суммой, Python вызывает <code>.item()</code> и печатает, а второй граф делит на число, которое Dynamo вписал в код константой: оно специализировано и охраняется. <code>print</code> сразу после разрыва второго разрыва не добавляет, потому что в этот момент ни один граф не открыт.</p>
+</div>
+<div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_explain.txt">исходная запись: gpu_capture_explain.txt</a></div><pre><code>=== torch._dynamo.explain(branchy)
+Graph Count: 2
+Graph Break Count: 1
+Op Count: 3
+Break Reasons:
+  Break Reason 1: generic_jump TensorVariable()
+    /w/programs/gpu/capture.py:36 in branchy: if y.sum() &gt; 0:
+Ops per Graph:
+  Graph 1: _VariableFunctionsClass.sin, gt
+  Graph 2: sub
+Guards: 14
+--- graph 1
+def forward(self, L_x_ : torch.Tensor):
+    l_x_ = L_x_
+    y = torch.sin(l_x_);  l_x_ = None
+    sum_1 = y.sum()
+    gt = sum_1 &gt; 0;  sum_1 = None
+    return (y, gt)
+--- graph 2
+def forward(self, L_y_ : torch.Tensor):
+    l_y_ = L_y_
+    sub = l_y_ - 1;  l_y_ = None
+    return (sub,)
+
+=== torch._dynamo.explain(with_item)
+Graph Count: 2
+Graph Break Count: 1
+Op Count: 3
+Break Reasons:
+  Break Reason 1: Tensor.item
+    /w/programs/gpu/capture.py:44 in with_item: s = y.sum().item()
+Ops per Graph:
+  Graph 1: _VariableFunctionsClass.relu, add
+  Graph 2: truediv
+Guards: 15
+--- graph 1
+def forward(self, L_x_ : torch.Tensor):
+    l_x_ = L_x_
+    relu = torch.relu(l_x_);  l_x_ = None
+    y = relu + 1;  relu = None
+    sum_1 = y.sum()
+    return (sum_1, y)
+--- graph 2
+def forward(self, L_y_ : torch.Tensor):
+    l_y_ = L_y_
+    truediv = l_y_ / 5633.1474609375;  l_y_ = None
+    return (truediv,)</code></pre></div>
+</div>
+</div>
+<div style="margin-top:18px"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture.err">исходная запись: gpu_capture.err</a></div><pre><code>W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] Graph break from `Tensor.item()`, consider setting:
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     torch._dynamo.config.capture_scalar_outputs = True
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] or:
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     env TORCHDYNAMO_CAPTURE_SCALAR_OUTPUTS=1
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] to include these operations in the captured graph.</code></pre></div>
+<p class="cap">Предупреждение называет переключатель, который оставляет <code>.item()</code> внутри графа: <code>capture_scalar_outputs</code>; значение тогда становится unbacked-символом, как при экспорте.</p>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<h3>Те же функции на трассировщике этой страницы</h3>
+<p>В игрушке нет <code>sin</code>, поэтому <code>branchy</code> выполняется здесь с <code>tanh</code>; <code>with_item</code> — как в записи. Сравните число графов и разрывов и операции каждого графа с записью рядом. <code>sum</code> игрушки сворачивает по одной оси за раз, поэтому полная сумма видна дважды. <span class="tag mod">модель</span></p>
+<div class="scroll"><table class="stack" id="rxT"></table></div>
+</div>
+<div>
+<h3>Перекомпиляции: записанные и смоделированные</h3>
+<p>Вторая программа вызывала <code>torch.compile(fn)</code> с <code>fn = gelu(x @ w + b)</code> на размерах пакета из симулятора охран, при трёх настройках. Таблица ставит её запись рядом с тем, что симулятор выше предсказывает для тех же вызовов. <span class="tag rec">записано</span> <span class="tag mod">модель</span></p>
+<div class="scroll"><table class="stack" id="rcT"></table></div>
+<p class="cap" id="rcC"></p>
+</div>
+</div>
+<div style="margin-top:18px"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_recompiles.txt">исходная запись: gpu_recompiles.txt</a></div><pre><code>V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     - 0/0: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 4, actual 8
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: 2 &lt;= L[&#x27;x&#x27;].size()[0]  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn (user code shown is first use of this value--the guard itself is not due user code but due to 0/1 specialization in the framework; to avoid specialization try torch._dynamo.mark_unbacked(tensor, dim))
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: L[&#x27;x&#x27;].size()[0] &lt;= 4194303  # (_inductor/codegen/simd.py:1245 in can_use_32bit_indexing)</code></pre></div>
+<p class="cap">Из журнала: провал охраны, вызвавший вторую компиляцию, и охраны-диапазоны записи, которая её заменила. Верхняя граница — от Inductor, который проверяет, что его 32-битная индексная арифметика не переполнится; симулятор моделирует только нижнюю.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Шаг квантования вычисляет масштаб по данным и делит на него:</p>
+<div class="codebox"><div class="bar"><span>scale.py</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">quant</span>(x):
+    s = x.<span class="f">abs</span>().<span class="f">max</span>().<span class="f">item</span>() / <span class="n">127</span>
+    <span class="k">return</span> <span class="f">round</span>(x / s)</code></pre></div>
+<p>Что сделает с этим каждый режим: <code>torch.jit.trace</code>, <code>torch.compile</code> с настройками Dynamo по умолчанию, <code>torch.export</code>? Какой из трёх молча даст неверный ответ на следующем пакете, и как переписать функцию, чтобы все три захватили один верный граф?</p>
+<details class="reveal"><summary>Ответ</summary><p><code>torch.jit.trace</code> при трассировке превращает масштаб в питоновский float (с <code>TracerWarning</code>), и этот float входит в трассу константой: каждый следующий пакет делится на масштаб первого — молча. Dynamo разрывает граф на <code>.item()</code>: один граф до максимума, Python вычисляет <code>s</code>, второй граф делит; ответ верен ценой границы и пересылки значения на хост при каждом вызове. Хуже того, записанный выше прогон показывает, что Dynamo вписывает такое число во второй граф константой, охраняемой по значению: каждый новый масштаб проваливает охрану и заново компилирует второй граф, пока предел кэша не вернёт функцию в eager-режим. <code>torch.export</code> отступить к Python не может: значение должно остаться в графе символом, неизвестным при экспорте (unbacked-символ); что он принимает для float, прочитанного таким образом, зависит от версии, а любое решение по нему, например <code>if s &gt; …</code>, — ошибка зависимости от данных. Переписать нужно так, чтобы остаться в мире тензоров: <code>s = x.abs().max() / 127</code> без <code>.item()</code>. Тогда <code>s</code> — тензор из одного элемента, каждый режим записывает деление как операцию над ним, и все три захватывают один и тот же граф. Переход от тензоров к числам Python — самый частый способ, которым модель срывает захват.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p>Каждый компилятор из главы 15 начинается с одной из этих входных частей. <b>torch.compile</b> — это TorchDynamo, выдающий FX-графы, которые принимают AOTAutograd и TorchInductor (<a href="compilers.html#stages">конвейер в главе 15</a>). <b>JAX</b> трассирует в jaxpr, опускает его в StableHLO и передаёт <b>XLA</b>. <b>torch.export</b> выдаёт <code>ExportedProgram</code>, который потребляют AOTInductor, ExecuTorch, TensorRT (через Torch-TensorRT) и новый экспортёр ONNX. Relax в <b>TVM</b> и <b>IREE</b> импортируют из этих форматов, а не из Python.</p>
+<p>То, что передаёт входная часть, важно дальше по конвейеру. Каждый разрыв графа — граница, которую не пересечёт никакое слияние (<a href="fusion.html#why">глава 5</a>), каждый специализированный размер — константа, которую может свернуть следующий проход, а каждый символьный размер — символ, который должен нести каждый проход (<a href="shapes.html#symbolic">глава 13</a>). Игрушечный компилятор этот шаг пропускает: его программы пишутся на его собственном языке (<a href="toyc.html#eager">глава 3</a>), поэтому графы выше можно напечатать обратно как игрушечные программы и скомпилировать. На GPU ставки выше, ведь каждая граница ядра — путь через память устройства и обратно: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/fusion.html">«GPU изнутри», глава о слиянии</a>.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="demands.html"><span>Назад</span>Что нейросеть требует от компьютера</a><a class="nx" href="toyc.html"><span>Дальше</span>Игрушечный компилятор: язык и IR</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/toyc.js"></script><script src="../js/capture.js"></script>
+</body>
+</html>

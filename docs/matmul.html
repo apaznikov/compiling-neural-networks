@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matmul on a CPU · Compiling neural networks</title>
+<meta name="description" content="From three loops to a packed micro-kernel on many cores: loop order, cache blocking, packing, a register micro-kernel, SIMD and threads, each measured in your browser and in C.">
+<link rel="alternate" hreflang="ru" href="ru/matmul.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class="on"></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/matmul.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: swap two loops</a><a href="#order">Loop order: which matrix is walked how</a><a href="#blocking">Cache blocking and packing</a><a href="#ukernel">The micro-kernel: a block of C in registers</a><a href="#peak">Before reading on: how close to the peak?</a><a href="#roofline">Each version on a roofline</a><a href="#threads">Threads: more cores, same kernel</a><a href="#recorded">The recorded run</a><a href="#think">Think it through</a><a href="#real">In real libraries and compilers</a></div></nav>
+<main id="main">
+
+<style>
+#hF{min-height:560px}
+#hT td,#hT th{white-space:nowrap}
+#hK{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mm3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.mm3 .lbl{text-align:center;margin:6px 0 0}
+.mm3 svg{display:block;width:100%;height:auto}
+#oF{min-height:150px}
+.walk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:3px solid var(--ln);margin-top:12px}
+.walk div{padding:8px 10px;border-right:3px solid var(--ln);font-size:14px;background:var(--s2)}.walk div:last-child{border-right:0}
+.walk b{display:block;font:600 17px/1.3 var(--mono)}
+.walk .row1 b{color:var(--b)}.walk .col b{color:var(--r)}.walk .fix b{color:var(--mut)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.lev{display:grid;gap:10px;margin-top:12px}
+.lev .lr{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:14px}
+.lev .lr .t{height:26px;border:2px solid var(--ln);background:var(--off);position:relative;overflow:hidden}
+.lev .lr .t i{position:absolute;inset:0 auto 0 0;background:var(--b)}
+.lev .lr .t i.over{background:var(--r)}
+.lev .lr .t s{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--ln)}
+.lev .lr .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lev .lr .h b{font-family:var(--mono);font-weight:600}
+#uF{min-height:330px}
+#rfF{min-height:420px}
+#rcF{min-height:380px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+@media(max-width:600px){#hF{min-height:600px}.mm3{gap:6px}.walk div{padding:6px}.walk b{font-size:15px}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 8</div>
+<div class="hg">
+<div>
+<h1>Matmul on a CPU</h1>
+<p class="lead">Every tensor compiler meets this loop nest first: three loops and one multiply-add. The same arithmetic runs hundreds to thousands of times faster (depending on the size) once the loops are reordered, tiled to the caches, fed from packed buffers, kept in registers, written in vector instructions and spread over cores. Run the ladder: each step is timed in your browser and set beside the same step in C on a recorded machine.</p>
+<div class="lbl" style="margin-top:18px">Matrix size n (n × n float32)</div>
+<div class="row" id="hN"></div>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="hRun" type="button">Run the ladder</button></div>
+<p class="cap" id="hSt" aria-live="polite"></p>
+<div class="kv" id="hK" style="margin-top:14px"></div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="GFLOP/s of each version on a logarithmic scale: recorded C in blue, your browser in red, peak lines of the recorded processor"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>C, recorded <span class="tag rec">recorded</span></span><span><i style="background:var(--r)"></i>JavaScript and WebAssembly, your browser <span class="tag live">live, your browser</span></span><span><i style="background:repeating-linear-gradient(90deg,var(--y) 0 6px,transparent 6px 10px)"></i>not measured yet</span></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table class="stack" id="hT"></table></div>
+<p class="cap" id="hCap"></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: swap two loops</h2>
+<p>The first two versions do exactly the same multiplications and additions. Only the order of the loops differs: <code>i, j, k</code> computes one element of C at a time; <code>i, k, j</code> adds one row of B, scaled, into a row of C.</p>
+<div class="codebox"><div class="bar"><span>the two inner loops</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="k">for</span> (i) <span class="k">for</span> (j) <span class="k">for</span> (k)  C[i][j] += A[i][k] * B[k][j];   <span class="c">// naive</span>
+<span class="k">for</span> (i) <span class="k">for</span> (k) <span class="k">for</span> (j)  C[i][j] += A[i][k] * B[k][j];   <span class="c">// ikj</span></code></pre></div>
+<p>On the recorded machine, with n = 1024 and one core, the naive order takes <span class="num" id="pNaive"></span> ms.</p>
+</div>
+<div class="co predict" id="p-ikj" data-right="c">
+  <div class="h">Predict</div>
+  <p>How much faster is <code>i, k, j</code> on the same machine and size?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>About the same: the arithmetic is identical</button>
+    <button class="btn" data-o="b"><b>B</b>About twice as fast: fewer cache misses on B</button>
+    <button class="btn" data-o="c"><b>C</b>Tens of times faster</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">recorded</span> <code>ikj</code> takes <span class="num" id="pIkj"></span> ms, <span class="num" id="pX"></span> times less. Two things change at once. The inner loop of <code>i, j, k</code> walks down a column of B, touching a new cache line on every step, and at n = 1024 those lines are 4 KiB apart, so they compete for the same few cache sets. And its sum is one long chain of dependent additions, which the compiler may not reorder. The inner loop of <code>i, k, j</code> streams along rows, with no chain, so the compiler turns it into vector instructions. Your browser shows the first effect only: the JavaScript JIT does not vectorise either loop.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="order">Loop order: which matrix is walked how</h2>
+<p>Memory moves in cache lines of 64 bytes, 16 floats. A loop whose innermost index runs along a row uses all 16 floats of each line it loads; one that runs down a column uses one float per line and throws the rest away. In a matmul each matrix is indexed by two of the three loop variables, so the innermost loop decides, for each of A, B and C, whether it is read along a row, down a column, or not at all (the element stays in a register).</p>
+<p>Pick an order and play it on 8 × 8 matrices. The cells the current innermost loop touches are marked; the table counts the cache lines one inner iteration loads in the model of 16 floats per line.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L56">programs/08-matmul/matmul.c · 56-74</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="c">/* ---- 1. naive: i, j, k ---- */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">mm_naive</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+    <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; n; j++) {
+      <span class="t">float</span> acc = <span class="n">0</span>;
+      <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; n; k++) acc += A[i * n + k] * B[k * n + j];
+      C[i * n + j] = acc;
+    }
+}
+
+<span class="c">/* ---- 2. loop order i, k, j ---- */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">mm_ikj</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+    <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; n; k++) {
+      <span class="t">float</span> a = A[i * n + k];
+      <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; n; j++) C[i * n + j] += a * B[k * n + j];
+    }
+}</code></pre></div>
+</div>
+<div>
+<div class="lbl">Loop order (outer to inner)</div>
+<div class="row" id="oO"></div>
+<div class="mm3" id="oM" style="margin-top:12px">
+<div><svg id="oA" viewBox="0 0 120 120" role="img" aria-label="Matrix A, rows i, columns k"></svg><div class="lbl">A [i, k]</div></div>
+<div><svg id="oB" viewBox="0 0 120 120" role="img" aria-label="Matrix B, rows k, columns j"></svg><div class="lbl">B [k, j]</div></div>
+<div><svg id="oC" viewBox="0 0 120 120" role="img" aria-label="Matrix C, rows i, columns j"></svg><div class="lbl">C [i, j]</div></div>
+</div>
+<div class="walk" id="oW"></div>
+<div class="row" style="margin-top:12px"><button class="btn" id="oP" type="button">Play</button><button class="btn" id="oS" type="button">Step</button><button class="btn" id="oR" type="button">Reset</button></div>
+<p class="cap" id="oCap"></p>
+<div class="lbl" style="margin-top:12px">Cache lines loaded per inner iteration, all six orders <span class="tag mod">model</span></div>
+<div id="oBars"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="blocking">Cache blocking and packing</h2>
+<p>With a good loop order, B is still read once per row of A: n times in all. When B does not fit in a cache, every pass streams it from the next level down. Blocking (tiling) cuts the loops into tiles so that a piece of B stays in cache while many rows of A use it. The recorded run shows when it matters: at n = 1024 a 4 MiB B no longer fits the <span class="num" id="bL2"></span> MiB L2, and <code>ikj</code> drops from <span class="num" id="bIkj512"></span> to <span class="num" id="bIkj1024"></span> GFLOP/s, while the blocked version holds <span class="num" id="bBl1024"></span>. <span class="tag rec">recorded</span></p>
+<p>Packing copies a tile into a contiguous buffer, in the order the inner loop will read it. The copy costs O(n²) and the tile is then read O(n) times: consecutive addresses, no cache-set conflicts at power-of-two strides, fewer TLB pages, zero padding at the edges so the kernel never checks bounds.</p>
+<p>The fast versions use the loop structure of GotoBLAS and BLIS: five loops around a micro-kernel, with three block sizes chosen per processor. A panel of B, <code>KC × NC</code>, is packed for the L3; a block of A, <code>MC × KC</code>, for the L2; a micro-panel of B, <code>KC × NR</code>, stays in the L1 while the micro-kernel sweeps <code>MR</code> rows at a time. Move the sliders: the bars compare each footprint with the caches of the recorded processor.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L171">programs/08-matmul/matmul.c · 171-191</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="c">/* the five loops around the micro-kernel: jc (NC), pc (KC), ic (MC), jr (NR), ir (MR) */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">mm_blis</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C, ukr_t ukr) {
+  <span class="t">float</span> *Ap = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (MC + MR) * KC), *Bp = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (NC + NR) * KC);
+  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+  <span class="k">for</span> (<span class="t">int</span> jc = <span class="n">0</span>; jc &lt; n; jc += NC) {
+    <span class="t">int</span> nc = <span class="f">min</span>(NC, n - jc);
+    <span class="k">for</span> (<span class="t">int</span> pc = <span class="n">0</span>; pc &lt; n; pc += KC) {
+      <span class="t">int</span> kc = <span class="f">min</span>(KC, n - pc);
+      <span class="f">pack_b</span>(n, nc, kc, B + pc * n + jc, Bp);
+      <span class="k">for</span> (<span class="t">int</span> ic = <span class="n">0</span>; ic &lt; n; ic += MC) {
+        <span class="t">int</span> mc = <span class="f">min</span>(MC, n - ic);
+        <span class="f">pack_a</span>(n, mc, kc, A + ic * n + pc, Ap);
+        <span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
+          <span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; mc; ir += MR)
+            <span class="f">ukr</span>(kc, Ap + ir * kc, Bp + jr * kc, C + (ic + ir) * n + jc + jr, n, <span class="f">min</span>(MR, mc - ir), <span class="f">min</span>(NR, nc - jr));
+      }
+    }
+  }
+  <span class="f">free</span>(Ap);
+  <span class="f">free</span>(Bp);
+}</code></pre></div>
+</div>
+<div>
+<div class="panel">
+<div class="sl"><label for="bKC">KC, depth of a panel</label><output id="bKCo"></output></div>
+<input type="range" id="bKC" min="32" max="1024" step="32" value="256">
+<div class="sl"><label for="bMC">MC, rows of the A block</label><output id="bMCo"></output></div>
+<input type="range" id="bMC" min="6" max="480" step="6" value="96">
+<div class="sl"><label for="bNC">NC, columns of the B panel</label><output id="bNCo"></output></div>
+<input type="range" id="bNC" min="256" max="8192" step="256" value="1024">
+<p class="cap" style="margin-top:4px">MR × NR = 6 × 16 as in the recorded program. <span class="tag mod">model</span> Footprints are float32. <span class="tag rec">recorded</span> Cache sizes from the record's <code>lscpu</code> lines.</p>
+<div class="lev" id="bLev"></div>
+</div>
+<p class="cap" id="bCap"></p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L113">programs/08-matmul/matmul.c · 113-126</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="c">/* ---- packing for the micro-kernel versions (BLIS layout) ----
+   Ap: MR-row panels, each kc × MR, element (i, p) at p*MR + i; rows past m are zero.
+   Bp: NR-column panels, each kc × NR, element (p, j) at p*NR + j; columns past nc are zero. */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">pack_a</span>(<span class="t">int</span> n, <span class="t">int</span> mc, <span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *A, <span class="t">float</span> *Ap) {
+  <span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; mc; ir += MR)
+    <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+      <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) Ap[ir * kc + p * MR + i] = ir + i &lt; mc ? A[(ir + i) * n + p] : <span class="n">0.0f</span>;
+  (<span class="t">void</span>)n;
+}
+<span class="k">static</span> <span class="t">void</span> <span class="f">pack_b</span>(<span class="t">int</span> n, <span class="t">int</span> nc, <span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *Bp) {
+  <span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
+    <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+      <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) Bp[jr * kc + p * NR + j] = jr + j &lt; nc ? B[p * n + jr + j] : <span class="n">0.0f</span>;
+}</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="ukernel">The micro-kernel: a block of C in registers</h2>
+<p>Inside all the blocking, the work is done by a micro-kernel: an <code>MR × NR</code> block of C stays in vector registers for the whole <code>k</code> loop. At each step it loads one row of the packed B micro-panel (<code>NR</code> floats, a few vector loads), broadcasts each of the <code>MR</code> values of A to a full register, and issues <code>MR × NR / lanes</code> fused multiply-adds. Every loaded value is used several times, so the loads no longer limit the speed; only the FMA units do.</p>
+<p>The register file sets the block. With AVX2 there are 16 vector registers of 8 floats: a 6 × 16 block takes 12 accumulators, plus 2 for B and 1 for the broadcast, 15 in all. One more row would need 17, and the compiler would spill accumulators to memory. Each accumulator is updated once per step, so there must also be enough of them to cover the FMA latency: with two FMA units and a latency of about 4 cycles, at least 8 independent chains.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L140">programs/08-matmul/matmul.c · 140-154</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="c">/* ---- 6. the micro-kernel with AVX2/FMA intrinsics: 12 accumulators of 8 floats ---- */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">ukr_avx2</span>(<span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *restrict a, <span class="k">const</span> <span class="t">float</span> *restrict b, <span class="t">float</span> *restrict c, <span class="t">int</span> ldc, <span class="t">int</span> mr, <span class="t">int</span> nr) {
+<span class="p">#if HAVE_AVX2</span>
+  __m256 c00 = <span class="f">_mm256_setzero_ps</span>(), c01 = c00, c10 = c00, c11 = c00, c20 = c00, c21 = c00;
+  __m256 c30 = c00, c31 = c00, c40 = c00, c41 = c00, c50 = c00, c51 = c00;
+  <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++) {
+    __m256 b0 = <span class="f">_mm256_load_ps</span>(b + p * NR), b1 = <span class="f">_mm256_load_ps</span>(b + p * NR + <span class="n">8</span>);
+    __m256 x;
+    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">0</span>); c00 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c00); c01 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c01);
+    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">1</span>); c10 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c10); c11 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c11);
+    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">2</span>); c20 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c20); c21 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c21);
+    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">3</span>); c30 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c30); c31 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c31);
+    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">4</span>); c40 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c40); c41 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c41);
+    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">5</span>); c50 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c50); c51 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c51);
+  }</code></pre></div>
+</div>
+<div>
+<div class="lbl">Vector registers</div>
+<div class="row" id="uI"></div>
+<div class="sl" style="margin-top:10px"><label for="uM">MR, rows of C</label><output id="uMo"></output></div>
+<input type="range" id="uM" min="1" max="16" step="1" value="6">
+<div class="sl"><label for="uN">NR, in vectors</label><output id="uNo"></output></div>
+<input type="range" id="uN" min="1" max="4" step="1" value="2">
+<div class="panel" style="margin-top:10px"><div class="fig" id="uF"><svg id="uG" role="img" aria-label="Register diagram of the micro-kernel: accumulators, B vectors and the broadcast register"></svg></div></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="uP" type="button">Play one k step</button></div>
+<div class="kv" id="uK" style="margin-top:12px"></div>
+<p class="cap" id="uCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="peak">Before reading on: how close to the peak?</h2>
+<p>The peak of a core is a product: clock × lanes × 2 flops per FMA × FMA units. The recorded processor is a <span id="kCpu"></span>; its peak, as the record models it at the maximum clock of <span class="num" id="kGhz"></span> GHz, is <span class="num" id="kP1"></span> GFLOP/s per core with 256-bit FMAs and <span class="num" id="kP8"></span> GFLOP/s on 8 cores with 512-bit ones. <span class="tag mod">model</span></p>
+<p>The best recorded version uses 256-bit FMAs on 8 cores, at n = 2048.</p>
+</div>
+<div class="co predict" id="p-peak" data-right="b">
+  <div class="h">Predict</div>
+  <p>What fraction of the 8-core 512-bit peak does it reach?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Above 90 %: the micro-kernel keeps the FMA units busy</button>
+    <button class="btn" data-o="b"><b>B</b>About a third</button>
+    <button class="btn" data-o="c"><b>C</b>Below 5 %: memory bandwidth limits it</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">recorded</span> <span class="num" id="kBest"></span> GFLOP/s, <span class="num" id="kFr"></span> of that peak. Half of the gap is by construction: the program uses 256-bit FMAs, so its own ceiling is the 256-bit one, and against it the run reaches <span class="num" id="kFr2"></span>. The rest is the clock (under an all-core vector load it runs below the maximum the model uses; the record did not fix it) and the work around the micro-kernel: packing, the edges, the barriers. Matmul is not memory-bound once it is blocked: at n = 2048 it does about 2n/3 ≈ 1365 flops per float read from memory if the blocking were perfect, far above what any memory system needs (a model: 2n³ flops over 3n² floats).</p></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="roofline">Each version on a roofline</h2>
+<p>A roofline puts a kernel at its arithmetic intensity (flops per byte moved) and draws two ceilings: the compute peak, and the bandwidth times the intensity. Here the bytes are those between the L1 cache and the registers, the traffic the inner loops generate, so the model tells which versions are limited by loads and stores rather than by arithmetic.</p>
+<p>The <code>ikj</code>, blocked and packed inner loops load B, load C and store C for every multiply-add: 12 bytes per 2 flops. The micro-kernel loads <code>MR + NR</code> floats per <code>2 · MR · NR</code> flops: with 6 × 16, about 2.2 flops per byte, above the ridge, so only the FMA units limit it. The naive loop sits far below its roof: neither ceiling binds it; a chain of dependent adds and a cache miss per step do.</p>
+<p>The L1 bandwidth is a model parameter, not a recorded figure: set it to what your processor's optimisation manual gives.</p>
+</div>
+<div>
+<div class="lbl">Size n</div>
+<div class="row" id="rfN"></div>
+<div class="sl" style="margin-top:10px"><label for="rfBW">L1 ↔ register bytes per cycle per core</label><output id="rfBWo"></output></div>
+<input type="range" id="rfBW" min="16" max="192" step="16" value="64">
+<div class="panel" style="margin-top:10px"><div class="fig" id="rfF"><svg id="rfG" role="img" aria-label="Roofline: GFLOP/s against flops per byte, both logarithmic, with each recorded version as a point"></svg></div></div>
+<p class="cap"><span class="tag rec">recorded</span> points from the run; <span class="tag mod">model</span> intensities and the bandwidth roof.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="threads">Threads: more cores, same kernel</h2>
+<p>The last step splits the micro-tiles between cores. In the recorded program all threads first pack the shared B panel and A slice together, then each takes a static share of the <code>(ir, jr)</code> micro-tiles; a barrier separates the phases. Eight threads ran on eight physical cores, pinned.</p>
+<p>The speed-up depends on how much work there is per barrier. At n = 2048 the eight threads are <span class="num" id="tX2048"></span> times faster than one; at n = 256 only <span class="num" id="tX256"></span> times, because the packing and the barriers cost about as much as the arithmetic. <span class="tag rec">recorded</span></p>
+<p>In the browser, the ladder's last step runs the WebAssembly kernel in Web Workers, each on a band of rows of C. Workers share no memory here (shared memory needs a cross-origin-isolated page), so each one packs its own copy of B, and its band of C is copied back. Your machine reports <span class="num" id="tHC"></span> logical processors; the ladder uses <span class="num" id="tW"></span> workers.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L195">programs/08-matmul/matmul.c · 195-224</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="c">/* ---- 7. OpenMP: per (jc, pc) the whole A slice and the B panel are packed by all threads,
+   then the micro-tiles (ir, jr) are split statically between the threads ---- */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">mm_ukr_avx2_omp</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+  <span class="t">int</span> mpad = (n + MR - <span class="n">1</span>) / MR * MR;
+  <span class="t">float</span> *Ap = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * mpad * KC), *Bp = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (NC + NR) * KC);
+  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+<span class="p">#pragma omp parallel</span>
+  <span class="k">for</span> (<span class="t">int</span> jc = <span class="n">0</span>; jc &lt; n; jc += NC) {
+    <span class="t">int</span> nc = <span class="f">min</span>(NC, n - jc);
+    <span class="k">for</span> (<span class="t">int</span> pc = <span class="n">0</span>; pc &lt; n; pc += KC) {
+      <span class="t">int</span> kc = <span class="f">min</span>(KC, n - pc);
+<span class="p">#pragma omp for schedule(static)</span>
+      <span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
+        <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+          <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) Bp[jr * kc + p * NR + j] = jr + j &lt; nc ? B[(pc + p) * n + jc + jr + j] : <span class="n">0.0f</span>;
+<span class="p">#pragma omp for schedule(static)</span>
+      <span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; n; ir += MR)
+        <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+          <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) Ap[ir * kc + p * MR + i] = ir + i &lt; n ? A[(ir + i) * n + pc + p] : <span class="n">0.0f</span>;
+      <span class="t">int</span> tr = (n + MR - <span class="n">1</span>) / MR, tc = (nc + NR - <span class="n">1</span>) / NR;
+<span class="p">#pragma omp for schedule(static)</span>
+      <span class="k">for</span> (<span class="t">int</span> t = <span class="n">0</span>; t &lt; tr * tc; t++) {
+        <span class="t">int</span> ir = t / tc * MR, jr = t % tc * NR;
+        <span class="f">ukr_avx2</span>(kc, Ap + ir * kc, Bp + jr * kc, C + ir * n + jc + jr, n, <span class="f">min</span>(MR, n - ir), <span class="f">min</span>(NR, nc - jr));
+      }
+    }
+  }
+  <span class="f">free</span>(Ap);
+  <span class="f">free</span>(Bp);
+}</code></pre></div>
+</div>
+<div>
+<div class="lbl">Speed-up of 8 threads over 1, per size <span class="tag rec">recorded</span></div>
+<div class="panel"><div id="thB"></div></div>
+<p class="cap" id="thCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="recorded">The recorded run</h2>
+<p>One program, <code>programs/08-matmul/matmul.c</code>, holds all seven versions; it was built with <code>clang -O3 -march=native -fopenmp</code> and run pinned to eight idle cores. Each version is timed as the median of up to seven runs after a warm-up, and checked against a float64 reference on eight rows. Slow versions are skipped at the next size when they would take too long.</p>
+<p>Two remarks the record makes on itself: the clock was not fixed (the frequency governor was left as it was, with turbo), so the peak lines are a model at the maximum clock; and the plain-C micro-kernel, <code>ukr_c</code>, comes within a few percent of the intrinsics version because clang vectorises it to the same 256-bit FMAs. Neither C version uses the 512-bit units.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L128">programs/08-matmul/matmul.c · 128-138</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="c">/* ---- 5. the micro-kernel in plain C: a 6×16 block of C held in acc while k runs ---- */</span>
+<span class="k">static</span> <span class="t">void</span> <span class="f">ukr_c</span>(<span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *restrict a, <span class="k">const</span> <span class="t">float</span> *restrict b, <span class="t">float</span> *restrict c, <span class="t">int</span> ldc, <span class="t">int</span> mr, <span class="t">int</span> nr) {
+  <span class="t">float</span> acc[MR][NR] = {{<span class="n">0</span>}};
+  <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+    <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) {
+      <span class="t">float</span> ai = a[p * MR + i];
+      <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) acc[i][j] += ai * b[p * NR + j];
+    }
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; mr; i++)
+    <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; nr; j++) c[i * ldc + j] += acc[i][j];
+}</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/08-matmul_matmul.tsv">raw record: 08-matmul_matmul.tsv</a></div><pre><code># Model name	Intel(R) Xeon(R) w9-3495X
+# Thread(s) per core	2
+# Core(s) per socket	56
+# CPU max MHz	4800.0000
+# CPU min MHz	800.0000
+# L1d cache	2.6 MiB (56 instances)
+# L2 cache	112 MiB (56 instances)
+# L3 cache	105 MiB (1 instance)
+# cpu_avx2	1
+# cpu_fma	1
+# cpu_avx512f	1
+# compiler	Ubuntu Clang 18.1.3 (1ubuntu1)
+# compiled_avx2_fma	1
+# compiled_avx512f	1
+# omp_threads	8
+# omp_places	cores
+# omp_proc_bind	close
+# blocking	MR=6 NR=16 KC=256 MC=96 NC=1024; blocked/packed tiles BI=64 BK=128 BJ=256
+# check	max |C - C_ref| over 8 evenly spaced rows, C_ref in float64
+# timing	median of up to 7 runs after a warm-up run; a version is skipped at the next n when 8x its time would exceed 8 s
+# max_clock_ghz	4.60 (cpufreq cpuinfo_max_freq of CPU 32, where the program started)
+table	peak_model
+isa	cores	ghz	lanes	fma_units	gflops	formula
+avx2_fma	1	4.60	8	2	147.2	cores x GHz x lanes x 2 (FMA) x 2 units, at the maximum clock
+avx512_fma	1	4.60	16	2	294.4	cores x GHz x lanes x 2 (FMA) x 2 units, at the maximum clock
+avx2_fma	8	4.60	8	2	1177.6	cores x GHz x lanes x 2 (FMA) x 2 units, at the maximum clock
+avx512_fma	8	4.60	16	2	2355.2	cores x GHz x lanes x 2 (FMA) x 2 units, at the maximum clock
+table	matmul
+version	threads	n	ms	gflops	max_abs_err	runs	status
+naive	1	256	11.423	2.94	1.24e-05	7	ok
+ikj	1	256	0.745	45.05	1.24e-05	7	ok
+blocked	1	256	0.769	43.64	1.24e-05	7	ok
+packed	1	256	0.696	48.20	1.24e-05	7	ok
+ukr_c	1	256	0.352	95.21	1.24e-05	7	ok
+ukr_avx2	1	256	0.338	99.37	1.24e-05	7	ok
+ukr_avx2_omp	8	256	0.282	119.11	1.24e-05	7	ok
+naive	1	512	120.891	2.22	2.06e-05	7	ok
+ikj	1	512	6.387	42.03	2.06e-05	7	ok
+blocked	1	512	6.199	43.30	2.06e-05	7	ok
+packed	1	512	5.706	47.05	2.06e-05	7	ok
+ukr_c	1	512	2.688	99.87	1.32e-05	7	ok
+ukr_avx2	1	512	2.538	105.75	1.32e-05	7	ok
+ukr_avx2_omp	8	512	0.530	506.04	1.32e-05	7	ok
+naive	1	1024	4979.620	0.43	4.35e-05	1	ok
+ikj	1	1024	118.183	18.17	4.35e-05	7	ok
+blocked	1	1024	53.931	39.82	4.35e-05	7	ok
+packed	1	1024	47.155	45.54	4.35e-05	7	ok
+ukr_c	1	1024	20.356	105.49	1.59e-05	7	ok
+ukr_avx2	1	1024	19.479	110.25	1.59e-05	7	ok
+ukr_avx2_omp	8	1024	3.340	642.99	1.59e-05	7	ok
+naive	1	2048				0	skipped: about 40 s expected
+ikj	1	2048	971.941	17.68	1.03e-04	3	ok
+blocked	1	2048	465.053	36.94	1.03e-04	3	ok
+packed	1	2048	381.142	45.07	1.03e-04	3	ok
+ukr_c	1	2048	162.076	106.00	2.26e-05	7	ok
+ukr_avx2	1	2048	156.081	110.07	2.26e-05	7	ok
+ukr_avx2_omp	8	2048	22.404	766.84	2.26e-05	7	ok</code></pre></div>
+</div>
+<div>
+<div class="lbl">GFLOP/s against n, logarithmic <span class="tag rec">recorded</span></div>
+<div class="panel"><div class="fig" id="rcF"><svg id="rcG" role="img" aria-label="Lines: GFLOP/s of each version at n = 256, 512, 1024 and 2048, with the peak model"></svg></div></div>
+<div class="leg" id="rcL"></div>
+<p class="cap" id="rcCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>The micro-kernel's block is 6 × 16 for AVX2. Your compiler gets a new target with 32 vector registers of 16 floats (AVX-512). Which block would you try first, and what else in the blocking has to change?</p>
+<details class="reveal"><summary>Answer</summary><p>With 32 registers, something like 14 × 32 (2 vectors of 16): 28 accumulators, 2 for B, 1 broadcast, 31 in all; or 8 × 48 (3 vectors), 24 + 3 + 1 = 28. Both keep at least 8 independent FMA chains and load few bytes per flop. Then the caches: the B micro-panel is now <code>KC × 32</code> floats, so KC must shrink or the panel no longer fits beside A's micro-panel in the L1; MC and NC follow from the L2 and L3 in the same way. This is why libraries carry a table of block sizes per processor, and why compilers that generate the kernel tune them (chapter 12) or derive them from a cache model, as BLIS's analytical model does.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real libraries and compilers</h2>
+<p><b>The layered approach.</b> The structure used here comes from GotoBLAS, described in "Anatomy of High-Performance Matrix Multiplication", and was made into a framework by BLIS ("BLIS: A Framework for Rapidly Instantiating BLAS Functionality"): five loops in portable C, packing routines, and one small micro-kernel written per processor. "Analytical Modeling Is Enough for High-Performance BLIS" derives the block sizes from cache and register parameters instead of searching. OpenBLAS, the continuation of GotoBLAS, ships hand-written assembly kernels for each processor family it supports.</p>
+<p><b>oneDNN</b>, which PyTorch and TensorFlow use for many CPU operations, generates its matmul and convolution kernels at run time, with a just-in-time assembler, for the instruction set it finds (AVX2, AVX-512, AMX), as its documentation describes.</p>
+<p><b>What compilers do by themselves.</b> Given the three loops, clang at <code>-O3</code> vectorises an inner loop that streams along rows, as in <code>ikj</code> (chapter 10 shows the loop vectoriser's remarks), but by default it does not tile for caches, pack, or build a register block from a plain triple loop. LLVM's polyhedral optimiser Polly, when it is enabled, tiles loop nests and has a pattern-based optimisation that gives a recognised matmul the BLIS structure. Tensor compilers either call a library for large matmuls or generate the BLIS structure themselves from a schedule: TVM's schedules tile and can <code>tensorize</code> the inner block into a hand-written intrinsic; IREE's CPU path packs operands into tiled layouts (<code>linalg.mmt4d</code>) and can call small micro-kernels; MLIR's transform dialect expresses the tiling and vectorisation that chapter 9 runs. The GPU course builds the same ladder for a GPU: <a href="https://apaznikov.github.io/gpu-from-the-inside/matmul.html">GPU from the inside, matmul</a>.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="polyhedral.html"><span>Previous</span>The polyhedral view</a><a class="nx" href="mlir.html"><span>Next</span>Tensor IRs and MLIR</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/matmul.js"></script>
+</body>
+</html>

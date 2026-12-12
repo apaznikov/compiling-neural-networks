@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Генерация кода · Компиляция нейросетей</title>
+<meta name="description" content="Векторизация, регистровый тайлинг, выбор инструкций и матричные блоки: как гнездо циклов становится машинным кодом, по записанному выводу clang и llc.">
+<link rel="alternate" hreflang="en" href="../codegen.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class="on"></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../codegen.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Прежде чем читать дальше: какой цикл отвергнут?</a><a href="#legal">Когда векторизация допустима</a><a href="#reduce">Сумма, задержка и -ffast-math</a><a href="#asm">Чтение записанного ассемблера</a><a href="#tiling">Регистровый тайлинг и SLP</a><a href="#isel">Выбор инструкций, регистры, планирование</a><a href="#isa">Наборы векторных инструкций и матричные блоки</a><a href="#think">Подумайте</a><a href="#real">В настоящих компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+#src{min-height:150px}
+#vF{min-height:240px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.asm2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.asm2 pre{font-size:13px;max-height:420px;line-height:1.5}
+.asm2 pre .hot{background:var(--y);color:var(--ony)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+#dF{min-height:230px}
+#lF{min-height:240px}
+.ex .run pre{max-height:none}
+.ex .run code>span{display:block;cursor:pointer;padding-inline:4px;margin-inline:-4px}
+.ex .run code>span:hover{background:var(--off)}
+.ex .run code>span.on{background:var(--y);color:var(--ony)}
+.ex .run code>span.on span{color:var(--ony)}
+.ex .run code>span.grp{box-shadow:inset 4px 0 0 var(--b)}
+#exN{min-height:7.5em}
+#sF{min-height:220px}
+#gF{min-height:120px}
+.zoo td:first-child{font-weight:600;white-space:nowrap}
+@media(max-width:900px){.asm2{grid-template-columns:minmax(0,1fr)}}
+
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 10</div>
+<div class="hg">
+<div>
+<h1>Генерация кода</h1>
+<p class="lead">Последний шаг компилятора превращает циклы в машинные инструкции. На CPU самое важное отдельное решение — выполнять несколько итераций сразу, одной векторной инструкцией. Напишите поэлементную программу для игрушечного компилятора и посмотрите, как векторизуется её цикл: один регистр вмещает 4, 8 или 16 элементов, а элементы, оставшиеся в конце, обрабатывает цикл остатка или маска.</p>
+<div class="row" id="vPre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Программа (поэлементная, одномерная)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="vMsg" aria-live="polite"></div>
+<div class="sl" style="margin-top:10px"><label for="vN">Число итераций n</label><output id="vNo"></output></div>
+<input type="range" id="vN" min="1" max="100" step="1" value="37">
+<div class="lbl" style="margin-top:8px">Целевая архитектура</div>
+<div class="row" id="vT"></div>
+<div class="lbl" style="margin-top:8px">Оставшиеся элементы</div>
+<div class="row" id="vR"></div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="vF"><svg id="vG" role="img" aria-label="Элементы цикла, разложенные по строкам из векторных дорожек: каждая полная строка — одна векторная итерация, последняя неполная строка — остаток"></svg></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" id="vP" type="button">Пуск</button><button class="btn" id="vS" type="button">Шаг</button><span class="m" id="vSt" aria-live="polite"></span></div>
+</div>
+<div class="kv" id="vK" style="margin-top:14px"></div>
+<p class="cap"><span class="tag mod">модель</span> Число инструкций в псевдоассемблере ниже: по одной инструкции на каждую загрузку, операцию и сохранение, три на каждую итерацию цикла — счётчик, сравнение и переход; константы загружаются один раз, до цикла.</p>
+</div>
+</div>
+<div class="asm2">
+<div><div class="lbl">Скалярный цикл, один элемент за итерацию</div><pre id="vAs"></pre></div>
+<div><div class="lbl" id="vAvL">Векторизованный цикл</div><pre id="vAv"></pre></div>
+</div>
+<div class="lbl" style="margin-top:14px">Код на C, который игрушечный компилятор выдаёт для этой программы (<code>TC.codegenC</code> после слияния): цикл, который векторизовал бы компилятор C</div>
+<pre data-hl="c" id="vC"></pre>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: какой цикл отвергнут?</h2>
+<p>Четыре небольших цикла скомпилированы clang 18 с <code>-O3 -march=native</code>, ещё раз с <code>-ffast-math</code>, и векторизатор циклов попросили объяснить каждое решение.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/10-codegen/loops.c#L5">programs/10-codegen/loops.c · 5-8,12-17,34-37</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="t">void</span> <span class="f">saxpy</span>(<span class="t">int</span> n, <span class="t">float</span> a, <span class="k">const</span> <span class="t">float</span> *restrict x, <span class="t">float</span> *restrict y) {
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+    y[i] = a * x[i] + y[i];
+}
+<span class="t">float</span> <span class="f">dot</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *x, <span class="k">const</span> <span class="t">float</span> *y) {
+  <span class="t">float</span> s = <span class="n">0.0f</span>;
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+    s += x[i] * y[i];
+  <span class="k">return</span> s;
+}
+<span class="t">void</span> <span class="f">recurrence</span>(<span class="t">int</span> n, <span class="t">float</span> a, <span class="t">float</span> *restrict x, <span class="k">const</span> <span class="t">float</span> *restrict y) {
+  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; n; i++)
+    x[i] = a * x[i - <span class="n">1</span>] + y[i];
+}</code></pre></div>
+</div>
+<div class="co predict" id="p-refused" data-right="c">
+  <div class="h">Предскажите</div>
+  <p>Какой цикл векторизатор отверг даже с <code>-ffast-math</code>?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b><code>saxpy</code>: x и y могут перекрываться в памяти</button>
+    <button class="btn" data-o="b"><b>B</b><code>dot</code>: сумму нельзя разбить по дорожкам</button>
+    <button class="btn" data-o="c"><b>C</b><code>recurrence</code>: каждому элементу нужен предыдущий</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">записано</span> При обоих наборах флагов clang сообщает о <code>recurrence</code>: «loop not vectorized: unsafe dependent memory operations in loop … Backward loop carried data dependence». <code>x[i]</code> нужен <code>x[i-1]</code>, вычисленный на предыдущей итерации: никакие две итерации не могут выполняться одновременно, и никакой флаг этого не меняет, потому что изменился бы результат программы. <code>saxpy</code> векторизован в обеих сборках; его указатели объявлены <code>restrict</code>, а без этого компилятор добавил бы проверку перекрытия во время выполнения. <code>dot</code> отвергнут без <code>-ffast-math</code> и векторизован с ним: разбить сумму по дорожкам — значит переупорядочить сложения float, а C по умолчанию этого не разрешает.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="legal">Когда векторизация допустима</h2>
+<p>Векторная инструкция вычисляет итерации <code>i … i+VF−1</code> в один и тот же момент, поэтому векторизатор должен доказать, что ни одной итерации в этой группе не нужен результат, который вычисляет другая итерация той же группы. Помешать могут три вещи, и документация LLVM («Auto-Vectorization in LLVM») перечисляет проверки, которые LLVM выполняет для каждой из них.</p>
+<p><b>Зависимости, переносимые циклом.</b> Если итерация <code>i</code> читает то, что записала итерация <code>i − d</code>, группа из <code>VF</code> итераций безопасна только при <code>d ≥ VF</code>: тогда каждое прочитанное значение записала более ранняя группа. LLVM вычисляет эту максимальную безопасную ширину по расстоянию зависимости. Подвигайте ползунок: при <code>d = 1</code>, как в записанном <code>recurrence</code>, не подходит ни одна ширина.</p>
+<p><b>Перекрытие указателей (алиасинг).</b> Два указателя могут указывать в один и тот же массив. Если компилятор не может доказать, что это не так, он всё равно может векторизовать цикл под проверкой диапазонов адресов во время выполнения, со скалярным циклом в качестве запасного варианта. <code>restrict</code> в C или, в тензорном компиляторе, знание того, что тензоры — отдельные буферы, снимает этот вопрос.</p>
+<p><b>Редукции.</b> Сумма по циклу — это зависимость с расстоянием 1 по аккумулятору, но особая: её можно разбить на частичные суммы, по одной на дорожку, если сложения разрешено переупорядочить. Для целых чисел это допустимо, для float нужно разрешение (следующий раздел).</p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_remarks.txt">исходная запись: 10-codegen_remarks.txt</a></div><pre><code># clang -O3 -march=native -S loops.c -Rpass=loop-vectorize|slp-vectorizer -Rpass-missed=loop-vectorize|slp-vectorizer -Rpass-analysis=loop-vectorize
+loops.c:6:3: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+    6 |   for (int i = 0; i &lt; n; i++)
+      |   ^
+loops.c:15:7: remark: loop not vectorized: cannot prove it is safe to reorder floating-point operations; allow reordering by specifying &#x27;#pragma clang loop vectorize(enable)&#x27; before the loop or by providing the compiler option &#x27;-ffast-math&#x27;. [-Rpass-analysis=loop-vectorize]
+   15 |     s += x[i] * y[i];
+      |       ^
+loops.c:14:3: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+   14 |   for (int i = 0; i &lt; n; i++)
+      |   ^
+loops.c:36:10: remark: loop not vectorized: unsafe dependent memory operations in loop. Use #pragma clang loop distribute(enable) to allow loop distribution to attempt to isolate the offending operations into a separate loop
+Backward loop carried data dependence. Memory location is the same as accessed at loops.c:36:16 [-Rpass-analysis=loop-vectorize]
+   36 |     x[i] = a * x[i - 1] + y[i];
+      |          ^
+loops.c:35:3: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+   35 |   for (int i = 1; i &lt; n; i++)
+      |   ^</code></pre></div>
+</div>
+<div>
+<div class="codebox"><div class="bar"><span>цикл, который показывает виджет</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="k">for</span> (i = d; i &lt; n; i++)
+  a[i] = <span class="n">0.5f</span> * a[i - d] + b[i];</code></pre></div>
+<div class="sl"><label for="dD">Расстояние зависимости d</label><output id="dDo"></output></div>
+<input type="range" id="dD" min="1" max="20" step="1" value="1">
+<div class="lbl">Ширина вектора VF</div>
+<div class="row" id="dV"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="dF"><svg id="dG" role="img" aria-label="Дорожки двух векторных итераций со стрелками от каждого элемента к элементу, который он читает"></svg></div></div>
+<p class="cap" id="dCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="reduce">Сумма, задержка и -ffast-math</h2>
+<p>В <code>dot</code> каждая итерация прибавляет к <code>s</code>. Если записать так, как велит C, это одна цепочка: каждое слитое умножение-сложение ждёт завершения предыдущего, около 4 тактов на современных ядрах x86, хотя ядро могло бы начинать две новые FMA каждый такт. Записанный ассемблер без <code>-ffast-math</code> (первый листинг ниже) разворачивает цикл в 8 раз, но сохраняет цепочку: каждая <code>vfmadd…ss</code> читает регистр, записанный предыдущей.</p>
+<p>С <code>-ffast-math</code> (второй листинг) компилятор может переассоциировать (менять порядок сложений): он держит четыре векторных аккумулятора по 8 дорожек, 32 независимые частичные суммы, и складывает их после цикла несколькими перестановками (shuffle). Результат отличается в последних битах, потому что сложение с плавающей точкой не ассоциативно; блок ниже суммирует собственные входные данные бенчмарка обоими способами в float32.</p>
+<div class="co predict" id="p-fast" data-right="a">
+  <div class="h">Предскажите</div>
+  <p>Две сборки <code>dot</code> на 4096 float, оба массива в кэше L1. Во сколько раз быстрее сборка с <code>-ffast-math</code>?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Больше чем в 10 раз</button>
+    <button class="btn" data-o="b"><b>B</b>Примерно в 2 раза: доминируют загрузки</button>
+    <button class="btn" data-o="c"><b>C</b>Не быстрее: цикл уже был развёрнут</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">записано</span> <span class="num" id="fNat"></span> нс против <span class="num" id="fFast"></span> нс на вызов, ускорение ×<span class="num" id="fX"></span>. Восемь дорожек на четыре цепочки дают в 32 раза больше параллелизма; модель задержки справа объясняет большую часть ускорения.</p></div>
+</div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_dot.s">исходная запись: 10-codegen_dot.s</a></div><pre><code><span class="p">.LBB1_9:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vmovss</span>	(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>            <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm1 * mem) + xmm0</span>
+<span class="k">	vmovss</span>	<span class="n">4</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>           <span class="c"># xmm0 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd231ss</span>	<span class="n">4</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * mem) + xmm1</span>
+<span class="k">	vmovss</span>	<span class="n">8</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>           <span class="c"># xmm0 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	<span class="n">8</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>, <span class="v">%xmm0</span> <span class="c"># xmm0 = (xmm0 * mem) + xmm1</span>
+<span class="k">	vmovss</span>	<span class="n">12</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>          <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	<span class="n">12</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm1 * mem) + xmm0</span>
+<span class="k">	vmovss</span>	<span class="n">16</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>          <span class="c"># xmm0 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	<span class="n">16</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>, <span class="v">%xmm0</span> <span class="c"># xmm0 = (xmm0 * mem) + xmm1</span>
+<span class="k">	vmovss</span>	<span class="n">20</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>          <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	<span class="n">20</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm1 * mem) + xmm0</span>
+<span class="k">	vmovss</span>	<span class="n">24</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm2</span>          <span class="c"># xmm2 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	<span class="n">24</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>, <span class="v">%xmm2</span> <span class="c"># xmm2 = (xmm2 * mem) + xmm1</span>
+<span class="k">	vmovss</span>	<span class="n">28</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>          <span class="c"># xmm0 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd132ss</span>	<span class="n">28</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm2</span>, <span class="v">%xmm0</span> <span class="c"># xmm0 = (xmm0 * mem) + xmm2</span>
+<span class="k">	addq</span>	$<span class="n">8</span>, <span class="v">%rcx</span>
+<span class="k">	cmpq</span>	<span class="v">%rcx</span>, <span class="v">%r8</span>
+<span class="k">	jne</span>	.LBB1_9</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_dot_fastmath.s">исходная запись: 10-codegen_dot_fastmath.s</a></div><pre><code><span class="p">.LBB1_5:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vmovups</span>	(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm4</span>
+<span class="k">	vmovups</span>	<span class="n">32</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm5</span>
+<span class="k">	vmovups</span>	<span class="n">64</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm6</span>
+<span class="k">	vmovups</span>	<span class="n">96</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm7</span>
+<span class="k">	vfmadd231ps</span>	(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm4</span>, <span class="v">%ymm0</span> <span class="c"># ymm0 = (ymm4 * mem) + ymm0</span>
+<span class="k">	vfmadd231ps</span>	<span class="n">32</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm5</span>, <span class="v">%ymm1</span> <span class="c"># ymm1 = (ymm5 * mem) + ymm1</span>
+<span class="k">	vfmadd231ps</span>	<span class="n">64</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm6</span>, <span class="v">%ymm2</span> <span class="c"># ymm2 = (ymm6 * mem) + ymm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="n">96</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm7</span>, <span class="v">%ymm3</span> <span class="c"># ymm3 = (ymm7 * mem) + ymm3</span>
+<span class="k">	subq</span>	$-<span class="n">128</span>, <span class="v">%r8</span>
+<span class="k">	cmpq</span>	<span class="v">%r8</span>, <span class="v">%rdi</span>
+<span class="k">	jne</span>	.LBB1_5
+<span class="k">	vaddps</span>	<span class="v">%ymm0</span>, <span class="v">%ymm1</span>, <span class="v">%ymm0</span>
+<span class="k">	vaddps</span>	<span class="v">%ymm2</span>, <span class="v">%ymm3</span>, <span class="v">%ymm1</span>
+<span class="k">	vaddps</span>	<span class="v">%ymm0</span>, <span class="v">%ymm1</span>, <span class="v">%ymm0</span>
+<span class="k">	vextractf128</span>	$<span class="n">1</span>, <span class="v">%ymm0</span>, <span class="v">%xmm1</span>
+<span class="k">	vaddps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	vshufpd</span>	$<span class="n">1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm1</span>         <span class="c"># xmm1 = xmm0[1,0]</span>
+<span class="k">	vaddps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	vmovshdup</span>	<span class="v">%xmm0</span>, <span class="v">%xmm1</span>            <span class="c"># xmm1 = xmm0[1,1,3,3]</span>
+<span class="k">	vaddss</span>	<span class="v">%xmm1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span></code></pre></div>
+</div>
+<div>
+<div class="lbl">Модель задержки для редукции при n = 4096 <span class="tag mod">модель</span></div>
+<div class="sl"><label for="lK">Независимых аккумуляторов</label><output id="lKo"></output></div>
+<input type="range" id="lK" min="1" max="16" step="1" value="1">
+<div class="lbl">Дорожек на аккумулятор</div>
+<div class="row" id="lW"></div>
+<div class="sl" style="margin-top:8px"><label for="lL">Задержка FMA, такты</label><output id="lLo"></output></div>
+<input type="range" id="lL" min="2" max="6" step="1" value="4">
+<div class="panel" style="margin-top:10px"><div class="fig" id="lF"><svg id="lG" role="img" aria-label="Столбцы: модельное время на вызов в сравнении с записанным временем четырёх сборок dot"></svg></div></div>
+<p class="cap" id="lCap"></p>
+<div class="kv" id="rK" style="margin-top:12px"></div>
+<p class="cap" id="rCap"></p>
+<p class="cap" id="sseCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="asm">Чтение записанного ассемблера</h2>
+<p>Каждый листинг — одна функция из <code>loops.c</code> в том виде, в каком её напечатал clang, без директив ассемблера. Выберите строку, чтобы узнать, что она делает. Формы повторяются: проверка, что число итераций достаточно велико для одной векторной итерации, число итераций, округлённое вниз до кратного векторному шагу, векторный цикл и скалярный цикл для того, что осталось.</p>
+<p>Для <code>saxpy</code> замечание гласит «vectorization width: 8, interleaved count: 4»: каждая итерация векторного цикла обрабатывает четыре регистра по 8 float, 32 элемента, так что одновременно выполняются четыре независимые FMA. У базовой цели x86-64 есть только SSE2: регистры на 4 float, нет FMA (вместо неё <code>mulps</code> и <code>addps</code>), нет инструкции broadcast (её работу делает <code>shufps</code>).</p>
+<div class="lbl">Записанное время на элемент, все вычислительные ядра и сборки <span class="tag rec">записано</span></div>
+<div id="bB"></div>
+<p class="cap" id="bCap"></p>
+</div>
+<div class="ex">
+<div class="row" id="exS"></div>
+<div class="panel" id="exN" aria-live="polite" style="margin-top:12px"></div>
+<div id="exL">
+<div data-f="saxpy"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_saxpy.s">исходная запись: 10-codegen_saxpy.s</a></div><pre><code><span class="c"># clang -O3 -march=native, function saxpy of loops.c</span>
+<span class="p">saxpy:</span>
+<span class="k">	testl</span>	<span class="v">%edi</span>, <span class="v">%edi</span>
+<span class="k">	jle</span>	.LBB0_7
+<span class="k">	movl</span>	<span class="v">%edi</span>, <span class="v">%eax</span>
+<span class="k">	cmpl</span>	$<span class="n">32</span>, <span class="v">%edi</span>
+<span class="k">	jae</span>	.LBB0_3
+<span class="k">	xorl</span>	<span class="v">%ecx</span>, <span class="v">%ecx</span>
+<span class="k">	jmp</span>	.LBB0_6
+<span class="p">.LBB0_3:</span>
+<span class="k">	movl</span>	<span class="v">%eax</span>, <span class="v">%ecx</span>
+<span class="k">	andl</span>	$<span class="n">2147483616</span>, <span class="v">%ecx</span>               <span class="c"># imm = 0x7FFFFFE0</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm0</span>, <span class="v">%ymm1</span>
+<span class="k">	movl</span>	<span class="v">%eax</span>, <span class="v">%edi</span>
+<span class="k">	shrl</span>	$<span class="n">5</span>, <span class="v">%edi</span>
+<span class="k">	andl</span>	$<span class="n">67108863</span>, <span class="v">%edi</span>                 <span class="c"># imm = 0x3FFFFFF</span>
+<span class="k">	shlq</span>	$<span class="n">7</span>, <span class="v">%rdi</span>
+<span class="k">	xorl</span>	<span class="v">%r8d</span>, <span class="v">%r8d</span>
+<span class="p">.LBB0_4:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vmovups</span>	(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm2</span>
+<span class="k">	vmovups</span>	<span class="n">32</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm3</span>
+<span class="k">	vmovups</span>	<span class="n">64</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm4</span>
+<span class="k">	vmovups</span>	<span class="n">96</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm5</span>
+<span class="k">	vfmadd213ps</span>	(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm1</span>, <span class="v">%ymm2</span> <span class="c"># ymm2 = (ymm1 * ymm2) + mem</span>
+<span class="k">	vfmadd213ps</span>	<span class="n">32</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm1</span>, <span class="v">%ymm3</span> <span class="c"># ymm3 = (ymm1 * ymm3) + mem</span>
+<span class="k">	vfmadd213ps</span>	<span class="n">64</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm1</span>, <span class="v">%ymm4</span> <span class="c"># ymm4 = (ymm1 * ymm4) + mem</span>
+<span class="k">	vfmadd213ps</span>	<span class="n">96</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm1</span>, <span class="v">%ymm5</span> <span class="c"># ymm5 = (ymm1 * ymm5) + mem</span>
+<span class="k">	vmovups</span>	<span class="v">%ymm2</span>, (<span class="v">%rdx</span>,<span class="v">%r8</span>)
+<span class="k">	vmovups</span>	<span class="v">%ymm3</span>, <span class="n">32</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>)
+<span class="k">	vmovups</span>	<span class="v">%ymm4</span>, <span class="n">64</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>)
+<span class="k">	vmovups</span>	<span class="v">%ymm5</span>, <span class="n">96</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>)
+<span class="k">	subq</span>	$-<span class="n">128</span>, <span class="v">%r8</span>
+<span class="k">	cmpq</span>	<span class="v">%r8</span>, <span class="v">%rdi</span>
+<span class="k">	jne</span>	.LBB0_4
+<span class="k">	cmpq</span>	<span class="v">%rax</span>, <span class="v">%rcx</span>
+<span class="k">	je</span>	.LBB0_7
+<span class="p">.LBB0_6:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vmovss</span>	(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>            <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd213ss</span>	(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, (<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	incq</span>	<span class="v">%rcx</span>
+<span class="k">	cmpq</span>	<span class="v">%rcx</span>, <span class="v">%rax</span>
+<span class="k">	jne</span>	.LBB0_6
+<span class="p">.LBB0_7:</span>
+<span class="k">	vzeroupper</span>
+<span class="k">	retq</span></code></pre></div></div>
+<div data-f="saxpy_sse2" hidden><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_saxpy_sse2.s">исходная запись: 10-codegen_saxpy_sse2.s</a></div><pre><code><span class="c"># clang -O3 (x86-64 baseline: SSE2), function saxpy of loops.c</span>
+<span class="p">saxpy:</span>
+<span class="k">	testl</span>	<span class="v">%edi</span>, <span class="v">%edi</span>
+<span class="k">	jle</span>	.LBB0_7
+<span class="k">	movl</span>	<span class="v">%edi</span>, <span class="v">%eax</span>
+<span class="k">	cmpl</span>	$<span class="n">8</span>, <span class="v">%edi</span>
+<span class="k">	jae</span>	.LBB0_3
+<span class="k">	xorl</span>	<span class="v">%ecx</span>, <span class="v">%ecx</span>
+<span class="k">	jmp</span>	.LBB0_6
+<span class="p">.LBB0_3:</span>
+<span class="k">	movl</span>	<span class="v">%eax</span>, <span class="v">%ecx</span>
+<span class="k">	andl</span>	$<span class="n">2147483640</span>, <span class="v">%ecx</span>               <span class="c"># imm = 0x7FFFFFF8</span>
+<span class="k">	movaps</span>	<span class="v">%xmm0</span>, <span class="v">%xmm1</span>
+<span class="k">	shufps</span>	$<span class="n">0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm1</span>                <span class="c"># xmm1 = xmm1[0,0],xmm0[0,0]</span>
+<span class="k">	movl</span>	<span class="v">%eax</span>, <span class="v">%edi</span>
+<span class="k">	shrl</span>	$<span class="n">3</span>, <span class="v">%edi</span>
+<span class="k">	andl</span>	$<span class="n">268435455</span>, <span class="v">%edi</span>                <span class="c"># imm = 0xFFFFFFF</span>
+<span class="k">	shlq</span>	$<span class="n">5</span>, <span class="v">%rdi</span>
+<span class="k">	xorl</span>	<span class="v">%r8d</span>, <span class="v">%r8d</span>
+<span class="p">.LBB0_4:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	movups</span>	(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%xmm2</span>
+<span class="k">	movups</span>	<span class="n">16</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%xmm3</span>
+<span class="k">	movups</span>	(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%xmm4</span>
+<span class="k">	movups</span>	<span class="n">16</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%xmm5</span>
+<span class="k">	mulps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm2</span>
+<span class="k">	addps</span>	<span class="v">%xmm4</span>, <span class="v">%xmm2</span>
+<span class="k">	mulps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm3</span>
+<span class="k">	addps</span>	<span class="v">%xmm5</span>, <span class="v">%xmm3</span>
+<span class="k">	movups</span>	<span class="v">%xmm2</span>, (<span class="v">%rdx</span>,<span class="v">%r8</span>)
+<span class="k">	movups</span>	<span class="v">%xmm3</span>, <span class="n">16</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>)
+<span class="k">	addq</span>	$<span class="n">32</span>, <span class="v">%r8</span>
+<span class="k">	cmpq</span>	<span class="v">%r8</span>, <span class="v">%rdi</span>
+<span class="k">	jne</span>	.LBB0_4
+<span class="k">	cmpq</span>	<span class="v">%rax</span>, <span class="v">%rcx</span>
+<span class="k">	je</span>	.LBB0_7
+<span class="p">.LBB0_6:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	movss</span>	(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>            <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	mulss</span>	<span class="v">%xmm0</span>, <span class="v">%xmm1</span>
+<span class="k">	addss</span>	(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>
+<span class="k">	movss</span>	<span class="v">%xmm1</span>, (<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	incq</span>	<span class="v">%rcx</span>
+<span class="k">	cmpq</span>	<span class="v">%rcx</span>, <span class="v">%rax</span>
+<span class="k">	jne</span>	.LBB0_6
+<span class="p">.LBB0_7:</span>
+<span class="k">	retq</span></code></pre></div></div>
+<div data-f="recurrence" hidden><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_recurrence.s">исходная запись: 10-codegen_recurrence.s</a></div><pre><code><span class="c"># clang -O3 -march=native, function recurrence of loops.c</span>
+<span class="p">recurrence:</span>
+<span class="k">	cmpl</span>	$<span class="n">2</span>, <span class="v">%edi</span>
+<span class="k">	jl</span>	.LBB3_8
+<span class="k">	movl</span>	<span class="v">%edi</span>, <span class="v">%r8d</span>
+<span class="k">	vmovss</span>	(<span class="v">%rsi</span>), <span class="v">%xmm1</span>                   <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	leaq</span>	-<span class="n">1</span>(<span class="v">%r8</span>), <span class="v">%rdi</span>
+<span class="k">	addq</span>	$-<span class="n">2</span>, <span class="v">%r8</span>
+<span class="k">	movl</span>	<span class="v">%edi</span>, <span class="v">%eax</span>
+<span class="k">	andl</span>	$<span class="n">7</span>, <span class="v">%eax</span>
+<span class="k">	movl</span>	$<span class="n">1</span>, <span class="v">%ecx</span>
+<span class="k">	cmpq</span>	$<span class="n">7</span>, <span class="v">%r8</span>
+<span class="k">	jb</span>	.LBB3_5
+<span class="k">	andq</span>	$-<span class="n">8</span>, <span class="v">%rdi</span>
+<span class="k">	xorl</span>	<span class="v">%ecx</span>, <span class="v">%ecx</span>
+<span class="p">.LBB3_3:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vfmadd213ss</span>	<span class="n">4</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">4</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">8</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">8</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">12</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">12</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">16</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">16</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">20</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">20</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">24</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">24</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">28</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">28</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	vfmadd213ss</span>	<span class="n">32</span>(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, <span class="n">32</span>(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>)
+<span class="k">	addq</span>	$<span class="n">8</span>, <span class="v">%rcx</span>
+<span class="k">	cmpq</span>	<span class="v">%rcx</span>, <span class="v">%rdi</span>
+<span class="k">	jne</span>	.LBB3_3
+<span class="k">	incq</span>	<span class="v">%rcx</span>
+<span class="p">.LBB3_5:</span>
+<span class="k">	testq</span>	<span class="v">%rax</span>, <span class="v">%rax</span>
+<span class="k">	je</span>	.LBB3_8
+<span class="k">	leaq</span>	(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%rdx</span>
+<span class="k">	leaq</span>	(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%rcx</span>
+<span class="k">	xorl</span>	<span class="v">%esi</span>, <span class="v">%esi</span>
+<span class="p">.LBB3_7:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vfmadd213ss</span>	(<span class="v">%rdx</span>,<span class="v">%rsi</span>,<span class="n">4</span>), <span class="v">%xmm0</span>, <span class="v">%xmm1</span> <span class="c"># xmm1 = (xmm0 * xmm1) + mem</span>
+<span class="k">	vmovss</span>	<span class="v">%xmm1</span>, (<span class="v">%rcx</span>,<span class="v">%rsi</span>,<span class="n">4</span>)
+<span class="k">	incq</span>	<span class="v">%rsi</span>
+<span class="k">	cmpq</span>	<span class="v">%rsi</span>, <span class="v">%rax</span>
+<span class="k">	jne</span>	.LBB3_7
+<span class="p">.LBB3_8:</span>
+<span class="k">	retq</span></code></pre></div></div>
+<div data-f="dot_fastmath" hidden><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_dot_fastmath.s">исходная запись: 10-codegen_dot_fastmath.s</a></div><pre><code><span class="c"># clang -O3 -march=native -ffast-math, function dot of loops.c</span>
+<span class="p">dot:</span>
+<span class="k">	testl</span>	<span class="v">%edi</span>, <span class="v">%edi</span>
+<span class="k">	jle</span>	.LBB1_1
+<span class="k">	movl</span>	<span class="v">%edi</span>, <span class="v">%eax</span>
+<span class="k">	cmpl</span>	$<span class="n">32</span>, <span class="v">%edi</span>
+<span class="k">	jae</span>	.LBB1_4
+<span class="k">	vxorps</span>	<span class="v">%xmm0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	xorl</span>	<span class="v">%ecx</span>, <span class="v">%ecx</span>
+<span class="k">	jmp</span>	.LBB1_7
+<span class="p">.LBB1_1:</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	retq</span>
+<span class="p">.LBB1_4:</span>
+<span class="k">	movl</span>	<span class="v">%eax</span>, <span class="v">%ecx</span>
+<span class="k">	andl</span>	$<span class="n">2147483616</span>, <span class="v">%ecx</span>               <span class="c"># imm = 0x7FFFFFE0</span>
+<span class="k">	movl</span>	<span class="v">%eax</span>, <span class="v">%edi</span>
+<span class="k">	shrl</span>	$<span class="n">5</span>, <span class="v">%edi</span>
+<span class="k">	andl</span>	$<span class="n">67108863</span>, <span class="v">%edi</span>                 <span class="c"># imm = 0x3FFFFFF</span>
+<span class="k">	shlq</span>	$<span class="n">7</span>, <span class="v">%rdi</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	xorl</span>	<span class="v">%r8d</span>, <span class="v">%r8d</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm1</span>, <span class="v">%xmm1</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm2</span>, <span class="v">%xmm2</span>, <span class="v">%xmm2</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm3</span>, <span class="v">%xmm3</span>, <span class="v">%xmm3</span>
+<span class="p">.LBB1_5:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vmovups</span>	(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm4</span>
+<span class="k">	vmovups</span>	<span class="n">32</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm5</span>
+<span class="k">	vmovups</span>	<span class="n">64</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm6</span>
+<span class="k">	vmovups</span>	<span class="n">96</span>(<span class="v">%rdx</span>,<span class="v">%r8</span>), <span class="v">%ymm7</span>
+<span class="k">	vfmadd231ps</span>	(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm4</span>, <span class="v">%ymm0</span> <span class="c"># ymm0 = (ymm4 * mem) + ymm0</span>
+<span class="k">	vfmadd231ps</span>	<span class="n">32</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm5</span>, <span class="v">%ymm1</span> <span class="c"># ymm1 = (ymm5 * mem) + ymm1</span>
+<span class="k">	vfmadd231ps</span>	<span class="n">64</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm6</span>, <span class="v">%ymm2</span> <span class="c"># ymm2 = (ymm6 * mem) + ymm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="n">96</span>(<span class="v">%rsi</span>,<span class="v">%r8</span>), <span class="v">%ymm7</span>, <span class="v">%ymm3</span> <span class="c"># ymm3 = (ymm7 * mem) + ymm3</span>
+<span class="k">	subq</span>	$-<span class="n">128</span>, <span class="v">%r8</span>
+<span class="k">	cmpq</span>	<span class="v">%r8</span>, <span class="v">%rdi</span>
+<span class="k">	jne</span>	.LBB1_5
+<span class="k">	vaddps</span>	<span class="v">%ymm0</span>, <span class="v">%ymm1</span>, <span class="v">%ymm0</span>
+<span class="k">	vaddps</span>	<span class="v">%ymm2</span>, <span class="v">%ymm3</span>, <span class="v">%ymm1</span>
+<span class="k">	vaddps</span>	<span class="v">%ymm0</span>, <span class="v">%ymm1</span>, <span class="v">%ymm0</span>
+<span class="k">	vextractf128</span>	$<span class="n">1</span>, <span class="v">%ymm0</span>, <span class="v">%xmm1</span>
+<span class="k">	vaddps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	vshufpd</span>	$<span class="n">1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm1</span>         <span class="c"># xmm1 = xmm0[1,0]</span>
+<span class="k">	vaddps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	vmovshdup</span>	<span class="v">%xmm0</span>, <span class="v">%xmm1</span>            <span class="c"># xmm1 = xmm0[1,1,3,3]</span>
+<span class="k">	vaddss</span>	<span class="v">%xmm1</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	cmpq</span>	<span class="v">%rax</span>, <span class="v">%rcx</span>
+<span class="k">	je</span>	.LBB1_8
+<span class="p">.LBB1_7:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vmovss</span>	(<span class="v">%rdx</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>            <span class="c"># xmm1 = mem[0],zero,zero,zero</span>
+<span class="k">	vfmadd231ss</span>	(<span class="v">%rsi</span>,<span class="v">%rcx</span>,<span class="n">4</span>), <span class="v">%xmm1</span>, <span class="v">%xmm0</span> <span class="c"># xmm0 = (xmm1 * mem) + xmm0</span>
+<span class="k">	incq</span>	<span class="v">%rcx</span>
+<span class="k">	cmpq</span>	<span class="v">%rcx</span>, <span class="v">%rax</span>
+<span class="k">	jne</span>	.LBB1_7
+<span class="p">.LBB1_8:</span>
+<span class="k">	vzeroupper</span>
+<span class="k">	retq</span></code></pre></div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="tiling">Регистровый тайлинг и SLP</h2>
+<p>Векторизатор циклов расширяет цикл: дорожка <code>l</code> выполняет итерацию <code>i + l</code>. SLP-векторизатор (superword-level parallelism, параллелизм на уровне суперслов) вместо этого ищет в линейном коде группы похожих независимых операторов и упаковывает их в одну векторную инструкцию. Ядро с регистровым тайлингом полно таких операторов: <code>ukr4x4</code> держит блок C размером 4 × 4 в регистрах, пока идёт цикл по <code>k</code>, и каждый шаг выполняет 16 умножений-сложений, которые различаются только <code>i</code> и <code>j</code>.</p>
+<p>Без <code>-ffast-math</code> замечания показывают, что цикл по <code>k</code> отвергнут (для каждого элемента блока это редукция), и всё же ассемблер держит весь блок в двух 8-дорожечных регистрах, <code>ymm0</code> и <code>ymm1</code>: строки 0–1 и строки 2–3 матрицы C. На каждом шаге он дублирует 4 значения B в обе половины регистра (<code>vbroadcastf128</code>), раскладывает два значения A как <code>[a0 a0 a0 a0 a1 a1 a1 a1]</code> (<code>vpermps</code> с вектором индексов в строке 23) и выдаёт одну FMA на каждую пару строк. Единственные замечания SLP относятся к итоговым записям в строке 29 («Stores SLP vectorized … tree size 10»); SLP-векторизатор строит своё дерево от таких записей назад, через значения аккумуляторов, внутрь цикла, и это вероятное происхождение такой упаковки, но само замечание об этом не говорит. Это микроядро из главы 8, созданное компилятором, в миниатюре.</p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_ukr4x4.s">исходная запись: 10-codegen_ukr4x4.s</a></div><pre><code><span class="k">	vmovaps</span>	.LCPI2_0(%rip), <span class="v">%ymm2</span>           <span class="c"># ymm2 = [0,0,0,0,1,1,1,1]</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm1</span>, <span class="v">%xmm1</span>, <span class="v">%xmm1</span>
+<span class="p">.LBB2_5:                                # =&gt;This Inner Loop Header: Depth=1</span>
+<span class="k">	vbroadcastf128</span>	-<span class="n">48</span>(<span class="v">%rdx</span>,<span class="v">%r9</span>), <span class="v">%ymm3</span>    <span class="c"># ymm3 = mem[0,1,0,1]</span>
+<span class="k">	vmovsd</span>	-<span class="n">48</span>(<span class="v">%rsi</span>,<span class="v">%r9</span>), <span class="v">%xmm4</span>            <span class="c"># xmm4 = mem[0],zero</span>
+<span class="k">	vmovsd</span>	-<span class="n">40</span>(<span class="v">%rsi</span>,<span class="v">%r9</span>), <span class="v">%xmm5</span>            <span class="c"># xmm5 = mem[0],zero</span>
+<span class="k">	vmovsd</span>	-<span class="n">32</span>(<span class="v">%rsi</span>,<span class="v">%r9</span>), <span class="v">%xmm6</span>            <span class="c"># xmm6 = mem[0],zero</span>
+<span class="k">	vmovsd</span>	-<span class="n">24</span>(<span class="v">%rsi</span>,<span class="v">%r9</span>), <span class="v">%xmm7</span>            <span class="c"># xmm7 = mem[0],zero</span>
+<span class="k">	vpermps</span>	<span class="v">%ymm4</span>, <span class="v">%ymm2</span>, <span class="v">%ymm4</span>
+<span class="k">	vfmadd213ps</span>	<span class="v">%ymm0</span>, <span class="v">%ymm3</span>, <span class="v">%ymm4</span>     <span class="c"># ymm4 = (ymm3 * ymm4) + ymm0</span>
+<span class="k">	vxorps</span>	<span class="v">%xmm0</span>, <span class="v">%xmm0</span>, <span class="v">%xmm0</span>
+<span class="k">	vpermps</span>	<span class="v">%ymm5</span>, <span class="v">%ymm2</span>, <span class="v">%ymm0</span>
+<span class="k">	vfmadd213ps</span>	<span class="v">%ymm1</span>, <span class="v">%ymm3</span>, <span class="v">%ymm0</span>     <span class="c"># ymm0 = (ymm3 * ymm0) + ymm1</span></code></pre></div>
+</div>
+<div>
+<div class="lbl">Упакуйте 16 операторов одного шага k</div>
+<div class="row" id="sW"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="sF"><svg id="sG" role="img" aria-label="Операторы acc[i][j] += a[i] * b[j], 4 на 4, окрашенные по векторной инструкции, которая их вычисляет"></svg></div></div>
+<div class="kv" id="sK" style="margin-top:12px"></div>
+<p class="cap" id="sCap"></p>
+<div class="kv" id="uK" style="margin-top:12px"></div>
+<p class="cap" id="uCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="isel">Выбор инструкций, регистры, планирование</h2>
+<p>После оптимизаций циклов бэкенд LLVM, описанный в «The LLVM Target-Independent Code Generator», превращает IR в машинный код поэтапно: выбор инструкций сопоставляет операции IR с инструкциями целевой архитектуры (через SelectionDAG или, на некоторых целях, GlobalISel); перед этим легализация типов разбивает векторы шире регистра и расширяет узкие; планировщик упорядочивает инструкции, чтобы скрыть задержку; распределитель регистров отображает неограниченное число виртуальных регистров на настоящие и выгружает значения на стек (spill), когда регистров не хватает; затем печатается ассемблер.</p>
+<p>Конвейер MLIR из главы 9 даёт чистый пример: его тайл умножения матриц в LLVM IR, а затем в ассемблере из <code>llc -O3 -mcpu=sapphirerapids</code>. В IR тайл — это значения <code>&lt;32 x float&gt;</code>; один <code>llvm.fmuladd</code> над ними становится двумя 512-битными FMA, потому что регистр zmm вмещает 16 float. Splat (<code>insertelement</code>, затем <code>shufflevector</code> с нулевой маской) становится <code>vbroadcastss</code>. Форма FMA <code>231</code> выбрана так, чтобы записываемым регистром был аккумулятор. Строки, помеченные Spill и Reload, — это распределитель регистров, который сохраняет на стек 8-байтовые целые числа, счётчики циклов и указатели; все векторные аккумуляторы остаются в регистрах. Запись насчитывает в функции <span class="num" id="iF"></span> FMA над регистрами zmm. <span class="tag rec">записано</span></p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/09-mlir_11_llvm_ir.ll">исходная запись: 09-mlir_11_llvm_ir.ll</a></div><pre><code><span class="n">105</span>:                                              <span class="c">; preds = %94</span>
+  <span class="v">%106</span> = <span class="k">load</span> [<span class="n">8</span> <span class="t">x</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt;], <span class="t">ptr</span> <span class="v">%80</span>, <span class="k">align</span> <span class="n">128</span>
+  <span class="v">%107</span> = extractvalue [<span class="n">8</span> <span class="t">x</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt;] <span class="v">%106</span>, <span class="n">0</span>
+  <span class="v">%108</span> = extractvalue [<span class="n">8</span> <span class="t">x</span> &lt;<span class="n">8</span> <span class="t">x</span> <span class="t">float</span>&gt;] <span class="v">%93</span>, <span class="n">0</span>
+  <span class="v">%109</span> = <span class="k">extractelement</span> &lt;<span class="n">8</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%108</span>, <span class="t">i64</span> <span class="n">0</span>
+  <span class="v">%110</span> = <span class="k">insertelement</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; poison, <span class="t">float</span> <span class="v">%109</span>, <span class="t">i32</span> <span class="n">0</span>
+  <span class="v">%111</span> = <span class="k">shufflevector</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%110</span>, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; poison, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">i32</span>&gt; zeroinitializer
+  <span class="v">%112</span> = extractvalue [<span class="n">8</span> <span class="t">x</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt;] <span class="v">%76</span>, <span class="n">0</span>
+  <span class="v">%113</span> = <span class="k">call</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">@llvm.fmuladd.v32f32</span>(&lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%111</span>, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%107</span>, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%112</span>)
+  <span class="v">%114</span> = extractvalue [<span class="n">8</span> <span class="t">x</span> &lt;<span class="n">8</span> <span class="t">x</span> <span class="t">float</span>&gt;] <span class="v">%93</span>, <span class="n">1</span>
+  <span class="v">%115</span> = <span class="k">extractelement</span> &lt;<span class="n">8</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%114</span>, <span class="t">i64</span> <span class="n">0</span>
+  <span class="v">%116</span> = <span class="k">insertelement</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; poison, <span class="t">float</span> <span class="v">%115</span>, <span class="t">i32</span> <span class="n">0</span>
+  <span class="v">%117</span> = <span class="k">shufflevector</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%116</span>, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; poison, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">i32</span>&gt; zeroinitializer
+  <span class="v">%118</span> = extractvalue [<span class="n">8</span> <span class="t">x</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt;] <span class="v">%76</span>, <span class="n">1</span>
+  <span class="v">%119</span> = <span class="k">call</span> &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">@llvm.fmuladd.v32f32</span>(&lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%117</span>, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%107</span>, &lt;<span class="n">32</span> <span class="t">x</span> <span class="t">float</span>&gt; <span class="v">%118</span>)</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/09-mlir_12_asm.s">исходная запись: 09-mlir_12_asm.s</a></div><pre><code><span class="k">	vmovaps</span>	<span class="n">128</span>(<span class="v">%rax</span>), <span class="v">%zmm22</span>
+<span class="k">	vmovaps</span>	<span class="n">192</span>(<span class="v">%rax</span>), <span class="v">%zmm23</span>
+<span class="k">	movq</span>	<span class="v">%r11</span>, <span class="n">120</span>(<span class="v">%rbx</span>)                 <span class="c"># 8-byte Spill</span>
+<span class="k">	movq</span>	<span class="n">88</span>(<span class="v">%rbx</span>), <span class="v">%r12</span>                  <span class="c"># 8-byte Reload</span>
+<span class="k">	xorl</span>	<span class="v">%eax</span>, <span class="v">%eax</span>
+<span class="k">	jmp</span>	.LBB0_11
+<span class="p">	.p2align	4</span>
+<span class="p">.LBB0_18:                               #   in Loop: Header=BB0_11 Depth=3</span>
+<span class="k">	vmovaps</span>	(<span class="v">%rdi</span>), <span class="v">%zmm0</span>
+<span class="k">	vmovaps</span>	<span class="n">64</span>(<span class="v">%rdi</span>), <span class="v">%zmm1</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm31</span>, <span class="v">%zmm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm0</span>, <span class="v">%zmm2</span>, <span class="v">%zmm20</span>    <span class="c"># zmm20 = (zmm2 * zmm0) + zmm20</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm2</span>, <span class="v">%zmm1</span>, <span class="v">%zmm21</span>    <span class="c"># zmm21 = (zmm1 * zmm2) + zmm21</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm30</span>, <span class="v">%zmm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm0</span>, <span class="v">%zmm2</span>, <span class="v">%zmm22</span>    <span class="c"># zmm22 = (zmm2 * zmm0) + zmm22</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm2</span>, <span class="v">%zmm1</span>, <span class="v">%zmm23</span>    <span class="c"># zmm23 = (zmm1 * zmm2) + zmm23</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm29</span>, <span class="v">%zmm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm1</span>, <span class="v">%zmm2</span>, <span class="v">%zmm18</span>    <span class="c"># zmm18 = (zmm2 * zmm1) + zmm18</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm2</span>, <span class="v">%zmm0</span>, <span class="v">%zmm19</span>    <span class="c"># zmm19 = (zmm0 * zmm2) + zmm19</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm28</span>, <span class="v">%zmm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm1</span>, <span class="v">%zmm2</span>, <span class="v">%zmm16</span>    <span class="c"># zmm16 = (zmm2 * zmm1) + zmm16</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm2</span>, <span class="v">%zmm0</span>, <span class="v">%zmm17</span>    <span class="c"># zmm17 = (zmm0 * zmm2) + zmm17</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm27</span>, <span class="v">%zmm2</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm1</span>, <span class="v">%zmm2</span>, <span class="v">%zmm14</span>    <span class="c"># zmm14 = (zmm2 * zmm1) + zmm14</span>
+<span class="k">	vfmadd231ps</span>	<span class="v">%zmm2</span>, <span class="v">%zmm0</span>, <span class="v">%zmm15</span>    <span class="c"># zmm15 = (zmm0 * zmm2) + zmm15</span>
+<span class="k">	vbroadcastss</span>	<span class="v">%xmm26</span>, <span class="v">%zmm2</span></code></pre></div>
+</div>
+<div>
+<div class="lbl">Легализация типов: один вектор IR на целевой архитектуре</div>
+<div class="sl"><label for="gN">Элементов в векторе IR</label><output id="gNo"></output></div>
+<input type="range" id="gN" min="0" max="6" step="1" value="5">
+<div class="lbl">Регистры целевой архитектуры</div>
+<div class="row" id="gT"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Дорожки вектора IR, разбитые по машинным регистрам"></svg></div></div>
+<div class="kv" id="gK" style="margin-top:12px"></div>
+<p class="cap" id="gCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="isa">Наборы векторных инструкций и матричные блоки</h2>
+<div class="g2">
+<div>
+<p>Ширину векторизатор берёт у целевой архитектуры. x86 выросла от 128-битного SSE до 256-битного AVX2 и 512-битного AVX-512, который добавил регистры масок для отдельных дорожек, так что хвост цикла может выполниться одной итерацией с маской вместо скалярного цикла. NEON у Arm 128-битный; SVE оставляет ширину на усмотрение реализации, а код запрашивает её во время выполнения, с предикатами для хвостов, так что один двоичный файл работает при любой ширине. Векторное расширение RISC-V точно так же не зависит от длины вектора.</p>
+<p>Матричные блоки идут на шаг дальше: одна инструкция перемножает небольшие матрицы. В Intel AMX восемь тайловых регистров размером до 16 строк по 64 байта, и он перемножает тайлы целиком (<code>TDPBF16PS</code> для bf16 с накоплением во float32). Arm SME добавляет двумерное хранилище ZA и инструкции внешнего произведения (<code>FMOPA</code>), которые прибавляют произведение двух векторов к тайлу в ZA. Тензорные ядра GPU выполняют матричное умножение с накоплением на весь варп, например <code>mma.sync</code> в PTX на тайлах fp16 размером 16 × 8 × 16. Для компилятора они — конечная точка регистрового тайлинга: внутренний блок микроядра становится одной инструкцией, а тайлинг, упаковка и раскладка вокруг неё решают, будет ли она загружена работой. Записанный процессор перечисляет среди своих флагов <code>amx_tile</code>, <code>amx_bf16</code> и <code>amx_int8</code>; ни одна программа этого курса их не использует.</p>
+<div class="scroll"><table class="zoo stack" id="zT"></table></div>
+<p class="cap">Число регистров и формы — по руководствам производителей по архитектуре; ширины SVE и SME определяются реализацией.</p>
+</div>
+<div>
+<div class="lbl">Операций с плавающей точкой в одной инструкции <span class="tag mod">модель</span>, длина столбца в логарифмическом масштабе</div>
+<div id="zB"></div>
+<p class="cap" id="zCap"></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Тензорный компилятор выдаёт softmax в виде C: цикл для максимума строки, цикл для <code>exp(x − max)</code> и его суммы, цикл деления. Какой из трёх циклов вы ожидаете увидеть векторизованным при компиляции clang с <code>-O3 -march=native</code> без <code>-ffast-math</code> и что тензорный компилятор мог бы сделать с остальными?</p>
+<details class="reveal"><summary>Ответ</summary><p>Цикл деления поэлементный и векторизуется, если указатели не перекрываются. Сумма — редукция над float: без разрешения переупорядочивать сложения она отвергается, как <code>dot</code>. Максимум — тоже редукция; переупорядочение максимума не меняет результат, но примет ли векторизатор <code>fmaxf</code> как редукцию без флагов fast-math, зависит от компилятора и от того, как обрабатываются NaN, так что проверьте замечания. Вызовы <code>exp</code> векторизуются, только если компилятор знает векторную версию <code>expf</code> (флаг clang <code>-fveclib</code> указывает библиотеку векторной математики). Тензорному компилятору не нужно ждать компилятора C: он знает, что редукцию можно разбить (порядок суммирования он уже выбрал сам, допуск из главы 3), поэтому может сам выдать частичные суммы и векторные типы, как это делает диалект vector в MLIR (глава 9), и подставить собственную векторную <code>exp</code>.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p>В <b>LLVM</b> два векторизатора, оба описаны в «Auto-Vectorization in LLVM»: векторизатор циклов, который расширяет самые внутренние циклы и чередует их итерации (interleaving), а ширину и число развёртки выбирает модель стоимости; и SLP-векторизатор, который упаковывает линейный код. Флаги clang <code>-Rpass</code>, <code>-Rpass-missed</code> и <code>-Rpass-analysis</code> печатают их решения, как в записях на этой странице. В GCC та же пара идей (векторизаторы циклов и базовых блоков).</p>
+<p><b>Тензорные компиляторы</b> в основном не полагаются на автовекторизатор компилятора C: они сами выдают векторы. Диалект <code>vector</code> в MLIR несёт явные векторные типы до LLVM IR (конвейер главы 9); CPU-бэкенд XLA и TVM генерируют LLVM IR напрямую, с векторными типами там, где их расписания векторизуют; Triton генерирует LLVM IR для GPU из программ уровня блоков; директива расписания <code>vectorize</code> в Halide делает то же для его циклов. Остальное для всех них делают выбор инструкций, распределение регистров и планирование инструкций в LLVM. Глава курса о GPU про тот же этап, от PTX до SASS: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/backend.html">GPU изнутри, бэкенд</a>.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="mlir.html"><span>Назад</span>Тензорные IR и MLIR</a><a class="nx" href="gpu.html"><span>Дальше</span>Генерация кода для GPU</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/toyc.js"></script><script src="../js/codegen.js"></script>
+</body>
+</html>

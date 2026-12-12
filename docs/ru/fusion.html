@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Слияние операций · Компиляция нейросетей</title>
+<meta name="description" content="Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит, чего стоит и как компилятор решает, на игрушечном компиляторе курса.">
+<link rel="alternate" hreflang="en" href="../fusion.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class="on"></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../fusion.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Прежде чем читать дальше: насколько сливается softmax?</a><a href="#why">Почему слияние окупается</a><a href="#kinds">Пять видов слияния</a><a href="#code">Одна программа без слияния и со слиянием</a><a href="#recorded">Записано: TorchInductor на настоящей видеокарте</a><a href="#live">Измерено в вашем браузере и сверено с моделью</a><a href="#when">Когда слияние не окупается</a><a href="#decide">Допустимо — не значит выгодно</a><a href="#softmax">Softmax нужны два прохода</a><a href="#reduce">После редукции</a><a href="#think">Подумайте</a><a href="#real">В настоящих компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+#hF{min-height:470px}
+#hT .btn{font-weight:600}
+#hK b small{font-size:.6em;color:inherit}
+.kn{display:inline-block;font:600 13px/1.5 var(--mono);padding:0 6px;background:var(--r);color:var(--on);margin-right:2px}
+#cF{min-height:250px}
+#kF,#dF{min-height:400px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:4px 12px;align-items:center;margin:6px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.code2 pre{max-height:520px;font-size:13px}
+.code2 .lbl{margin-top:4px}
+#lT{font-size:14px}#lT th{white-space:normal}#lT td b{font-size:15px}
+.kv.sm{grid-template-columns:repeat(auto-fit,minmax(10em,1fr))}.kv.sm b{font-size:clamp(20px,2.1vw,26px);white-space:normal;overflow-wrap:anywhere}.kv.sm b small{font-size:.7em}
+.orow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.orow span{font:500 14px/1 var(--mono);padding:9px 8px;min-width:4.2em;text-align:center;border:2px solid var(--ln);background:var(--s2)}
+.orow span.rd{background:var(--off)}.orow span.now{background:var(--y);color:var(--ony)}
+.orow span.out{background:var(--b);color:var(--on);border-color:var(--ln)}
+.wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+.kinds-d{display:none}
+.cases{display:grid;gap:0;border-top:3px solid var(--ln);margin:0;padding:0;list-style:none}
+.cases li{max-width:none;padding:12px 0;border-bottom:3px solid var(--ln);display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px}
+.cases li::before{content:"";width:22px;height:22px;background:var(--r);margin-top:4px}
+.cases li:nth-child(2)::before{background:var(--b)}.cases li:nth-child(3)::before{background:var(--y);clip-path:polygon(50% 0,100% 100%,0 100%)}.cases li:nth-child(4)::before{border-radius:50%;background:var(--ink)}
+@media(max-width:600px){#hF{min-height:420px}#kF,#dF{min-height:360px}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 5</div>
+<div class="hg">
+<div>
+<h1>Слияние операций</h1>
+<p class="lead">Слитое ядро делает работу нескольких операций за один проход: значение, которое произвела одна операция, следующая потребляет, пока оно ещё в регистре, и в память оно не попадает. Выберите программу и включайте и выключайте правила слияния игрушечного компилятора; красные рамки — ядра, которые он запустил бы.</p>
+<div class="lbl" style="margin-top:18px">Программа</div>
+<div class="row" id="hP"></div>
+<div class="lbl" style="margin-top:14px">Правила слияния (параметры <code>TC.fuse</code>)</div>
+<div class="row" id="hT" role="group" aria-label="Правила слияния"></div>
+<div class="kv sm" id="hK" style="margin-top:18px"></div>
+<p class="cap"><span class="tag mod">модель</span> Байты: каждое чтение и каждая запись ядра считаются один раз, по 4 байта на число, как в <code>TC.cost</code>.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="Граф программы после слияния: каждая красная рамка — одно ядро"></svg></div></div>
+<p class="cap" id="hC"></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: насколько сливается softmax?</h2>
+<p>Softmax по строкам матрицы после разложения — пять примитивных операций: максимум, вычитание, экспонента, сумма и деление. Игрушечный компилятор сливает со всеми тремя правилами: цепочки поэлементных операций, прологи редукций, эпилоги после matmul.</p>
+<div class="codebox"><div class="bar"><span>softmax после разложения</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
+e = <span class="f">exp</span>(x - m)
+z = <span class="f">sum</span>(e, axis=<span class="n">1</span>)
+y = e / z</code></pre></div>
+</div>
+<div class="co predict" id="p-softmax" data-right="b">
+  <div class="h">Предскажите</div>
+  <p>Сколько ядер останется после слияния?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>1: все пять операций работают с одними и теми же строками</button>
+    <button class="btn" data-o="b"><b>B</b>4: сливаются только вычитание и экспонента</button>
+    <button class="btn" data-o="c"><b>C</b>2: по ядру на редукцию</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Игрушечный компилятор оставляет <span id="pK"></span>. Редукция — барьер: деление не может начаться над строкой, пока вся строка не просуммирована, а вычитание — пока не известен максимум. К тому же у <code>e</code> два потребителя, сумма и деление, поэтому раствориться ни в одном из них оно не может: его пишут в память один раз и читают дважды. В заглавной картинке это видно на программе Softmax; включите <em>пересчёт</em>, и одно из двух препятствий исчезнет ценой двойного вычисления <code>exp</code>.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="why">Почему слияние окупается</h2>
+<p>Поэлементная операция над большим тензором почти не считает на каждый байт: <code>y = x * 0.5</code> читает 4 байта, делает одно умножение и пишет 4 байта. Видеокарта, которая выполняет 20 триллионов операций в секунду, а перемещает 2 триллиона байт, тратит почти всё время такого ядра на память. Цепочка таких операций, по ядру на каждую, читает и пишет весь тензор по разу на операцию. Слитая, она читает вход один раз и пишет выход один раз, а промежуточные операции работают со значениями в регистрах.</p>
+<p>Каждое ядро ещё стоит запуска: хост должен поставить его в очередь, а видеокарта — запустить его блоки и дождаться последнего. Несколько микросекунд малы рядом с большим тензором и решают всё рядом с маленьким. Слияние убирает обе стоимости сразу.</p>
+<p>Больше оно не убирает ничего. Арифметика остаётся той же, поэтому если операция делает много операций на байт, как matmul, слиянию почти нечего сэкономить. Модель справа показывает три режима: двигайте ползунки, пока кривая не станет пологой.</p>
+<p class="m">Модельная видеокарта: пропускная способность памяти 2 ТБ/с, 20 TFLOP/s, 4 мкс на запуск ядра; круглые числа для современной видеокарты центра обработки данных, а не для конкретного изделия. Каждое ядро занимает большее из времени на память и времени на арифметику.</p>
+</div>
+<div>
+<div class="sl"><label for="cn">Операций в цепочке</label><output id="cnV"></output></div>
+<input type="range" id="cn" min="1" max="10" step="1" value="4">
+<div class="sl"><label for="cs">Элементов в тензоре (логарифмическая шкала)</label><output id="csV"></output></div>
+<input type="range" id="cs" min="10" max="28" step="1" value="22">
+<div class="sl"><label for="cw">Арифметики на элемент в каждой операции</label><output id="cwV"></output></div>
+<input type="range" id="cw" min="1" max="200" step="1" value="1">
+<div class="bars" id="cB" style="margin-top:14px"></div>
+<p class="cap" id="cC"></p>
+<div class="panel" style="margin-top:12px"><div class="fig" id="cF"><svg id="cG" role="img" aria-label="Модельное ускорение слитой цепочки в зависимости от размера тензора"></svg></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="kinds">Пять видов слияния</h2>
+<p>Компиляторы называют слияния по форме того, что они объединяют. Выберите вид, чтобы увидеть его на игрушечном компиляторе: граф с рамками ядер и код слитого ядра.</p>
+<div class="row" id="kS"></div>
+<div id="kT" style="margin-top:16px"></div>
+<div class="kinds-d" id="kd0"><p><b>Поэлементная цепочка</b> (слияние циклов). Операции, которые переводят каждый элемент в один элемент той же формы, становятся одним циклом, тело которого — всё выражение. Самый простой вид и всегда выгодный: данные между элементами не переиспользуются, так что хранить что-то, кроме регистра, не нужно.</p></div>
+<div class="kinds-d" id="kd1"><p><b>Редукция с поэлементным прологом</b> (слияние по входу). Поэлементная работа, питающая редукцию, выполняется внутри её цикла, над каждым элементом в момент чтения: <code>sum(exp(x - c))</code> никогда не сохраняет <code>exp(x - c)</code>. Единственная запись — результат самой редукции, одно число на строку.</p></div>
+<div class="kinds-d" id="kd2"><p><b>Эпилог matmul</b> (слияние по выходу). Каждый элемент результата matmul в конце оказывается аккумулятором в регистре; смещение и активацию можно применить прямо там, до записи. В такой форме слияние поставляют библиотеки: cuBLASLt и cuDNN принимают эпилог как параметр вызова.</p></div>
+<div class="kinds-d" id="kd3"><p><b>Производитель и потребитель с пересчётом.</b> Значение с двумя потребителями не может раствориться ни в одном из них. Если оно дешёвое, каждый потребитель может вычислить свою копию: здесь <code>exp(x - m)</code> считается в ядре, которое его суммирует, и ещё раз в ядре, которое делит на сумму. Промежуточного тензора нет; экспоненты оплачены дважды. Это расширение <code>TC.fuse</code> из этой главы: проход <code>recompute</code> сначала копирует значение для каждого потребителя.</p></div>
+<div class="kinds-d" id="kd4"><p><b>Горизонтальное слияние</b>. Две операции, не зависящие друг от друга, но читающие один и тот же вход, могут разделить один проход по нему: сумма и сумма квадратов, нужные нормализации слоя, или три проекции во внимании. Ничего не течёт от одной к другой; общая у них загрузка. Игрушечный компилятор сливает только вдоль рёбер, поэтому объединённое ядро здесь сгруппировано скриптом этой главы для модели стоимости, а его код написан вручную.</p></div>
+<div class="kv sm" id="kK" style="margin-top:12px"></div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="kF"><svg id="kG" role="img" aria-label="Пример после слияния"></svg></div></div>
+<div class="lbl" id="kL" style="margin-top:14px"></div>
+<pre data-hl="js" id="kC" style="max-height:360px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="code">Одна программа без слияния и со слиянием</h2>
+<p>Генератор кода игрушечного компилятора пишет по гнезду циклов на ядро. Без слияния у каждой операции свой цикл и свой буфер; со слиянием операции ядра становятся одним выражением внутри одного цикла, а буферы значений, оставшихся внутри, исчезают. И то и другое — JavaScript, который выполняется ниже.</p>
+<div class="row" id="sP" style="margin:12px 0 16px"></div>
+<div class="g2 code2">
+<div><div class="lbl">Без слияния: <span id="sUk"></span></div><pre data-hl="js" id="sU"></pre></div>
+<div><div class="lbl">Со слиянием: <span id="sFk"></span></div><pre data-hl="js" id="sF"></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="recorded">Записано: TorchInductor на настоящей видеокарте</h2>
+<div class="g2">
+<div>
+<p>Те же три шаблона, записанные отдельными операциями PyTorch и выполненные на <span class="rDev"></span>: один раз в eager-режиме (по библиотечному ядру на операцию) и один раз через <code>torch.compile</code> в режиме по умолчанию. Таблица вычислена из записи; число ядер взято из профилировщика.</p>
+<div class="scroll"><table class="stack" id="rT"></table></div>
+<p class="cap" id="rTc"></p>
+<p><b>Нормализация слоя и softmax</b> становятся одним ядром Triton каждая, чего не умеет игрушечный компилятор из заглавной картинки: ядро Inductor — <i>persistent reduction</i>. Один экземпляр программы владеет одной строкой из 1024 чисел, загружает её в регистры один раз, сворачивает дважды (среднее, затем дисперсия), нормализует и записывает, всё из тех же регистров. Листинг ниже — это ядро; сравните его с шестью ядрами игрушечного компилятора для той же программы.</p>
+<p>Модель стоимости этой главы хорошо предсказывает эти выигрыши. Время ядра, упирающегося в память, — его байты, делённые на пропускную способность, поэтому ускорение должно равняться отношению перемещённых байт, которое даёт <code>TC.cost</code> для той же программы, записанной так же: <span id="rCmp"></span> На самой маленькой форме выигрыш меньше, чем говорят байты: там большую часть времени занимают постоянные расходы скомпилированного вызова, которые показывает и контрольный <code>torch.softmax</code> ниже.</p>
+<p><b>Matmul, смещение и GELU</b> остаются двумя ядрами. В режиме по умолчанию Inductor отдаёт matmul в cuBLAS (<code>extern_kernels.mm</code>) и сливает в одно ядро Triton только смещение и GELU, которое читает произведение обратно и пишет на место. Это несделанное слияние эпилога из этой главы: экономия — одна запись и одно чтение результата вместо двух каждого. Модель говорит, сколько это должно стоить: <span id="rMm"></span> Конфигурация Inductor описывает, как это сделать: с автотюнингом в число кандидатов входят шаблоны matmul на Triton, а опция <code>epilogue_fusion</code> вливает в такой шаблон поэлементные операции. В записях этого курса этого не видно.</p>
+<p>Строки <code>torch.softmax</code> — контроль: библиотечный softmax уже одно ядро, поэтому компиляции нечего сливать, а на самом маленьком размере скомпилированный вызов медленнее: его постоянные накладные расходы на вызов больше самого ядра.</p>
+</div>
+<div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> записано на NVIDIA GeForce RTX 2080 Ti, 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_fusion.tsv">исходная запись: gpu_fusion.tsv</a></div><pre><code># device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# timing	median of CUDA-event samples after warm-up, microseconds per call
+# compile	torch.compile(fn, dynamic=False), default mode, inference (no_grad)
+table	fusion
+case	dtype	shape	eager_us	compiled_us	eager_kernels	compiled_kernels
+layernorm	fp32	1024x1024	118.2034	69.9164	9	1
+layernorm	fp32	8192x1024	790.192	138.6976	9	1
+layernorm	fp32	32768x1024	2977.312	551.856	9	1
+mm_bias_gelu	fp16	1024x1024x4096	240.4747	218.992	3	2
+mm_bias_gelu	fp16	4096x1024x4096	903.808	812.016	3	2
+mm_bias_gelu	fp16	8192x2048x8192	6001.4241	5505.6641	3	2
+softmax_ops	fp32	1024x1024	88.3296	59.1084	5	1
+softmax_ops	fp32	8192x1024	533.04	141.68	5	1
+softmax_ops	fp32	32768x1024	2010.16	558.608	5	1
+softmax_torch	fp32	1024x1024	17.5025	57.1404	1	1
+softmax_torch	fp32	8192x1024	145.0427	139.072	1	1
+softmax_torch	fp32	32768x1024	573.344	554.32	1	1</code></pre></div>
+<div class="lbl" style="margin-top:12px">Eager (красный) против скомпилированного (синий), за вызов</div>
+<div class="bars" id="rBars"></div>
+<p class="cap"><span class="tag rec">записано</span> Медианы замеров событиями CUDA; каждый включает стоимость запуска всех ядер.</p>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="lbl">Нормализация слоя в Inductor: одно ядро persistent reduction (8192 × 1024)</div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_layernorm.py">исходная запись: gpu_inductor_layernorm.py</a></div><pre><code><span class="v">@triton.jit</span>
+<span class="k">def</span> <span class="f">triton_per_fused_add_mean_mul_rsqrt_sub_0</span>(in_ptr0, in_ptr1, in_ptr2, out_ptr2, xnumel, rnumel):
+    xnumel = <span class="n">8192</span>
+    XBLOCK: tl.constexpr = <span class="n">1</span>
+    rnumel = <span class="n">1024</span>
+    RBLOCK: tl.constexpr = <span class="n">1024</span>
+    xoffset = tl.<span class="f">program_id</span>(<span class="n">0</span>) * XBLOCK
+    xindex = tl.<span class="f">full</span>([<span class="n">1</span>], xoffset, tl.int32)
+    xmask = tl.<span class="f">full</span>([RBLOCK], <span class="k">True</span>, tl.int1)
+    rindex = tl.<span class="f">arange</span>(<span class="n">0</span>, RBLOCK)[:]
+    roffset = <span class="n">0</span>
+    rmask = tl.<span class="f">full</span>([RBLOCK], <span class="k">True</span>, tl.int1)
+    r1 = rindex
+    x0 = xindex
+    tmp0 = tl.<span class="f">load</span>(in_ptr0 + (r1 + <span class="n">1024</span>*x0), <span class="k">None</span>)
+    tmp16 = tl.<span class="f">load</span>(in_ptr1 + (r1), <span class="k">None</span>, eviction_policy=<span class="s">&#x27;evict_last&#x27;</span>)
+    tmp18 = tl.<span class="f">load</span>(in_ptr2 + (r1), <span class="k">None</span>, eviction_policy=<span class="s">&#x27;evict_last&#x27;</span>)
+    tmp1 = tl.<span class="f">broadcast_to</span>(tmp0, [RBLOCK])
+    tmp3 = triton_helpers.<span class="f">promote_to_tensor</span>(tl.<span class="f">sum</span>(tmp1, <span class="n">0</span>))
+    tmp4 = <span class="n">1024.0</span>
+    tmp5 = tmp3 / tmp4
+    tmp6 = tmp0 - tmp5
+    tmp7 = tmp6 * tmp6
+    tmp8 = tl.<span class="f">broadcast_to</span>(tmp7, [RBLOCK])
+    tmp10 = triton_helpers.<span class="f">promote_to_tensor</span>(tl.<span class="f">sum</span>(tmp8, <span class="n">0</span>))
+    tmp11 = tmp10 / tmp4
+    tmp12 = <span class="n">1e-05</span>
+    tmp13 = tmp11 + tmp12
+    tmp14 = libdevice.<span class="f">rsqrt</span>(tmp13)
+    tmp15 = tmp6 * tmp14
+    tmp17 = tmp15 * tmp16
+    tmp19 = tmp17 + tmp18
+    tl.<span class="f">store</span>(out_ptr2 + (r1 + <span class="n">1024</span>*x0), tmp19, <span class="k">None</span>)</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_layernorm.py">исходная запись: gpu_inductor_layernorm.py</a></div><pre><code>        buf2 = <span class="f">empty_strided_cuda</span>((<span class="n">8192</span>, <span class="n">1024</span>), (<span class="n">1024</span>, <span class="n">1</span>), torch.float32)
+        <span class="c"># Topologically Sorted Source Nodes: [mu, xc, mul, var, add, rsqrt, mul_1, mul_2, add_1], Original ATen: [aten.mean, aten.sub, aten.mul, aten.add, aten.rsqrt]</span>
+        stream0 = <span class="f">get_raw_stream</span>(<span class="n">0</span>)
+        triton_per_fused_add_mean_mul_rsqrt_sub_0.<span class="f">run</span>(arg0_1, arg1_1, arg2_1, buf2, <span class="n">8192</span>, <span class="n">1024</span>, grid=<span class="f">grid</span>(<span class="n">8192</span>), stream=stream0)</code></pre></div>
+</div>
+<div>
+<div class="lbl">Matmul + смещение + GELU в Inductor: cuBLAS, затем одно поэлементное ядро</div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_mm_bias_gelu.py">исходная запись: gpu_inductor_mm_bias_gelu.py</a></div><pre><code><span class="v">@triton.jit</span>
+<span class="k">def</span> <span class="f">triton_poi_fused_add_gelu_0</span>(in_out_ptr0, in_ptr0, xnumel, XBLOCK : tl.constexpr):
+    xnumel = <span class="n">16777216</span>
+    xoffset = tl.<span class="f">program_id</span>(<span class="n">0</span>) * XBLOCK
+    xindex = xoffset + tl.<span class="f">arange</span>(<span class="n">0</span>, XBLOCK)[:]
+    xmask = tl.<span class="f">full</span>([XBLOCK], <span class="k">True</span>, tl.int1)
+    x2 = xindex
+    x0 = (xindex % <span class="n">4096</span>)
+    tmp0 = tl.<span class="f">load</span>(in_out_ptr0 + (x2), <span class="k">None</span>).<span class="f">to</span>(tl.float32)
+    tmp1 = tl.<span class="f">load</span>(in_ptr0 + (x0), <span class="k">None</span>, eviction_policy=<span class="s">&#x27;evict_last&#x27;</span>).<span class="f">to</span>(tl.float32)
+    tmp2 = tmp0 + tmp1
+    tmp3 = tmp2.<span class="f">to</span>(tl.float32)
+    tmp4 = <span class="n">0.5</span>
+    tmp5 = tmp3 * tmp4
+    tmp6 = <span class="n">0.7071067811865476</span>
+    tmp7 = tmp3 * tmp6
+    tmp8 = libdevice.<span class="f">erf</span>(tmp7)
+    tmp9 = <span class="n">1.0</span>
+    tmp10 = tmp8 + tmp9
+    tmp11 = tmp5 * tmp10
+    tmp12 = tmp11.<span class="f">to</span>(tl.float32)
+    tl.<span class="f">store</span>(in_out_ptr0 + (x2), tmp12, <span class="k">None</span>)</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_mm_bias_gelu.py">исходная запись: gpu_inductor_mm_bias_gelu.py</a></div><pre><code>        buf0 = <span class="f">empty_strided_cuda</span>((<span class="n">4096</span>, <span class="n">4096</span>), (<span class="n">4096</span>, <span class="n">1</span>), torch.float16)
+        <span class="c"># Topologically Sorted Source Nodes: [matmul], Original ATen: [aten.mm]</span>
+        extern_kernels.<span class="f">mm</span>(arg0_1, arg1_1, out=buf0)
+        del arg0_1
+        del arg1_1
+        buf1 = buf0; del buf0  <span class="c"># reuse</span>
+        <span class="c"># Topologically Sorted Source Nodes: [add, gelu], Original ATen: [aten.add, aten.gelu]</span>
+        stream0 = <span class="f">get_raw_stream</span>(<span class="n">0</span>)
+        triton_poi_fused_add_gelu_0.<span class="f">run</span>(buf1, arg2_1, <span class="n">16777216</span>, grid=<span class="f">grid</span>(<span class="n">16777216</span>), stream=stream0)</code></pre></div>
+<div class="lbl" style="margin-top:12px">Имена ядер из профилировщика, eager и скомпилированные</div>
+<div class="wrap"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_fusion_kernels.txt">исходная запись: gpu_fusion_kernels.txt</a></div><pre><code>layernorm 8192x1024 max_abs_diff=1.91e-06
+  eager:    [&#x27;void at::native::reduce_kernel&lt;512, 1, at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt; &gt;(at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt;)&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt;, std::array&lt;char*, 3ul&gt; &gt;(int, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt;, std::array&lt;char*, 3ul&gt;)&#x27;, &#x27;void at::native::reduce_kernel&lt;512, 1, at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt; &gt;(at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt;)&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::CUDAFunctorOnSelf_add&lt;float&gt;, std::array&lt;char*, 2ul&gt; &gt;(int, at::native::CUDAFunctorOnSelf_add&lt;float&gt;, std::array&lt;char*, 2ul&gt;)&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&amp;)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array&lt;char*, 2ul&gt; &gt;(int, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&amp;)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array&lt;char*, 2ul&gt;)&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1})&#x27;]
+  compiled: [&#x27;triton_per_fused_add_mean_mul_rsqrt_sub_0&#x27;]
+mm_bias_gelu 4096x1024x4096 max_abs_diff=0.00391
+  eager:    [&#x27;turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_stages_32x1_nn&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 4, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;c10::Half&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;c10::Half&gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;c10::Half&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;c10::Half&gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&amp;, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#3}::operator()() const::{lambda(c10::Half)#1}, std::array&lt;char*, 2ul&gt; &gt;(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&amp;, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#3}::operator()() const::{lambda(c10::Half)#1}, std::array&lt;char*, 2ul&gt;)&#x27;]
+  compiled: [&#x27;turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_stages_32x1_nn&#x27;, &#x27;triton_poi_fused_add_gelu_0&#x27;]
+softmax_ops 8192x1024 max_abs_diff=1.49e-08
+  eager:    [&#x27;void at::native::reduce_kernel&lt;512, 1, at::native::ReduceOp&lt;float, at::native::func_wrapper_t&lt;float, at::native::MaxNanFunctor&lt;float&gt; &gt;, unsigned int, float, 4&gt; &gt;(at::native::ReduceOp&lt;float, at::native::func_wrapper_t&lt;float, at::native::MaxNanFunctor&lt;float&gt; &gt;, unsigned int, float, 4&gt;)&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::exp_kernel_cuda(at::TensorIteratorBase&amp;)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array&lt;char*, 2ul&gt; &gt;(int, at::native::exp_kernel_cuda(at::TensorIteratorBase&amp;)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array&lt;char*, 2ul&gt;)&#x27;, &#x27;void at::native::reduce_kernel&lt;512, 1, at::native::ReduceOp&lt;float, at::native::func_wrapper_t&lt;float, at::native::sum_functor&lt;float, float, float&gt;::operator()(at::TensorIterator&amp;)::{lambda(float, float)#1}&gt;, unsigned int, float, 4&gt; &gt;(at::native::ReduceOp&lt;float, at::native::func_wrapper_t&lt;float, at::native::sum_functor&lt;float, float, float&gt;::operator()(at::TensorIterator&amp;)::{lambda(float, float)#1}&gt;, unsigned int, float, 4&gt;)&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::DivFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::DivFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::DivFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::DivFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1})&#x27;]
+  compiled: [&#x27;triton_per_fused_amax_div_exp_sub_sum_0&#x27;]</code></pre></div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="live">Измерено в вашем браузере и сверено с моделью</h2>
+<p>Нажмите «Измерить». Сначала страница калибрует модель стоимости на вашей машине: как быстро этот браузер копирует память и сколько здесь стоят экспонента, деление, квадратный корень, tanh и умножение-сложение в matmul. Затем модель предсказывает время каждой программы по её байтам и операциям, ядро за ядром. После этого обе версии каждой программы выполняются и измеряются с помощью <code>G.timeCPU</code>.</p>
+<p>JavaScript выполняется на одном ядре процессора, где кэши скрывают часть трафика памяти, а экспонента стоит гораздо дороже сложения. Поэтому цепочка выигрывает много, а softmax, время которого уходит на <code>exp</code>, — мало: причины те же, что на видеокарте, веса другие. Где модель и измерение расходятся, модель не учитывает какую-то стоимость: индексную арифметику трансляции, выделение буферов, кэш.</p>
+<div class="row"><button class="btn pri" id="lR" type="button">Измерить в этом браузере</button></div>
+<p class="cap" id="lS"><span class="tag mod">модель</span> Пока ничего не измерено. Это займёт около пяти секунд.</p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="lT"></table></div>
+<div class="lbl" style="margin-top:16px">Ускорение от слияния (штриховка — модель, сплошная — измерение)</div>
+<div class="bars" id="lB"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="when">Когда слияние не окупается</h2>
+<ul class="cases">
+<li><span><b>Ядро упирается в вычисления.</b> Matmul делает <i>2K</i> операций на элемент результата и многократно читает каждый вход из кэша. Слияние смещения и активации экономит одну запись и одно чтение результата, а это мало рядом с самим произведением. Полосы показывают слой MLP на модельной видеокарте по ядрам: всё, что может сэкономить слияние, ограничено тем, что не является matmul.</span></li>
+<li><span><b>Слиянию пришлось бы пересчитывать.</b> Значение с несколькими потребителями либо один раз уходит в память, либо пересчитывается каждым потребителем. Пересчитать <code>x * 0.5</code> ничего не стоит; пересчитать matmul дорого, а пересчёт дешёвого значения, стоящего за дорогим, тянет за собой и дорогое.</span></li>
+<li><span><b>Слитому ядру не хватает регистров.</b> Каждое живое значение ядра занимает регистры. На видеокарте число регистров на поток определяет, сколько потоков помещается на мультипроцессоре; за пределом компилятор вытесняет значения в локальную память, а это тот самый трафик, который слияние должно было убрать. Длинная цепочка со многими живыми значениями, влитая в эпилог matmul, может замедлить сам matmul.</span></li>
+<li><span><b>У производителя несколько потребителей с разными нуждами.</b> Результат редукции, нужный поэлементной операции полной формы; тензор, который два ядра читают в разном порядке; выход, который всё равно надо сохранить: каждое такое обстоятельство ограничивает то, что может вобрать одно ядро. Игрушечный компилятор вливает узел только в производителя, у которого нет других потребителей.</span></li>
+</ul>
+</div>
+<div>
+<div class="lbl">Слой MLP без слияния на модельной видеокарте: время по ядрам</div>
+<div class="bars" id="wB"></div>
+<p class="cap" id="wC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="decide">Допустимо — не значит выгодно</h2>
+<p>Слияние <b>допустимо</b>, когда объединённое ядро вычисляет те же значения: зависимости соблюдены, и генератор кода может выразить цикл. Оно <b>выгодно</b>, когда объединённое ядро быстрее частей. <code>fuse</code> игрушечного компилятора жадный: он проходит граф по порядку и выполняет каждое допустимое слияние, которое позволяют его правила. Для слияний вдоль ребра это почти всегда правильно: они только убирают трафик.</p>
+<p>У допустимости есть тонкая сторона. В программе ниже сложение могло бы войти в ядро relu или в ядро matmul. В ядре relu, которое идёт первым, оно прочитало бы <code>h</code> раньше, чем matmul его запишет. Поэтому правило слияния проверяет не только ребро, вдоль которого сливает: узел может войти в ядро, только если ни один из других его входов не вычисляется более поздним ядром. Игрушечный компилятор это проверяет и помещает сложение в эпилог matmul: <span id="foK"></span>.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/repro/fuse_order.toy">programs/toyc/repro/fuse_order.toy</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="c"># Minimal reproducer: fusion puts the add into the kernel of relu (kernel 1),</span>
+<span class="c"># which then reads the matmul result before the matmul kernel (kernel 2) has run.</span>
+<span class="k">input</span> x[<span class="n">4</span>, <span class="n">4</span>]
+<span class="k">param</span> W[<span class="n">4</span>, <span class="n">4</span>]
+a = <span class="f">relu</span>(x)
+h = x @ W
+y = a + h
+<span class="k">output</span> y</code></pre></div>
+<p>Пересчёт — то место, где жадность ошибается. В таблице перечислены все значения с несколькими потребителями. Жадная стратегия пересчитывает каждое допустимое; стратегия по стоимости перебирает все подмножества и оставляет то, у которого модельное время меньше. В softmax они согласны. В нормализации слоя жадная стратегия копирует <code>d = x − mu</code> для двух потребителей, но ни одна копия не исчезает: <code>d * d</code> читает свою копию дважды, а игрушечный компилятор вливает только производителя с единственным использованием, так что копии превращаются в два лишних ядра. Допустимо — и медленнее. В голове внимания пересчёт одного масштабирующего <code>mul</code> ничего не даёт; он окупается только вместе с <code>exp</code> за ним.</p>
+<p>Ползунки меняют машину. На этих программах они сдвигают времена сильнее, чем решения: несколько лишних операций на элемент дёшевы рядом с тензором, который больше не проходит через память. Жадную стратегию здесь подводит структура, а не арифметика; модель стоимости замечает и то и другое, поэтому настоящие компиляторы перешли от фиксированных правил к моделям стоимости.</p>
+<div class="row" id="dP" style="margin:6px 0 10px"></div>
+<div class="sl"><label for="dB">Баланс машины: операций на байт</label><output id="dBv"></output></div>
+<input type="range" id="dB" min="1" max="60" step="1" value="10">
+<div class="sl"><label for="dL">Запуск ядра, мкс</label><output id="dLv"></output></div>
+<input type="range" id="dL" min="0" max="20" step="1" value="4">
+<div class="scroll" style="margin-top:10px"><table class="stack" id="dT"></table></div>
+</div>
+<div>
+<div class="bars" id="dR"></div>
+<p class="cap" id="dC"></p>
+<div class="row" id="dS" style="margin:10px 0"></div>
+<div class="panel"><div class="fig" id="dF"><svg id="dG" role="img" aria-label="Программа, слитая по выбранной стратегии"></svg></div></div>
+<div class="kv sm" id="dK" style="margin-top:12px"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="softmax">Softmax нужны два прохода</h2>
+<p>Softmax вычитает максимум строки перед возведением в экспоненту, чтобы <code>exp</code> не переполнялась. Поэтому максимум — зависимость: ни одну экспоненту нельзя вычислить, пока не прочитана вся строка. Сумма — вторая зависимость: ни один выход нельзя записать, пока не просуммированы все экспоненты. В игрушечном компиляторе каждая зависимость — граница ядра, а каждое ядро прогоняет строку через память, поэтому softmax читает или пишет объём строки восемь раз без слияния, шесть со слиянием и четыре с пересчётом.</p>
+<p>Максимум и сумму можно вычислять вместе. Держите текущий максимум <code>m</code> и текущую сумму <code>s</code> значений <code>exp(x − m)</code>; когда новый элемент поднимает максимум, перемасштабируйте сумму: <code>s ← s · exp(m_old − m_new) + exp(x − m_new)</code>. Один проход даёт и то и другое, второй пишет выход. Это онлайн softmax, описанный в статье <i>Online normalizer calculation for softmax</i>; применённый ко вниманию, где строка — строка <code>q·kᵀ</code>, которая вообще не сохраняется, он становится FlashAttention, предметом <a href="attention.html">главы 14</a>. Когда строка помещается в регистры или разделяемую память, одно ядро читает её один раз и делает оба прохода там.</p>
+</div>
+<div>
+<div class="lbl">Онлайн softmax по одной строке</div>
+<div class="orow" id="oR"></div>
+<div class="row"><button class="btn" id="oN" type="button">Шаг</button><button class="btn" id="oX" type="button">Новая строка</button></div>
+<p class="cap" id="oC" aria-live="polite"></p>
+<div class="lbl" style="margin-top:18px">Трафик памяти softmax на 1024 × 2048, в объёмах входа</div>
+<div class="bars" id="pB"></div>
+<p class="cap"><span class="tag mod">модель</span> Первые три полосы — <code>TC.cost</code> ядер игрушечного компилятора; последние две — подсчёт чтений и записей алгоритма.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="reduce">После редукции</h2>
+<p>Игрушечный компилятор никогда не вливает операцию в ядро, последний узел которого — редукция. У его ядра редукции одна форма: внешний цикл по строкам, внутренний по сворачиваемой оси и запись аккумулятора. Всё, что после записи, — в свёрнутой форме или снова растянутое по строке, — требует другого цикла и начинает новое ядро. Нормализация слоя показывает цену: шесть ядер, два из которых работают всего с 1024 числами каждое: одно делит сумму, получая среднее, другое вычисляет деление, сложение и квадратный корень для дисперсии.</p>
+<p>Настоящие компиляторы идут дальше. Поэлементная операция над свёрнутым значением может выполниться сразу после записи, в том же ядре: генератор редукций в GPU-бэкенде XLA вычисляет такой эпилог над свёрнутыми значениями до записи, а TorchInductor помещает поэлементных потребителей редукции в её ядро Triton. Чтобы пойти ещё дальше, надо держать строку: если она помещается в регистры или разделяемую память, одно ядро может вычислить среднее, дисперсию и нормализованный выход за одно чтение <code>x</code>. Inductor называет такую редукцию persistent; если строка не помещается, его ядро обходит строку несколько раз, сохраняя проходы, но избавляясь от запусков и промежуточных тензоров.</p>
+</div>
+<div>
+<div class="lbl">Нормализация слоя на 1024 × 2048: ядра и байты, время на модельной видеокарте</div>
+<div class="bars" id="rB"></div>
+<p class="cap"><span class="tag mod">модель</span> Средняя полоса сгруппирована скриптом этой главы для модели стоимости; игрушечный компилятор не умеет генерировать её код.</p>
+<div class="lbl" style="margin-top:14px">Шесть ядер игрушечного компилятора</div>
+<pre data-hl="js" id="rL"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Обучению нужна преактивация <code>z = x @ W + b</code> для обратного прохода, поэтому программа выдаёт её наряду с <code>h = relu(z)</code>. Что станет со слиянием и сколько ядер даст игрушечный компилятор? Что мог бы сделать компилятор получше?</p>
+<details class="reveal"><summary>Ответ</summary><p>Игрушечный компилятор даёт ядер: <span id="tK"></span>. Сложение по-прежнему входит в эпилог matmul, но <code>z</code> теперь выход, и relu не может его вобрать: значение, которое всё равно надо сохранить, — производитель с лишним потребителем, и правило игрушечного компилятора его отвергает. Relu становится отдельным ядром и читает <code>z</code> обратно. Компилятор со слиянием с несколькими выходами оставляет одно ядро, которое пишет два тензора, <code>z</code> и <code>h</code>, из одного регистра: в XLA для этого есть проход multi-output fusion, а у cuBLASLt есть эпилоги, сохраняющие преактивацию рядом с результатом активации для обратного прохода. Сохранённый выход в любом случае стоит одной записи; слияние экономит чтение.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p><b>XLA</b> помечает каждое слияние видом: <i>loop</i> для поэлементных цепочек, <i>input</i> для редукции с её производителями, <i>output</i> для matmul или свёртки с потребителями и <i>custom</i> для остального (виды слияния в определении HLO). Его GPU-бэкенд добавляет проходы горизонтального слияния и слияния с несколькими выходами, а его проход priority fusion ранжирует каждого кандидата-производителя по времени, которое, по предсказанию модели производительности видеокарты, сэкономит его слияние со всеми потребителями, а не по фиксированным правилам.</p>
+<p><b>TVM</b> классифицирует операторы по шаблону: injective (поэлементные, трансляция, изменение формы), reduction, complex-out-fusable (свёртка, полносвязный слой; в коде <code>kOutEWiseFusable</code>), opaque. Его проход слияния объединяет injective-операторы друг с другом, со следующей редукцией и с выходом complex-out-fusable-оператора, как описано в статье <i>TVM: An Automated End-to-End Optimizing Compiler for Deep Learning</i>.</p>
+<p><b>TorchInductor</b> спускает граф в IR уровня циклов; затем его планировщик перебирает пары узлов, работающих с одними буферами, оценивает каждую по сэкономленному трафику памяти и сливает сначала лучшие допустимые пары, вертикально и горизонтально. Каждая группа становится одним ядром Triton на видеокарте (статья <i>PyTorch 2: Faster Machine Learning Through Dynamic Python Bytecode Transformation and Graph Compilation</i>). Matmul по умолчанию отдаётся библиотеке, а его эпилог остаётся отдельным ядром; с автотюнингом Inductor пробует и шаблоны matmul на Triton, в которые его конфигурация позволяет влить эпилог (опция <code>epilogue_fusion</code>; в записях курса этого не видно).</p>
+<p><b>Библиотеки</b> сливают по параметру: эпилоги cuBLASLt (смещение, ReLU, GELU и варианты, которые заодно сохраняют преактивацию) и графовый API cuDNN, сливающий свёртку или matmul с поэлементными операциями во время выполнения.</p>
+<p>Сопутствующий курс измеряет слияние на настоящей видеокарте, включая пять версий softmax: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/fusion.html">GPU изнутри, Слияние</a>. Глава 6 переходит к циклам внутри одного ядра.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="passes.html"><span>Назад</span>Проходы по графу</a><a class="nx" href="schedules.html"><span>Дальше</span>Циклы и расписания</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/toyc.js"></script><script src="../js/fusion.js"></script>
+</body>
+</html>

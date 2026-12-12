@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build your own · Compiling neural networks</title>
+<meta name="description" content="The whole toy compiler in one workshop: write a model, toggle every pass, read the SSA, cost, memory plan and the JS, C and WGSL it emits, and run it against the interpreter.">
+<link rel="alternate" hreflang="ru" href="ru/workshop.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class="on"></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/workshop.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before you start: how far does fusion go?</a><a href="#exercises">Exercises on the bench</a><a href="#arch">How toyc is built</a><a href="#verify">The contract between passes</a><a href="#host">Running the WGSL: the host side</a><a href="#extend">Extending toyc</a><a href="#twin">The Python twin recorded</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
+<main id="main">
+
+<style>
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:2px solid var(--ln);background:var(--s2)}
+.ed textarea{border:0;min-height:300px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+#gut{margin:0;padding:10px 8px 10px 10px;border:0;border-right:2px solid var(--ln2);background:var(--s1);color:var(--mut);font:14px/1.6 var(--mono);text-align:right;overflow:hidden;user-select:none;max-height:100%}
+#gut .e{background:var(--r);color:var(--on);display:inline-block;min-width:2ch}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+.tg{font-size:14px;min-height:40px;padding:0 11px}
+.tg:not(.on){text-decoration:line-through;text-decoration-thickness:2px;color:var(--mut)}
+#gF{min-height:420px}#gF.stale{opacity:.35}
+#node{font-size:14px;margin-top:10px;min-height:3em;overflow-wrap:anywhere}
+#kv .was{font-size:13px;color:inherit;opacity:.8}
+#kv b{font-size:clamp(22px,2.4vw,30px)}
+.bench{margin-top:26px;border-top:3px solid var(--ln);padding-top:18px}
+#out{margin-top:14px;min-height:200px}
+#out pre{max-height:520px}
+.plog{margin-bottom:12px}.plog ul{margin:4px 0 0;padding-left:20px;font-size:14px}
+.note{margin-top:12px;padding:10px 12px;border:2px solid var(--ln);border-left:10px solid var(--y);background:var(--s2);font-size:15px}
+.ex{border:var(--rule) solid var(--ln);background:var(--s2);padding:16px 18px;position:relative}
+.ex h3{margin-top:0;font-size:19px}
+.ex .st{font:500 14px/1.4 var(--mono);color:var(--mut)}
+.ex.done{border-left:12px solid var(--b)}.ex.done .st{color:var(--b);font-weight:600}
+.ex pre{margin:8px 0}
+.arch{display:grid;gap:10px}
+.lane{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:2px solid var(--ln2)}
+.lane>span.k{flex:0 0 100%;font-size:13px;color:var(--mut);font-weight:600}
+.lane .d{font:500 13px/1 var(--mono);padding:7px 10px;background:var(--y);color:var(--ony);border-radius:999px;border:2px solid var(--ln)}
+.lane .a{font:700 18px/1 var(--mono);color:var(--mut)}
+.lane button{font:700 14px/1 var(--mono);min-height:40px;padding:0 11px;border:3px solid var(--ln);background:var(--b);color:var(--on);cursor:pointer;box-shadow:4px 4px 0 var(--sh)}
+.lane button.on{background:var(--y);color:var(--ony)}
+.lane button.ref{background:var(--r)}
+#fnS{max-height:460px}
+.tw{overflow-x:auto}
+.bad{color:var(--r)}
+#pk{list-style:none;padding:0;margin:10px 0;display:grid;gap:4px;font-size:15px}
+#pk li.y{color:var(--b);font-weight:600}#pk li.n{color:var(--r);font-weight:600}
+#pc{min-height:330px;white-space:pre;overflow-x:auto}
+#pt{min-height:140px}
+.twb .br .t i+i{z-index:1}
+</style>
+
+<header class="band hero" id="workshop">
+<div class="w">
+<div class="eyebrow">Chapter 16</div>
+<div class="hg">
+<div>
+<h1>Build your own</h1>
+<p class="lead">Every piece of the course's compiler on one bench. Write a program, switch passes and fusion rules on and off, look at the graph after each stage, read the code it emits, and run it against the interpreter. The state is saved in this browser and in the page's address, so a link reproduces exactly what you see.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program</label>
+<div class="ed"><pre id="gut" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></div>
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="undo" type="button"></button><button class="btn" id="redo" type="button"></button><button class="btn" id="share" type="button"></button><button class="btn" id="reset" type="button"></button></div>
+<p class="cap" id="shareR" aria-live="polite"></p>
+<span class="lbl" style="margin-top:14px">Passes, in pipeline order</span>
+<div class="row" id="passes"></div>
+<span class="lbl" style="margin-top:10px">Fusion rules</span>
+<div class="row" id="fopts"></div>
+</div>
+<div>
+<div class="panel mark">
+<div class="row" style="margin-bottom:8px"><span class="lbl" style="margin:0">Stage</span><div class="row" id="stg"></div></div>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="The program's graph after the selected stage: inputs as yellow circles, parameters as yellow squares, operations as blocks coloured by kernel, fused kernels framed in red"></svg></div>
+<p class="cap" id="gcap"></p>
+<div id="node"></div>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+</div>
+</div>
+<div class="bench">
+<div class="row" id="tabs"></div>
+<div id="out"></div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="row"><button class="btn pri" id="run" type="button"></button><button class="btn" id="gpu" type="button"></button></div>
+<p class="cap" id="rC" aria-live="polite"></p>
+<p class="cap" id="gst" aria-live="polite"></p>
+</div>
+<div>
+<div class="bars" id="rb"></div>
+<div class="kv" id="rk" style="margin-top:12px"></div>
+<p class="m" style="font-size:14px;margin-top:8px">Times <span class="tag live">live, your browser</span>, each the best of three rounds of about 120 ms.</p>
+</div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before you start: how far does fusion go?</h2>
+<p>Load the layer-norm example. After decomposition it has <span id="pLu"></span> operations, each its own kernel without fusion. Every one of them works on one row at a time: the two means, the subtraction, the square root, the scale and shift. A hand-written kernel would read a row once, keep it in registers, and write the normalised row.</p>
+</div>
+<div class="co predict" id="p-ln" data-right="a">
+  <div class="h">Predict</div>
+  <p>With all three fusion rules on, how many kernels does toyc emit for layer norm?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>6: fusion removes about half</button>
+    <button class="btn" data-o="b"><b>B</b>1: everything is per row, so everything fuses</button>
+    <button class="btn" data-o="c"><b>C</b>2: one kernel per mean, with the elementwise work around it</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span id="pLn"></span> kernels. toyc's rules are local and conservative. Nothing joins a reduction's kernel after the reduction, because its value is known only when the row ends; and a value with two readers (here <code>d</code>, read by the square and by the division) is written to memory rather than recomputed. One kernel per row is possible, but it takes a fuser that understands that a whole row fits in a kernel and that the row can be read twice: XLA's multi-output fusion and Inductor's persistent reductions do that kind of thing. Chapter 5 shows the rules; the pass log shows which ones fired.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="exercises">Exercises on the bench</h2>
+<p class="m">Each is checked on every keystroke against the program in the workshop, with every pass on. A solved exercise stays marked in this browser. Try before opening a solution.</p>
+<div class="g2">
+<div class="ex"><h3>1. A long chain, few kernels</h3><p>Write a program with at least 8 operations (after decomposition and DCE) that toyc compiles into at most 2 kernels.</p><p class="st"></p><details class="reveal"><summary>One solution</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+<div class="ex"><h3>2. A program where CSE matters</h3><p>Write a program that does less arithmetic with CSE than without it (the rest of the pipeline unchanged).</p><p class="st"></p><details class="reveal"><summary>One solution</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+<div class="ex"><h3>3. Half the memory</h3><p>Write a program whose memory plan needs at most half the bytes of giving every written value its own buffer.</p><p class="st"></p><details class="reveal"><summary>One solution</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+<div class="ex"><h3>4. Work done at compile time</h3><p>Write a program in which constant folding turns at least 3 operations into constants.</p><p class="st"></p><details class="reveal"><summary>One solution</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="arch">How toyc is built</h2>
+<p>toyc is one file, <code>site-src/js/toyc.js</code>, about 580 lines, exposed to the pages as <code>window.TC</code>. Data flows one way. The front end turns text into tokens, tokens into a tree, the tree into a graph. Passes take a graph and return a new graph and a log; they never modify their input, which is what lets this page keep every stage side by side. Analyses read a graph with kernel assignments and return numbers. Back ends read the same graph and print code. The interpreter runs any graph directly and is the reference everything else is checked against.</p>
+<p>Press a block to read that function's source, taken from the running page. Everything in the workshop above is these functions called in this order; the page adds only the editor, the toggles and the GPU host code.</p>
+<p class="m">Two internal helpers do most of the work of the back ends and are not exported: <code>emitKernel</code>, which writes one kernel as a loop nest for any of the three languages, and <code>scalar</code>, which writes the expression of one node inside a kernel.</p>
+</div>
+<div>
+<div class="arch" id="arch">
+<div class="lane"><span class="k">Front end</span><span class="d">text</span><span class="a">→</span><button type="button" data-f="lex">lex</button><span class="a">→</span><span class="d">tokens</span><span class="a">→</span><button type="button" data-f="parse">parse</button><span class="a">→</span><span class="d">tree</span><span class="a">→</span><button type="button" data-f="lower">lower</button><span class="a">→</span><span class="d">graph</span></div>
+<div class="lane"><span class="k">Passes: graph → {g, log}</span><button type="button" data-f="fold">fold</button><span class="a">→</span><button type="button" data-f="simplify">simplify</button><span class="a">→</span><button type="button" data-f="cse">cse</button><span class="a">→</span><button type="button" data-f="dce">dce</button><span class="a">→</span><button type="button" data-f="decompose">decompose</button><span class="a">→</span><button type="button" data-f="fuse">fuse</button><span class="a">·</span><button type="button" data-f="pipeline">pipeline</button></div>
+<div class="lane"><span class="k">Analyses: graph with kernels → numbers</span><button type="button" data-f="kernels">kernels</button><button type="button" data-f="cost">cost</button><button type="button" data-f="plan">plan</button></div>
+<div class="lane"><span class="k">Back ends: graph → code</span><button type="button" data-f="codegenJS">codegenJS</button><button type="button" data-f="codegenC">codegenC</button><button type="button" data-f="codegenWGSL">codegenWGSL</button><button type="button" data-f="draw">draw</button></div>
+<div class="lane"><span class="k">Reference</span><button type="button" class="ref" data-f="run">run</button><span class="d">outputs</span></div>
+</div>
+<p class="cap" id="fnD"></p>
+<pre data-hl="js" id="fnS"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="verify">The contract between passes</h2>
+<p>A pass may assume what the previous passes guarantee, and must guarantee it in turn. In toyc the contract is short: a node's id is its position in the list; every argument refers to an earlier node, so the list is in topological order and one walk from the start visits producers before users; outputs refer to existing nodes; every shape is a list of positive integers. After fusion, every operation also has a kernel.</p>
+<p>The table checks it for every stage of the workshop's program, live. It also counts dead nodes: fold, simplify and CSE leave them for DCE to remove, which is legal, and nothing breaks if DCE never runs. Turn DCE off with the "Clutter and constants" example: the code generator still emits a kernel for every dead value and writes it to memory, the run still agrees with the interpreter, and the cost tab shows what the dead work costs. A contract is only as good as its checks, and real compilers run a verifier between passes: MLIR verifies every operation after each pass by default, and LLVM's <code>opt</code> can verify the module after every pass with <code>-verify-each</code>.</p>
+</div>
+<div>
+<div class="tw"><table id="vT"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="host">Running the WGSL: the host side</h2>
+<p>The WGSL back end writes one compute shader per kernel, one thread per output element (for a reduction, per kept element), in workgroups of 64. Somebody still has to run them, and that is the host code below, the function the Run on GPU button calls. It creates one storage buffer per value a kernel reads or writes and uploads the inputs; for each kernel it compiles the shader, reports a compilation error with its line, creates a pipeline and binds the kernel's buffers in the order the shader declares them; it records one compute pass per kernel, dispatching ⌈threads / 64⌉ workgroups, so that each kernel sees the previous one's writes; it copies the outputs to buffers the CPU can map, reads them back, and compares them with the interpreter.</p>
+<p>The table is the dispatch plan of the program in the workshop <span class="tag mod">model</span>. Without WebGPU the page says so and runs everything else. The GPU course explains what those workgroups become on the hardware: <a href="https://apaznikov.github.io/gpu-from-the-inside/workers.html">workers</a>, <a href="https://apaznikov.github.io/gpu-from-the-inside/memory.html">memory</a> and, for why fewer kernels matter, <a href="https://apaznikov.github.io/gpu-from-the-inside/fusion.html">fusion</a>.</p>
+<div class="tw"><table id="dT"></table></div>
+</div>
+<div>
+<pre data-hl="js" id="hostS" style="max-height:620px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="extend">Extending toyc</h2>
+<div class="row" id="xs" style="margin-bottom:16px"></div>
+<div id="x0" class="g2">
+<div>
+<p>A new elementwise operation, say <code>abs</code>, touches every layer, which is why the list below is longer than the operation is interesting. In <code>toyc.js</code>: add it to <code>ELT1</code> (the parser and the shape rules then accept <code>abs(x)</code>, and fusion treats it as elementwise); give the interpreter its meaning in <code>UN</code>; give constant folding the same function in <code>fold</code>'s table; and give <code>scalar</code> its spelling in each language: <code>Math.abs</code>, <code>fabsf</code>, <code>abs</code>. If it is costlier than one flop, add it to the table in <code>cost</code>.</p>
+<p>Then the same in the Python twin, <code>programs/toyc/toyc.py</code>, and an example in <code>programs/toyc/examples/</code> that uses it, so the parity check below covers it. A reduction or an operation with its own loop structure (a convolution, say) is more work: it needs its own kernel kind in <code>kernels</code> and its own loop nest in <code>emitKernel</code>.</p>
+</div>
+<div>
+<div class="codebox"><div class="bar"><span>what changes in toyc.js for abs</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-js"><span class="k">const</span> ELT1 = [&#x27;neg&#x27;, &#x27;relu&#x27;, &#x27;exp&#x27;, &#x27;log&#x27;, &#x27;tanh&#x27;, &#x27;sigmoid&#x27;, &#x27;sqrt&#x27;, &#x27;gelu&#x27;, &#x27;abs&#x27;];
+<span class="c">// interpreter</span>
+<span class="k">const</span> UN = {..., abs: Math.abs};
+<span class="c">// constant folding, in fold()</span>
+<span class="k">const</span> F = {..., abs: Math.abs};
+<span class="c">// code generation, in scalar(): the function name per language</span>
+<span class="k">const</span> fn = {js: {..., abs: &#x27;Math.abs&#x27;}, c: {..., abs: &#x27;fabsf&#x27;}, wgsl: {..., abs: &#x27;abs&#x27;}}[lang];</code></pre></div>
+</div>
+</div>
+<div id="x1" class="g2">
+<div>
+<p>A pass is a function from a graph to <code>{g, log}</code> that does not modify its argument. Write one here; it runs in your browser, inserted into the pipeline at the point you choose, on the small program below it. The page then checks the contract: the result has the right form, the input is untouched, the verifier accepts the graph, and the compiled program still agrees with the interpreter.</p>
+<p>The example is strength reduction, <code>x * 2</code> to <code>x + x</code>, which is exact in floating point. Try breaking it: modify <code>g0</code> instead of the copy, or point an argument at a later node, and watch which check catches it. Look at the kernels after the pass: <code>x + x</code> reads <code>x</code> twice, toyc's fusion counts that as two readers, and the value is now written to memory between two kernels. A rewrite that is cheaper locally has cost a kernel; passes interact. The difference from the interpreter is not zero even when the pass is exact, because the generated loops and the interpreter round differently; a pass that is wrong shows up as a difference far larger than that.</p>
+<label class="lbl" for="pt">Test program</label>
+<textarea id="pt" spellcheck="false" autocomplete="off"></textarea>
+</div>
+<div>
+<label class="lbl" for="pc">Your pass</label>
+<textarea id="pc" spellcheck="false" autocomplete="off"></textarea>
+<div class="row" style="margin-top:10px"><span class="lbl" style="margin:0">Insert</span><div class="row" id="pa"></div></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" id="pr" type="button"></button><button class="btn" id="prs" type="button"></button></div>
+<ul id="pk"></ul>
+<div class="lbl">Your pass's log</div>
+<pre id="pl"></pre>
+<div class="lbl" style="margin-top:10px">The program after the whole pipeline</div>
+<pre data-hl="mlir" id="ps"></pre>
+</div>
+</div>
+<div id="x2" class="g2">
+<div>
+<p>A back end walks the graph and prints. The three in toyc walk kernels: each kernel becomes one loop nest, with the fused nodes' expressions written inside the loop. A back end for a target that has its own runtime may walk nodes instead. This one, about twenty lines of the chapter's script, prints NumPy: one array expression per node, no loops and no kernels at all, because NumPy executes each expression as its own library call. It shows what a back end decides: what one unit of generated code is, how each operation is spelled, and which of the compiler's decisions the target can use (fusion means nothing to NumPy).</p>
+<pre data-hl="js" id="npS"></pre>
+</div>
+<div>
+<div class="lbl">The workshop's program after its last stage, as NumPy</div>
+<pre data-hl="python" id="np"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="twin">The Python twin <span class="tag rec">recorded</span></h2>
+<p><code>programs/toyc/toyc.py</code> is the same compiler in Python, function for function: the same language, node numbering, pass logs, cost model, buffer plan, interpreter and emitted C. It exists so the compiler can be read without a browser, and so it can be checked: <code>programs/toyc/parity.py</code> runs both on every example and compares every stage's text and log, the kernel counts, the cost, the plan and the C; then it compiles the C with clang, runs it, and compares with the interpreter. Here is the Python CSE, next to the JavaScript one you can open above.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/toyc.py#L529">programs/toyc/toyc.py · 529-549</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-python">        <span class="k">elif</span> op == <span class="s">&#x27;neg&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;neg&#x27;</span>:
+            to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;−(−x) = x&#x27;</span>
+        <span class="k">elif</span> op == <span class="s">&#x27;transpose&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;transpose&#x27;</span>:
+            to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;(xᵀ)ᵀ = x&#x27;</span>
+        <span class="k">if</span> to <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+            log.<span class="f">append</span>(f<span class="s">&quot;%{n[&#x27;id&#x27;]}: {why}&quot;</span>)
+            <span class="k">if</span> n.<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>) <span class="k">and</span> <span class="k">not</span> N[to].<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>):
+                N[to][<span class="s">&#x27;name&#x27;</span>] = n[<span class="s">&#x27;name&#x27;</span>]
+            <span class="f">redirect</span>(g, n[<span class="s">&#x27;id&#x27;</span>], to)
+    <span class="k">return</span> g, log
+
+
+<span class="k">def</span> <span class="f">cse</span>(g0):
+    <span class="s">&quot;&quot;</span><span class="s">&quot;Two nodes with the same operation on the same arguments compute the same value.&quot;</span><span class="s">&quot;&quot;</span>
+    g, log, seen = <span class="f">clone</span>(g0), [], {}
+    N = g[<span class="s">&#x27;nodes&#x27;</span>]
+    <span class="k">for</span> n <span class="k">in</span> N:
+        <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;input&#x27;</span>, <span class="s">&#x27;param&#x27;</span>):
+            <span class="k">continue</span>
+        args = <span class="f">sorted</span>(n[<span class="s">&#x27;args&#x27;</span>]) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;add&#x27;</span>, <span class="s">&#x27;mul&#x27;</span>) <span class="k">else</span> n[<span class="s">&#x27;args&#x27;</span>]
+        mid = (<span class="f">js_str</span>(n[<span class="s">&#x27;value&#x27;</span>]) + <span class="s">&#x27;|&#x27;</span> + <span class="f">jarr</span>(n[<span class="s">&#x27;shape&#x27;</span>])) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;const&#x27;</span> <span class="k">else</span> <span class="s">&#x27;,&#x27;</span>.<span class="f">join</span>(<span class="f">map</span>(str, args))</code></pre></div>
+<p>To extend toyc, change both and run <code>python3 programs/toyc/parity.py</code>: a pass that behaves differently in the two shows up as a row that is not 1.</p>
+</div>
+<div>
+<div class="bars twb" id="twB"></div>
+<p class="cap" id="twC"></p>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/toyc_parity.tsv">raw record: toyc_parity.tsv</a></div><pre><code>table	compile
+example	kernels_unfused	kernels_fused	kernels_equal	flops	bytes_unfused	bytes_fused	intermediate_unfused	intermediate_fused	plan_naive	plan_planned	cost_equal	plan_equal	c_equal
+attention	9	7	1	561152	246784	181248	90624	57856	66048	40960	1	1	1
+dense	3	1	1	4227072	492544	230400	131072	0	65536	65536	1	1	1
+dense_dup	5	2	1	4259840	754688	361472	262144	65536	131072	131072	1	1	1
+layernorm	11	6	1	115008	791552	397312	263680	66560	132096	131584	1	1	1
+mlp	10	6	1	654144	159528	88872	54528	19200	20480	18944	1	1	1
+simplify	3	2	1	3072	12288	8192	4096	2048	4096	4096	1	1	1</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>toyc runs its passes once, in a fixed order: fold, simplify, CSE, DCE, decompose, fuse. Find a program for which running simplify once more, at the end of the pipeline, would still find work. What does that say about pass ordering in a real compiler?</p>
+<details class="reveal"><summary>Answer</summary><p>Decomposition runs after simplify and creates operations simplify never saw. <code>input x[64, 1]</code>, <code>y = mean(x, axis=1)</code>: the mean over an axis of length 1 becomes a sum and a division by the constant 1, and <code>x ÷ 1 = x</code> is exactly a rule simplify knows, but it has already run; the SSA tab shows the division surviving. In general each pass can create work for the others, so real compilers either repeat groups of passes (until nothing changes, or a fixed number of times) or put the rewrites in one engine that applies every pattern until none matches: MLIR's canonicalizer applies all registered folds and canonicalisation patterns greedily to a fixed point, and LLVM's standard pipelines schedule cleanup passes such as instcombine several times. Which passes run in which order is a design decision with no general best answer, known as the phase-ordering problem.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>Every production compiler has this bench, made of flags. MLIR's <code>mlir-opt</code> runs any list of passes from the command line (<code>--canonicalize --cse</code>) and prints the IR after each with <code>--mlir-print-ir-after-all</code>; LLVM's <code>opt</code> does the same for LLVM IR with <code>-passes=…</code> and <code>-print-after-all</code>. XLA dumps its HLO before and after optimisation with <code>XLA_FLAGS=--xla_dump_to=DIR</code>, and per pass with <code>--xla_dump_hlo_pass_re</code>. PyTorch's compiler prints the code it generates with <code>TORCH_LOGS="output_code"</code> and writes graphs and kernels of every stage to a directory with <code>TORCH_COMPILE_DEBUG=1</code>. TVM's pass infrastructure lets a pass instrument print or check the module around each pass (TVM documentation, "Pass Infrastructure"). And Compiler Explorer puts many of these behind a web page, much like this one.</p>
+<p>What they all add to the toy is scale, not kind: hundreds of operations, several IR levels (chapter 9), cost models measured on hardware (chapter 12), and verifiers that run between passes. The <a href="compilers.html">previous chapter</a> sets the real compilers side by side; the <a href="exercises.html">exercises page</a> collects this course's predictions.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="compilers.html"><span>Previous</span>Real compilers side by side</a><a class="nx" href="exercises.html"><span>Next</span>Exercises</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/toyc.js"></script><script src="js/workshop.js"></script>
+</body>
+</html>

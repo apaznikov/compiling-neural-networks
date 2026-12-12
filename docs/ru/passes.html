@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проходы по графу · Компиляция нейросетей</title>
+<meta name="description" content="Вывод форм, свёртка констант, алгебраическое упрощение, CSE, DCE, разложение и проход раскладки шаг за шагом на игрушечном компиляторе, с проверкой каждого шага эталонным интерпретатором.">
+<link rel="alternate" hreflang="en" href="../passes.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class="on"></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../passes.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Прежде чем читать дальше: какое переписывание точно?</a><a href="#shapes">Вывод форм происходит при спуске</a><a href="#fold">Свёртка констант и алгебраическое упрощение</a><a href="#ieee">Какие тождества верны в плавающей точке</a><a href="#cse">Устранение общих подвыражений</a><a href="#dce">Мёртвый код и разложение</a><a href="#layout">Раскладка: проход, построенный в этой главе</a><a href="#order">Порядок и неподвижные точки</a><a href="#verify">Проверка каждого прохода по эталону</a><a href="#think">Подумайте</a><a href="#real">В настоящих компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+#src{min-height:250px}
+#gF{min-height:460px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:3px solid var(--ln);margin:12px 0 0}
+.stg button{font:600 14px/1 var(--mono);min-height:44px;padding:0 6px;border:0;border-right:2px solid var(--ln);border-bottom:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stg button:nth-child(4n){border-right:0}.stg button:nth-child(n+5){border-bottom:0}.stg button.on{background:var(--r);color:var(--on)}.stg button.done{background:var(--off)}
+.stg button:focus-visible{outline:3px solid var(--ink);outline-offset:-7px;box-shadow:inset 0 0 0 4px var(--y)}
+.plog{list-style:none;margin:10px 0 0;padding:0;font:500 14px/1.45 var(--mono);display:grid;gap:4px;max-height:220px;overflow:auto}
+.plog li{padding:6px 10px;border-left:6px solid var(--b);background:var(--s1);max-width:none}
+.plog li.none{border-left-color:var(--ln2);color:var(--mut)}
+.kv b{font-size:clamp(20px,2.2vw,28px)}
+.idg{display:grid;gap:2px;font:500 14px/1.2 var(--mono);margin-top:10px}
+.idg .r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 2.2em;gap:2px}
+.idg .r span{padding:7px 8px;background:var(--s2);border:1.5px solid var(--ln2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idg .r.h span{background:none;border:0;color:var(--mut);font-family:var(--sans)}
+.idg .r.bad span{background:var(--r);color:var(--on);border-color:var(--r)}.idg .r.sz span{background:var(--y);color:var(--ony);border-color:var(--y)}
+.verd{margin-top:10px;padding:10px 14px;border:3px solid var(--ln);font-weight:600}
+.verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}.verd.sz{background:var(--y);color:var(--ony)}
+.rules{display:grid;gap:6px}
+.rules .btn{text-align:left;font:500 14px/1.35 var(--mono);padding:8px 12px}
+.rules .btn small{display:block;font-family:var(--sans);font-size:13px;color:inherit;opacity:.85}
+.chk{display:grid;gap:6px;margin:10px 0}
+.chk label{display:flex;gap:10px;align-items:center;padding:6px 10px;border:2px solid var(--ln);background:var(--s2);font-size:15px;min-height:44px;cursor:pointer}
+.chk label.un{border-color:var(--r)}.chk input{width:20px;height:20px;accent-color:var(--r);flex:none}
+.seq{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:6px;border:2px dashed var(--ln);margin:8px 0}
+.seq span{font:600 14px/1 var(--mono);padding:9px 10px;background:var(--b);color:var(--on)}
+.seq em{color:var(--mut);font-style:normal;align-self:center;font-size:14px}
+td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
+#shT td,#vfT td,#orT td{font-size:14px}
+.fig.sm{min-height:320px}
+@media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}.stg button:nth-child(2n){border-right:0}.stg button:nth-child(4n+1),.stg button:nth-child(4n+3){border-right:2px solid var(--ln)}.stg button:nth-child(n+5){border-bottom:2px solid var(--ln)}.stg button:nth-child(n+7){border-bottom:0}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 4</div>
+<div class="hg">
+<div>
+<h1>Проходы по графу</h1>
+<p class="lead">Проход берёт граф и возвращает граф, который вычисляет те же значения с меньшей работой. Пройдите по проходам игрушечного компилятора на небрежно написанной программе: каждый шаг показывает граф до и после, что сделал проход, сколько осталось ядер и байт и совпадает ли результат с эталонным интерпретатором.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Программа (меняйте её, проходы перезапускаются)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" aria-live="polite"></div>
+</div>
+<div>
+<div class="stg" id="stg" role="group" aria-label="Проходы"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="prv" type="button">Назад</button><button class="btn pri" id="nxt" type="button">Следующий проход</button><div id="ba"></div></div>
+<div class="panel mark" style="margin-top:12px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф на текущем проходе; удалённые узлы — пунктиром"></svg></div></div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+<ul class="plog" id="log" aria-live="polite"></ul>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: какое переписывание точно?</h2>
+<p>Упрощатель заменяет выражения более дешёвыми, о которых знает, что они равны. В математике над вещественными числами все четыре переписывания ниже — тождества. Компилятор, работающий с float32, может применить переписывание без разрешения программиста, только если оно даёт те же биты для любого входа, включая ноль, бесконечность и NaN.</p>
+</div>
+<div class="co predict" id="p-exact" data-right="c">
+  <div class="h">Предскажите</div>
+  <p>Какое из них точно в IEEE-арифметике для любых float32 x, a, b, c?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>x × 0 → 0</button>
+    <button class="btn" data-o="b"><b>B</b>x − x → 0</button>
+    <button class="btn" data-o="c"><b>C</b>x × 1 → x</button>
+    <button class="btn" data-o="d"><b>D</b>(a + b) + c → a + (b + c)</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Умножение на единицу точно для любого значения, включая NaN и бесконечности (сигнальный NaN выходит тихим, но компиляторы вроде LLVM по умолчанию этой разницей пренебрегают). Остальные не выдерживают: ∞ × 0 и NaN × 0 дают NaN, а −1 × 0 даёт −0; ∞ − ∞ даёт NaN; а (10⁸ + (−10⁸)) + 1 равно 1, тогда как 10⁸ + (−10⁸ + 1) во float32 равно 0, потому что −10⁸ + 1 округляется обратно до −10⁸. Проверьте каждое в проверке тождеств ниже. Упрощатель игрушечного компилятора применяет точные переписывания и ещё x + 0 → x, которое отличается только знаком нуля (−0 + 0 даёт +0); проверка тождеств ниже показывает этот случай. Переписываниям вроде трёх остальных нужен флаг, например <code>-ffast-math</code>.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="shapes">Вывод форм происходит при спуске</h2>
+<p>Во многих компиляторах есть проход под названием «вывод форм»: он обходит граф по порядку и вычисляет форму каждого значения по формам операндов, по правилу для каждой операции. Игрушечный компилятор делает это, пока строит граф (глава 3): спуск спрашивает у каждой операции форму результата в момент создания узла, а несовпадение — ошибка компиляции с номером строки. Каждый следующий проход может полагаться на то, что формы есть и согласованы, и каждый проход, создающий узел, обязан дать ему форму.</p>
+<p>Правила короткие: поэлементные операции расширяют формы (broadcasting), <code>@</code> берёт строки слева и столбцы справа и требует равенства внутренних размеров, транспонирование меняет их местами, редукция сохраняет свою ось длиной 1. В настоящих графах какое-то измерение часто неизвестно до выполнения, обычно пакет. Тогда вывод форм работает с символами: виджет спускает программу дважды, с N = 2 и N = 3, и записывает каждое меняющееся измерение как функцию от N. Что компиляторы делают с такими формами, показывает глава 13.</p>
+</div>
+<div>
+<label class="lbl" for="shS">Программа с символьным пакетом N</label>
+<textarea id="shS" spellcheck="false" autocomplete="off" autocapitalize="off" style="min-height:170px"></textarea>
+<div id="shM"></div>
+<div class="scroll"><table id="shT" style="margin-top:10px"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="fold">Свёртка констант и алгебраическое упрощение</h2>
+<p><b>Свёртка констант</b> вычисляет во время компиляции каждую операцию, все операнды которой — константы. Программа пишет <code>1 / sqrt(64)</code> или <code>2 * 0.5</code> ради читаемости; скомпилированная программа не должна вычислять это при каждом вызове. В настоящих графах важнее случай весов: транспонирование, изменение формы или квантизацию, применённые к неизменному параметру, можно сделать один раз заранее, если компилятору разрешено считать параметр константой.</p>
+<p><b>Алгебраическое упрощение</b> заменяет шаблон более дешёвым равным: <code>x * 1</code> на <code>x</code>, <code>relu(relu(x))</code> на <code>relu(x)</code>, <code>(xᵀ)ᵀ</code> на <code>x</code>. Они кормят друг друга: свёртка <code>3 - 2</code> даёт ту единицу, из-за которой <code>x * 1</code> можно убрать, а её удаление может открыть новое константное выражение. Поэтому компиляторы запускают их вместе, многократно, пока ничего не меняется.</p>
+<p><code>simplify</code> игрушечного компилятора знает x × 1, 1 × x, x + 0, 0 + x, x − 0, x ÷ 1, relu∘relu, −(−x) и (xᵀ)ᵀ. Каждое переписывание ещё проверяет, что у результата та же форма, что у самого узла: в <code>x * 1</code>, где 1 — тензор единиц большей формы, x расширяется до этой формы, и замена на x изменила бы форму.</p>
+</div>
+<div>
+<h2 id="ieee">Какие тождества верны в плавающей точке</h2>
+<p>Выберите тождество: обе части вычисляются во float32 для неудобных значений x. Красная строка — значение, на котором части различаются; жёлтая различается только знаком нуля.</p>
+<div class="row" id="idS"></div>
+<div class="idg" id="idG"></div>
+<div class="verd" id="idV"></div>
+<p class="cap" id="idC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="cse">Устранение общих подвыражений</h2>
+<p>CSE находит два узла, вычисляющих одно и то же значение, и заставляет пользователей второго читать первый. Версия игрушечного компилятора обходит граф по порядку и строит для каждого узла ключ: его операцию, номера операндов и атрибуты (ось редукции, значение константы). Первый узел с данным ключом запоминается; более поздний узел с тем же ключом — повтор. Поскольку узлы посещаются по порядку, к моменту построения ключа операнды уже слиты, и один проход сливает целые повторяющиеся подграфы снизу вверх.</p>
+<p>Сложение и умножение коммутативны, поэтому <code>b + x @ W</code> и <code>x @ W + b</code> — одно и то же значение. Сортировка операндов коммутативных операций перед построением ключа это ловит; выключите её и посмотрите, какие повторы будут пропущены. У настоящего CSE есть ещё одно условие, которым игрушка может пренебречь: операцию с побочным эффектом или операцию, выбирающую случайные числа, как dropout, сливать нельзя никогда, потому что два вызова должны дать два разных результата.</p>
+<p>CSE оставляет повторившиеся узлы в графе, теперь без пользователей. Удалять их — работа другого прохода.</p>
+</div>
+<div>
+<div class="row" id="cseO"></div>
+<div class="codebox"><div class="bar"><span>cse.toy</span><button class="copy" type="button">Копировать</button></div><pre id="cseP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+<span class="k">param</span> b[<span class="n">256</span>]
+y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
+<span class="k">output</span> y</code></pre></div>
+<div class="scroll"><table id="cseT"></table></div>
+<div class="panel" style="margin-top:12px"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="Граф после CSE; узлы, оставшиеся без пользователей, — пунктиром"></svg></div></div>
+<p class="cap" id="cseC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="dce">Мёртвый код и разложение</h2>
+<p><b>Удаление мёртвого кода</b> (DCE) оставляет то, что нужно выходам, и выбрасывает остальное. Это обход достижимости: отметить выходы, отметить всё, что они читают, и так далее; неотмеченное мертво. В самих программах мёртвый код встречается реже, чем в графах, созданных другими проходами: каждое переписывание, перенаправляющее пользователей, оставляет старый узел позади, поэтому DCE запускают после них, и запускают часто.</p>
+<p><b>Разложение</b> переписывает составную операцию в примитивные, которые знает остальной компилятор. Игрушечный компилятор превращает <code>softmax</code> в максимум, вычитание, exp, сумму и деление, а <code>mean</code> — в сумму и деление. Без слияния это больше ядер и больше обмена с памятью, а не меньше. Смысл в том, что дальше: части — это поэлементные операции и редукции, которые слияние (глава 5) умеет объединять, а генератору кода не нужен особый случай для softmax. Цена в том, что написанное вручную библиотечное ядро для составной операции может оказаться быстрее всего, собранного из частей, поэтому компиляторы оставляют некоторые операции целыми и вызывают библиотеку.</p>
+<p>Разложение — ещё и место, где живёт численная аккуратность: вычитание максимума строки перед <code>exp</code> ничего не меняет математически и не даёт <code>exp</code> переполниться. Раздел о проверке ниже показывает, что бывает без него.</p>
+</div>
+<div>
+<div class="row" id="dcP"></div>
+<div class="row" id="dcS" style="margin-top:8px"></div>
+<div class="panel" style="margin-top:12px"><div class="fig sm" id="dcF"><svg id="dcG" role="img" aria-label="Составная операция, разложенная и слитая"></svg></div></div>
+<div class="kv" id="dcK" style="margin-top:14px"></div>
+<p class="cap" id="dcC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="layout">Раскладка: проход, построенный в этой главе</h2>
+<div class="g2">
+<div>
+<p>Раскладка тензора — порядок его элементов в памяти. Пакет изображений можно хранить как NCHW (весь канал 0, затем канал 1, …) или как NHWC (каналы каждого пикселя вместе). Фреймворки долго по умолчанию использовали NCHW, а многие ядра свёртки, на процессорах и на тензорных ядрах GPU, хотят NHWC. Конвертер, оборачивающий каждый слой в транспонирование на входе и на выходе, даёт граф, полный пар, отменяющих друг друга, и каждая — полное чтение и запись тензора.</p>
+<p>В игрушечном языке есть только матрицы, поэтому его транспонирования изображают смену раскладки. Сам игрушечный компилятор умеет лишь сокращать <code>(xᵀ)ᵀ</code>; скрипт этой главы добавляет поверх <code>window.TC</code> <b>проход раскладки</b>: правила переписывания, которые двигают транспонирования к выходам сквозь операции, безразличные к раскладке, чтобы пары встречались и сокращались. Каждое правило срабатывает, только если не добавляет работы: транспонирование, которое читают две операции, остаётся на месте, ведь перенос его бы удвоил.</p>
+<p>Выберите правило, чтобы увидеть, где оно совпадает (жёлтым), примените его один раз или дайте жадному драйверу применять все правила, пока ни одно не совпадает, — так переписыватель шаблонов MLIR доводит шаблоны прохода до неподвижной точки.</p>
+</div>
+<div>
+<div class="rules" id="rwR"></div>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="row" id="rwP"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="rw1" type="button">Применить один раз</button><button class="btn pri" id="rwA" type="button">Запустить жадный драйвер</button><button class="btn" id="rw0" type="button">Сначала</button></div>
+<div class="kv" id="rwK" style="margin-top:14px"></div>
+<ul class="plog" id="rwL"></ul>
+</div>
+<div class="panel"><div class="fig" id="rwF" style="min-height:560px"><svg id="rwG" role="img" aria-label="Переписываемый граф; совпадения выбранного правила — жёлтым, удалённые узлы — пунктиром"></svg></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="order">Порядок и неподвижные точки</h2>
+<p>Проходы открывают возможности друг другу, поэтому их порядок важен. CSE оставляет мёртвые узлы, поэтому DCE должен идти после него; DCE перед CSE не удалит ничего из того, что CSE потом сделает мёртвым. Свёртка создаёт константы, нужные упрощению; упрощение может сделать операнды равными, что нужно CSE. Соберите последовательность и сравните результат с лучшим.</p>
+<p>Нет фиксированного порядка, правильного для любой программы, поэтому компиляторы запускают группы проходов повторно, пока граф не перестанет меняться: до <b>неподвижной точки</b>. XLA оборачивает свои проходы упрощения в конвейер до неподвижной точки, а жадный драйвер переписывания MLIR применяет шаблоны, пока ни один не совпадает (с ограничением числа итераций, поскольку неудачно написанная пара шаблонов может вечно отменять друг друга).</p>
+<div class="codebox"><div class="bar"><span>order.toy</span><button class="copy" type="button">Копировать</button></div><pre id="orP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+c = <span class="n">3</span> - <span class="n">2</span>
+h = <span class="f">relu</span>(x @ W) * c
+g = <span class="f">relu</span>(x @ W)
+y = h + g
+<span class="k">output</span> y</code></pre></div>
+</div>
+<div>
+<span class="lbl">Добавить проход</span>
+<div class="row" id="orB"></div>
+<div class="seq" id="orQ" aria-live="polite"></div>
+<div class="row"><button class="btn" id="orX" type="button">Очистить</button><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="orF"> <span id="orFl">повторять, пока граф меняется</span></label></div>
+<div class="row" id="orS" style="margin-top:8px"></div>
+<div class="scroll"><table id="orT" style="margin-top:10px"></table></div>
+<p class="cap" id="orC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="verify">Проверка каждого прохода по эталону</h2>
+<p>Проход, меняющий смысл программы, хуже, чем никакого прохода. Защита игрушечного компилятора — та же, что у любого серьёзного компилятора при тестировании: запустить эталонный интерпретатор на программе до и после каждого прохода на одних и тех же входах и сравнить. Для точных переписываний ожидается точное равенство; переписыванию, переставляющему операции с плавающей точкой, разрешён допуск; всё остальное — ошибка.</p>
+<p>Ниже конвейер работает на программе, построенной так, чтобы содержать каждый рискованный шаблон. Включите переписывания, которые мог бы применить небрежный упрощатель (красные рамки), выберите входы и посмотрите, какой проход обвинит сравнение. Некоторые небезопасные переписывания ловятся только необычными входами: x × 0 → 0 верно для любого конечного x (с точностью до знака нуля), и только NaN или бесконечность показывают, что оно неверно; у программы три выхода, чтобы каждый шаблон был виден отдельно. Тестирование обычными случайными числами его бы пропустило. <span class="tag live">вживую, ваш браузер</span></p>
+<div class="codebox"><div class="bar"><span>verify.toy</span><button class="copy" type="button">Копировать</button></div><pre id="vfP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
+<span class="k">input</span> r[<span class="n">32</span>, <span class="n">64</span>]
+<span class="k">param</span> b[<span class="n">64</span>]
+z = x * <span class="n">0</span> + r
+u = r - r + x
+t = (<span class="f">relu</span>(x + b) + r) + x
+y = <span class="f">softmax</span>(t * <span class="n">4</span>, axis=<span class="n">1</span>)
+<span class="k">output</span> z, u, y</code></pre></div>
+</div>
+<div>
+<div class="chk" id="vfU"></div>
+<span class="lbl">Входы</span>
+<div class="row" id="vfI"></div>
+<div class="scroll"><table id="vfT" style="margin-top:12px"></table></div>
+<div class="verd" id="vfV"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>В этой главе CSE всегда выигрыш: одно вычисление вместо двух. Теперь пусть повторяющееся значение — большая активация, вычисленная в начале прямого прохода и нужная снова ближе к концу, а дефицитный ресурс — память. Когда компилятор нарочно вычислит одно и то же значение дважды?</p>
+<details class="reveal"><summary>Ответ</summary><p>Когда хранить значение дороже, чем вычислить заново. Слитое значение должно оставаться в памяти от первого использования до последнего; если этот промежуток накрывает пик потребления памяти, слияние поднимает пик. Повторное вычисление рядом со вторым использованием (рематериализация) меняет дешёвую арифметику на дефицитную память: в XLA для этого есть проход рематериализации, а фреймворки обучения предлагают контрольные точки активаций (activation checkpointing), которые во время обратного прохода пересчитывают части прямого. Слияние делает тот же обмен в малом масштабе: дешёвого поэлементного производителя, которого читают два ядра, часто дублируют в оба, чтобы ни одному не пришлось читать его из памяти. Проход — это переписывание плюс модель стоимости, и модель стоимости CSE («меньше операций — лучше») не единственная.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p><b>MLIR</b> даёт каждой операции хук <code>fold</code> и набор шаблонов канонизации; проход <code>canonicalize</code> собирает их и запускает жадный драйвер переписывания шаблонов (<code>applyPatternsGreedily</code>), который ведёт список работ, сворачивает константы, удаляет мёртвые операции и применяет шаблоны до неподвижной точки или до предела итераций, как описано в документации MLIR «Operation Canonicalization» и «Pattern Rewriting: Generic DAG-to-DAG Rewriting». CSE — отдельный проход, <code>-cse</code>. <b>XLA</b> запускает <code>AlgebraicSimplifier</code>, большой набор тождеств HLO, вместе со свёрткой констант, CSE и DCE внутри конвейеров до неподвижной точки; его проход назначения раскладок выбирает раскладки для всего графа и вставляет копирования только там, где они нужны. <b>TorchInductor</b> работает с графами FX: он раскладывает большинство операций PyTorch в меньший базовый набор (таблицы разложений в <code>torch._decomp</code>) и применяет проходы сопоставления шаблонов перед спуском. В Relay из <b>TVM</b> были проходы FoldConstant, SimplifyExpr, EliminateCommonSubexpr, DeadCodeElimination и ConvertLayout; последний описан в документе «Convert Layout Pass».</p>
+<p>У жадного переписывания известная слабость: применение одного правила может уничтожить совпадение для лучшего. <b>Насыщение равенствами</b> (equality saturation) хранит все переписанные формы сразу в e-графе — структуре, компактно хранящей много эквивалентных выражений, — и в конце извлекает самую дешёвую; библиотека egg («egg: Fast and Extensible Equality Saturation») сделала это практичным, а «Equality Saturation for Tensor Graph Superoptimization» (TENSAT) применила к тензорным графам. Глава 5 превращает очищенный граф в слитые ядра.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="toyc.html"><span>Назад</span>Игрушечный компилятор: язык и IR</a><a class="nx" href="fusion.html"><span>Дальше</span>Слияние операций</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/toyc.js"></script><script src="../js/passes.js"></script>
+</body>
+</html>
