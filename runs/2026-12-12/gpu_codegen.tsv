@@ -1,0 +1,22 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# timing	median of CUDA-event samples after warm-up, microseconds per call
+# triton_config	BLOCK_M=64 BLOCK_N=64 BLOCK_K=32 num_warps=4 num_stages=2
+# reference	max_abs_diff against torch.matmul in fp32 (fp64 for fp32 inputs) of the same inputs
+table	matmul
+dtype	n	triton_us	cublas_us	triton_tflops	cublas_tflops	triton_max_abs_diff	cublas_max_abs_diff
+fp16	1024	84.8773	60.4985	25.301	35.4965	0.0624	0.0624
+fp16	2048	581.632	433.688	29.5374	39.6134	0.0632	0.0632
+fp16	4096	5254.7359	2527.2319	26.1553	54.3832	0.1271	0.1271
+fp32	1024	289.8	167.1808	7.4102	12.8453	0.0002236	0.0001413
+fp32	2048	1794.704	1390.256	9.5725	12.3573	0.0005005	0.0005005
+fp32	4096	14375.7601	10913.7759	9.5605	12.5932	0.001	0.001
+table	softmax
+rows	cols	triton_us	torch_us	triton_gbps	torch_gbps	max_abs_diff
+16384	256	76.4046	67.0142	439.1679	500.7066	2.98e-08
+16384	1024	268.88	284.8533	499.1733	471.1819	1.118e-08
+16384	4096	1132.56	1013.776	474.0331	529.5755	3.725e-09

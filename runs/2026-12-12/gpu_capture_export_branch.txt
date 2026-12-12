@@ -1,0 +1,10 @@
+torch.export.export(Branchy) failed:
+torch._dynamo.exc.UserError: Dynamic control flow is not supported at the moment. Please use functorch.experimental.control_flow.cond to explicitly capture the control flow. For more information about this error, see: https://pytorch.org/docs/main/generated/exportdb/index.html#cond-operands
+
+from user code:
+   File "/w/programs/gpu/capture.py", line 98, in forward
+    return branchy(x)
+  File "/w/programs/gpu/capture.py", line 36, in branchy
+    if y.sum() > 0:
+
+Set TORCH_LOGS="+dynamo" and TORCHDYNAMO_VERBOSE=1 for more information

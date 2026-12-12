@@ -1,0 +1,22 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# timing	median of CUDA-event samples after warm-up, microseconds per call
+# compile	torch.compile(fn, dynamic=False), default mode, inference (no_grad)
+table	fusion
+case	dtype	shape	eager_us	compiled_us	eager_kernels	compiled_kernels
+layernorm	fp32	1024x1024	118.2034	69.9164	9	1
+layernorm	fp32	8192x1024	790.192	138.6976	9	1
+layernorm	fp32	32768x1024	2977.312	551.856	9	1
+mm_bias_gelu	fp16	1024x1024x4096	240.4747	218.992	3	2
+mm_bias_gelu	fp16	4096x1024x4096	903.808	812.016	3	2
+mm_bias_gelu	fp16	8192x2048x8192	6001.4241	5505.6641	3	2
+softmax_ops	fp32	1024x1024	88.3296	59.1084	5	1
+softmax_ops	fp32	8192x1024	533.04	141.68	5	1
+softmax_ops	fp32	32768x1024	2010.16	558.608	5	1
+softmax_torch	fp32	1024x1024	17.5025	57.1404	1	1
+softmax_torch	fp32	8192x1024	145.0427	139.072	1	1
+softmax_torch	fp32	32768x1024	573.344	554.32	1	1

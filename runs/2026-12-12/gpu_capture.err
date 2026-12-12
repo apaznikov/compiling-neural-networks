@@ -1,0 +1,12 @@
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] Graph break from `Tensor.item()`, consider setting:
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     torch._dynamo.config.capture_scalar_outputs = True
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] or:
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     env TORCHDYNAMO_CAPTURE_SCALAR_OUTPUTS=1
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] to include these operations in the captured graph.
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] 
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] Graph break: from user code at:
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]   File "/w/programs/gpu/capture.py", line 44, in with_item
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     s = y.sum().item()
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] 
+W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] 
+exit 0

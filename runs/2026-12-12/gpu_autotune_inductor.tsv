@@ -1,0 +1,11 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# compile_s	11.1
+# mode	max-autotune-no-cudagraphs (max-autotune without CUDA graphs, so times compare with a kernel)
+table	inductor
+n	time_us	tflops	cublas_us
+4096	2727.296	50.3939	2600.96

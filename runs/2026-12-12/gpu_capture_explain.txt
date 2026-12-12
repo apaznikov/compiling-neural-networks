@@ -1,0 +1,47 @@
+=== torch._dynamo.explain(branchy)
+Graph Count: 2
+Graph Break Count: 1
+Op Count: 3
+Break Reasons:
+  Break Reason 1: generic_jump TensorVariable()
+    /w/programs/gpu/capture.py:36 in branchy: if y.sum() > 0:
+Ops per Graph:
+  Graph 1: _VariableFunctionsClass.sin, gt
+  Graph 2: sub
+Guards: 14
+--- graph 1
+def forward(self, L_x_ : torch.Tensor):
+    l_x_ = L_x_
+    y = torch.sin(l_x_);  l_x_ = None
+    sum_1 = y.sum()
+    gt = sum_1 > 0;  sum_1 = None
+    return (y, gt)
+--- graph 2
+def forward(self, L_y_ : torch.Tensor):
+    l_y_ = L_y_
+    sub = l_y_ - 1;  l_y_ = None
+    return (sub,)
+
+=== torch._dynamo.explain(with_item)
+Graph Count: 2
+Graph Break Count: 1
+Op Count: 3
+Break Reasons:
+  Break Reason 1: Tensor.item
+    /w/programs/gpu/capture.py:44 in with_item: s = y.sum().item()
+Ops per Graph:
+  Graph 1: _VariableFunctionsClass.relu, add
+  Graph 2: truediv
+Guards: 15
+--- graph 1
+def forward(self, L_x_ : torch.Tensor):
+    l_x_ = L_x_
+    relu = torch.relu(l_x_);  l_x_ = None
+    y = relu + 1;  relu = None
+    sum_1 = y.sum()
+    return (sum_1, y)
+--- graph 2
+def forward(self, L_y_ : torch.Tensor):
+    l_y_ = L_y_
+    truediv = l_y_ / 5633.1474609375;  l_y_ = None
+    return (truediv,)

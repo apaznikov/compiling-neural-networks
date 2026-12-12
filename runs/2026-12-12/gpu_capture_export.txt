@@ -1,0 +1,27 @@
+=== torch.export.export(MLP)
+ExportedProgram:
+    class GraphModule(torch.nn.Module):
+        def forward(self, p_fc1_weight: "f32[512, 128]", p_fc1_bias: "f32[512]", p_fc2_weight: "f32[128, 512]", p_fc2_bias: "f32[128]", x: "f32[32, 128]"):
+             # File: /w/programs/gpu/capture.py:30 in forward, code: return self.fc2(self.act(self.fc1(x)))
+            linear: "f32[32, 512]" = torch.ops.aten.linear.default(x, p_fc1_weight, p_fc1_bias);  x = p_fc1_weight = p_fc1_bias = None
+            gelu: "f32[32, 512]" = torch.ops.aten.gelu.default(linear);  linear = None
+            linear_1: "f32[32, 128]" = torch.ops.aten.linear.default(gelu, p_fc2_weight, p_fc2_bias);  gelu = p_fc2_weight = p_fc2_bias = None
+            return (linear_1,)
+            
+Graph signature: ExportGraphSignature(input_specs=[InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc1_weight'), target='fc1.weight', persistent=None), InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc1_bias'), target='fc1.bias', persistent=None), InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc2_weight'), target='fc2.weight', persistent=None), InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc2_bias'), target='fc2.bias', persistent=None), InputSpec(kind=<InputKind.USER_INPUT: 1>, arg=TensorArgument(name='x'), target=None, persistent=None)], output_specs=[OutputSpec(kind=<OutputKind.USER_OUTPUT: 1>, arg=TensorArgument(name='linear_1'), target=None)])
+Range constraints: {}
+
+=== .run_decompositions() (Core ATen)
+ExportedProgram:
+    class GraphModule(torch.nn.Module):
+        def forward(self, p_fc1_weight: "f32[512, 128]", p_fc1_bias: "f32[512]", p_fc2_weight: "f32[128, 512]", p_fc2_bias: "f32[128]", x: "f32[32, 128]"):
+             # File: /w/programs/gpu/capture.py:30 in forward, code: return self.fc2(self.act(self.fc1(x)))
+            permute: "f32[128, 512]" = torch.ops.aten.permute.default(p_fc1_weight, [1, 0]);  p_fc1_weight = None
+            addmm: "f32[32, 512]" = torch.ops.aten.addmm.default(p_fc1_bias, x, permute);  p_fc1_bias = x = permute = None
+            gelu: "f32[32, 512]" = torch.ops.aten.gelu.default(addmm);  addmm = None
+            permute_1: "f32[512, 128]" = torch.ops.aten.permute.default(p_fc2_weight, [1, 0]);  p_fc2_weight = None
+            addmm_1: "f32[32, 128]" = torch.ops.aten.addmm.default(p_fc2_bias, gelu, permute_1);  p_fc2_bias = gelu = permute_1 = None
+            return (addmm_1,)
+            
+Graph signature: ExportGraphSignature(input_specs=[InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc1_weight'), target='fc1.weight', persistent=None), InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc1_bias'), target='fc1.bias', persistent=None), InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc2_weight'), target='fc2.weight', persistent=None), InputSpec(kind=<InputKind.PARAMETER: 2>, arg=TensorArgument(name='p_fc2_bias'), target='fc2.bias', persistent=None), InputSpec(kind=<InputKind.USER_INPUT: 1>, arg=TensorArgument(name='x'), target=None, persistent=None)], output_specs=[OutputSpec(kind=<OutputKind.USER_OUTPUT: 1>, arg=TensorArgument(name='addmm_1'), target=None)])
+Range constraints: {}

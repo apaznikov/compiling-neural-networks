@@ -1,0 +1,19 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# model	pre-norm transformer block, d_model 512, heads 8, d_ff 2048, fp16, inference
+# timing	median of CUDA-event samples after warm-up, microseconds per call
+# compile_s	wall time of the first call in a fresh process with an empty Inductor cache
+table	modes
+mode	batch	seq	compile_s	steady_us	max_abs_diff	speedup
+eager	1	64	0	314.336	0	1.00
+default	1	64	3.2426	306.248	0.0039	1.03
+reduce-overhead	1	64	3.4652	112.7264	0.0039	2.79
+max-autotune	1	64	38.2126	106.1813	0.0039	2.96
+eager	8	512	0	1162.288	0	1.00
+default	8	512	3.3064	1143.312	0.0039	1.02
+reduce-overhead	8	512	4.3363	913.28	0.0039	1.27
+max-autotune	8	512	47.7588	918	0.0039	1.27

@@ -1,0 +1,233 @@
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/0] [__guards] GUARDS:
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] 
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] +- RootGuardManager
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[4, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:18.434000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] 
+V1212 11:13:19.435000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/0] [__guards] Guard eval latency = 0.83 us
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     - 0/0: tensor 'L['x']' size mismatch at index 0. expected 4, actual 8
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/1] [__guards] GUARDS:
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] 
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- RootGuardManager
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[None, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: 2 <= L['x'].size()[0]  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn (user code shown is first use of this value--the guard itself is not due user code but due to 0/1 specialization in the framework; to avoid specialization try torch._dynamo.mark_unbacked(tensor, dim))
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: L['x'].size()[0] <= 4194303  # (_inductor/codegen/simd.py:1245 in can_use_32bit_indexing)
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] 
+V1212 11:13:20.991000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/1] [__guards] Guard eval latency = 1.12 us
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/0] [__guards] GUARDS:
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] 
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] +- RootGuardManager
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[4, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:21.251000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] 
+V1212 11:13:22.252000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/0] [__guards] Guard eval latency = 0.82 us
+V1212 11:13:22.258000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:22.258000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:22.258000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     - 0/0: tensor 'L['x']' size mismatch at index 0. expected 4, actual 8
+V1212 11:13:22.666000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/1] [__guards] GUARDS:
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] 
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- RootGuardManager
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[8, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:22.667000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] 
+V1212 11:13:23.668000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/1] [__guards] Guard eval latency = 0.81 us
+V1212 11:13:23.766000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/2] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:23.766000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/2] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:23.766000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/2] [__recompiles]     - 0/1: tensor 'L['x']' size mismatch at index 0. expected 8, actual 16
+V1212 11:13:23.766000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/2] [__recompiles]     - 0/0: tensor 'L['x']' size mismatch at index 0. expected 4, actual 16
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/2] [__guards] GUARDS:
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] 
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] +- RootGuardManager
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[16, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:24.137000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/2] [__guards] 
+V1212 11:13:25.138000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/2] [__guards] Guard eval latency = 0.81 us
+V1212 11:13:25.234000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/3] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:25.234000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/3] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:25.234000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/3] [__recompiles]     - 0/2: tensor 'L['x']' size mismatch at index 0. expected 16, actual 7
+V1212 11:13:25.234000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/3] [__recompiles]     - 0/1: tensor 'L['x']' size mismatch at index 0. expected 8, actual 7
+V1212 11:13:25.234000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/3] [__recompiles]     - 0/0: tensor 'L['x']' size mismatch at index 0. expected 4, actual 7
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/3] [__guards] GUARDS:
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] 
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] +- RootGuardManager
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[7, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:25.790000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/3] [__guards] 
+V1212 11:13:26.791000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/3] [__guards] Guard eval latency = 0.80 us
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/3: tensor 'L['x']' size mismatch at index 0. expected 7, actual 33
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/2: tensor 'L['x']' size mismatch at index 0. expected 16, actual 33
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/1: tensor 'L['x']' size mismatch at index 0. expected 8, actual 33
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/0: tensor 'L['x']' size mismatch at index 0. expected 4, actual 33
+V1212 11:13:27.511000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/4] [__guards] GUARDS:
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] 
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] +- RootGuardManager
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[33, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- NO_HASATTR: hasattr(L['x'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:27.512000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/4] [__guards] 
+V1212 11:13:28.512000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/4] [__guards] Guard eval latency = 0.79 us
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2364] [0/0] [__guards] GUARDS:
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] 
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] TREE_GUARD_MANAGER:
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] +- RootGuardManager
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- DEFAULT_DEVICE: utils_device.CURRENT_DEVICE == None                           # _dynamo/output_graph.py:493 in init_ambient_guards
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GLOBAL_STATE: ___check_global_state()
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- TORCH_FUNCTION_MODE_STACK: ___check_torch_function_mode_stack()
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['b'], accessed_by=DictGetItemGuardAccessor('b')
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['b'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[512], stride=[1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['b'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING: check_no_aliasing(L['b'], L['w'], L['x'])
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['w'], accessed_by=DictGetItemGuardAccessor('w')
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['w'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[256, 512], stride=[512, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_HASATTR: hasattr(L['w'], '_dynamo_dynamic_indices') == False           # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=L['x'], accessed_by=DictGetItemGuardAccessor('x')
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- TENSOR_MATCH: check_tensor(L['x'], Tensor, DispatchKeySet(CUDA, BackendSelect, ADInplaceOrView, AutogradCUDA), torch.float32, device=0, requires_grad=False, size=[None, 256], stride=[256, 1])  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- DYNAMIC_INDICES: ((L['x']._dynamo_dynamic_indices.issubset({0})) if hasattr(L['x'], '_dynamo_dynamic_indices') else True)  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- NO_TENSOR_ALIASING
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | +- GuardManager: source=G, accessed_by=GlobalsGuardAccessor
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | +- GuardManager: source=G['F'], accessed_by=DictGetItemGuardAccessor('F')
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | +- ID_MATCH: ___check_obj_id(G['F'], 139827156455232)                      # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | +- GuardManager: source=G['F'].gelu, accessed_by=GetAttrGuardAccessor(gelu)
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] | | | | +- ID_MATCH: ___check_obj_id(G['F'].gelu, 139828304436720)                 # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] +- LAMBDA_GUARD: 2 <= L['x'].size()[0]  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn (user code shown is first use of this value--the guard itself is not due user code but due to 0/1 specialization in the framework; to avoid specialization try torch._dynamo.mark_unbacked(tensor, dim))
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] +- LAMBDA_GUARD: L['x'].size()[0] <= 4194303  # (_inductor/codegen/simd.py:1245 in can_use_32bit_indexing)
+V1212 11:13:28.807000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/0] [__guards] 
+V1212 11:13:29.808000 1919 site-packages/torch/_dynamo/guards.py:2346] [0/0] [__guards] Guard eval latency = 1.21 us
