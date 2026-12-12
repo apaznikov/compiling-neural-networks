@@ -1,0 +1,117 @@
+# python	3.12.3
+# numpy	1.26.4
+# node	v18.19.1
+# clang	Ubuntu clang version 18.1.3 (1ubuntu1)
+# c_flags	-O2 -std=c11 (no -march: no FMA contraction, so float sums keep the interpreter order)
+# bench_cpu	32
+# seed	1 (toyc sample(), the LCG of toyc.js)
+table	passes
+example	stage	nodes	log_lines	text_equal	log_equal
+attention	source	9	0	1	1
+attention	fold	9	0	1	1
+attention	simplify	9	0	1	1
+attention	cse	9	0	1	1
+attention	dce	9	0	1	1
+attention	decompose	13	1	1	1
+attention	fuse	13	2	1	1
+dense	source	6	0	1	1
+dense	fold	6	0	1	1
+dense	simplify	6	0	1	1
+dense	cse	6	0	1	1
+dense	dce	6	0	1	1
+dense	decompose	6	0	1	1
+dense	fuse	6	2	1	1
+dense_dup	source	15	0	1	1
+dense_dup	fold	15	0	1	1
+dense_dup	simplify	15	0	1	1
+dense_dup	cse	15	5	1	1
+dense_dup	dce	9	5	1	1
+dense_dup	decompose	9	0	1	1
+dense_dup	fuse	9	3	1	1
+layernorm	source	13	0	1	1
+layernorm	fold	13	0	1	1
+layernorm	simplify	13	0	1	1
+layernorm	cse	13	0	1	1
+layernorm	dce	13	0	1	1
+layernorm	decompose	17	2	1	1
+layernorm	fuse	17	5	1	1
+mlp	source	11	0	1	1
+mlp	fold	11	0	1	1
+mlp	simplify	11	0	1	1
+mlp	cse	11	0	1	1
+mlp	dce	11	0	1	1
+mlp	decompose	15	1	1	1
+mlp	fuse	15	4	1	1
+simplify	source	19	0	1	1
+simplify	fold	19	1	1	1
+simplify	simplify	19	6	1	1
+simplify	cse	19	2	1	1
+simplify	dce	4	10	1	1
+simplify	decompose	4	0	1	1
+simplify	fuse	4	1	1	1
+repro/fuse_order	source	5	0	1	1
+repro/fuse_order	fold	5	0	1	1
+repro/fuse_order	simplify	5	0	1	1
+repro/fuse_order	cse	5	0	1	1
+repro/fuse_order	dce	5	0	1	1
+repro/fuse_order	decompose	5	0	1	1
+repro/fuse_order	fuse	5	1	1	1
+table	compile
+example	kernels_unfused	kernels_fused	kernels_equal	flops	bytes_unfused	bytes_fused	intermediate_unfused	intermediate_fused	plan_naive	plan_planned	cost_equal	plan_equal	c_equal
+attention	9	7	1	561152	246784	181248	90624	57856	66048	40960	1	1	1
+dense	3	1	1	4227072	492544	230400	131072	0	65536	65536	1	1	1
+dense_dup	5	2	1	4259840	754688	361472	262144	65536	131072	131072	1	1	1
+layernorm	11	6	1	115008	791552	397312	263680	66560	132096	131584	1	1	1
+mlp	10	6	1	654144	159528	88872	54528	19200	20480	18944	1	1	1
+simplify	3	2	1	3072	12288	8192	4096	2048	4096	4096	1	1	1
+repro/fuse_order	3	2	1	160	512	384	128	64	128	128	1	1	1
+table	outputs
+example	graph	compare	inputs_identical	max_abs_diff	bit_identical	status
+attention	source	python_vs_js	1	0.000e+00	1.000000	ok
+attention	fused	python_vs_js	1	0.000e+00	1.000000	ok
+attention	fused	js_compiled_vs_py_source	1	5.960e-08	0.133789	ok
+dense	source	python_vs_js	1	0.000e+00	1.000000	ok
+dense	fused	python_vs_js	1	0.000e+00	1.000000	ok
+dense	fused	js_compiled_vs_py_source	1	8.583e-06	0.566895	ok
+dense_dup	source	python_vs_js	1	0.000e+00	1.000000	ok
+dense_dup	fused	python_vs_js	1	0.000e+00	1.000000	ok
+dense_dup	fused	js_compiled_vs_py_source	1	8.583e-06	0.566895	ok
+layernorm	source	python_vs_js	1	0.000e+00	1.000000	ok
+layernorm	fused	python_vs_js	1	0.000e+00	1.000000	ok
+layernorm	fused	js_compiled_vs_py_source	1	3.576e-07	0.627869	ok
+mlp	source	python_vs_js	1	0.000e+00	1.000000	ok
+mlp	fused	python_vs_js	1	0.000e+00	1.000000	ok
+mlp	fused	js_compiled_vs_py_source	1	1.907e-06	0.059375	ok
+simplify	source	python_vs_js	1	0.000e+00	1.000000	ok
+simplify	fused	python_vs_js	1	0.000e+00	1.000000	ok
+simplify	fused	js_compiled_vs_py_source	1	0.000e+00	1.000000	ok
+repro/fuse_order	source	python_vs_js	1	0.000e+00	1.000000	ok
+repro/fuse_order	fused	python_vs_js	1	0.000e+00	1.000000	ok
+repro/fuse_order	fused	js_compiled_vs_py_source	1	5.960e-08	0.500000	ok
+table	c_run
+example	variant	kernels	max_abs_diff	bit_identical	ms_median	status
+attention	unfused	9	5.215e-08	0.177734	0.0868	ok
+attention	fused	7	5.215e-08	0.177734	0.0961	ok
+dense	unfused	3	0.000e+00	1.000000	1.1006	ok
+dense	fused	1	0.000e+00	1.000000	1.0600	ok
+dense_dup	unfused	5	0.000e+00	1.000000	1.1056	ok
+dense_dup	fused	2	0.000e+00	1.000000	1.0658	ok
+layernorm	unfused	11	4.768e-07	0.540405	0.0262	ok
+layernorm	fused	6	4.768e-07	0.540405	0.1292	ok
+mlp	unfused	10	4.470e-07	0.125000	0.1896	ok
+mlp	fused	6	4.470e-07	0.125000	0.2109	ok
+simplify	unfused	3	4.768e-07	0.996094	0.0048	ok
+simplify	fused	2	4.768e-07	0.996094	0.0054	ok
+repro/fuse_order	unfused	3	0.000e+00	1.000000	0.0001	ok
+repro/fuse_order	fused	2	0.000e+00	1.000000	0.0001	ok
+table	errors
+case	js_message	py_message	equal
+undefined_name	line 2: z is not defined	line 2: z is not defined	1
+inner_mismatch	line 3: @: [4,3] times [4,4]: inner sizes 3 and 4 differ	line 3: @: [4,3] times [4,4]: inner sizes 3 and 4 differ	1
+no_broadcast	line 3: shapes [4,3] and [4,2] do not broadcast	line 3: shapes [4,3] and [4,2] do not broadcast	1
+bad_dimension	line 1: a dimension must be a positive integer	line 1: a dimension must be a positive integer	1
+ends_early	line 2: the expression ends too early	line 2: the expression ends too early	1
+axis_range	line 2: axis 2 is out of range	line 2: axis 2 is out of range	1
+unknown_function	line 2: unknown function cosh	line 2: unknown function cosh	1
+trailing_token	line 2: unexpected 'x' at the end of the line	line 2: unexpected 'x' at the end of the line	1
+defined_twice	line 2: x is defined twice	line 2: x is defined twice	1

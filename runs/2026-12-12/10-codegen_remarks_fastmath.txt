@@ -1,0 +1,97 @@
+# clang -O3 -march=native -ffast-math -S loops.c -Rpass=loop-vectorize|slp-vectorizer -Rpass-missed=loop-vectorize|slp-vectorizer -Rpass-analysis=loop-vectorize
+loops.c:6:3: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+    6 |   for (int i = 0; i < n; i++)
+      |   ^
+loops.c:14:3: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+   14 |   for (int i = 0; i < n; i++)
+      |   ^
+loops.c:15:17: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   15 |     s += x[i] * y[i];
+      |                 ^
+loops.c:23:3: remark: the cost-model indicates that interleaving is not beneficial [-Rpass-analysis=loop-vectorize]
+   23 |   for (int k = 0; k < K; k++)
+      |   ^
+loops.c:23:3: remark: vectorized loop (vectorization width: 8, interleaved count: 1) [-Rpass=loop-vectorize]
+loops.c:29:20: remark: Stores SLP vectorized with cost -27 and with tree size 13 [-Rpass=slp-vectorizer]
+   29 |       c[i * 4 + j] += acc[i][j];
+      |                    ^
+loops.c:29:20: remark: Stores SLP vectorized with cost -30 and with tree size 13 [-Rpass=slp-vectorizer]
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:21:6: remark: Cannot SLP vectorize list: vectorization was impossible with available vectorization factors [-Rpass-missed=slp-vectorizer]
+   21 | void ukr4x4(int K, const float *restrict a, const float *restrict b, float *restrict c) {
+      |      ^
+loops.c:21:6: note: could not determine the original source location for loops.c:0:0
+loops.c:36:10: remark: loop not vectorized: unsafe dependent memory operations in loop. Use #pragma clang loop distribute(enable) to allow loop distribution to attempt to isolate the offending operations into a separate loop
+Backward loop carried data dependence. Memory location is the same as accessed at loops.c:36:16 [-Rpass-analysis=loop-vectorize]
+   36 |     x[i] = a * x[i - 1] + y[i];
+      |          ^
+loops.c:35:3: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
+   35 |   for (int i = 1; i < n; i++)
+      |   ^

@@ -1,0 +1,20 @@
+# image	4096 x 2048 float32 (32 MiB in, 32 MiB out)
+# compiler	Ubuntu Clang 18.1.3 (1ubuntu1)
+# timing	median of 5 runs; gpix_per_s counts the (W-2)(H-2) output pixels
+# check	against root_rows: max |difference| and the fraction of bit-identical pixels
+table	schedules
+schedule	param	ms	gpix_per_s	max_abs_diff	bit_identical
+root_rows	-	6.037	1.388	0.00e+00	1.000000
+root_cols	-	184.962	0.045	0.00e+00	1.000000
+inline	-	2.998	2.794	0.00e+00	1.000000
+tiled	T=8	11.143	0.752	0.00e+00	1.000000
+tiled	T=16	10.386	0.807	0.00e+00	1.000000
+tiled	T=32	3.105	2.698	0.00e+00	1.000000
+tiled	T=64	5.359	1.563	0.00e+00	1.000000
+tiled	T=128	5.020	1.668	0.00e+00	1.000000
+tiled	T=256	4.309	1.944	0.00e+00	1.000000
+tiled	T=512	4.644	1.804	0.00e+00	1.000000
+tiled64_vec	W=1	8.274	1.012	0.00e+00	1.000000
+tiled64_vec	W=4	5.923	1.414	0.00e+00	1.000000
+tiled64_vec	W=8	5.897	1.420	0.00e+00	1.000000
+tiled64_vec	W=16	7.520	1.114	0.00e+00	1.000000

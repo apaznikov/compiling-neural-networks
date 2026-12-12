@@ -1,0 +1,30 @@
+# mlir_opt_version	LLVM version 24.0.0git Optimized build with assertions.
+# llvm_revision	1ebf89d8c5e61f9184431eb4e5c9a6966b5c0748
+# llc_host_cpu	sapphirerapids
+# problem	relu(A·B + b), A, B 256x256 float32, b 256; 20 calls per timed run
+# runner	mlir-runner -O3 -e main -entry-point-result=void, pinned to CPU 32
+# bufferize	--one-shot-bufferize=bufferize-function-boundaries function-boundary-type-conversion=identity-layout-map --canonicalize --cse
+# to_llvm	--convert-linalg-to-loops --convert-vector-to-scf --expand-strided-metadata --lower-affine --convert-scf-to-cf --convert-vector-to-llvm --finalize-memref-to-llvm --convert-math-to-llvm --convert-arith-to-llvm --convert-index-to-llvm --convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts --canonicalize --cse
+table	stages
+stage	file	path	input	command	lines	ops	linalg	tensor	bufferization	memref	scf	affine	vector	arith	math	llvm
+01_linalg	09-mlir_01_linalg.mlir	both	kernel.mlir	mlir-opt	16	13	6	0	0	0	0	0	0	5	0	0
+02_generic	09-mlir_02_generic.mlir	view	01_linalg	mlir-opt --linalg-generalize-named-ops	28	13	6	0	0	0	0	0	0	5	0	0
+03_bufferized	09-mlir_03_bufferized.mlir	naive	01_linalg	mlir-opt --one-shot-bufferize=bufferize-function-boundaries function-boundary-type-conversion=identity-layout-map --canonicalize --cse	16	13	6	0	0	0	0	0	0	5	0	0
+04_loops	09-mlir_04_loops.mlir	naive	03_bufferized	mlir-opt --convert-linalg-to-loops --canonicalize --cse	35	32	0	0	0	8	14	0	0	8	0	0
+04_affine	09-mlir_04_affine.mlir	view	03_bufferized	mlir-opt --convert-linalg-to-affine-loops --canonicalize --cse	32	29	0	0	0	0	0	22	0	5	0	0
+05_tiled	09-mlir_05_tiled.mlir	scheduled	01_linalg	mlir-opt --transform-preload-library=transform-library-paths=schedule_tile.mlir --transform-interpreter --canonicalize --cse	36	30	6	7	0	0	6	0	0	9	0	0
+06_vectorized	09-mlir_06_vectorized.mlir	scheduled	05_tiled	mlir-opt --transform-preload-library=transform-library-paths=schedule_vectorize.mlir --transform-interpreter --canonicalize --cse	36	27	0	1	0	0	6	0	10	7	0	0
+07_outerproduct	09-mlir_07_outerproduct.mlir	scheduled	06_vectorized	mlir-opt --transform-preload-library=transform-library-paths=schedule_outerproduct.mlir --transform-interpreter --canonicalize --cse	57	51	0	1	0	0	6	0	34	7	0	0
+08_vec_bufferized	09-mlir_08_vec_bufferized.mlir	scheduled	07_outerproduct	mlir-opt --one-shot-bufferize=bufferize-function-boundaries function-boundary-type-conversion=identity-layout-map --canonicalize --cse	54	51	0	0	0	1	6	0	34	7	0	0
+09_hoisted	09-mlir_09_hoisted.mlir	scheduled	08_vec_bufferized	mlir-opt --transform-preload-library=transform-library-paths=schedule_hoist.mlir --transform-interpreter --canonicalize --cse	55	51	0	0	0	1	6	0	34	7	0	0
+10_llvm_dialect	09-mlir_10_llvm_dialect.mlir	scheduled	09_hoisted	mlir-opt --convert-linalg-to-loops --convert-vector-to-scf --expand-strided-metadata --lower-affine --convert-scf-to-cf --convert-vector-to-llvm --finalize-memref-to-llvm --convert-math-to-llvm --convert-arith-to-llvm --convert-index-to-llvm --convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts --canonicalize --cse	503	470	0	0	0	0	0	0	0	0	0	470
+11_llvm_ir	09-mlir_11_llvm_ir.ll	scheduled	10_llvm_dialect	mlir-translate --mlir-to-llvmir	533	456										
+12_asm	09-mlir_12_asm.s	scheduled	11_llvm_ir	llc -O3 -mcpu=sapphirerapids	718	592										
+table	asm
+function	instructions	fma_xmm	fma_ymm	fma_zmm
+relu_mm	592	0	0	128
+table	runs
+variant	reps	seconds	ms_per_call	gflops	checksum	expected	rel_err	status
+naive_loops	20	0.187770	9.388	3.57	13827.3	13827.9	4.34e-05	ok
+tiled_vectorized	20	0.003610	0.181	185.89	13827.3	13827.9	4.34e-05	ok
+tiled_vectorized_hoisted	20	0.002836	0.142	236.63	13827.3	13827.9	4.34e-05	ok
