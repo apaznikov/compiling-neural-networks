@@ -1,0 +1,188 @@
+<!--{"title":"A toy compiler: language and IR","desc":"A small tensor language, its parser and its graph IR, running on the page: write a model and watch it become a graph.","js":["toyc.js","toyc-page.js"]}-->
+<style>
+#src{min-height:230px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+#gF{min-height:380px}
+.toks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.toks span{font:500 14px/1 var(--mono);padding:8px 9px;border:2px solid var(--ln);background:var(--s2)}
+.toks span.id{background:var(--y);color:var(--ony)}.toks span.num{background:var(--b);color:var(--on)}.toks span.op{background:var(--s2)}.toks span.kw{background:var(--r);color:var(--on)}
+.ast{font:500 14px/1.3 var(--mono);overflow-x:auto;padding-bottom:6px}
+.ast .nd{display:inline-flex;flex-direction:column;align-items:center;gap:8px;vertical-align:top;margin:0 4px}
+.ast .lb{padding:6px 10px;border:3px solid var(--ln);background:var(--s2);white-space:nowrap}
+.ast .lb.bin{background:var(--b);color:var(--on)}.ast .lb.call{background:var(--r);color:var(--on)}.ast .lb.leaf{background:var(--y);color:var(--ony)}
+.ast .ch{display:flex;gap:6px;padding-top:8px;border-top:3px solid var(--ln)}
+.insp{font-size:15px}.insp b{font-family:var(--mono)}
+.bcg{display:grid;gap:4px;font:500 15px/1 var(--mono);margin:12px 0;overflow-x:auto}
+.bcg .r{display:grid;grid-template-columns:7em repeat(4,minmax(3.2em,1fr));gap:4px;align-items:center}
+.bcg .c{padding:9px 6px;text-align:center;border:2px solid var(--ln);background:var(--s2)}
+.bcg .c.one{background:var(--y);color:var(--ony)}.bcg .c.bad{background:var(--r);color:var(--on)}.bcg .c.res{background:var(--b);color:var(--on)}.bcg .c.e{border-style:dashed;color:var(--mut)}
+.eager{display:grid;gap:6px;font:500 14px/1.35 var(--mono)}
+.eager div{padding:8px 10px;border:2px solid var(--ln);background:var(--s2);display:flex;gap:10px;justify-content:space-between}
+.eager div.now{background:var(--r);color:var(--on)}.eager div.fut{border-style:dashed;color:var(--mut);background:none}
+#parT td:first-child code{white-space:nowrap}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 3</div>
+<div class="hg">
+<div>
+<h1>A toy compiler: language and IR</h1>
+<p class="lead">This course carries one small compiler from page to page. It reads a few lines of a tensor language and turns them into a graph that later chapters rewrite, fuse and generate code from. Edit the program: the graph is rebuilt on every keystroke.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" class="ok" aria-live="polite"></div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="The program's dataflow graph: inputs as yellow circles, parameters as yellow squares, operations as blocks"></svg></div></div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: the same expression twice</h2>
+<p>The program below computes one dense layer twice and adds the results. Nothing has optimised it yet.</p>
+<pre data-lang="toy" data-label="twice.toy">input x[64, 128]
+param W[128, 256]
+param b[256]
+y = relu(x @ W + b) + relu(x @ W + b)
+output y</pre>
+</div>
+<div class="co predict" id="p-twice" data-right="c">
+  <div class="h">Predict</div>
+  <p>How many operations (blocks, not counting inputs) does the parser put in the graph?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>4: the parser sees the repeat and builds the layer once, then one add</button>
+    <button class="btn" data-o="b"><b>B</b>2: one layer and one add, because the two halves have the same text</button>
+    <button class="btn" data-o="c"><b>C</b>7: matmul, add and relu twice, then the final add</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> A parser translates, it does not optimise: each occurrence becomes its own nodes, <span id="pN"></span> operations in all. Noticing that two subgraphs compute the same value is a pass of its own, common-subexpression elimination, and it is the first thing chapter 4 does. Keeping the parser simple and the passes separate is what lets each pass be checked on its own.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="eager">Why a compiler wants the whole program</h2>
+<p>A framework running in eager mode sees one operation at a time: it is told to multiply, so it multiplies and writes the result to memory; then it is told to add. By the time the relu arrives, the matmul has finished and its output sits in memory, whether anyone needed it there or not.</p>
+<p>A compiler sees the whole program before anything runs. It knows the add and the relu are coming, so it can do them while the matmul's results are still in registers, skip a value nobody reads, and pick a memory layout that suits every user of a tensor. All of that needs the program as a structure it can walk: a graph.</p>
+<p class="m">Chapter 2 shows how real frameworks capture that graph from Python. Here we write the program in a language of our own, so that every step from text to graph is visible.</p>
+</div>
+<div>
+<div class="lbl">What an eager framework knows, one call at a time</div>
+<div class="eager" id="eg"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="egN" type="button">Next call</button><button class="btn" id="egR" type="button">Reset</button></div>
+<p class="cap" id="egC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="tokens">From text to tokens to a tree</h2>
+<p>The lexer cuts a line into tokens: names, numbers, operators. The parser then builds a tree that records which operation applies to what. Precedence is decided here: <code>x @ W + b</code> adds <code>b</code> to the product, because <code>@</code> and <code>*</code> bind tighter than <code>+</code>, as in Python.</p>
+<p>The toy language is a few dozen lines of parser in <code>toyc.js</code>: a recursive descent with one function per precedence level (<code>expr</code> for + and −, <code>term</code> for *, / and @, <code>unary</code>, <code>postfix</code> for <code>.T</code>, <code>primary</code>). Production compilers such as GCC and Clang also parse by hand-written recursive descent, though for binary operators they use one loop driven by a table of precedences rather than one function per level.</p>
+<label class="lbl" for="tl">One line</label>
+<input type="text" id="tl" value="h = relu(x @ W + b * 2)" style="width:100%" spellcheck="false" autocomplete="off">
+</div>
+<div>
+<div class="lbl">Tokens</div>
+<div class="toks" id="tt"></div>
+<div class="lbl" style="margin-top:14px">Tree</div>
+<div class="ast" id="ta"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="ssa">From tree to graph: one value, one name</h2>
+<p>Lowering walks the tree bottom-up and gives every intermediate value a number: <code>%3 = matmul %0, %1</code>. Each value is defined exactly once and never changes. This is static single assignment, the form LLVM and MLIR use too: a use points straight at its definition, so a pass can follow dataflow without tracking what a name meant at a given line.</p>
+<p>Each node also carries a shape, worked out when the node is created. The program's own names survive only as labels (<code># h</code>); a value the programmer never named, like the product inside <code>relu(x @ W + b)</code>, has only its number.</p>
+<p>Pick a node in the graph to see where it came from and who reads it.</p>
+<div class="panel insp" id="insp"></div>
+</div>
+<div>
+<pre data-hl="mlir" id="ir" aria-label="The program in SSA form"></pre>
+<div class="panel" style="margin-top:14px"><div class="fig" id="g2F" style="min-height:320px"><svg id="g2" role="img" aria-label="The same graph; pick a node"></svg></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="shapes">Shapes are checked before anything runs</h2>
+<p>Elementwise operations broadcast as numpy does: shapes are aligned on the right, and a dimension of 1, or a missing one, stretches to match the other. That is how <code>x @ W + b</code> adds a vector of 256 to every row of a 64 × 256 product. Two dimensions that differ and are both larger than 1 are an error, and the toy compiler reports it with the line number before any data exists.</p>
+<p>Reductions keep the reduced axis with length 1, so <code>x - max(x, axis=1)</code> works without a reshape. Real compilers carry the same information, often richer: element type, layout, and sometimes dimensions known only at run time (chapter 13).</p>
+</div>
+<div>
+<div class="row">
+<div><label class="lbl" for="ba">Shape of a</label><input type="text" id="ba" value="64, 256" style="width:9em" autocomplete="off"></div>
+<div><label class="lbl" for="bb">Shape of b</label><input type="text" id="bb" value="256" style="width:9em" autocomplete="off"></div>
+</div>
+<div class="bcg" id="bo"></div>
+<p class="cap" id="boC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="run">The interpreter is the reference</h2>
+<p>Before generating any code, the toy compiler can run the graph directly: an interpreter visits the nodes in order and computes each one in full. It is slow and simple, and that is its job: every later stage, every pass and every piece of generated code, must give the same numbers as the interpreter on the same inputs.</p>
+<p>Press Run: the page draws deterministic inputs, interprets the program, then generates JavaScript loops for it with one kernel per operation (no fusion yet), runs those, and compares. Both run in your browser. <span class="tag live">live, your browser</span></p>
+<div class="row"><button class="btn pri" id="rb" type="button">Run the program</button></div>
+<div class="kv" id="rk" style="margin-top:14px"></div>
+<p class="cap" id="rC"></p>
+</div>
+<div>
+<div class="lbl">Generated JavaScript, one kernel per operation</div>
+<pre data-hl="js" id="rc" style="max-height:440px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="parity">Two compilers, one answer</h2>
+<p>A reference is only as good as the confidence that it is right. So the toy compiler exists twice: once in JavaScript, on this page, and once in Python, written separately from the same rules (<code>programs/toyc/toyc.py</code>). A script runs both on the same programs and compares everything they produce: the SSA text and the log after every pass, the kernels, the cost, the buffer plan, the emitted C, and the interpreters' outputs on identical inputs. It then compiles the emitted C with clang and checks it against the interpreter. <span class="tag rec">recorded</span></p>
+<p>The check earned its keep: it found a real error in the fusion pass. In <code>a = relu(x); h = x @ W; y = a + h</code>, the add joined the relu's kernel and read <code>h</code> before the matmul's kernel had written it. Both compilers now refuse a grouping that would read a value before it exists; the program stays in the test set.</p>
+<codefile src="programs/toyc/parity.py" lang="python" lines="1-13"/>
+</div>
+<div>
+<div style="overflow-x:auto"><table id="parT"><thead><tr><th>example</th><th>passes equal</th><th>outputs identical</th><th>C vs interpreter</th><th>kernels unfused → fused</th></tr></thead><tbody></tbody></table></div>
+<p class="cap">Per example: passes whose text and log agree, interpreter outputs identical bit for bit, and the largest difference between the compiled C and the interpreter.</p>
+<p class="cap" id="parE"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>The interpreter computes <code>x @ W</code> with a float32 accumulator, adding the products in order of <code>k</code>. A later chapter will change the order: tiles of 8, then of 64, then a sum across threads. The results will then differ from the interpreter in the last bits. Is the compiler wrong?</p>
+<details class="reveal"><summary>Answer</summary><p>Not necessarily. Floating-point addition is not associative, so any change of summation order changes the rounding. A compiler that tiles or parallelises a reduction is allowed to do it only under a tolerance (this course uses a maximum absolute difference against the reference, and says which), or under a flag that grants the freedom, such as <code>-ffast-math</code> in C compilers. What the reference catches is a real error: a wrong index, a missed element, an off-by-one in a tile edge, which shows up as a difference far larger than rounding.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>Every tensor compiler has this front end in some form, though rarely a language of its own. PyTorch's compiler captures a graph from running Python code (TorchDynamo builds an FX graph); JAX traces functions into jaxprs; ONNX is a file format holding such a graph; MLIR represents it as functions of operations on tensors, in SSA form like ours. Chapter 2 records what two PyTorch front ends, <code>torch.fx</code> and <code>torch.export</code>, produce for a small MLP.</p>
+<p>What they share with the toy: values defined once, a shape on every value, and an interpreter or an eager mode that serves as the reference. What they add: element types, devices, dynamic dimensions, control flow, and many more operations. Chapter 4 starts rewriting the graph.</p>
+</div>
+</div>
+</section>

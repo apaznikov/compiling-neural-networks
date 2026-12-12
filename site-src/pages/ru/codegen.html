@@ -1,0 +1,241 @@
+<!--{"title":"Генерация кода","desc":"Векторизация, регистровый тайлинг, выбор инструкций и матричные блоки: как гнездо циклов становится машинным кодом, по записанному выводу clang и llc.","js":["toyc.js","codegen.js"]}-->
+<style>
+#src{min-height:150px}
+#vF{min-height:240px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.asm2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.asm2 pre{font-size:13px;max-height:420px;line-height:1.5}
+.asm2 pre .hot{background:var(--y);color:var(--ony)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+#dF{min-height:230px}
+#lF{min-height:240px}
+.ex .run pre{max-height:none}
+.ex .run code>span{display:block;cursor:pointer;padding-inline:4px;margin-inline:-4px}
+.ex .run code>span:hover{background:var(--off)}
+.ex .run code>span.on{background:var(--y);color:var(--ony)}
+.ex .run code>span.on span{color:var(--ony)}
+.ex .run code>span.grp{box-shadow:inset 4px 0 0 var(--b)}
+#exN{min-height:7.5em}
+#sF{min-height:220px}
+#gF{min-height:120px}
+.zoo td:first-child{font-weight:600;white-space:nowrap}
+@media(max-width:900px){.asm2{grid-template-columns:minmax(0,1fr)}}
+
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 10</div>
+<div class="hg">
+<div>
+<h1>Генерация кода</h1>
+<p class="lead">Последний шаг компилятора превращает циклы в машинные инструкции. На CPU самое важное отдельное решение — выполнять несколько итераций сразу, одной векторной инструкцией. Напишите поэлементную программу для игрушечного компилятора и посмотрите, как векторизуется её цикл: один регистр вмещает 4, 8 или 16 элементов, а элементы, оставшиеся в конце, обрабатывает цикл остатка или маска.</p>
+<div class="row" id="vPre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Программа (поэлементная, одномерная)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="vMsg" aria-live="polite"></div>
+<div class="sl" style="margin-top:10px"><label for="vN">Число итераций n</label><output id="vNo"></output></div>
+<input type="range" id="vN" min="1" max="100" step="1" value="37">
+<div class="lbl" style="margin-top:8px">Целевая архитектура</div>
+<div class="row" id="vT"></div>
+<div class="lbl" style="margin-top:8px">Оставшиеся элементы</div>
+<div class="row" id="vR"></div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="vF"><svg id="vG" role="img" aria-label="Элементы цикла, разложенные по строкам из векторных дорожек: каждая полная строка — одна векторная итерация, последняя неполная строка — остаток"></svg></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" id="vP" type="button">Пуск</button><button class="btn" id="vS" type="button">Шаг</button><span class="m" id="vSt" aria-live="polite"></span></div>
+</div>
+<div class="kv" id="vK" style="margin-top:14px"></div>
+<p class="cap"><span class="tag mod">модель</span> Число инструкций в псевдоассемблере ниже: по одной инструкции на каждую загрузку, операцию и сохранение, три на каждую итерацию цикла — счётчик, сравнение и переход; константы загружаются один раз, до цикла.</p>
+</div>
+</div>
+<div class="asm2">
+<div><div class="lbl">Скалярный цикл, один элемент за итерацию</div><pre id="vAs"></pre></div>
+<div><div class="lbl" id="vAvL">Векторизованный цикл</div><pre id="vAv"></pre></div>
+</div>
+<div class="lbl" style="margin-top:14px">Код на C, который игрушечный компилятор выдаёт для этой программы (<code>TC.codegenC</code> после слияния): цикл, который векторизовал бы компилятор C</div>
+<pre data-hl="c" id="vC"></pre>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: какой цикл отвергнут?</h2>
+<p>Четыре небольших цикла скомпилированы clang 18 с <code>-O3 -march=native</code>, ещё раз с <code>-ffast-math</code>, и векторизатор циклов попросили объяснить каждое решение.</p>
+<codefile src="programs/10-codegen/loops.c" lines="5-8,12-17,34-37" lang="c"/>
+</div>
+<div class="co predict" id="p-refused" data-right="c">
+  <div class="h">Предскажите</div>
+  <p>Какой цикл векторизатор отверг даже с <code>-ffast-math</code>?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b><code>saxpy</code>: x и y могут перекрываться в памяти</button>
+    <button class="btn" data-o="b"><b>B</b><code>dot</code>: сумму нельзя разбить по дорожкам</button>
+    <button class="btn" data-o="c"><b>C</b><code>recurrence</code>: каждому элементу нужен предыдущий</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">записано</span> При обоих наборах флагов clang сообщает о <code>recurrence</code>: «loop not vectorized: unsafe dependent memory operations in loop … Backward loop carried data dependence». <code>x[i]</code> нужен <code>x[i-1]</code>, вычисленный на предыдущей итерации: никакие две итерации не могут выполняться одновременно, и никакой флаг этого не меняет, потому что изменился бы результат программы. <code>saxpy</code> векторизован в обеих сборках; его указатели объявлены <code>restrict</code>, а без этого компилятор добавил бы проверку перекрытия во время выполнения. <code>dot</code> отвергнут без <code>-ffast-math</code> и векторизован с ним: разбить сумму по дорожкам — значит переупорядочить сложения float, а C по умолчанию этого не разрешает.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="legal">Когда векторизация допустима</h2>
+<p>Векторная инструкция вычисляет итерации <code>i … i+VF−1</code> в один и тот же момент, поэтому векторизатор должен доказать, что ни одной итерации в этой группе не нужен результат, который вычисляет другая итерация той же группы. Помешать могут три вещи, и документация LLVM («Auto-Vectorization in LLVM») перечисляет проверки, которые LLVM выполняет для каждой из них.</p>
+<p><b>Зависимости, переносимые циклом.</b> Если итерация <code>i</code> читает то, что записала итерация <code>i − d</code>, группа из <code>VF</code> итераций безопасна только при <code>d ≥ VF</code>: тогда каждое прочитанное значение записала более ранняя группа. LLVM вычисляет эту максимальную безопасную ширину по расстоянию зависимости. Подвигайте ползунок: при <code>d = 1</code>, как в записанном <code>recurrence</code>, не подходит ни одна ширина.</p>
+<p><b>Перекрытие указателей (алиасинг).</b> Два указателя могут указывать в один и тот же массив. Если компилятор не может доказать, что это не так, он всё равно может векторизовать цикл под проверкой диапазонов адресов во время выполнения, со скалярным циклом в качестве запасного варианта. <code>restrict</code> в C или, в тензорном компиляторе, знание того, что тензоры — отдельные буферы, снимает этот вопрос.</p>
+<p><b>Редукции.</b> Сумма по циклу — это зависимость с расстоянием 1 по аккумулятору, но особая: её можно разбить на частичные суммы, по одной на дорожку, если сложения разрешено переупорядочить. Для целых чисел это допустимо, для float нужно разрешение (следующий раздел).</p>
+<runlog src="runs/latest/10-codegen_remarks.txt" lines="1-10,21-27"/>
+</div>
+<div>
+<pre data-lang="c" data-label="цикл, который показывает виджет">for (i = d; i &lt; n; i++)
+  a[i] = 0.5f * a[i - d] + b[i];</pre>
+<div class="sl"><label for="dD">Расстояние зависимости d</label><output id="dDo"></output></div>
+<input type="range" id="dD" min="1" max="20" step="1" value="1">
+<div class="lbl">Ширина вектора VF</div>
+<div class="row" id="dV"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="dF"><svg id="dG" role="img" aria-label="Дорожки двух векторных итераций со стрелками от каждого элемента к элементу, который он читает"></svg></div></div>
+<p class="cap" id="dCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="reduce">Сумма, задержка и -ffast-math</h2>
+<p>В <code>dot</code> каждая итерация прибавляет к <code>s</code>. Если записать так, как велит C, это одна цепочка: каждое слитое умножение-сложение ждёт завершения предыдущего, около 4 тактов на современных ядрах x86, хотя ядро могло бы начинать две новые FMA каждый такт. Записанный ассемблер без <code>-ffast-math</code> (первый листинг ниже) разворачивает цикл в 8 раз, но сохраняет цепочку: каждая <code>vfmadd…ss</code> читает регистр, записанный предыдущей.</p>
+<p>С <code>-ffast-math</code> (второй листинг) компилятор может переассоциировать (менять порядок сложений): он держит четыре векторных аккумулятора по 8 дорожек, 32 независимые частичные суммы, и складывает их после цикла несколькими перестановками (shuffle). Результат отличается в последних битах, потому что сложение с плавающей точкой не ассоциативно; блок ниже суммирует собственные входные данные бенчмарка обоими способами в float32.</p>
+<div class="co predict" id="p-fast" data-right="a">
+  <div class="h">Предскажите</div>
+  <p>Две сборки <code>dot</code> на 4096 float, оба массива в кэше L1. Во сколько раз быстрее сборка с <code>-ffast-math</code>?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Больше чем в 10 раз</button>
+    <button class="btn" data-o="b"><b>B</b>Примерно в 2 раза: доминируют загрузки</button>
+    <button class="btn" data-o="c"><b>C</b>Не быстрее: цикл уже был развёрнут</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">записано</span> <span class="num" id="fNat"></span> нс против <span class="num" id="fFast"></span> нс на вызов, ускорение ×<span class="num" id="fX"></span>. Восемь дорожек на четыре цепочки дают в 32 раза больше параллелизма; модель задержки справа объясняет большую часть ускорения.</p></div>
+</div>
+<runlog src="runs/latest/10-codegen_dot.s" lang="asm" lines="20-39"/>
+<runlog src="runs/latest/10-codegen_dot_fastmath.s" lang="asm" lines="26-46"/>
+</div>
+<div>
+<div class="lbl">Модель задержки для редукции при n = 4096 <span class="tag mod">модель</span></div>
+<div class="sl"><label for="lK">Независимых аккумуляторов</label><output id="lKo"></output></div>
+<input type="range" id="lK" min="1" max="16" step="1" value="1">
+<div class="lbl">Дорожек на аккумулятор</div>
+<div class="row" id="lW"></div>
+<div class="sl" style="margin-top:8px"><label for="lL">Задержка FMA, такты</label><output id="lLo"></output></div>
+<input type="range" id="lL" min="2" max="6" step="1" value="4">
+<div class="panel" style="margin-top:10px"><div class="fig" id="lF"><svg id="lG" role="img" aria-label="Столбцы: модельное время на вызов в сравнении с записанным временем четырёх сборок dot"></svg></div></div>
+<p class="cap" id="lCap"></p>
+<div class="kv" id="rK" style="margin-top:12px"></div>
+<p class="cap" id="rCap"></p>
+<p class="cap" id="sseCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="asm">Чтение записанного ассемблера</h2>
+<p>Каждый листинг — одна функция из <code>loops.c</code> в том виде, в каком её напечатал clang, без директив ассемблера. Выберите строку, чтобы узнать, что она делает. Формы повторяются: проверка, что число итераций достаточно велико для одной векторной итерации, число итераций, округлённое вниз до кратного векторному шагу, векторный цикл и скалярный цикл для того, что осталось.</p>
+<p>Для <code>saxpy</code> замечание гласит «vectorization width: 8, interleaved count: 4»: каждая итерация векторного цикла обрабатывает четыре регистра по 8 float, 32 элемента, так что одновременно выполняются четыре независимые FMA. У базовой цели x86-64 есть только SSE2: регистры на 4 float, нет FMA (вместо неё <code>mulps</code> и <code>addps</code>), нет инструкции broadcast (её работу делает <code>shufps</code>).</p>
+<div class="lbl">Записанное время на элемент, все вычислительные ядра и сборки <span class="tag rec">записано</span></div>
+<div id="bB"></div>
+<p class="cap" id="bCap"></p>
+</div>
+<div class="ex">
+<div class="row" id="exS"></div>
+<div class="panel" id="exN" aria-live="polite" style="margin-top:12px"></div>
+<div id="exL">
+<div data-f="saxpy"><runlog src="runs/latest/10-codegen_saxpy.s" lang="asm"/></div>
+<div data-f="saxpy_sse2" hidden><runlog src="runs/latest/10-codegen_saxpy_sse2.s" lang="asm"/></div>
+<div data-f="recurrence" hidden><runlog src="runs/latest/10-codegen_recurrence.s" lang="asm"/></div>
+<div data-f="dot_fastmath" hidden><runlog src="runs/latest/10-codegen_dot_fastmath.s" lang="asm"/></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="tiling">Регистровый тайлинг и SLP</h2>
+<p>Векторизатор циклов расширяет цикл: дорожка <code>l</code> выполняет итерацию <code>i + l</code>. SLP-векторизатор (superword-level parallelism, параллелизм на уровне суперслов) вместо этого ищет в линейном коде группы похожих независимых операторов и упаковывает их в одну векторную инструкцию. Ядро с регистровым тайлингом полно таких операторов: <code>ukr4x4</code> держит блок C размером 4 × 4 в регистрах, пока идёт цикл по <code>k</code>, и каждый шаг выполняет 16 умножений-сложений, которые различаются только <code>i</code> и <code>j</code>.</p>
+<p>Без <code>-ffast-math</code> замечания показывают, что цикл по <code>k</code> отвергнут (для каждого элемента блока это редукция), и всё же ассемблер держит весь блок в двух 8-дорожечных регистрах, <code>ymm0</code> и <code>ymm1</code>: строки 0–1 и строки 2–3 матрицы C. На каждом шаге он дублирует 4 значения B в обе половины регистра (<code>vbroadcastf128</code>), раскладывает два значения A как <code>[a0 a0 a0 a0 a1 a1 a1 a1]</code> (<code>vpermps</code> с вектором индексов в строке 23) и выдаёт одну FMA на каждую пару строк. Единственные замечания SLP относятся к итоговым записям в строке 29 («Stores SLP vectorized … tree size 10»); SLP-векторизатор строит своё дерево от таких записей назад, через значения аккумуляторов, внутрь цикла, и это вероятное происхождение такой упаковки, но само замечание об этом не говорит. Это микроядро из главы 8, созданное компилятором, в миниатюре.</p>
+<runlog src="runs/latest/10-codegen_ukr4x4.s" lang="asm" lines="23-35"/>
+</div>
+<div>
+<div class="lbl">Упакуйте 16 операторов одного шага k</div>
+<div class="row" id="sW"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="sF"><svg id="sG" role="img" aria-label="Операторы acc[i][j] += a[i] * b[j], 4 на 4, окрашенные по векторной инструкции, которая их вычисляет"></svg></div></div>
+<div class="kv" id="sK" style="margin-top:12px"></div>
+<p class="cap" id="sCap"></p>
+<div class="kv" id="uK" style="margin-top:12px"></div>
+<p class="cap" id="uCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="isel">Выбор инструкций, регистры, планирование</h2>
+<p>После оптимизаций циклов бэкенд LLVM, описанный в «The LLVM Target-Independent Code Generator», превращает IR в машинный код поэтапно: выбор инструкций сопоставляет операции IR с инструкциями целевой архитектуры (через SelectionDAG или, на некоторых целях, GlobalISel); перед этим легализация типов разбивает векторы шире регистра и расширяет узкие; планировщик упорядочивает инструкции, чтобы скрыть задержку; распределитель регистров отображает неограниченное число виртуальных регистров на настоящие и выгружает значения на стек (spill), когда регистров не хватает; затем печатается ассемблер.</p>
+<p>Конвейер MLIR из главы 9 даёт чистый пример: его тайл умножения матриц в LLVM IR, а затем в ассемблере из <code>llc -O3 -mcpu=sapphirerapids</code>. В IR тайл — это значения <code>&lt;32 x float&gt;</code>; один <code>llvm.fmuladd</code> над ними становится двумя 512-битными FMA, потому что регистр zmm вмещает 16 float. Splat (<code>insertelement</code>, затем <code>shufflevector</code> с нулевой маской) становится <code>vbroadcastss</code>. Форма FMA <code>231</code> выбрана так, чтобы записываемым регистром был аккумулятор. Строки, помеченные Spill и Reload, — это распределитель регистров, который сохраняет на стек 8-байтовые целые числа, счётчики циклов и указатели; все векторные аккумуляторы остаются в регистрах. Запись насчитывает в функции <span class="num" id="iF"></span> FMA над регистрами zmm. <span class="tag rec">записано</span></p>
+<runlog src="runs/latest/09-mlir_11_llvm_ir.ll" lang="llvm" lines="124-138"/>
+<runlog src="runs/latest/09-mlir_12_asm.s" lang="asm" lines="196-221"/>
+</div>
+<div>
+<div class="lbl">Легализация типов: один вектор IR на целевой архитектуре</div>
+<div class="sl"><label for="gN">Элементов в векторе IR</label><output id="gNo"></output></div>
+<input type="range" id="gN" min="0" max="6" step="1" value="5">
+<div class="lbl">Регистры целевой архитектуры</div>
+<div class="row" id="gT"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Дорожки вектора IR, разбитые по машинным регистрам"></svg></div></div>
+<div class="kv" id="gK" style="margin-top:12px"></div>
+<p class="cap" id="gCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="isa">Наборы векторных инструкций и матричные блоки</h2>
+<div class="g2">
+<div>
+<p>Ширину векторизатор берёт у целевой архитектуры. x86 выросла от 128-битного SSE до 256-битного AVX2 и 512-битного AVX-512, который добавил регистры масок для отдельных дорожек, так что хвост цикла может выполниться одной итерацией с маской вместо скалярного цикла. NEON у Arm 128-битный; SVE оставляет ширину на усмотрение реализации, а код запрашивает её во время выполнения, с предикатами для хвостов, так что один двоичный файл работает при любой ширине. Векторное расширение RISC-V точно так же не зависит от длины вектора.</p>
+<p>Матричные блоки идут на шаг дальше: одна инструкция перемножает небольшие матрицы. В Intel AMX восемь тайловых регистров размером до 16 строк по 64 байта, и он перемножает тайлы целиком (<code>TDPBF16PS</code> для bf16 с накоплением во float32). Arm SME добавляет двумерное хранилище ZA и инструкции внешнего произведения (<code>FMOPA</code>), которые прибавляют произведение двух векторов к тайлу в ZA. Тензорные ядра GPU выполняют матричное умножение с накоплением на весь варп, например <code>mma.sync</code> в PTX на тайлах fp16 размером 16 × 8 × 16. Для компилятора они — конечная точка регистрового тайлинга: внутренний блок микроядра становится одной инструкцией, а тайлинг, упаковка и раскладка вокруг неё решают, будет ли она загружена работой. Записанный процессор перечисляет среди своих флагов <code>amx_tile</code>, <code>amx_bf16</code> и <code>amx_int8</code>; ни одна программа этого курса их не использует.</p>
+<div class="scroll"><table class="zoo stack" id="zT"></table></div>
+<p class="cap">Число регистров и формы — по руководствам производителей по архитектуре; ширины SVE и SME определяются реализацией.</p>
+</div>
+<div>
+<div class="lbl">Операций с плавающей точкой в одной инструкции <span class="tag mod">модель</span>, длина столбца в логарифмическом масштабе</div>
+<div id="zB"></div>
+<p class="cap" id="zCap"></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Тензорный компилятор выдаёт softmax в виде C: цикл для максимума строки, цикл для <code>exp(x − max)</code> и его суммы, цикл деления. Какой из трёх циклов вы ожидаете увидеть векторизованным при компиляции clang с <code>-O3 -march=native</code> без <code>-ffast-math</code> и что тензорный компилятор мог бы сделать с остальными?</p>
+<details class="reveal"><summary>Ответ</summary><p>Цикл деления поэлементный и векторизуется, если указатели не перекрываются. Сумма — редукция над float: без разрешения переупорядочивать сложения она отвергается, как <code>dot</code>. Максимум — тоже редукция; переупорядочение максимума не меняет результат, но примет ли векторизатор <code>fmaxf</code> как редукцию без флагов fast-math, зависит от компилятора и от того, как обрабатываются NaN, так что проверьте замечания. Вызовы <code>exp</code> векторизуются, только если компилятор знает векторную версию <code>expf</code> (флаг clang <code>-fveclib</code> указывает библиотеку векторной математики). Тензорному компилятору не нужно ждать компилятора C: он знает, что редукцию можно разбить (порядок суммирования он уже выбрал сам, допуск из главы 3), поэтому может сам выдать частичные суммы и векторные типы, как это делает диалект vector в MLIR (глава 9), и подставить собственную векторную <code>exp</code>.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p>В <b>LLVM</b> два векторизатора, оба описаны в «Auto-Vectorization in LLVM»: векторизатор циклов, который расширяет самые внутренние циклы и чередует их итерации (interleaving), а ширину и число развёртки выбирает модель стоимости; и SLP-векторизатор, который упаковывает линейный код. Флаги clang <code>-Rpass</code>, <code>-Rpass-missed</code> и <code>-Rpass-analysis</code> печатают их решения, как в записях на этой странице. В GCC та же пара идей (векторизаторы циклов и базовых блоков).</p>
+<p><b>Тензорные компиляторы</b> в основном не полагаются на автовекторизатор компилятора C: они сами выдают векторы. Диалект <code>vector</code> в MLIR несёт явные векторные типы до LLVM IR (конвейер главы 9); CPU-бэкенд XLA и TVM генерируют LLVM IR напрямую, с векторными типами там, где их расписания векторизуют; Triton генерирует LLVM IR для GPU из программ уровня блоков; директива расписания <code>vectorize</code> в Halide делает то же для его циклов. Остальное для всех них делают выбор инструкций, распределение регистров и планирование инструкций в LLVM. Глава курса о GPU про тот же этап, от PTX до SASS: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/backend.html">GPU изнутри, бэкенд</a>.</p>
+</div>
+</div>
+</section>

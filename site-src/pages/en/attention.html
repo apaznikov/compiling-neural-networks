@@ -1,0 +1,239 @@
+<!--{"title":"Attention as a compiler problem","desc":"Why fused attention was first written by hand, how online softmax makes it possible, and how compilers learned to produce it: pattern matching, templates and FlexAttention.","js":["toyc.js","attention.js"]}-->
+<style>
+.ctl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:14px}
+.ctl .lbl{margin:0}.ctl .seg .btn{min-width:44px;padding:0 9px}
+#hF{min-height:420px}
+#hK{grid-template-columns:repeat(2,minmax(0,1fr))}
+#hK div:nth-child(2n){border-right:0}#hK div:nth-child(-n+2){border-bottom:3px solid var(--ln)}
+#hK b{font-size:clamp(22px,2.4vw,30px)}
+.kv small{display:block;font-size:13px;line-height:1.3;color:inherit;opacity:.85}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+#rF{min-height:150px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.orow{display:flex;flex-wrap:wrap;gap:6px 4px;margin:10px 0}
+.orow span{font:500 14px/1.1 var(--mono);padding:7px 6px;min-width:3.9em;text-align:center;border:2px solid var(--ln);background:var(--s2)}
+.orow span small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
+.orow span.brk{margin-left:10px}
+.orow span.rd{background:var(--off)}.orow span.now{background:var(--y);color:var(--ony)}.orow span.now small{color:var(--ony)}
+#oT tr.hot td{background:var(--y);color:var(--ony)}
+.eq{font:500 15px/1.7 var(--mono);padding:12px 14px;border:2px solid var(--ln);background:var(--s2);overflow-x:auto;white-space:nowrap;margin:12px 0}
+#iF{min-height:260px}
+#wF,#wF2{min-height:430px}
+#wT{font-size:13px}
+#raF{min-height:300px}
+#fF{min-height:300px}#fK{grid-template-columns:repeat(2,minmax(0,1fr))}#fK div:nth-child(2n){border-right:0}#fK div:nth-child(-n+2){border-bottom:3px solid var(--ln)}#fF>svg{position:static;display:block}
+.kv.sm b,#cK b,#wK b,#fK b,#oF b{font-size:clamp(20px,2.2vw,28px)}
+@media(max-width:600px){.ctl{grid-template-columns:5.6em minmax(0,1fr)}.ctl .seg .btn{min-width:40px;padding:0 7px}#hK div{border-right:3px solid var(--ln)!important;border-bottom:3px solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}#wF,#wF2{min-height:380px}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 14</div>
+<div class="hg">
+<div>
+<h1>Attention as a compiler problem</h1>
+<p class="lead">Attention multiplies queries by keys, takes a softmax over each row and multiplies by values. Written as three operations, it stores an S × S matrix of scores twice; the fused kernel never stores it at all, because each row's softmax is computed on the fly, a block of keys at a time, with a running maximum and sum. Choose the sequence length and the tiles, then play either version.</p>
+<div class="ctl">
+<span class="lbl">S (sequence)</span><div id="hSq"></div>
+<span class="lbl">Q tile</span><div id="hBq"></div>
+<span class="lbl">K/V tile</span><div id="hBk"></div>
+<span class="lbl">version</span><div id="hMo"></div>
+</div>
+<div class="kv" id="hK" style="margin-top:18px"></div>
+<p class="cap"><span class="tag mod">model</span> One layer of 16 heads, d = 64, fp16. Each kernel's reads and writes are counted once; the naive version is the one recorded below: <code>Q·Kᵀ</code>, a separate multiplication by the scale, softmax, <code>P·V</code>.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="The S by S score matrix in tiles: Q blocks down the left, K and V blocks along the top; tiles fill as the kernel advances"></svg></div>
+<div class="leg" id="hLeg"></div>
+<div class="row" style="margin-top:8px"><button class="btn pri" id="hPlay" type="button">Play</button><button class="btn" id="hStep" type="button">Step</button><button class="btn" id="hReset" type="button">Reset</button></div>
+<p class="cap" id="hSt" aria-live="polite"></p>
+<div class="lbl" id="rL" style="margin-top:10px"></div>
+<div class="fig" id="rF"><svg id="rG" role="img" aria-label="The picked row's scores, with the running maximum of the blocks processed so far"></svg></div>
+<p class="cap" id="rC" aria-live="polite"></p>
+</div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: one score matrix</h2>
+<p>A model runs attention with 16 heads at a sequence length of 16 384 in fp16, on a GPU with 11 GB of memory, the 2080 Ti of the recorded runs. The naive version computes <code>S = Q·Kᵀ</code> for every head before the softmax.</p>
+</div>
+<div class="co predict" id="p-scores" data-right="c">
+  <div class="h">Predict</div>
+  <p>How much memory does S take?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>About 96 MiB: as much as Q, K and V together</button>
+    <button class="btn" data-o="b"><b>B</b>About 512 MiB: large, but it fits comfortably</button>
+    <button class="btn" data-o="c"><b>C</b>About 8 GiB, and the softmax needs a second matrix of the same size</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> 16 heads × 16 384² scores × 2 bytes = <span id="pSz"></span> <span class="tag mod">model</span>. Q, K and V together are 3 × 16 × 16 384 × 64 × 2 bytes, 96 MiB: the score matrix is S/(3d), about 85 times larger, and it grows with the square of the length while everything else grows linearly. The softmax reads S and writes P of the same size, and both are alive at once, so the naive version needs about 16 GiB for one layer's forward pass.<span id="pRec"></span></p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="cost">FLOPs and bytes: why the naive version waits on memory</h2>
+<p>For one head with sequence length S and head dimension d, <code>Q·Kᵀ</code> and <code>P·V</code> each cost 2S²d flops: 4S²d in all, quadratic in S. The arithmetic is not what limits it. Even the matmuls sit near the ridge: <code>Q·Kᵀ</code> does d multiply-adds for each score it writes, 64 flops per byte of S at d = 64 in fp16, while the model 2080 Ti's tensor cores need about 88 flops per byte of bandwidth to stay busy (about 54 TFLOP/s over 616 GB/s; <a href="demands.html#roofline">chapter 1</a>'s roofline). Writing S already limits the first matmul.</p>
+<p>What hurts is everything between the two matmuls. The scale, the maximum, the exponential, the sum and the division do a handful of operations per score, and each kernel reads and writes the whole S × S matrix. In the model on the right those kernels take most of the time at every length, and their traffic grows as S², the same as the flops: attention's elementwise part never becomes compute-bound by growing. Memory grows as S² too, which is what ends the naive version first.</p>
+<p>Fusing the scale and the softmax into one kernel (<a href="fusion.html#softmax">chapter 5</a>) cuts the traffic but keeps S and P in memory. The fused bar is the kernel this chapter builds: it reads Q, K and V and writes O, and nothing of size S × S ever leaves the chip.</p>
+</div>
+<div>
+<div class="sl"><label for="cS">Sequence length S (powers of 2)</label><output id="cSo"></output></div>
+<input type="range" id="cS" min="9" max="15" step="1" value="12">
+<div class="sl"><label for="cD">Head dimension d</label><output id="cDo"></output></div>
+<input type="range" id="cD" min="32" max="256" step="32" value="64">
+<div class="kv" id="cK" style="margin-top:12px"></div>
+<div class="lbl" style="margin-top:14px">Time per kernel, 16 heads, fp16, on the model 2080 Ti</div>
+<div class="bars" id="cB"></div>
+<p class="cap" id="cC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="online">Online softmax, derived</h2>
+<p>Softmax of a row x is <code>exp(xⱼ − m) / Σₖ exp(xₖ − m)</code> with <code>m = max x</code>; subtracting the maximum keeps every exponential at most 1. It seems to need the whole row twice: once for the maximum, again for the sum. Suppose the row arrives in blocks and we keep, after each block, the maximum so far <code>m</code> and the sum <code>l = Σ exp(xₖ − m)</code> over the elements seen. A new block with maximum <code>m̃</code> changes the maximum to <code>m′ = max(m, m̃)</code>, and the old sum was computed against the old maximum. One identity repairs it:</p>
+<div class="eq">exp(xₖ − m′) = exp(xₖ − m) · exp(m − m′)<br>l′ = l · exp(m − m′) + Σ<sub>new</sub> exp(xⱼ − m′)</div>
+<p>The factor <code>α = exp(m − m′)</code> is at most 1, so nothing overflows. Attention needs more than the sum: the output row <code>o = Σ pⱼ vⱼ</code>. Keep it unnormalised, <code>acc = Σ exp(xⱼ − m) vⱼ</code>, rescale it by the same α, and divide by <code>l</code> once at the end:</p>
+<div class="eq">acc′ = acc · α + Σ<sub>new</sub> exp(xⱼ − m′) vⱼ<br>o = acc / l</div>
+<p>After the last block, <code>m</code> is the row's maximum and <code>l</code>, <code>acc</code> are exactly the sums the two-pass softmax computes, up to the order of floating-point additions. The method was published for softmax alone in <i>Online normalizer calculation for softmax</i>. Step through a row: change the block size, and try the large numbers, where computing <code>exp</code> without subtracting the maximum overflows.</p>
+</div>
+<div>
+<div class="row" id="oS"></div>
+<div class="sl" style="margin-top:10px"><label for="oBk">Block size</label><output id="oBko"></output></div>
+<input type="range" id="oBk" min="1" max="12" step="1" value="4">
+<div class="lbl" style="margin-top:8px">The row x, with a value v under each element</div>
+<div class="orow" id="oRow"></div>
+<div class="row"><button class="btn pri" id="oN" type="button">Step</button><button class="btn" id="oR" type="button">Reset</button></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="oT"></table></div>
+<p class="cap" id="oC" aria-live="polite"></p>
+<div class="kv sm" id="oF" style="margin-top:8px"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="flash">FlashAttention: tiles and IO</h2>
+<p>The paper <i>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</i> applied the online softmax to attention and organised it around the memory hierarchy. Q is cut into blocks of rows; K and V into blocks of keys. For one Q block, the kernel loads a K block, computes that tile of scores in fast on-chip memory, updates each row's <code>m</code>, <code>l</code> and <code>acc</code>, multiplies by the matching V block, and moves on. The scores of a tile are used once and discarded. The result is exact attention, not an approximation, with memory linear in S.</p>
+<p>The paper counts HBM accesses: the standard implementation moves Θ(Sd + S²) values; the tiled one Θ(S²d²/M) for an on-chip memory of M values, because each K and V block is re-read once per Q block and the Q block can be about M/d rows. The chart shows that trade-off for one head: larger Q tiles re-read K and V less, and need more of the 64 KiB of shared memory and of the registers a Turing SM has. Its first version looped over K/V blocks outside and Q blocks inside; <i>FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</i> swapped the loops, so each program owns a Q block and keeps its accumulator in registers, which is the form below. For training, the backward pass does not store P: it keeps <code>m</code> and <code>l</code> per row and recomputes the scores, trading flops for bytes.</p>
+<p>The Triton kernel recorded on the 2080 Ti is that algorithm in 30 lines: <code>exp2</code> with the scale folded in, <code>tl.dot</code> for both products, the running state in three blocks of registers.</p>
+<codefile src="programs/gpu/tkernels.py" lang="python" lines="68-99"/>
+</div>
+<div>
+<div class="sl"><label for="iS">Sequence length S (powers of 2)</label><output id="iSo"></output></div>
+<input type="range" id="iS" min="9" max="15" step="1" value="13">
+<div class="panel" style="margin-top:10px"><div class="fig" id="iF"><svg id="iG" role="img" aria-label="HBM traffic of the tiled kernel against the Q tile size (blue circles, logarithmic), the naive traffic (red dashed line), and the on-chip memory per program (yellow squares, right scale)"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>HBM bytes, tiled (left, logarithmic)</span><span><i style="background:var(--y)"></i>on chip per program (right, linear)</span><span><i style="background:var(--r)"></i>HBM bytes, naive</span></div></div>
+<p class="cap"><span class="tag mod">model</span> <span id="iC"></span> On chip: Q, K and V tiles in fp16 (K/V tile 64), the score tile and the accumulator in fp32.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="why">Why fusion alone does not find it</h2>
+<p>Give the toy compiler one attention head. Decomposed, softmax is a maximum, a subtraction, an exponential, a sum and a division, and <code>TC.fuse</code> stops at every reduction: seven kernels, and three intermediates of size S × S written between them. A better fusion pass, with reduction epilogues and multi-output fusion, would merge more of them, but every version still computes the same values in the same order, and the maximum of a row must be complete before its first exponential.</p>
+<p>FlashAttention computes different values. Its partial sums are taken against a maximum that is later replaced, and its output is divided after the second matmul instead of before. Two algebraic identities make that legal: <code>exp(x − m′) = exp(x − m) · exp(m − m′)</code>, which lets the maximum and the sum share one pass, and <code>(P / l) · V = (P · V) / l</code>, which moves the division across the reduction over keys that the second matmul performs. Fusion only regroups the operations a program already has; these are rewrites across reductions, and in floating point they change the result in the last bits (<a href="passes.html#ieee">chapter 4</a>). A compiler needs them as rules, and needs to know they pay only when the scores do not fit on chip.</p>
+<p>So compilers took the practical route: recognise the subgraph and replace it with a kernel someone wrote once. Switch on this chapter's rewrite: it matches <code>softmax(q @ k.T · c) @ v</code> in toyc's graph and replaces the nine matched operations with one <code>attention</code> node. That is the shape of what TorchInductor does, below.</p>
+<div class="row" id="wS" style="margin-top:10px"></div>
+<pre data-hl="toy" id="wSrc" style="margin-top:10px"></pre>
+<div class="lbl" style="margin-top:12px">The matched subgraph (yellow), unfused</div>
+<div class="panel"><div class="fig" id="wF2"><svg id="wG2" role="img" aria-label="The decomposed attention graph with the operations the rewrite matches in yellow"></svg></div></div>
+</div>
+<div>
+<div class="row" id="wR"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="wF"><svg id="wG" role="img" aria-label="The attention program after fusion, kernels framed in red, or after the rewrite, one attention node"></svg></div></div>
+<div class="kv" id="wK" style="margin-top:12px"></div>
+<p class="cap"><span class="tag mod">model</span> <span id="wC"></span></p>
+<div class="lbl">TC.kernels after TC.fuse</div>
+<pre id="wT"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="live">Live: naive and tiled attention in your browser</h2>
+<p>Both versions below are plain JavaScript on one core, one head, d = 64, float32. The naive one materialises S, overwrites it with P, then multiplies by V. The tiled one walks 64 × 64 tiles with the online softmax: its working set is a 64 × 64 score tile and a 64 × 64 accumulator, whatever S is. They are checked against each other and, up to S = 512, against toyc's interpreter running the same program; then each is timed with <code>G.timeCPU</code>.</p>
+<p>Expect the two times to be close. Both do the same 4S²d flops in the same scalar loops, and on a CPU the score matrix, 4 MiB at S = 1024, streams through caches that absorb much of its traffic; the tiled version adds a few rescalings per row and block. The difference that does not depend on the machine is memory: the naive version allocates S² floats for the scores, the tiled one 64 × 64 whatever S is. On a GPU, where the naive version's S² traffic goes to DRAM and the tiles fit in shared memory and registers, the times part as well: the recorded runs below show by how much.</p>
+<div class="row"><button class="btn pri" id="lR" type="button">Measure in this browser</button></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="lT"></table></div>
+<p class="cap" id="lC"></p>
+</div>
+<div>
+<div class="lbl" id="lBL"></div>
+<div class="bars" id="lB"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="recorded">Recorded: four attentions on the 2080 Ti</h2>
+<p>One layer, batch 1, 16 heads, d = 64, fp16, no mask, at sequence lengths from 512 to 16 384, in four versions: the naive composition of torch operations (<code>Q·Kᵀ</code>, scale, softmax, <code>P·V</code>), the same function under <code>torch.compile</code>, <code>F.scaled_dot_product_attention</code> (SDPA), and the Triton kernel of <a href="#flash">the FlashAttention section</a>. Each is timed after warm-up, its peak memory measured above what was allocated before the call, and its output compared with an fp32 reference.</p>
+<p>The naive version runs up to S = <span id="raNmax">–</span> and runs out of memory at 16 384, as the <a href="#predict">prediction</a> said: at S = 4096 it already holds <span id="raN4m">–</span> MiB, two matrices of 16 × 4096² fp16. The compiled version needs <span id="raC4m">–</span> MiB at the same length, because the compiler did not compile the naive function at all: the table shows that <code>torch.compile</code> of it runs the same CUTLASS kernel as SDPA. That is the pattern replacement of <a href="#compilers">the next section</a>, recorded. At S = <span id="raBig">–</span> SDPA takes <span id="raSbig">–</span> ms and the Triton kernel <span id="raTbig">–</span> ms with <span id="raTmem">–</span> MiB, <span id="raTF">–</span> TFLOP/s against <span id="raSF">–</span>; the naive version never got past <span id="raNF">–</span> TFLOP/s.</p>
+<p>On sm_75 the <code>flash</code> and <code>cudnn</code> backends of SDPA refuse: PyTorch's FlashAttention kernels and cuDNN's fused attention are built for newer GPUs. The default falls back to the memory-efficient backend, a CUTLASS kernel compiled for sm_75 (its name ends in <code>sm75</code>), which is the same tiled, online-softmax algorithm in a library. The <code>math</code> backend is the naive composition, in fp32, with its kernels listed.</p>
+<runlog src="runs/latest/gpu_attention.tsv" lines="1-9,18-43"/>
+</div>
+<div>
+<div class="row" id="raS"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="raF"><svg id="raG" role="img" aria-label="Time or peak memory of four attention implementations against sequence length, logarithmic; naive runs out of memory at the longest length"></svg></div>
+<div class="leg" id="raL"></div></div>
+<p class="cap" id="raC"><span class="tag rec">recorded</span> Logarithmic axes; OOM marks a length at which the version ran out of the card's 11 GB.</p>
+<div class="lbl" style="margin-top:12px">SDPA backends on sm_75 and the kernels each ran</div>
+<div class="scroll"><table class="stack" id="raB"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="compilers">How compilers produce fused attention now</h2>
+<p><b>Pattern matching to a hand-written kernel.</b> TorchInductor has a pass of attention patterns, written as small Python functions such as <code>softmax(q @ k.transpose(-2, -1) * scale) @ v</code> with dropout and mask variants, which it matches on the captured graph and replaces with a call to <code>scaled_dot_product_attention</code> (the source file <code>torch/_inductor/fx_passes/fuse_attention.py</code>). SDPA then picks a backend at run time: FlashAttention, memory-efficient attention, cuDNN, or a math fallback, depending on the GPU, the dtype and the arguments (the PyTorch documentation of <code>torch.nn.functional.scaled_dot_product_attention</code>). XLA's GPU backend once did the same with cuDNN, a rewriter that matched attention subgraphs in HLO; it was removed in 2025 because, as its maintainers explained in the XLA issue tracker, recovering attention from low-level operations was brittle and the flash-style rewrite does not preserve numerics, so it could not be on by default. JAX now asks for the fused kernel explicitly, through <code>jax.nn.dot_product_attention</code>, which reaches XLA as a call to cuDNN.</p>
+<p><b>A template the compiler fills in.</b> FlexAttention (the PyTorch documentation of <code>torch.nn.attention.flex_attention</code>, and the paper <i>Flex Attention: A Programming Model for Generating Optimized Attention Kernels</i>) keeps the FlashAttention loop as a Triton template and lets the user write two small functions: <code>score_mod(score, b, h, q_idx, kv_idx)</code>, which changes a score, and <code>mask_mod(b, h, q_idx, kv_idx)</code>, which says whether a key is visible. <code>torch.compile</code> traces them and inlines them into the template. From the mask it builds a block mask: blocks that are fully visible run without evaluating the mask, partial ones evaluate it, empty ones are skipped. Pick a mask to see the blocks at S = 2048 with FlexAttention's default 128 × 128 blocks.</p>
+<p><b>Written by hand, in a compiler's language.</b> Triton's tutorials include a fused attention kernel (the tutorial "Fused Attention", after FlashAttention-2), and the kernel recorded in this chapter is a smaller one in the same style: the compiler does the layouts, the shared memory and the tensor-core code of <a href="gpu.html#triton">chapter 11</a>, and the human writes the online softmax.</p>
+</div>
+<div>
+<div class="row" id="fM"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="fF"><svg id="fG" role="img" aria-label="FlexAttention's block mask at S = 2048: blue blocks fully visible, yellow partial, grey skipped"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>full block</span><span><i style="background:var(--y)"></i>partial: mask evaluated</span><span><i style="background:var(--off)"></i>empty: skipped</span></div></div>
+<div class="kv" id="fK" style="margin-top:12px"></div>
+<pre data-hl="python" id="fC" style="margin-top:12px"></pre>
+<p class="cap"><span class="tag mod">model</span> Blocks classified on the page from the mask function; the code follows the documented API.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>Causal attention masks out every key after the query. In the fused kernel, which tiles can a program skip, what fraction of the work is that for long sequences, and what does a tile on the diagonal need that the others do not?</p>
+<details class="reveal"><summary>Answer</summary><p>A program owning queries <code>i₀ … i₀ + Bq − 1</code> needs keys only up to <code>i₀ + Bq − 1</code>, so it stops its loop over K/V blocks there: every tile above the diagonal is skipped, and for long sequences that is half the work (the FlexAttention view with the causal mask shows it: 136 of 256 blocks remain at S = 2048). Tiles entirely below the diagonal need no mask at all. Only the tiles the diagonal crosses apply the mask element by element, setting masked scores to −∞ before the maximum. One subtlety: a row whose every key so far is masked has <code>m = −∞</code>, and <code>exp(m − m′)</code> becomes <code>exp(−∞ − (−∞))</code>, not a number, so kernels guard that case or start <code>m</code> at a large finite negative value. Triton's fused-attention tutorial splits the loop into the off-diagonal part, with no mask, and the diagonal part, with one.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>Fused attention shows the limits of each technique in this course. Graph capture (<a href="capture.html">chapter 2</a>) gives the compiler the whole pattern; graph passes and fusion (<a href="passes.html">chapters 4</a> and <a href="fusion.html">5</a>) group what they can but stop at the row reductions; scheduling and code generation (chapters 6 to 11) could produce the tiled loop if someone wrote it as a schedule. What production compilers actually ship is a rewrite to a known algorithm, plus a template for its variants: TorchInductor's patterns and FlexAttention, JAX's explicit call into cuDNN, and libraries such as FlashAttention and cuDNN behind them.</p>
+<p>The same recipe appears wherever an algorithm needs a non-local identity: the online softmax in decoding kernels that split the keys across thread blocks and merge the partial (m, l, acc) at the end; the log-sum-exp in fused cross-entropy losses; the one-pass running mean and variance in normalisation layers. The GPU course derives the online softmax and measures a hand-written fused attention against the unfused kernels on the same 2080 Ti: <a href="https://apaznikov.github.io/gpu-from-the-inside/attention.html">GPU from the inside, Attention</a>. Chapter 15 sets the compilers of this course side by side.</p>
+</div>
+</div>
+</section>

@@ -1,0 +1,277 @@
+<!--{"title":"Autotuning and search","desc":"Schedule spaces, search strategies and learned cost models: a live autotuner generates, compiles and times matmul kernels in your browser.","js":["autotune.js"]}-->
+<style>
+#cF{min-height:330px}
+#hS,#gpH{display:block;width:100%}
+#gpK{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}#gpK b{font-size:clamp(20px,2.2vw,28px)}
+#gpT td code{font-size:13px;white-space:nowrap}
+#exK b{font-size:clamp(20px,2.2vw,28px)}
+#kv{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}#kv b{font-size:clamp(22px,2.4vw,30px)}
+.ctl{display:grid;gap:10px;margin:16px 0 12px}
+.ctl .row{gap:6px 10px}
+.ctl .lbl{margin:0}
+#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:12px}
+#knobs select{width:100%}
+#code{max-height:430px}
+.prog{font-size:15px;color:var(--mut);min-height:1.6em;margin-top:8px}
+#rF,#mF{min-height:300px}
+#nS{display:block;width:100%}
+.loop{list-style:none;padding:0;margin:12px 0;display:grid;gap:0;border-top:3px solid var(--ln)}
+.loop li{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:3px solid var(--ln);max-width:none}
+.loop li b{font:800 22px/1 var(--sans);color:var(--b)}
+.loop li:nth-child(2) b{color:var(--r)}.loop li:nth-child(3) b{color:var(--yt)}
+.tw{overflow-x:auto}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 12</div>
+<div class="hg">
+<div>
+<h1>Autotuning and search</h1>
+<p class="lead">A schedule is a handful of numbers: tile sizes, a loop order, an unroll factor. Which numbers are best depends on the machine, the problem size and the compiler underneath, so instead of guessing, an autotuner generates the kernel for each candidate, runs it and keeps the fastest. This one works in your browser: every point is a matmul kernel generated as JavaScript for one configuration, compiled, checked against a reference and timed.</p>
+<div class="ctl">
+<div><span class="lbl">Search strategy</span><div class="row" id="st"></div></div>
+<div class="row"><div><span class="lbl">Size</span><div class="row" id="sz"></div></div><div><span class="lbl">Measurement</span><div class="row" id="pol"></div></div></div>
+<div><label class="lbl" for="bud">Budget: <b id="budV" class="num"></b> measurements</label><input type="range" id="bud" min="16" max="128" step="8" value="32"></div>
+<div class="row"><button class="btn pri" id="go" type="button"></button><button class="btn" id="all" type="button"></button><button class="btn" id="stop" type="button"></button><button class="btn" id="clr" type="button"></button></div>
+</div>
+<p class="prog" id="cap" aria-live="polite"></p>
+</div>
+<div>
+<div class="panel mark">
+<div class="lbl">Best GFLOP/s so far, against the number of measurements <span class="tag live">live, your browser</span></div>
+<div class="fig" id="cF"><svg id="cS" role="img" aria-label="Best-so-far curves of the search strategies: performance of the best kernel found against the number of measurements"></svg></div>
+<div class="row" style="margin:14px 0 8px"><span class="lbl" style="margin:0">Heat map</span><div class="row" id="ax"></div></div>
+<svg id="hS" role="img" aria-label="Heat map of the measured configurations over two knobs"></svg>
+<p class="cap" id="hC"></p>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before tuning: a grid or dice?</h2>
+<p>The space has five knobs. A budget of 32 measurements can be spent as a grid, two evenly spread values of each knob (2<sup>5</sup> = 32 points), or as 32 configurations drawn at random. The grid looks more systematic: it covers every knob evenly and never repeats itself. (The loop order is a category with no natural order, so the grid takes two orders at random; the other knobs' two values are evenly spaced from a random offset.)</p>
+<p>Both are blind: neither looks at a measurement before choosing the next point.</p>
+</div>
+<div class="co predict" id="p-grid" data-right="b">
+  <div class="h">Predict</div>
+  <p>On a budget of 32 measurements, which one usually ends with the faster kernel?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>The grid: it covers the space evenly, random points cluster and leave holes</button>
+    <button class="btn" data-o="b"><b>B</b>Random search: it tries more distinct values of the knobs that matter</button>
+    <button class="btn" data-o="c"><b>C</b>Neither: two blind searches with the same budget do equally well on average</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> In most schedule spaces only a few knobs matter much; here the unroll factor and the loop order usually carry most of the difference and the tile sizes much less (the heat map shows it for your machine). A grid of 2<sup>5</sup> spends 32 measurements on only 2 values of each knob, so along the knobs that matter it sees 2 × 2 = 4 distinct combinations, repeated 8 times with variations that change little. 32 random points try nearly every value of every knob. This is the argument of the paper "Random Search for Hyper-Parameter Optimization", and it holds for schedule spaces for the same reason. A single run can still go either way, especially when the grid's lattice happens to contain a good point. The race below runs both several times on your machine and counts.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="space">The schedule space of a tiled matmul</h2>
+<p>The algorithm is fixed: C = A·B for n × n float32 matrices. The schedule (chapter 6) has five knobs. Three tile sizes TI, TJ and TK cut the i, j and k loops into tiles, so that the blocks of A, B and C one tile touches stay in cache while they are reused. A loop order says which of the three point loops is innermost, which decides what the inner loop streams through: <code>ikj</code> walks a row of B and a row of C with stride 1, <code>ijk</code> walks a column of B with stride n. An unroll factor U unrolls the middle loop and jams the copies into the inner one, so one load of A, B or C serves U multiply-adds: register blocking, chapter 8's micro-kernel in miniature.</p>
+<p>The page's generator writes one JavaScript function per configuration, with n and the tiles as constants, the way a JIT specialises code. That makes <span class="num" id="spN"></span> configurations <span class="tag mod">model</span>: 6 values for each tile, 6 orders, 4 unroll factors. Pick one and time it.</p>
+<p class="m">Tiles are powers of two and n is 128 or 256, so every tile divides n and there are no edge loops; real generators handle the remainders (Triton masks loads, TVM adds guards or pads).</p>
+</div>
+<div>
+<div id="knobs"></div>
+<pre data-hl="js" id="code" aria-label="The generated kernel"></pre>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="one" type="button"></button></div>
+<p class="cap" id="oneR" aria-live="polite"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="exhaust">Why not try them all</h2>
+<p>This page's space is deliberately small: at n = 128 a sweep of all of it takes a few minutes, and you can run one (it gives the race below a true optimum to compare with). Real spaces are not small. A compiler that tiles each loop at several levels, for registers, L1, L2 and threads, chooses for each loop an ordered split of its extent into factors, and the counts multiply: across loops, across levels, across loop orders and annotations such as unrolling and vectorisation.</p>
+<p>The calculator counts one common shape of such a space for a square matmul <span class="tag mod">model</span>. Measuring is not free either: each candidate is compiled, its inputs prepared, the kernel run several times, often on a remote device. At a tenth of a second per measurement, a four-level space for n = 1024 takes far longer than a lifetime. A tuner therefore sees a tiny sample of the space, and everything below is about choosing that sample well.</p>
+<p id="swE" class="m"></p>
+<div class="row"><button class="btn" id="sweep" type="button"></button></div>
+<p class="prog" id="swP" aria-live="polite"></p>
+</div>
+<div>
+<label class="lbl" for="exN">Matrix size n = <b id="exNV" class="num"></b></label>
+<input type="range" id="exN" min="6" max="13" value="10">
+<label class="lbl" for="exL">Tiling levels per loop: <b id="exLV" class="num"></b></label>
+<input type="range" id="exL" min="2" max="5" value="4">
+<label class="lbl" for="exT">Time per measurement: <b id="exTV" class="num"></b></label>
+<input type="range" id="exT" min="-2" max="1" step="1" value="-1">
+<div class="kv" id="exK" style="margin-top:14px"></div>
+<p class="cap" id="exF"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="search">Four ways to spend a budget</h2>
+<p><b>Grid search</b> fixes a few values per knob in advance and measures their product; here they are evenly spaced from a random offset, so each run of the grid is a different lattice. It is easy to reason about and wasteful when knobs matter unequally, and it cannot use a budget that is not a product: with 40 measurements it still stops at 32.</p>
+<p><b>Random search</b> draws configurations independently. It needs no structure, parallelises trivially, and is the baseline every smarter tuner must beat.</p>
+<p><b>Simulated annealing</b> walks: from the current configuration it moves one knob one step, keeps the move if it is faster, and sometimes keeps a slower one, with a probability that shrinks as a temperature falls, so it can leave a local optimum early and settles later. Evolutionary search is the population version: keep the fastest few, mutate and recombine them. Both exploit the fact that neighbouring schedules tend to perform alike.</p>
+<p><b>A learned cost model</b> predicts a configuration's time from its features without running it. The tuner measures a few random points, fits the model, scores hundreds of candidates in a millisecond, measures only the most promising, refits, and repeats. The next section opens that model.</p>
+<p>The race runs every strategy on the same budget at the size and policy chosen above: each with several seeds, and the column "beats the grid" compares run k of a strategy with run k of the grid. Measurements are shared through the log, so a configuration two strategies both pick costs one measurement and carries the same noise for both. <span class="tag live">live, your browser</span></p>
+</div>
+<div>
+<div class="row"><span class="lbl" style="margin:0">Runs per strategy</span><div class="row" id="rs"></div><button class="btn pri" id="race" type="button"></button></div>
+<p class="prog" id="rP" aria-live="polite"></p>
+<div class="panel"><div class="fig" id="rF"><svg id="rS" role="img" aria-label="Mean best-so-far curve of each strategy over its runs"></svg></div></div>
+<div class="tw" style="margin-top:12px"><table id="rT"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="model">A cost model, fitted on the page</h2>
+<p>The model here is a ridge regression of log time on twenty hand-made features of a configuration: the logs of the tiles and of U and their squares, the footprint of one tile of A, B and C in bytes and how far, on a log scale, it exceeds 32 KiB and 256 KiB (an L1 size and a small L2 size), which loop is innermost and which is in the middle, and interactions of U with the inner loop. It is fitted by solving the normal equations, about thirty lines of the chapter's script.</p>
+<p>What matters is not its absolute error but whether it ranks candidates correctly, because the tuner only asks it which to measure next; so the check is a rank correlation on configurations held out of the fit. A ρ near 1 means the model orders them as the machine does; near 0, it is guessing.</p>
+<ol class="loop">
+<li><b>1</b><span>Measure a batch: compile each candidate, run it on the device, record its time.</span></li>
+<li><b>2</b><span>Fit the model to every measurement so far.</span></li>
+<li><b>3</b><span>Search the model: score many unmeasured candidates (random ones and neighbours of the best) and pick the predicted fastest, plus one random point so the search keeps exploring. Back to 1.</span></li>
+</ol>
+<p class="m">Real tuners use the same loop with stronger models, gradient-boosted trees in TVM's tuners, small neural networks in Halide's autoscheduler, and richer features read from the program after lowering rather than from the knobs.</p>
+</div>
+<div>
+<div class="row"><button class="btn pri" id="fit" type="button"></button></div>
+<p class="cap" id="fitR" aria-live="polite"></p>
+<div class="panel"><div class="fig" id="mF"><svg id="mS" role="img" aria-label="Predicted against measured performance; held-out points as blue squares"></svg></div></div>
+<div class="lbl" style="margin-top:14px">Largest weights of the fitted model: red raises the predicted time, blue lowers it</div>
+<div class="bars" id="mw"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="noise">Measurements are noisy</h2>
+<p>A time is a sample, not a property. Other tabs, the garbage collector, the JIT compiling a function on its first calls, the clock frequency moving with temperature, all add to one run and not to the next. Browsers also coarsen <code>performance.now()</code>, to 100 µs or more unless the page is cross-origin isolated, so this page times a batch of calls lasting about 4 ms and divides.</p>
+<p>Tuners defend themselves in four ways. <b>Warm-up</b>: run once before timing, so compilation and cold caches are not measured. <b>Repeats</b>: time several runs and summarise; the median ignores a few slow outliers, the minimum estimates the undisturbed time. <b>A margin</b>: when two candidates differ by less than the spread, the ranking is a coin toss, and a tuner that trusts it chases noise. <b>Early stopping</b>: a candidate whose first run is already far slower than the best need not be timed again, which saves most of the budget spent on bad points and occasionally discards a good one.</p>
+<p>Time the two best configurations found so far, alternately, 30 times each <span class="tag live">live, your browser</span>. When their dots overlap, the tuner's choice between them was luck, and it did not matter.</p>
+<p class="m" id="es"></p>
+</div>
+<div>
+<div class="row"><button class="btn pri" id="noiseB" type="button"></button></div>
+<p class="cap" id="nP" aria-live="polite"></p>
+<div class="panel" id="nF"><svg id="nS" role="img" aria-label="Thirty timings of each of the two best configurations; black ticks mark the medians"></svg></div>
+<div class="kv" id="nK" style="margin-top:14px"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="transfer">Does a tuned schedule transfer?</h2>
+<p>A tuned configuration is an answer for one problem on one machine. Change n and the tiles that fitted the cache may now be too small to amortise the loop overhead, or a whole matrix may fall out of L2. Change the machine and the cache sizes, the vector width and the number of registers all move. Even the same machine with another browser is another target here, because the JIT is part of the compiler.</p>
+<p>Take the five best configurations at the current size and time them at the other one. If the ranking survives, the tuning transfers; if it shuffles, a tuner must either retune per shape or learn a model that takes the shape as a feature. Real systems do both: Triton's autotuner keys its cache on argument values the kernel author names, TVM tunes each distinct operator shape as its own task, and cost models are trained across many shapes so that they generalise.</p>
+<div class="lbl" style="margin-top:16px">Your tuning log, kept in this browser (try another browser on the same machine)</div>
+<div class="tw"><table id="lgT"></table></div>
+</div>
+<div>
+<div class="row"><button class="btn pri" id="trB" type="button"></button></div>
+<p class="cap" id="trR" aria-live="polite"></p>
+<div class="tw"><table id="trT"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="cost">What tuning costs</h2>
+<p>Tuning time is paid once, the speed-up on every call. The break-even point is the tuning time divided by the time saved per call against the untuned default (here the largest tiles, order <code>ijk</code>, no unroll). For a kernel inside a model served millions of times a day, hours of tuning pay off; for a shape seen once, in a research script, they never do.</p>
+<p>That is why tuners keep logs and reuse them. AutoTVM and the auto-scheduler write every measurement to a log file and apply the best record at compile time; Triton caches the chosen configuration per key; PyTorch's compiler tunes only when asked to (<code>mode="max-autotune"</code>). The measurement log on this page is the same idea: a second run over measured points costs nothing.</p>
+</div>
+<div>
+<div class="kv" id="cK"></div>
+<p class="cap" id="cR"></p>
+<p class="m">The figures come from the last run in the hero <span class="tag live">live, your browser</span>; the measurement time includes compiling each kernel, the warm-up run, the correctness check and the timed runs.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="recorded">Against chapter 8's C <span class="tag rec">recorded</span></h2>
+<p>Chapter 8 writes the same product in C, from three loops to a packed micro-kernel on many cores, and records it on a server. Its blocked version has tile sizes picked by hand as constants: exactly the kind of numbers a tuner picks. The bars set the recorded C versions at n = 256 beside the best kernel this page has found at n = 256 in your browser.</p>
+<p>Two cautions. The machines differ: the record comes from a server CPU, the JavaScript bar from yours. And the languages differ in what the compiler underneath does with the same loops: clang vectorises the stride-1 inner loop of <code>ikj</code> with SIMD instructions, several floats at a time (256-bit vectors in the assembly that the same clang and flags produce in chapter 10's record), while a JavaScript engine runs these loops one scalar at a time. No choice of tiles closes that gap; it is closed by code generation (chapter 10), not by search. Search picks the best point of the space the generator can express.</p>
+<codefile src="programs/08-matmul/matmul.c" lines="76-90" lang="c"/>
+</div>
+<div>
+<p class="cap" id="recP"></p>
+<div class="bars" id="recB"></div>
+<runlog src="runs/latest/08-matmul_matmul.tsv" lines="1,21,28-36"/>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="gpu">The same search on a GPU <span class="tag rec">recorded</span></h2>
+<div class="g2">
+<div>
+<p>A Triton matmul kernel has knobs of the same kind as the kernel above: the tile of the output one program computes (<code>BLOCK_M</code> × <code>BLOCK_N</code>), the step along the shared dimension (<code>BLOCK_K</code>), and two knobs a browser kernel lacks: how many warps run one program (<code>num_warps</code>) and how many loads of the next tiles are kept in flight while the current one is multiplied (<code>num_stages</code>; on this GPU Triton 3.2 does not pipeline, so the knob changes nothing: <a href="gpu.html#pipelining">chapter 11</a>). The recording ran the whole grid, three values of each knob, on an fp16 matmul of size 2048 and 4096 on a GeForce RTX 2080 Ti, plus four larger tiles past the grid, and timed cuBLAS on the same matrices.</p>
+<p>Exhaustive search is affordable here because the space is small, and the chart shows why it is still needed. The spread between the best and the worst configuration has a cause the browser space lacks: when a tile needs more registers than a thread may have, the compiler spills them to local memory, and the kernel falls off a cliff. <span id="gpOOR">Some</span> of the larger tiles cannot run at all: they need more shared memory than a block may use on this GPU, and Triton raises <code>OutOfResources</code> when it loads the compiled kernel. A tuner has to survive such points and move on.</p>
+<codefile src="programs/gpu/autotune.py" lines="24-32" lang="python"/>
+</div>
+<div>
+<div class="panel">
+<div class="row" style="margin-bottom:10px"><div class="row" id="gpN"></div></div>
+<div class="fig" id="gpF"><svg id="gpS" role="img" aria-label="TFLOP/s of every working Triton configuration, sorted from fastest to slowest, with cuBLAS as a dashed line"></svg></div>
+<p class="cap" id="gpP"></p>
+</div>
+<div class="kv" id="gpK" style="margin-top:14px"></div>
+</div>
+</div>
+<div class="g2" style="margin-top:22px">
+<div>
+<div class="tw"><table id="gpT"></table></div>
+<p id="gpC"></p>
+<p>Inductor, the compiler behind <code>torch.compile</code>, does the same search with <code>mode="max-autotune"</code> (recorded as <code>max-autotune-no-cudagraphs</code>, the same search without CUDA graphs): it benchmarks a list of its own Triton templates against the library call and keeps the fastest. Its log is below: each candidate's time and its share of the fastest, the library call <code>mm</code> among them. When the candidates are close, the winner depends on how they were timed, which is the noise section's lesson at a larger scale.</p>
+<p id="gpI"></p>
+</div>
+<div>
+<div class="panel">
+<div class="row" style="margin-bottom:10px"><span class="lbl" style="margin:0">Heat map</span><div class="row" id="gpA"></div></div>
+<svg id="gpH" role="img" aria-label="Heat map of the best TFLOP/s over two knobs of the Triton configurations"></svg>
+<p class="cap" id="gpHC"></p>
+</div>
+<runlog src="runs/latest/gpu_autotune.tsv" lines="1,12,13,503-510"/>
+<runlog src="runs/latest/gpu_autotune_inductor.err" lines="1-6,11-12"/>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>The best-so-far chart counts measurements on its horizontal axis. On that axis the model-guided search often wins. Why is that axis flattering to it, and when would the comparison change?</p>
+<details class="reveal"><summary>Answer</summary><p>Each step of the model-guided search also fits a model and scores hundreds of candidates, and that time is not on the axis. Here it is a millisecond against tens of milliseconds per measurement, so the axis is nearly fair. It stops being fair when measurement is cheap relative to the model: a large model, a tiny kernel, or many candidates scored per step. The honest axis is wall-clock time, and real tuners overlap the two: they compile and measure one batch on the device while the model is refitted and the next batch is chosen on the host. Conversely, when one measurement is expensive (a remote phone, a large GPU kernel), every measurement the model saves is worth a lot, and the model wins by more.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p><b>TVM</b> has had three generations of tuning, each described in its documentation. AutoTVM ("Optimizing Operators with Schedule Templates and AutoTVM") tunes the knobs a person declares in a schedule template, with random, grid, genetic-algorithm and gradient-boosted-tree (XGBoost) tuners. The auto-scheduler, from the paper "Ansor: Generating High-Performance Tensor Programs for Deep Learning", needs no template: it generates sketches of schedules by rules, fills in random annotations, and refines them by evolutionary search guided by a learned cost model. MetaSchedule ("Tensor Program Optimization with Probabilistic Programs") writes the space itself as a schedule with sampling instructions, such as the choice of a perfect tiling, and searches it the same way.</p>
+<p><b>Halide</b> separates algorithm from schedule (chapter 6) and ships several autoschedulers; the one from "Learning to Optimize Halide with Tree Search and Random Programs" runs a beam search over scheduling decisions with a cost model trained on randomly generated programs. <b>Triton</b> leaves the space to the kernel's author: <code>@triton.autotune(configs=[triton.Config({...}, num_warps=…, num_stages=…), …], key=[…])</code> benchmarks every listed config the first time it sees new values of the key arguments and caches the winner (Triton documentation, <code>triton.autotune</code>). <b>cuBLAS</b> does not tune at run time by default; it chooses an algorithm by built-in heuristics for the shape, and cuBLASLt exposes them: <code>cublasLtMatmulAlgoGetHeuristic</code> returns candidates for the application to time itself (cuBLAS documentation). <b>XLA</b> on GPUs times alternative library algorithms for convolutions and matmuls during compilation, and PyTorch's compiler with <code>mode="max-autotune"</code> benchmarks its Triton matmul templates against the library call.</p>
+<p>The GPU course's <a href="https://apaznikov.github.io/gpu-from-the-inside/matmul.html">matmul chapter</a> shows how much the tile shape matters on a GPU, and its <a href="https://apaznikov.github.io/gpu-from-the-inside/profiling.html">profiling chapter</a> how to time a kernel honestly. Next, <a href="shapes.html">chapter 13</a> asks what happens to all of this when the shapes are not known until run time.</p>
+</div>
+</div>
+</section>

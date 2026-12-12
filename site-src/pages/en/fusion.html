@@ -1,0 +1,284 @@
+<!--{"title":"Fusion","desc":"Elementwise chains, reductions and epilogues in one kernel: what fusion saves, what it costs, and how a compiler decides, on the course's toy compiler.","js":["toyc.js","fusion.js"]}-->
+<style>
+#hF{min-height:470px}
+#hT .btn{font-weight:600}
+#hK b small{font-size:.6em;color:inherit}
+.kn{display:inline-block;font:600 13px/1.5 var(--mono);padding:0 6px;background:var(--r);color:var(--on);margin-right:2px}
+#cF{min-height:250px}
+#kF,#dF{min-height:400px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:4px 12px;align-items:center;margin:6px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.code2 pre{max-height:520px;font-size:13px}
+.code2 .lbl{margin-top:4px}
+#lT{font-size:14px}#lT th{white-space:normal}#lT td b{font-size:15px}
+.kv.sm{grid-template-columns:repeat(auto-fit,minmax(10em,1fr))}.kv.sm b{font-size:clamp(20px,2.1vw,26px);white-space:normal;overflow-wrap:anywhere}.kv.sm b small{font-size:.7em}
+.orow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.orow span{font:500 14px/1 var(--mono);padding:9px 8px;min-width:4.2em;text-align:center;border:2px solid var(--ln);background:var(--s2)}
+.orow span.rd{background:var(--off)}.orow span.now{background:var(--y);color:var(--ony)}
+.orow span.out{background:var(--b);color:var(--on);border-color:var(--ln)}
+.wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+.kinds-d{display:none}
+.cases{display:grid;gap:0;border-top:3px solid var(--ln);margin:0;padding:0;list-style:none}
+.cases li{max-width:none;padding:12px 0;border-bottom:3px solid var(--ln);display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px}
+.cases li::before{content:"";width:22px;height:22px;background:var(--r);margin-top:4px}
+.cases li:nth-child(2)::before{background:var(--b)}.cases li:nth-child(3)::before{background:var(--y);clip-path:polygon(50% 0,100% 100%,0 100%)}.cases li:nth-child(4)::before{border-radius:50%;background:var(--ink)}
+@media(max-width:600px){#hF{min-height:420px}#kF,#dF{min-height:360px}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 5</div>
+<div class="hg">
+<div>
+<h1>Fusion</h1>
+<p class="lead">A fused kernel does the work of several operations in one pass: a value one operation produces is consumed by the next while it is still in a register, and never goes to memory. Pick a program and switch the toy compiler's fusion rules on and off; the red frames are the kernels it would launch.</p>
+<div class="lbl" style="margin-top:18px">Program</div>
+<div class="row" id="hP"></div>
+<div class="lbl" style="margin-top:14px">Fusion rules (<code>TC.fuse</code> options)</div>
+<div class="row" id="hT" role="group" aria-label="Fusion rules"></div>
+<div class="kv sm" id="hK" style="margin-top:18px"></div>
+<p class="cap"><span class="tag mod">model</span> Bytes count every kernel's reads and writes once, 4 bytes per number, as <code>TC.cost</code> does.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="The program's graph after fusion: each red frame is one kernel"></svg></div></div>
+<p class="cap" id="hC"></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: how far does softmax fuse?</h2>
+<p>Softmax over each row of a matrix is five primitive operations once decomposed: a maximum, a subtraction, an exponential, a sum and a division. The toy compiler fuses with all three rules on: elementwise chains, prologues into reductions, epilogues after a matmul.</p>
+<pre data-lang="toy" data-label="softmax, decomposed">m = max(x, axis=1)
+e = exp(x - m)
+z = sum(e, axis=1)
+y = e / z</pre>
+</div>
+<div class="co predict" id="p-softmax" data-right="b">
+  <div class="h">Predict</div>
+  <p>How many kernels are left after fusion?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>1: all five operations work on the same rows</button>
+    <button class="btn" data-o="b"><b>B</b>4: only the subtraction and the exponential merge</button>
+    <button class="btn" data-o="c"><b>C</b>2: one kernel per reduction</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The toy compiler leaves <span id="pK"></span>. A reduction is a barrier: the division cannot start on a row until the whole row has been summed, and the subtraction cannot start until the maximum is known. And <code>e</code> has two users, the sum and the division, so it cannot vanish into either: it is written to memory once and read twice. The hero shows it with the Softmax program; switch on <em>recompute</em> to see one of the two obstacles go, at the price of computing <code>exp</code> twice.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="why">Why fusion pays</h2>
+<p>An elementwise operation on a large tensor does almost no arithmetic per byte: <code>y = x * 0.5</code> reads 4 bytes, does one multiplication and writes 4 bytes. A GPU that does 20 trillion operations a second but moves 2 trillion bytes spends nearly all of that kernel's time on memory. A chain of such operations, run one kernel each, reads and writes the whole tensor once per operation. Fused, it reads the input once and writes the output once, and the operations in between run on values in registers.</p>
+<p>Each kernel also costs a launch: the host has to enqueue it, and the GPU has to start its blocks and wait for the last one to finish. A few microseconds is small beside a large tensor and decisive beside a small one. Fusion removes both costs at once.</p>
+<p>It removes nothing else. The arithmetic stays the same, so when an operation does many operations per byte, as a matmul does, fusion has little to save. The model on the right shows the three regimes: move the sliders until the curve flattens.</p>
+<p class="m">The model GPU: 2 TB/s of memory bandwidth, 20 TFLOP/s, 4 µs per kernel; round figures for a current data-centre GPU, not any one product. Each kernel takes the longer of its memory time and its arithmetic time.</p>
+</div>
+<div>
+<div class="sl"><label for="cn">Operations in the chain</label><output id="cnV"></output></div>
+<input type="range" id="cn" min="1" max="10" step="1" value="4">
+<div class="sl"><label for="cs">Elements in the tensor (log scale)</label><output id="csV"></output></div>
+<input type="range" id="cs" min="10" max="28" step="1" value="22">
+<div class="sl"><label for="cw">Arithmetic per element per operation</label><output id="cwV"></output></div>
+<input type="range" id="cw" min="1" max="200" step="1" value="1">
+<div class="bars" id="cB" style="margin-top:14px"></div>
+<p class="cap" id="cC"></p>
+<div class="panel" style="margin-top:12px"><div class="fig" id="cF"><svg id="cG" role="img" aria-label="Model speed-up of the fused chain against tensor size"></svg></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="kinds">Five kinds of fusion</h2>
+<p>Compilers name fusions by the shape of what they merge. Pick one to see it on the toy compiler: the graph with its kernels framed, and the code of the fused kernel.</p>
+<div class="row" id="kS"></div>
+<div id="kT" style="margin-top:16px"></div>
+<div class="kinds-d" id="kd0"><p><b>Elementwise chain</b> (loop fusion). Operations that map each element to one element, over the same shape, become one loop whose body is the whole expression. The easiest kind, and always profitable: no data are reused across elements, so nothing has to be kept anywhere but a register.</p></div>
+<div class="kinds-d" id="kd1"><p><b>Reduction with an elementwise prologue</b> (input fusion). The elementwise work that feeds a reduction runs inside the reduction's loop, on each element as it is read: <code>sum(exp(x - c))</code> never stores <code>exp(x - c)</code>. The reduction's own result, one number per row, is the only write.</p></div>
+<div class="kinds-d" id="kd2"><p><b>Matmul epilogue</b> (output fusion). Each element of a matmul's output ends as an accumulator in a register; the bias and the activation can be applied there, before the store. This is the form libraries ship: cuBLASLt and cuDNN take an epilogue as a parameter of the call.</p></div>
+<div class="kinds-d" id="kd3"><p><b>Producer and consumer with recomputation.</b> A value with two users cannot disappear into either. If it is cheap, each user can compute its own copy: here <code>exp(x - m)</code> is computed in the kernel that sums it and again in the kernel that divides by the sum. The intermediate tensor is gone; the exponentials are paid twice. This is this chapter's extension of <code>TC.fuse</code>: the <code>recompute</code> pass copies the value for each user first.</p></div>
+<div class="kinds-d" id="kd4"><p><b>Horizontal fusion</b>. Two operations that do not depend on each other but read the same input can share one pass over it: the sum and the sum of squares that layer normalisation needs, or the three projections of attention. Nothing flows from one to the other; what is shared is the load. The toy compiler fuses only along edges, so the merged kernel here is grouped by this chapter's script for the cost model, and its code is written by hand.</p></div>
+<div class="kv sm" id="kK" style="margin-top:12px"></div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="kF"><svg id="kG" role="img" aria-label="The example program after fusion"></svg></div></div>
+<div class="lbl" id="kL" style="margin-top:14px"></div>
+<pre data-hl="js" id="kC" style="max-height:360px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="code">The same program, unfused and fused</h2>
+<p>The toy compiler's code generator writes one loop nest per kernel. Unfused, every operation gets a loop and a buffer; fused, the kernel's operations become one expression inside one loop, and the buffers of the values that stay inside disappear. Both are the JavaScript that runs below.</p>
+<div class="row" id="sP" style="margin:12px 0 16px"></div>
+<div class="g2 code2">
+<div><div class="lbl">Unfused: <span id="sUk"></span></div><pre data-hl="js" id="sU"></pre></div>
+<div><div class="lbl">Fused: <span id="sFk"></span></div><pre data-hl="js" id="sF"></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="recorded">Recorded: TorchInductor on a real GPU</h2>
+<div class="g2">
+<div>
+<p>The same three patterns, written as separate PyTorch operations and run on an <span class="rDev"></span>, once eagerly (one library kernel per operation) and once through <code>torch.compile</code> in its default mode. The table is computed from the record; the kernel counts come from the profiler.</p>
+<div class="scroll"><table class="stack" id="rT"></table></div>
+<p class="cap" id="rTc"></p>
+<p><b>Layer norm and softmax</b> become one Triton kernel each, as the hero's toy compiler cannot do: Inductor's kernel is a <i>persistent reduction</i>. One program instance owns one row of 1024 numbers, loads it once into registers, reduces it twice (mean, then variance), and normalises and stores it, all from the same registers. The listing below is that kernel; read it against the toy compiler's six kernels for the same program.</p>
+<p>The cost model of this chapter predicts these gains well. A memory-bound kernel's time is its bytes over the bandwidth, so the speed-up should be the ratio of bytes moved, which <code>TC.cost</code> gives for the same program written the same way: <span id="rCmp"></span> At the smallest shape the gain is smaller than the bytes say: there the compiled call's fixed cost per call, which the <code>torch.softmax</code> control below also shows, is a large part of its time.</p>
+<p><b>Matmul, bias and GELU</b> keep two kernels. In the default mode Inductor hands the matmul to cuBLAS (<code>extern_kernels.mm</code>) and fuses only the bias and the GELU into one Triton kernel, which reads the product back, in place. That is the epilogue fusion of this chapter not done: the saving is one write and one read of the output instead of two of each. The model says what that should be worth: <span id="rMm"></span> Inductor's configuration documents a way to do it: with autotuning on, Triton matmul templates join the candidates, and its <code>epilogue_fusion</code> option fuses pointwise operations into such a template. The records of this course do not show it happen.</p>
+<p>The <code>torch.softmax</code> rows are the control: the library softmax is already one kernel, so compiling has nothing to fuse, and at the smallest size the compiled call is slower, its fixed overhead per call larger than the kernel.</p>
+</div>
+<div>
+<runlog src="runs/latest/gpu_fusion.tsv"/>
+<div class="lbl" style="margin-top:12px">Eager (red) against compiled (blue), per call</div>
+<div class="bars" id="rBars"></div>
+<p class="cap"><span class="tag rec">recorded</span> Medians of CUDA-event samples; each includes the launch cost of every kernel.</p>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="lbl">Inductor's layer norm: one persistent-reduction kernel (8192 × 1024)</div>
+<runlog src="runs/latest/gpu_inductor_layernorm.py" lines="81-113" lang="python"/>
+<runlog src="runs/latest/gpu_inductor_layernorm.py" lines="128-131" lang="python"/>
+</div>
+<div>
+<div class="lbl">Inductor's matmul + bias + GELU: cuBLAS, then one pointwise kernel</div>
+<runlog src="runs/latest/gpu_inductor_mm_bias_gelu.py" lines="73-94" lang="python"/>
+<runlog src="runs/latest/gpu_inductor_mm_bias_gelu.py" lines="109-117" lang="python"/>
+<div class="lbl" style="margin-top:12px">Kernel names from the profiler, eager and compiled</div>
+<div class="wrap"><runlog src="runs/latest/gpu_fusion_kernels.txt" lines="4-6,13-15,22-24"/></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="live">Measured in your browser, against a model</h2>
+<p>Press Measure. The page first calibrates a cost model on your machine: how fast this browser copies memory, and what an exponential, a division, a square root, a tanh and a matmul's multiply-add cost here. The model then predicts each program's time from its bytes and its operations, kernel by kernel. Then both versions of every program run, timed with <code>G.timeCPU</code>.</p>
+<p>The JavaScript runs on one CPU core, where caches hide part of the memory traffic and an exponential costs far more than an addition. So the chain gains a lot, and softmax, whose time goes into <code>exp</code>, gains little: the same reasons as on a GPU, with different weights. Where the model and the measurement disagree, the model is missing a cost: the index arithmetic of broadcasts, the allocation of buffers, the cache.</p>
+<div class="row"><button class="btn pri" id="lR" type="button">Measure in this browser</button></div>
+<p class="cap" id="lS"><span class="tag mod">model</span> Nothing measured yet. It takes about five seconds.</p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="lT"></table></div>
+<div class="lbl" style="margin-top:16px">Speed-up from fusion (dashed: model; solid: measured)</div>
+<div class="bars" id="lB"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="when">When fusion does not pay</h2>
+<ul class="cases">
+<li><span><b>The kernel is compute-bound.</b> A matmul does <i>2K</i> operations per output element and reads each input many times from cache. Fusing its bias and activation saves one write and one read of the output, which next to the product is small. The bars show the MLP layer on the model GPU, kernel by kernel: whatever fusion saves is bounded by everything that is not the matmul.</span></li>
+<li><span><b>Fusion would recompute.</b> A value with several users either goes to memory once or is recomputed by each user. Recomputing <code>x * 0.5</code> is free; recomputing a matmul is not, and recomputing a cheap value that sits behind an expensive one drags the expensive one along.</span></li>
+<li><span><b>The fused kernel runs out of registers.</b> Every value a kernel keeps live needs registers. On a GPU, registers per thread decide how many threads fit on a multiprocessor; past a limit the compiler spills values to local memory, which is the traffic fusion was meant to remove. Fusing a long chain with many live values into a matmul's epilogue can make the matmul itself slower.</span></li>
+<li><span><b>A producer has several consumers with different needs.</b> A reduction's result needed by an elementwise operation over the full shape, a tensor read by two kernels in different orders, an output that must be stored anyway: each limits what one kernel can absorb. The toy compiler fuses a node only into a producer that has no other user.</span></li>
+</ul>
+</div>
+<div>
+<div class="lbl">MLP layer, unfused, on the model GPU: time per kernel</div>
+<div class="bars" id="wB"></div>
+<p class="cap" id="wC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="decide">Legal is not the same as profitable</h2>
+<p>A fusion is <b>legal</b> when the merged kernel computes the same values: dependences are respected, and the code generator can express the loop. It is <b>profitable</b> when the merged kernel is faster than the parts. The toy compiler's <code>fuse</code> is greedy: it walks the graph in order and takes every legal fusion its rules allow. For fusions along an edge that is nearly always right, because they only remove traffic.</p>
+<p>Legality has a subtle side. In the program below, the add could join the relu's kernel or the matmul's. Put into the relu's kernel, which comes first, it would read <code>h</code> before the matmul has written it. A fusion rule therefore checks more than the edge it fuses along: a node may join a kernel only if none of its other inputs is computed by a later kernel. The toy compiler checks it, and puts the add into the matmul's epilogue: <span id="foK"></span>.</p>
+<codefile src="programs/toyc/repro/fuse_order.toy" lang="toy"/>
+<p>Recomputation is where greedy goes wrong. The table lists every value with several users. Greedy recomputes every legal one; the cost-based strategy tries every subset and keeps the one with the shortest model time. In softmax both agree. In layer norm, greedy copies <code>d = x − mu</code> for its two users, but neither copy can disappear: <code>d * d</code> reads its copy twice, and the toy compiler fuses only a producer with a single use, so the copies become two more kernels. Legal, and slower. In the attention head, recomputing the scaling <code>mul</code> alone gains nothing; it pays only together with the <code>exp</code> behind it.</p>
+<p>The sliders change the machine. On these programs they move the times more than the decisions: a few extra operations per element are cheap beside a tensor that no longer goes through memory. What defeats greedy here is structure, not arithmetic; a cost model catches both, which is why real compilers moved from fixed rules to cost models.</p>
+<div class="row" id="dP" style="margin:6px 0 10px"></div>
+<div class="sl"><label for="dB">Machine balance: operations per byte</label><output id="dBv"></output></div>
+<input type="range" id="dB" min="1" max="60" step="1" value="10">
+<div class="sl"><label for="dL">Kernel launch, µs</label><output id="dLv"></output></div>
+<input type="range" id="dL" min="0" max="20" step="1" value="4">
+<div class="scroll" style="margin-top:10px"><table class="stack" id="dT"></table></div>
+</div>
+<div>
+<div class="bars" id="dR"></div>
+<p class="cap" id="dC"></p>
+<div class="row" id="dS" style="margin:10px 0"></div>
+<div class="panel"><div class="fig" id="dF"><svg id="dG" role="img" aria-label="The program fused under the chosen strategy"></svg></div></div>
+<div class="kv sm" id="dK" style="margin-top:12px"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="softmax">Softmax needs two passes</h2>
+<p>Softmax subtracts the row's maximum before exponentiating, so that <code>exp</code> never overflows. That makes the maximum a dependence: no exponential can be computed until the whole row has been read. The sum is a second one: no output can be written until every exponential is summed. In the toy compiler each dependence is a kernel boundary, and each kernel streams the row through memory, so softmax reads or writes the row's volume eight times unfused, six times fused, and four times with recomputation.</p>
+<p>The maximum and the sum can be computed together. Keep a running maximum <code>m</code> and a running sum <code>s</code> of <code>exp(x − m)</code>; when a new element raises the maximum, rescale the sum: <code>s ← s · exp(m_old − m_new) + exp(x − m_new)</code>. One pass gives both, a second writes the output. This is online softmax, described in the paper <i>Online normalizer calculation for softmax</i>; applied to attention, where the row is a row of <code>q·kᵀ</code> that is never stored at all, it becomes FlashAttention, the subject of <a href="attention.html">chapter 14</a>. When the row fits in registers or shared memory, one kernel reads it once and does both passes there.</p>
+</div>
+<div>
+<div class="lbl">Online softmax over one row</div>
+<div class="orow" id="oR"></div>
+<div class="row"><button class="btn" id="oN" type="button">Step</button><button class="btn" id="oX" type="button">New row</button></div>
+<p class="cap" id="oC" aria-live="polite"></p>
+<div class="lbl" style="margin-top:18px">Memory traffic of softmax on 1024 × 2048, in volumes of the input</div>
+<div class="bars" id="pB"></div>
+<p class="cap"><span class="tag mod">model</span> The first three bars are <code>TC.cost</code> of the toy compiler's kernels; the last two count the reads and writes of the algorithm.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="reduce">After a reduction</h2>
+<p>The toy compiler never fuses an operation into a kernel whose last node is a reduction. Its reduction kernel has one shape: an outer loop over rows, an inner loop over the reduced axis, and a store of the accumulator. Anything after the store, at the reduced shape or broadcast back over the row, needs a different loop, so it starts a new kernel. Layer norm shows the cost: six kernels, two of them working on only 1024 numbers each: one divides the sum into a mean, the other computes the variance's division, addition and square root.</p>
+<p>Real compilers go further. An elementwise operation on the reduced value can run right after the store, in the same kernel: XLA's GPU reduction emitter evaluates such an epilogue on the reduced values before the store, and TorchInductor puts the pointwise consumers of a reduction in the reduction's Triton kernel. Going further still means keeping the row: when the row fits in registers or shared memory, one kernel can compute the mean, the variance and the normalised output from one read of <code>x</code>. Inductor calls such a reduction persistent; when the row does not fit, its kernel loops over the row several times, keeping the passes but losing the launches and the intermediate tensors.</p>
+</div>
+<div>
+<div class="lbl">Layer norm on 1024 × 2048: kernels and bytes, time on the model GPU</div>
+<div class="bars" id="rB"></div>
+<p class="cap"><span class="tag mod">model</span> The middle bar is grouped by this chapter's script for the cost model; the toy compiler cannot generate its code.</p>
+<div class="lbl" style="margin-top:14px">The toy compiler's six kernels</div>
+<pre data-hl="js" id="rL"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>Training needs the pre-activation <code>z = x @ W + b</code> for the backward pass, so the program outputs it as well as <code>h = relu(z)</code>. What happens to the fusion, and how many kernels does the toy compiler produce? What could a better compiler do?</p>
+<details class="reveal"><summary>Answer</summary><p>The toy compiler produces <span id="tK"></span> kernels. The add still joins the matmul's epilogue, but <code>z</code> is now an output, so the relu cannot absorb it: a value that must be stored anyway is a producer with an extra user, and the toy compiler's rule refuses it. The relu becomes its own kernel and reads <code>z</code> back. A compiler with multi-output fusion keeps one kernel that writes two tensors, <code>z</code> and <code>h</code>, from the same register: XLA has a multi-output fusion pass for this, and cuBLASLt has epilogues that store the pre-activation beside the activated output for the backward pass. The stored output costs one write either way; what fusion saves is the read.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p><b>XLA</b> marks every fusion with a kind: <i>loop</i> for elementwise chains, <i>input</i> for a reduction with its producers, <i>output</i> for a matmul or convolution with its consumers, and <i>custom</i> for the rest (the fusion kinds of the HLO definition). Its GPU backend adds horizontal fusion passes and multi-output fusion, and its priority-fusion pass ranks each candidate producer by the time a GPU performance model predicts fusing it into all its users would save, rather than by fixed rules.</p>
+<p><b>TVM</b> classifies operators by pattern: injective (elementwise, broadcast, reshape), reduction, complex-out-fusable (convolution, dense; <code>kOutEWiseFusable</code> in the code), opaque. Its fusion pass merges injective operators into each other, into a following reduction, and into the output of a complex-out-fusable operator, as described in the paper <i>TVM: An Automated End-to-End Optimizing Compiler for Deep Learning</i>.</p>
+<p><b>TorchInductor</b> lowers the graph to a loop-level IR; its scheduler then tries pairs of nodes that touch the same buffers, scores each by the memory traffic it saves, and fuses the best legal pairs first, vertically and horizontally. Each group becomes one Triton kernel on a GPU (the paper <i>PyTorch 2: Faster Machine Learning Through Dynamic Python Bytecode Transformation and Graph Compilation</i>). Matmuls go to a library by default, with their epilogue as a separate kernel; with autotuning on, Inductor also tries Triton matmul templates, into which its configuration lets it fuse the epilogue (the <code>epilogue_fusion</code> option; not shown by the records here).</p>
+<p><b>Libraries</b> fuse by parameter: cuBLASLt's epilogues (bias, ReLU, GELU, and variants that also store the pre-activation) and cuDNN's graph API, which fuses a convolution or matmul with pointwise operations at run time.</p>
+<p>The companion course measures fusion on a real GPU, including five versions of softmax: <a href="https://apaznikov.github.io/gpu-from-the-inside/fusion.html">GPU from the inside, Fusion</a>. Chapter 6 turns to the loops inside one kernel.</p>
+</div>
+</div>
+</section>

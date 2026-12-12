@@ -1,0 +1,230 @@
+<!--{"title":"Циклы и расписания","desc":"Алгоритм и расписание: split, reorder, tile, fuse, unroll, vectorize, parallel и compute_at переписывают гнездо циклов прямо на странице, модель кэша считает промахи, а браузер измеряет время.","js":["toyc.js","schedules.js"]}-->
+<style>
+#sch{min-height:150px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+.chip{font:600 14px/1 var(--mono);min-height:40px;padding:0 10px;border:3px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer}
+.chip small{font-weight:500;color:var(--mut);font-size:13px}
+.chip.on{background:var(--b);color:var(--on)}.chip.on small{color:var(--on)}
+.chip.t-parallel{border-style:double;border-width:5px}.chip.t-vectorize{border-style:dashed}.chip.t-unroll{border-style:dotted}
+#acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#acts select{min-height:44px}
+#acts .btn{font-size:14px;padding:0 11px}
+#code{max-height:400px}
+.cvw{position:relative}#cv{display:block;width:100%}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
+.lg span{display:inline-flex;gap:6px;align-items:center}.sw{display:inline-block;width:14px;height:14px;border:2px solid var(--ln)}
+.sw.cur{background:var(--r)}.sw.in{background:var(--b)}.sw.ev{background:var(--y)}.sw.no{background:var(--off)}
+.ctl{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:8px;align-items:end;margin-top:12px}
+@media(max-width:600px){.ctl{grid-template-columns:repeat(3,minmax(0,1fr))}.ctl>div{grid-column:1/-1}}
+#hF,#rF{min-height:300px}
+.sbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.sbs pre{max-height:360px;font-size:13px}
+@media(max-width:900px){.sbs{grid-template-columns:minmax(0,1fr)}}
+.prim td:first-child{font-family:var(--mono);overflow-wrap:anywhere;width:42%}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 6</div>
+<div class="hg">
+<div>
+<h1>Циклы и расписания</h1>
+<p class="lead">Алгоритм говорит, чему равен каждый выход. Расписание говорит, в каком порядке, какими кусками и где он вычисляется. Измените расписание, записанное в нотации Halide, или выберите цикл и нажмите действие: гнездо циклов перепишется, сверится с интерпретатором игрушечного компилятора и пройдёт через модель кэша обращение за обращением.</p>
+<div class="row" id="alg" style="margin:16px 0 8px"></div>
+<div class="row" id="pre" style="margin-bottom:10px"></div>
+<label class="lbl" for="sch">Расписание</label>
+<textarea id="sch" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="lbl" id="loopsL" style="margin-top:12px"></div>
+<div class="chips" id="loops"></div>
+<div id="acts"></div>
+</div>
+<div>
+<div class="panel mark">
+<div class="cvw"><canvas id="cv" role="img" aria-label="Три матрицы в виде сеток клеток; цвет клетки показывает, идёт ли к ней обращение, лежит ли она в модельном кэше, вытеснена ли или ещё не тронута"></canvas></div>
+<div class="lg" id="lg"></div>
+<div class="ctl">
+<button class="btn pri" id="pl" type="button">Пуск</button>
+<button class="btn" id="st" type="button">Шаг</button>
+<button class="btn" id="rs" type="button">Сначала</button>
+<div><label class="lbl" for="sp">Скорость: обращений за кадр, от 1 до 3000</label><input type="range" id="sp" min="0" max="3.5" step="0.1" value="2.6"></div>
+</div>
+<div class="row" style="margin-top:10px;justify-content:space-between"><span class="m num" id="ap" style="font-size:14px"></span><span><label class="lbl" for="cs" style="display:inline;margin-right:8px">Кэш (модель)</label><select id="cs"></select></span></div>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+<p class="cap">Модель <span class="tag mod">модель</span>: матрицы 32 × 32 числа float, полностью ассоциативный кэш LRU со строками по 64 байта. Счётчики получены выполнением расписанных циклов с записью каждой загрузки и каждого сохранения.</p>
+</div>
+</div>
+<div style="margin-top:22px">
+<div class="row" style="justify-content:space-between"><span class="lbl" style="margin:0">Гнездо циклов, которое даёт расписание</span><div class="row" id="cl"></div></div>
+<pre data-hl="js" id="code" style="margin-top:8px"></pre>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: три порядка одного умножения</h2>
+<p>Игрушечная программа <code>C = A @ B</code> превращается в один оператор внутри трёх циклов. Любой порядок трёх циклов вычисляет те же числа, причём для каждого элемента C в том же порядке сложений. Различается только порядок, в котором они проходят память. Все матрицы хранятся по строкам: <code>B[k][j]</code> и <code>B[k][j+1]</code> — соседи.</p>
+<pre data-lang="c" data-label="оператор в каждом из трёх порядков">for i: for j: for k:   C[i][j] += A[i][k] * B[k][j];   // i j k
+for i: for k: for j:   C[i][j] += A[i][k] * B[k][j];   // i k j
+for j: for k: for i:   C[i][j] += A[i][k] * B[k][j];   // j k i</pre>
+</div>
+<div class="co predict" id="p-order" data-right="b">
+  <div class="h">Предскажите</div>
+  <p>Какой порядок быстрее всего на 256 × 256 в вашем браузере?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>i j k: порядок из учебника, одно скалярное произведение на элемент C</button>
+    <button class="btn" data-o="b"><b>B</b>i k j: внутренний цикл идёт вдоль строк B и C</button>
+    <button class="btn" data-o="c"><b>C</b>j k i: внутренний цикл идёт вниз по столбцам A и C</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> В i k j самый внутренний цикл движется по <code>j</code>: <code>B[k][j]</code> и <code>C[i][j]</code> — соседние числа, поэтому одна 64-байтная строка кэша обслуживает 16 итераций, а <code>A[i][k]</code> вообще не меняется. В i j k внутренний цикл идёт вниз по столбцу B, каждый шаг — новая строка; в j k i — вниз по столбцам и A, и C. Модель кэша на 32 × 32 с 1 КиБ насчитывает <span id="pM" class="num"></span> промахов (i j k / i k j / j k i). <a href="#live">Раздел «вживую»</a> измеряет все три; глава 8 начинается с i k j.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="what-how">Что и как, записанные отдельно</h2>
+<p>Halide, язык для конвейеров обработки изображений, сделал это разделение явным (его статья называется <i>Halide: a language and compiler for optimizing parallelism, locality, and recomputation in image processing pipelines</i>). Алгоритм — набор чистых определений, <code>C(i, j) += A(i, k) * B(k, j)</code>. Расписание — отдельный список директив, которые определяют циклы. Расписание не может изменить то, что вычисляется: каждый примитив либо переименовывает пространство итераций (split, fuse), либо переставляет его (reorder), либо решает, где живёт промежуточное значение (compute_at). Смысл остаётся в алгоритме, поэтому расписания можно пробовать, не боясь его сломать.</p>
+<p>Скрипт этой главы добавляет такой слой к игрушечному компилятору. Он берёт узел <code>matmul</code> из <code>TC.compile</code> и спускает его в гнездо по (i, j, k) с одним оператором; размытие — пара этапов. Примитивы взяты из Halide с его порядком аргументов (в <code>reorder</code> первое имя становится самым внутренним циклом). Одно упрощение: Halide планирует редукцию как отдельный этап обновления со своей переменной редукции; здесь k — просто третий цикл.</p>
+<table class="prim">
+<thead><tr><th>примитив</th><th>что он делает с гнездом</th></tr></thead>
+<tbody>
+<tr><td>split(x, xo, xi, 8)</td><td>один цикл становится двумя: x = 8·xo + xi. Порядок не меняется.</td></tr>
+<tr><td>reorder(xi, y, …)</td><td>переставляет циклы; первое имя становится самым внутренним.</td></tr>
+<tr><td>tile(x, y, xo, yo, xi, yi, 8, 8)</td><td>разбивает оба, затем переставляет в yo, xo, yi, xi: блоки.</td></tr>
+<tr><td>fuse(xi, xo, f)</td><td>два соседних цикла становятся одним длиной в их произведение.</td></tr>
+<tr><td>unroll(x)</td><td>заменяет цикл копиями тела: нет счётчика, нет перехода.</td></tr>
+<tr><td>vectorize(x)</td><td>помечает цикл для SIMD-дорожек (здесь метка: <code>#pragma omp simd</code> в C).</td></tr>
+<tr><td>parallel(x)</td><td>помечает цикл для потоков (здесь метка: <code>#pragma omp parallel for</code>).</td></tr>
+<tr><td>bx.compute_at(out, xo)</td><td>вычисляет производителя внутри цикла потребителя, только ту часть, что нужна итерации.</td></tr>
+</tbody>
+</table>
+</div>
+<div>
+<div class="lbl">Два расписания одного алгоритма, спущенные в C на 16 × 16</div>
+<div class="row" id="sa" style="margin-bottom:6px"></div>
+<div class="row" id="sb" style="margin-bottom:12px"></div>
+<div class="sbs"><pre data-hl="c" id="sL"></pre><pre data-hl="c" id="sR"></pre></div>
+<p class="cap" id="sC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="locality">Локальность, измеренная расстоянием повторного использования</h2>
+<p>Кэш хранит недавно использованные строки по 64 байта. Он окупается благодаря двум видам локальности: пространственной (следующее обращение попадает в уже загруженную строку: в одной строке 16 чисел float) и временной (та же строка скоро понадобится снова). Обе можно измерить одним числом на обращение — <b>расстоянием повторного использования</b>: сколько различных строк было затронуто с прошлого обращения к этой строке.</p>
+<p>Для полностью ассоциативного кэша с вытеснением давно не использованных строк (LRU) правило точное: обращение попадает тогда и только тогда, когда его расстояние меньше ёмкости в строках. Поэтому одна гистограмма даёт промахи сразу для всех размеров кэша; это стековый алгоритм из статьи <i>Evaluation techniques for storage hierarchies</i>, и модель в начале главы использует его. Настоящие кэши наборно-ассоциативны и подкачивают данные заранее, поэтому на регулярных шагах ведут себя несколько лучше, а на неудачных адресах хуже; модель не учитывает ни того, ни другого.</p>
+<p>Расписание сдвигает гистограмму влево. В i k j у большинства обращений расстояние 0 или 1; в i j k каждое обращение к B возвращается к своей строке только после целого столбца, через 32 строки.</p>
+</div>
+<div>
+<div class="row" id="ho"></div>
+<div class="fig" id="hF" style="margin-top:12px"><svg id="hG" role="img" aria-label="Гистограмма расстояний повторного использования; столбцы левее линии ёмкости — попадания, правее — промахи"></svg></div>
+<label class="lbl" for="hs" id="hsL" style="margin-top:8px"></label>
+<input type="range" id="hs" min="2" max="8" step="1" value="4">
+<p class="cap" id="hC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="tiling">Тайлинг: блок, который помещается, и цена мелких блоков</h2>
+<p>Если разбить все три цикла умножения на тайлы размера T, три самых внутренних цикла работают с тремя блоками T × T, это 3·T²·4 байта. Пока этот рабочий набор помещается в кэш, каждый элемент блока загружается один раз на тайл и используется T раз. Слишком большой — и блоки вытесняют друг друга; при кэше в 1 КиБ наибольший помещающийся тайл — T = 8 (768 байт).</p>
+<p>Слишком мелкий тоже стоит дорого. Каждая итерация цикла — это обновление счётчика, сравнение и переход, а самый внутренний цикл становится слишком коротким, чтобы его векторизовать или скрыть задержку. Второй график считает итерации циклов: тайлы по 2 почти удваивают их число. <a href="#live">Запуск вживую</a> показывает, во что это обходится по времени.</p>
+<p>У настоящего процессора несколько уровней: регистры, L1 (десятки КиБ), L2 (один-два МиБ), общий L3. Тайл на каждый уровень означает, что те же циклы разбиваются снова: регистровый тайл внутри тайла для L1 внутри тайла для L2. Такое гнездо разбиений — ровно структура упакованного умножения матриц (глава 8), а выбор размеров — задача поиска из главы 12.</p>
+</div>
+<div>
+<label class="lbl" for="ts" id="tsL"></label>
+<input type="range" id="ts" min="8" max="13" step="1" value="10">
+<div class="lbl" style="margin-top:12px">Промахи кэша <span class="tag mod">модель</span></div>
+<div id="tB"></div>
+<div class="lbl" style="margin-top:16px">Итерации циклов <span class="tag mod">модель</span></div>
+<div id="tL"></div>
+<p class="cap" id="tC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="compute-at">Производитель и потребитель: где вычислять bx</h2>
+<p>Двухэтапное размытие — пример из самой статьи о Halide: <code>bx(y, x)</code> усредняет трёх соседей по строке, <code>out(y, x)</code> усредняет три значения <code>bx</code> по столбцу. На игрушечном языке это два умножения на ленточные матрицы — так интерпретатор даёт эталон; гнездо циклов трогает только трёх соседей.</p>
+<p>Где вычислять <code>bx</code> — решение расписания, в котором три стоимости тянут в разные стороны:</p>
+<ul>
+<li><b>compute_root</b>: сначала весь <code>bx</code>, в полный буфер. Никакая работа не повторяется, но всё промежуточное изображение проходит через память между этапами.</li>
+<li><b>compute_inline</b> (по умолчанию в Halide): буфера нет; <code>out</code> заново вычисляет каждое значение <code>bx</code>, которое читает, — каждое по три раза.</li>
+<li><b>compute_at(out, xo)</b>: для каждого тайла <code>out</code> компилятор выводит область <code>bx</code>, которую тайл читает (его строки плюс одну сверху и одну снизу), и вычисляет только её, в маленький буфер, который остаётся в кэше. Граничные строки вычисляются дважды, двумя соседними тайлами.</li>
+</ul>
+<p>Чем крупнее тайлы, тем меньше повторной работы и тем больше буферы. Halide также разделяет, где значение хранится и где вычисляется (<code>store_at</code>), — это позволяет скользящему окну переиспользовать строки между итерациями вместо повторного вычисления.</p>
+</div>
+<div>
+<div class="lbl">Пять размещений bx <span class="tag mod">модель</span></div>
+<table class="stack" id="cT"></table>
+<div class="lbl" style="margin-top:16px">Работа относительно однократного вычисления каждого значения bx</div>
+<div id="cB"></div>
+<p class="cap" id="cC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="recorded">Записано: размытие на C, 4096 × 2048</h2>
+<div class="g2">
+<div>
+<p>Тот же алгоритм, написанный на C в виде пяти расписаний и собранный clang с <code>-O3 -march=native -ffp-contract=off</code>, так что каждое расписание складывает в одном порядке и все результаты совпадают бит в бит. Изображение занимает 32 МиБ, гораздо больше любого кэша, поэтому порядок обращений к памяти важен. <span class="tag rec">записано</span></p>
+<p>Что показывает запись: обход изображения по столбцам (<code>root_cols</code>) в <span id="rC1" class="num"></span> раз медленнее, чем по строкам. Встраивание, которое делает втрое больше арифметики производителя, — самое быстрое из версий без тайлов, в <span id="rC2" class="num"></span> раза быстрее <code>root_rows</code>: на этой машине обмен с памятью стоит дороже лишних сложений. Тайлы по 8 медленнее тайлов по 32 в <span id="rC3" class="num"></span> раза. Запись не говорит почему. Граничных строк (две лишние строки bx на каждые восемь) для объяснения мало: тайлы по 16, у которых эта доля вдвое меньше, всё равно в <span id="rC5" class="num"></span> раза медленнее тайлов по 32. Кандидаты — короткие внутренние циклы (8 или 16 итераций при векторном коде, который выдаёт clang) и многие строки тайла, отстоящие друг от друга на 16 КиБ и потому соперничающие за одни и те же наборы кэша; эта запись не позволяет их различить. Лучший тайл здесь <span id="rC4" class="num"></span>.</p>
+<p class="m">Машина, версия clang и привязка к процессорам описаны в README прогона; одна запись, медиана пяти запусков.</p>
+</div>
+<div>
+<div class="lbl">Время на изображение, мс <span class="tag rec">записано</span></div>
+<div id="rB"></div>
+</div>
+</div>
+<codefile src="programs/06-schedules/blur.c" lines="29-76" lang="c"/>
+<runlog src="runs/latest/06-schedules_blur.tsv"/>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="live">Вживую: каждое расписание, измеренное в вашем браузере</h2>
+<p>Каждое расписание спускается в JavaScript на 256 × 256, компилируется через <code>new Function</code>, выполняется, сравнивается с <code>TC.run</code> на игрушечной программе и измеряется. Пунктирные столбцы — модель (промахи кэша на 32 × 32 плюс десятая часть обращений и итераций циклов), сплошные — ваше измерение. Если вы меняли расписание в начале главы, оно идёт последней строкой. <span class="tag live">вживую, ваш браузер</span></p>
+<p>Движок JavaScript компилирует эти циклы в машинный код, но не векторизует их, а <code>Math.fround</code> держит каждое сложение во float32, чтобы результаты совпадали с интерпретатором бит в бит. Ожидайте, что эффект порядка будет виден ясно, а эффект тайлов слабее: на 256 × 256 матрица занимает 256 КиБ и помещается в L2 большинства современных процессоров.</p>
+<div class="row" id="la"></div>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="lr" type="button">Измерить в этом браузере</button></div>
+</div>
+<div>
+<div id="lB"></div>
+<p class="cap" id="lC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Впишите в расписание <code>C.parallel(k)</code>. Страница по-прежнему даёт верный ответ, потому что выполняет цикл в одном потоке. Что случилось бы на восьми потоках и почему у параллельного <code>i</code> нет той же беды?</p>
+<details class="reveal"><summary>Ответ</summary><p>Каждая итерация k читает и пишет один и тот же <code>C[i][j]</code>. На восьми потоках они бы состязались: два потока загружают одно и то же старое значение, каждый прибавляет своё произведение, и одно сохранение затирает другое. Итерации <code>i</code> пишут в разные строки C, поэтому независимы. Halide отказывается распараллеливать переменную редукции, при которой возможна гонка, если обновление не объявлено атомарным (<code>atomic()</code>; его принимают, когда Halide может доказать ассоциативность и коммутативность операции) или гонки не разрешены явно (<code>allow_race_conditions()</code>); с <code>atomic()</code> сложения становятся атомарными, и их порядок меняется от запуска к запуску. Какие циклы можно выполнять параллельно или вообще переставлять — вопрос о зависимостях между итерациями, теме <a href="polyhedral.html">главы 7</a>.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p><b>Halide</b> предоставляет ровно эти примитивы; расписание пишут вручную или получают от одного из его автопланировщиков. <b>TVM</b> перенял идею: в его языке тензорных выражений были <code>s[C].split</code>, <code>reorder</code>, <code>tile</code>, <code>fuse</code>, <code>vectorize</code>, <code>parallel</code> и <code>compute_at</code>; более новые расписания TensorIR (<code>tvm.tir.Schedule</code>: <code>get_loops</code>, <code>split</code>, <code>reorder</code>, <code>compute_at</code>, <code>cache_read</code>, <code>tensorize</code>) применяют те же ходы к IR, который можно распечатать и проверить после каждого шага (документация TVM и статья <i>TensorIR: An Abstraction for Automatic Tensorized Program Optimization</i>).</p>
+<p><b>MLIR</b> записывает расписания как отдельный IR — диалект transform. Сценарий находит операции и разбивает, сливает и векторизует их; глава 9 выполняет сценарий ниже и записывает каждый этап. <b>Triton</b> фиксирует большую часть расписания самой моделью программирования: программист пишет код для одного блока выхода (<code>BLOCK_M × BLOCK_N</code>), а компилятор решает раскладку блока по потокам, векторизацию и разделяемую память; размеры тайлов, <code>num_warps</code> и <code>num_stages</code> остаются параметрами, которые перебирает <code>triton.autotune</code> (<i>Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations</i>). На GPU тайл соответствует блоку потоков и его разделяемой памяти: см. главы <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/shared.html">о разделяемой памяти</a> и <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/matmul.html">об умножении матриц</a> курса о GPU.</p>
+<codefile src="programs/09-mlir/schedule_tile.mlir" lines="4-16" lang="mlir"/>
+</div>
+</div>
+</section>

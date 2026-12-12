@@ -1,0 +1,239 @@
+<!--{"title":"Настоящие компиляторы рядом","desc":"XLA, TVM, torch.compile, IREE, Triton, ONNX Runtime, TensorRT, Halide, MLIR и Mojo/MAX на одном конвейере: что каждый делает сам, как называются его IR, где он передаёт работу библиотекам и как выбирать.","js":["toyc.js","compilers.js"]}-->
+<style>
+.pl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-top:14px}
+.st{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:178px;padding:10px 10px 12px;border:3px solid var(--ln);background:var(--s2);color:var(--ink);font:inherit;cursor:pointer}
+.st:not(:last-child)::after{content:"";position:absolute;right:-12px;top:50%;width:0;height:0;border:7px solid transparent;border-left:9px solid var(--ln);transform:translate(50%,-50%);z-index:1}
+.st .sn{font:600 13px/1.25 var(--sans);color:inherit;opacity:.85}
+.st b{font:600 13px/1.3 var(--mono);overflow-wrap:break-word;letter-spacing:-.02em}
+.st .tc{margin-top:auto;font:500 13px var(--mono);opacity:.8}
+.st .lb{display:flex;flex-wrap:wrap;gap:3px}.st .lb i{font:600 13px/1 var(--mono);font-style:normal;padding:4px 5px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
+.st.own{background:var(--b);color:var(--on)}
+.st.part{background:var(--y);color:var(--ony)}
+.st.ext{border-style:dashed;background:var(--s2)}
+.st.none{background:var(--off);color:var(--mut);border-color:var(--ln2)}
+.st.lib{background:var(--s2);box-shadow:inset 0 -12px 0 var(--y)}
+.st.on{outline:5px solid var(--r);outline-offset:3px}
+.st:focus-visible{outline:4px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--y)}
+.pd{margin-top:16px;min-height:150px}
+.pd .dh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pd h3{margin:0;font-size:19px}
+.badge{font:600 13px/1 var(--mono);padding:6px 8px;border:2px solid var(--ln)}
+.badge.own{background:var(--b);color:var(--on)}.badge.part{background:var(--y);color:var(--ony)}.badge.ext{border-style:dashed}.badge.none{background:var(--off)}.badge.lib{background:var(--y);color:var(--ony)}
+.lbx{font:600 13px var(--mono);padding:2px 6px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lgd span{display:inline-flex;gap:6px;align-items:center}.lgd i{width:18px;height:18px;border:2px solid var(--ln);display:inline-block}
+.ov{overflow-x:auto}
+.ov table{font-size:13px;min-width:520px;width:auto}
+.ov th,.ov td{padding:3px 4px;border:0}
+.ov thead th{text-align:center;font:600 13px var(--mono)}
+.ov th[scope=row]{font:600 13px var(--sans);color:var(--ink);white-space:nowrap;padding-right:12px;cursor:pointer}
+.ov td{width:44px;height:26px;border:2px solid var(--ln);cursor:pointer}
+.ov td.own{background:var(--b)}.ov td.part{background:var(--y)}.ov td.ext{background:var(--s2);border-style:dashed}.ov td.none{background:var(--off);border-color:var(--ln2)}.ov td.lib{background:var(--s2);box-shadow:inset 0 -8px 0 var(--y)}
+.ov td.hl{box-shadow:inset 0 -8px 0 var(--y)}
+.ov tr.on th{color:var(--r)}.ov tr.on td{outline:2px solid var(--r);outline-offset:-5px}
+.ov td.cs{border-width:3px}
+#tsF{min-height:380px}#paF{min-height:440px}
+#tsO,#spO{max-height:460px;font-size:13px}
+.opsx{display:flex;flex-wrap:wrap;gap:4px 10px;margin:10px 0}
+.opsx .op{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px}.opsx input{width:18px;height:18px;accent-color:var(--b)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px;margin-right:14px}.chk input{width:20px;height:20px;accent-color:var(--r)}.chk select{min-height:40px;font-size:15px}
+.cft{overflow-x:auto}
+.cft table{font-size:14px;min-width:900px}
+.cft th[scope=row]{font:700 14px var(--sans);color:var(--ink);white-space:nowrap}
+.cft td b{font-family:var(--mono);margin-right:4px}
+.cft td.yes b{color:var(--b)}.cft td.part b{color:var(--yt)}.cft td.no b{color:var(--r)}.cft td.unk b{color:var(--mut)}
+.cft td.fail{box-shadow:inset 0 0 0 3px var(--r)}
+.cft tr.out th,.cft tr.out td{opacity:.42}.cft tr.out td.fail{opacity:1}
+.tg{display:inline-block;font:500 13px/1.2 var(--mono);padding:2px 5px;border:1.5px solid var(--ln2);margin:1px 0}.tg.hi{background:var(--y);color:var(--ony);border-color:var(--ln)}
+.scn .btn{text-align:left;font-weight:500;line-height:1.3;padding:8px 12px}
+.pk{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.pk span{font:700 16px var(--sans);padding:8px 12px;border:3px solid var(--ln);background:var(--s2)}
+.pk span.first{background:var(--b);color:var(--on)}
+.rcg{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}#rcS{margin-top:14px}
+.rc .br{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(0,6em)}
+.dumps td{font-size:14px}.dumps td code{font-size:13px}
+@media(max-width:1100px){.pl{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{display:none}}
+@media(max-width:600px){.pl{grid-template-columns:minmax(0,1fr);gap:12px}.st{min-height:0}.st::after{right:50%!important;top:auto!important;bottom:-12px;transform:translate(50%,50%) rotate(90deg)!important;display:block!important}.st:last-child::after{display:none!important}.rcg{grid-template-columns:minmax(0,1fr)}.rc .br{grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,5em)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 15</div>
+<h1>Настоящие компиляторы рядом</h1>
+<p class="lead" style="max-width:78ch">Каждый компилятор нейросетей делает часть одних и тех же восьми работ, называет их по-своему и часть отдаёт кому-то другому. Выберите компилятор: его стадии загорятся на общем конвейере, с названием IR, которым он там пользуется, библиотеками, которые он вызывает, и главой, где курс строит эту стадию для игрушечного компилятора. Выберите стадию, чтобы увидеть подробности.</p>
+<div class="row" id="pk" style="margin-top:16px" aria-label="Компиляторы"></div>
+<p class="cap" id="plS" style="margin-top:6px"></p>
+<div class="panel mark" style="margin-top:12px">
+<div class="pl" id="pl" role="group" aria-label="Общий конвейер"></div>
+<div class="lgd"><span><i style="background:var(--b)"></i>делает сам</span><span><i style="background:var(--y)"></i>частично или по запросу</span><span><i style="border-style:dashed"></i>делает другой инструмент</span><span><i style="background:var(--off);border-color:var(--ln2)"></i>нет</span><span><i style="background:var(--s2);box-shadow:inset 0 -6px 0 var(--y)"></i>жёлтые метки: библиотеки, которым он передаёт работу</span></div>
+<div class="pd" id="plD" aria-live="polite"></div>
+</div>
+<div class="g2" style="margin-top:18px;align-items:center">
+<div class="ov"><table id="ov" aria-label="Все компиляторы против всех стадий"></table></div>
+<p class="cap">Все сразу: строки — компиляторы, столбцы — восемь стадий. Выберите строку. По рисунку строки видно, что это за инструмент: целый компилятор (XLA, TVM, IREE, torch.compile) синий со 2-й по 8-ю стадию, причём подбор (стадия 6) часто лишь частичный; язык ядер (Triton) — только в нижней половине; среда выполнения с библиотекой ядер (ONNX Runtime, TensorRT) не имеет стадии уровня циклов; MLIR синий там, где даёт строительные блоки.</p>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: кто вычисляет умножение?</h2>
+<p><code>torch.compile</code> в режиме по умолчанию компилирует <code>gelu(x @ W + b)</code> для GPU NVIDIA, с матрицами fp16 размером 4096 × 1024 и 1024 × 4096. Inductor порождает ядра Triton, а на Triton можно выразить умножение матриц со слитым эпилогом.</p>
+</div>
+<div class="co predict" id="p-mm" data-right="a">
+  <div class="h">Предскажите</div>
+  <p>Какой код вычисляет произведение матриц?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>cuBLAS, вызванный как «внешнее ядро»; то, что следует за произведением, делает порождённое ядро Triton</button>
+    <button class="btn" data-o="b"><b>B</b>Одно ядро Triton, которое Inductor порождает для всего выражения</button>
+    <button class="btn" data-o="c"><b>C</b>cuDNN, который сливает умножение, смещение и GELU в один вызов</button>
+    <button class="btn" data-o="d"><b>D</b>Ядра eager-режима PyTorch: torch.compile не трогает умножения</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> По умолчанию Inductor считает умножения матриц и свёртки «внешними ядрами» (extern kernels): он вызывает ATen, который вызывает cuBLAS, а дешёвую поэлементную работу вокруг сливает в порождённое ядро Triton. Библиотечный GEMM, настроенный производителем, трудно обогнать, и порождённый должен выиграть замер, чтобы его заменить: это и делает <code>mode="max-autotune"</code>: он замеряет шаблоны умножения на Triton против вызова библиотеки, и там, где выигрывает шаблон, Inductor может слить с ним поэлементный эпилог (настройка <code>epilogue_fusion</code>, по умолчанию включённая в конфигурации Inductor). Этот выбор — библиотека или порождённый код — встречается в каждом компиляторе на этой странице. <a href="#recorded">Раздел «Записано»</a> показывает вывод Inductor именно для этого случая.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="stages">Восемь стадий на игрушечном компиляторе</h2>
+<div class="g2">
+<div>
+<p>Конвейер на карте — это конвейер самого игрушечного компилятора, поэтому его главы с ним совпадают. <b>Захват</b> превращает программу в граф (глава 2). <b>Графовый IR</b> хранит операции над целыми тензорами с их формами (глава 3). <b>Проходы по графу</b> переписывают его, не меняя того, что он вычисляет (глава 4). <b>Слияние и разбиение</b> решают, какие операции делят ядро и какое устройство или библиотека выполняет каждую часть (глава 5). <b>IR циклов и ядер</b> записывает каждое ядро циклами по индексам (главы 6, 7, 9). <b>Расписание и подбор</b> выбирают порядок, тайлы и ширину векторов этих циклов — по правилу или поиском (главы 8, 12). <b>Генерация кода</b> превращает их в инструкции или в вызовы библиотеки (главы 10, 11). <b>Среда выполнения</b> выделяет память, запускает ядра и проверяет входы (главы 13, 16).</p>
+<p>Настоящие компиляторы различаются тем, где проводят границы между стадиями и каких стадий не делают вовсе. Пройдите по стадиям игрушки на одной из трёх программ: всё показанное порождает <code>window.TC</code> в вашем браузере.</p>
+<div class="row" id="tsP"></div>
+<div class="row" id="tsS" style="margin-top:8px" aria-label="Стадия"></div>
+<p class="cap" id="tsC"></p>
+</div>
+<div>
+<div class="panel"><div class="fig" id="tsF"><svg id="tsG" role="img" aria-label="Игрушечный граф на этой стадии"></svg></div></div>
+<pre data-hl="mlir" id="tsO" style="margin-top:12px"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="irs">Один граф, шесть записей</h2>
+<p>На уровне графа IR говорят почти одно и то же: значения определяются один раз, у операций типизированные операнды, у каждого значения форма. Различаются они тем, что делают явным. В <b>StableHLO</b> нет неявного расширения форм (broadcasting), поэтому прибавление смещения — это <code>broadcast_in_dim</code>, а затем <code>add</code>; редукция — операция с телом, которое называет функцию объединения; а в наборе операций нет softmax и GELU, поэтому фреймворк раскладывает их, прежде чем XLA увидит граф (StableHLO Specification). <b>jaxpr</b> близок к нему, поскольку примитивы JAX почти один к одному отображаются на операции StableHLO. <b>FX</b> сохраняет словарь самого PyTorch и соглашение о вызовах Python. <b>Relax</b> сохраняет высокоуровневые операторы и добавляет аннотации форм, которые могут содержать символы. <b>ONNX</b> фиксирует набор операторов для каждой версии (opset), чтобы файл мог пережить записавший его инструмент.</p>
+<p>Тексты рядом с этим абзацем пишет сама страница по игрушечному графу, следуя документированному синтаксису каждого IR. Они показывают структуру; это не вывод самих инструментов, который в деталях меняется от версии к версии. Настоящий MLIR приводит глава 9.</p>
+</div>
+<div>
+<div class="row" id="spP"></div>
+<div class="row" id="spS" style="margin-top:8px"></div>
+<pre data-hl="mlir" id="spO" style="margin-top:12px"></pre>
+<p class="cap" id="spC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="partition">Разбиение: кто выполняет какую операцию</h2>
+<p>Компилятор, который не порождает каждое ядро сам, должен разделить граф: подграфы уходят тому, кто умеет их выполнять (библиотеке, другому компилятору, ускорителю), а остальное остаётся на запасном пути. ONNX Runtime спрашивает каждого провайдера исполнения, какие узлы он возьмёт («Execution Providers»); BYOC в TVM помечает операции, которые поддерживает внешний генератор кода, объединяет соседние в области и передаёт каждую область как функцию («Bring Your Own Codegen To TVM»); Torch-TensorRT делает то же для частей графа PyTorch, которые поддерживает TensorRT; XLA и Inductor делают меньшую версию этого выбора для каждой операции: вызов библиотеки или порождённый код.</p>
+<p>Главное правило: объединение не должно создавать цикл. Две поддерживаемые операции с неподдерживаемой между ними не могут делить подграф, потому что подграфу понадобился бы его собственный выход до начала работы. Каждая граница — передача данных, а на отдельном ускорителе — копирование. Выберите, что поддерживает ускоритель, и смотрите на разбиение. <span class="tag mod">модель</span></p>
+<div class="row" id="paP"></div>
+<div class="row" id="paD" style="margin-top:8px"></div>
+<div class="opsx" id="paO"></div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="paF"><svg id="paG" role="img" aria-label="Разбитый граф: подграфы в рамках и цвете уходят ускорителю, операции пунктиром остаются на запасном пути"></svg></div></div>
+<div class="kv" id="paK" style="margin-top:12px"></div>
+<p class="cap" id="paC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="compare">Рядом</h2>
+<p>Те же компиляторы против вопросов, которые обычно решают выбор между ними. ● да, ◐ частично или с условиями, ○ нет, ? здесь не рассматривается. Включите свои требования: строки, не прошедшие хотя бы одно, бледнеют, а непрошедшая ячейка обводится.</p>
+<div class="row" id="cfF" style="margin:10px 0"></div>
+<div class="cft"><table id="cfT2"></table></div>
+<p class="cap" id="cfC"></p>
+<p class="cap">Источники: документация каждого проекта, названная на карте выше. «Динамические формы» — один скомпилированный артефакт обслуживает много размеров; «Без Python при выполнении» — документированный путь развёртывания без интерпретатора Python.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="choose">Что бы вы выбрали?</h2>
+<p>Семь ситуаций, с выбором, который сделал бы этот курс, и причиной. Каждая ещё и выставляет фильтры таблицы выше, чтобы было видно, какие инструменты удовлетворяют её ограничениям, а какие пришлось бы растягивать. Причины — о том, что каждый инструмент делает сам, а не о скорости: какой из двух кандидатов быстрее для данной модели, решает замер, и единственный замер на этой странице — записанный ниже.</p>
+<div class="scn opts" id="scP"></div>
+</div>
+<div>
+<div class="panel" id="scO" aria-live="polite"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="recorded">Записано: torch.compile на GPU</h2>
+<div class="g2">
+<div>
+<h3>Умножение из предсказания</h3>
+<p>Вывод Inductor для <code>gelu(x @ W + b)</code>, 4096 × 1024 на 1024 × 4096 в fp16, скомпилированного в режиме по умолчанию: обёртка, которая его выполняет. Произведение — <code>extern_kernels.mm</code>, вызов ATen, а значит cuBLAS; смещение и GELU — одно порождённое ядро Triton, <code>triton_poi_fused_add_gelu_0</code>, которое работает на месте в буфере произведения (<code>buf1 = buf0</code>: план буферов главы 13 в настоящем компиляторе). <span class="tag rec">записано</span></p>
+<runlog src="runs/latest/gpu_inductor_mm_bias_gelu.py" lines="101-117" lang="python"/>
+<runlog src="runs/latest/gpu_inductor_mm_bias_gelu.py" lines="73-95" lang="python"/>
+</div>
+<div>
+<h3>Режимы на блоке трансформера</h3>
+<p>Блок трансформера с нормализацией до подслоёв (ширина модели 512, 8 голов, feed-forward 2048, fp16, вывод) в eager-режиме и под <code>torch.compile</code> в каждом режиме, на одной малой форме и одной побольше. Каждый скомпилированный режим запускался в новом процессе с пустым кэшем Inductor, так что время компиляции — холодное. <span class="tag rec">записано</span></p>
+<div class="rcg" id="rcB"></div>
+<p id="rcS"></p>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<codefile src="programs/gpu/compilers.py" lines="30-66" lang="python"/>
+</div>
+<div>
+<p>На что уходит время в <code>max-autotune</code>: для каждой формы умножения Inductor замеряет шаблоны Triton с разными тайлингами против вызова библиотеки (<code>mm</code>, <code>addmm</code>) и оставляет быстрейший. Ниже первые две его таблицы из этого прогона; какая сторона выигрывает, меняется с формой. <span class="tag rec">записано</span></p>
+<runlog src="runs/latest/gpu_compilers.err" lines="1-24"/>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="dumps">Как заглянуть внутрь каждого</h2>
+<p>Каждый компилятор на этой странице умеет показывать свои промежуточные стадии, и чтение их — самый быстрый способ узнать, что он сделал с моделью. Переключатели ниже документированы самими проектами; записанные прогоны курса сделаны с несколькими из них.</p>
+<div class="scroll"><table class="dumps stack">
+<thead><tr><th>Компилятор</th><th>Что запустить</th><th>Что это покажет</th></tr></thead>
+<tbody>
+<tr><td data-l="Компилятор"><b>torch.compile</b></td><td data-l="Что запустить"><code>TORCH_LOGS="graph_code,output_code"</code>; <code>torch._dynamo.explain(f)(x)</code></td><td data-l="Что это покажет">FX-графы Dynamo, порождённую Inductor обёртку и ядра Triton или C++; разрывы графа и их причины («torch._logging», «torch.compile Troubleshooting»)</td></tr>
+<tr><td data-l="Компилятор"><b>JAX / XLA</b></td><td data-l="Что запустить"><code>jax.jit(f).lower(x).as_text()</code>; <code>.compile().as_text()</code>; <code>XLA_FLAGS=--xla_dump_to=DIR</code></td><td data-l="Что это покажет">StableHLO до XLA, оптимизированный HLO после его проходов и дампы HLO после каждого прохода («Ahead-of-time lowering and compilation», «Flags» в XLA)</td></tr>
+<tr><td data-l="Компилятор"><b>TVM</b></td><td data-l="Что запустить"><code>mod.show()</code> после каждого преобразования</td><td data-l="Что это покажет">IRModule в виде TVMScript: функции Relax и функции TensorIR</td></tr>
+<tr><td data-l="Компилятор"><b>IREE</b></td><td data-l="Что запустить"><code>iree-compile --compile-to=flow</code> (или другая фаза); <code>--mlir-print-ir-after-all</code></td><td data-l="Что это покажет">Программу, остановленную на фазе (input, flow, stream, hal, …), или после каждого прохода</td></tr>
+<tr><td data-l="Компилятор"><b>Triton</b></td><td data-l="Что запустить"><code>kernel.asm["ttir" | "ttgir" | "llir" | "ptx"]</code>; <code>MLIR_ENABLE_DUMP=1</code></td><td data-l="Что это покажет">Каждую стадию одного ядра (глава 11 записывает их все) или IR перед каждым проходом</td></tr>
+<tr><td data-l="Компилятор"><b>ONNX Runtime</b></td><td data-l="Что запустить"><code>SessionOptions.optimized_model_filepath</code></td><td data-l="Что это покажет">Граф после оптимизации в виде файла ONNX</td></tr>
+<tr><td data-l="Компилятор"><b>TensorRT</b></td><td data-l="Что запустить"><code>trtexec --onnx=m.onnx --verbose --dumpLayerInfo --profilingVerbosity=detailed</code></td><td data-l="Что это покажет">Слитые слои движка и ядро, выбранное для каждого</td></tr>
+<tr><td data-l="Компилятор"><b>Halide</b></td><td data-l="Что запустить"><code>f.compile_to_lowered_stmt("f.stmt", args)</code></td><td data-l="Что это покажет">Гнездо циклов, построенное по расписанию</td></tr>
+<tr><td data-l="Компилятор"><b>MLIR</b></td><td data-l="Что запустить"><code>mlir-opt … --mlir-print-ir-after-all</code></td><td data-l="Что это покажет">Модуль после каждого прохода (глава 9 записывает целый конвейер)</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Команда поставляет модель с TensorRT на одном типе GPU и с провайдером ONNX Runtime для процессора как запасным путём. В следующей версии модели появляется новая операция — активация, для которой ни у TensorRT, ни у ONNX Runtime нет ядра. Можно написать ядро-плагин для TensorRT, или пользовательский оператор для ONNX Runtime, или перейти на компилятор, порождающий код. Чего стоит каждый выбор сейчас и при следующей новой операции?</p>
+<details class="reveal"><summary>Ответ</summary><p>Среда выполнения на библиотеках выполняет то, для чего кто-то написал ядро. Плагин или пользовательский оператор решает сегодняшнюю задачу написанным вручную ядром для каждой цели (одно для TensorRT на GPU, одно для запасного пути на процессоре), и он не сливается: новая активация становится отдельным ядром, вход и выход которого идут через память, посреди того, что раньше было слитой цепочкой, и разбиение вокруг неё может распасться. Следующая новая операция стоит столько же. Компилятор, порождающий код из описания операции (Inductor, XLA, TVM, IREE), покрывает новую поэлементную операцию бесплатно и сливает её с соседями, потому что ему нужно лишь её определение; потерять он может последние проценты скорости на больших умножениях и свёртках, где сильны библиотека производителя или настроенные тактики TensorRT. Поэтому инструменты сходятся к гибриду, который эта глава показывает снова и снова: порождённый код для длинного хвоста, вызовы библиотек для немногих тяжёлых операций и замер, решающий на границе.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">Где стоит игрушечный компилятор</h2>
+<p>Игрушечный компилятор делает все восемь стадий сам, в наименьшем размере, который ещё показывает каждую идею: текстовый язык вместо захвата, один графовый IR, пять проходов, один набор правил слияния, циклы на каждое ядро, подбор только в главе 12, код для трёх целей и план буферов. Каждый компилятор на этой странице вырос из такого скелета в ту сторону, куда его толкали пользователи: XLA — к многим устройствам и шардированию, TVM — к многим целям и поиску, Inductor — к тому, чтобы оставаться внутри PyTorch, IREE — к маленькой среде выполнения и MLIR до самого низа, TensorRT — к GPU одного производителя. Глава 16 собирает весь игрушечный компилятор на одном стенде.</p>
+<p>GPU-бэкенд с нуля, от IR до PTX и SASS, — в курсе <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/backend.html">«GPU изнутри», глава о бэкенде для своего компилятора</a>; почему слитые ядра выигрывают на GPU — в <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/fusion.html">его главе о слиянии</a>.</p>
+</div>
+</div>
+</section>

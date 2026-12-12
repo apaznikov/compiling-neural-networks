@@ -1,0 +1,325 @@
+<!--{"title":"From model to graph","desc":"Tracing, bytecode capture and export: a small Python function run under six capture regimes on the page, with stand-in values that record a graph the toy compiler can read, graph breaks, guards and symbolic sizes.","js":["toyc.js","capture.js"]}-->
+<style>
+#src{min-height:230px}
+#gF{min-height:400px}
+#args{width:100%;font-family:var(--mono);font-size:14px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);overflow-wrap:anywhere}
+.ok{margin-top:8px;font-size:15px;color:var(--mut)}
+.stdout{font:500 14px/1.45 var(--mono);border:2px solid var(--ln);background:var(--code);padding:6px 10px;min-height:44px;display:grid;gap:2px;overflow-x:auto}
+.stdout .w8{display:inline-block;min-width:9.5em;font-family:var(--sans);font-size:13px;color:var(--mut)}
+.stdout code{border:0;background:none;padding:0}
+.segs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 46px 10px 0;min-height:44px}
+.segs .sg{font:600 14px/1 var(--mono)}
+.segs .btn.sg{min-height:40px;padding:0 10px}
+.segs span.sg{padding:9px 8px;border:2px dashed var(--ln);flex:none}
+.segs span.br{background:var(--y);color:var(--ony);border:2px solid var(--ln)}
+.segs span.er{background:var(--r);color:var(--on);border:2px solid var(--ln)}
+.segs span.none{color:var(--mut)}
+.lst{margin-top:14px;border:3px solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;max-height:520px;overflow-y:auto}
+.lst .ln,.dyl .ln{display:grid;grid-template-columns:2.2em 3.2em minmax(0,1fr);gap:4px;align-items:baseline;padding:1px 8px 1px 0}
+.lst .ln code,.dyl .ln code{border:0;background:none;padding:0;white-space:pre;font-size:13.5px;overflow-wrap:normal}
+.lst .no,.dyl .no{color:var(--mut);text-align:right;font-size:13px}
+.lst .ch,.dyl .ch{display:flex;gap:2px}
+.ch i{font:700 13px/18px var(--mono);font-style:normal;min-width:18px;text-align:center;border:1.5px solid var(--ln)}
+.ch i.c1{background:var(--b);color:var(--on)}.ch i.c2{background:var(--s2);color:var(--ink)}.ch i.py{background:var(--y);color:var(--ony);padding:0 2px}
+.ln.hot{background:color-mix(in srgb,var(--y) 22%,transparent)}
+.lst .ev{margin:0 8px 3px 5.6em;padding:3px 8px;font:500 13px/1.4 var(--sans);border-left:5px solid var(--ln2);background:var(--s2);display:flex;gap:8px}
+.lst .ev b{font-family:var(--mono)}
+.ev.warn,.ev.bake{border-left-color:var(--y)}.ev.break{border-left-color:var(--r)}.ev.error,.ev.viol{border-left-color:var(--r);background:color-mix(in srgb,var(--r) 12%,var(--s2))}
+.ev.guard{border-left-color:var(--b)}.ev.side,.ev.unroll,.ev.info{border-left-color:var(--mut)}
+#ir,#toy{max-height:380px;font-size:13px}
+.kt td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.kt td.k{font-size:13px;line-height:1.3}.kt td.k b{display:block;font-size:13px}.kt td.k small{display:block;font:500 13px var(--mono);color:var(--mut);overflow-wrap:anywhere}
+.kt td.er{box-shadow:inset 5px 0 0 var(--r)}.kt td.bk{box-shadow:inset 5px 0 0 var(--y)}.kt td.nd{box-shadow:inset 5px 0 0 var(--b)}.kt td.vl{box-shadow:inset 5px 0 0 var(--ln2)}.kt td.vl.wn{box-shadow:inset 5px 0 0 var(--y)}.kt td.sd{box-shadow:inset 5px 0 0 var(--mut)}
+#lpF{min-height:420px}
+#lpI{max-height:260px;font-size:13px}
+.sl{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:10px;align-items:center}
+.sl output{font:600 15px var(--mono);text-align:right}
+.dyl{border:3px solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;padding:4px 0}
+#dyP{font-size:13px}
+#gsT td,#gsT th{font-size:14px}#gsT small{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+#gsT .hit{color:var(--b);font-weight:700}#gsT .cmp,#rcT .cmp{color:var(--r);font-weight:700}
+#rxT td,#rcT td{font-size:14px}#rxT code,#rcT code{white-space:nowrap}#rxT small{font-size:13px;overflow-wrap:anywhere}
+.ents{display:grid;gap:6px;margin-top:8px}
+.ent{border:2px solid var(--ln);background:var(--s2);padding:6px 10px;font-size:14px}
+.ent b{display:inline-block;min-width:1.6em;padding:0 4px;margin-right:8px;background:var(--b);color:var(--on);text-align:center;font-family:var(--mono)}
+.ent ul{margin:4px 0 0;padding-left:18px;font:500 13px/1.45 var(--mono)}.ent li{overflow-wrap:anywhere;max-width:none}.ent li.dyn,.ent li.sym{color:var(--b)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--r)}
+#gsB{width:5.5em}
+.dms{display:grid;gap:6px;margin:10px 0}
+.dm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:4px 8px;border:2px solid var(--ln);background:var(--s2);font-size:14px}
+.dm select{min-height:40px;font-size:14px}
+.verd{margin-top:10px;padding:10px 14px;border:3px solid var(--ln);font-weight:600}
+.verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}
+#exL{font-size:14px;padding-left:18px;margin:8px 0 0}#exL li{margin-bottom:4px}
+#exO{font-size:13px;max-height:360px}
+.rg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:15px}.rg span{min-width:8.5em}.rg input{width:5.5em}.rg output{font:500 14px var(--mono);color:var(--mut)}
+.cm{overflow-x:auto}
+.cm table{min-width:820px;font-size:13px}
+.cm th[scope=row]{font:600 13px var(--mono);color:var(--ink);white-space:nowrap}
+.cm td{padding:3px}
+.cm td button{width:100%;min-height:44px;font:600 13px/1.25 var(--sans);border:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;padding:4px 6px;text-align:left}
+.cm td.gr button{background:var(--b);color:var(--on)}.cm td.op button{background:var(--s2);box-shadow:inset 12px 0 0 var(--b);padding-left:18px}
+.cm td.sp button{background:var(--y);color:var(--ony)}.cm td.bk button{background:var(--s2);border-style:dashed;box-shadow:inset 12px 0 0 var(--y);padding-left:18px}.cm td.er button{background:var(--r);color:var(--on)}
+.cm td button:hover{outline:3px solid var(--ink);outline-offset:-3px}
+.lg2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lg2 span{display:inline-flex;gap:6px;align-items:center}.lg2 i{width:16px;height:16px;border:2px solid var(--ln);display:inline-block}
+@media(max-width:600px){.lst .ln,.dyl .ln{grid-template-columns:1.8em 2.6em minmax(0,1fr)}.lst .ev{margin-left:2em}#gF{min-height:340px}#lpF{min-height:340px}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 2</div>
+<div class="hg">
+<div>
+<h1>From model to graph</h1>
+<p class="lead">A compiler wants the model as a graph; the model is a Python function. Here a small Python function runs under six capture regimes, each with its own stand-in values that record what is done to them. Edit the function: put an <code>if</code> on a tensor's value, a loop, a <code>print</code>, and see what each regime records, where it stops, and what it must check before it reuses the result.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<span class="lbl">Capture with</span>
+<div id="mode" style="margin-bottom:12px"></div>
+<label class="lbl" for="src">The model, in a subset of Python</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<label class="lbl" for="args" style="margin-top:10px">Called with</label>
+<input type="text" id="args" spellcheck="false" autocomplete="off" autocapitalize="off">
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="lbl" style="margin-top:12px">Printed</div>
+<div class="stdout" id="out"></div>
+</div>
+<div>
+<div class="panel mark">
+<div class="segs" id="segs" aria-label="Graphs captured"></div>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="The captured graph: inputs as yellow circles, operations as blocks; dashed nodes are computed for Python, not for an output"></svg></div>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+<div class="lst" id="lst" aria-label="The function, line by line, with what the capture did on each line"></div>
+</div>
+</div>
+<div class="g2" style="margin-top:22px">
+<div><div class="lbl">The selected graph in the toy compiler's SSA text (<code>TC.toText</code>)</div><pre data-hl="mlir" id="ir"></pre></div>
+<div><div class="lbl">The same graph as a toy program</div><pre data-hl="toy" id="toy"></pre><p class="cap" id="toyC"></p></div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: a trace on new data</h2>
+<p>This function is traced once with <code>torch.jit.trace</code>, on an input for which <code>h.sum()</code> is well above 100. Later the traced function is called on an input ten times smaller, for which the sum is below 100.</p>
+<pre data-lang="python" data-label="traced once">def model(x, W):
+    h = relu(x @ W)
+    if h.sum() > 100:
+        h = h / 2
+    return tanh(h)
+
+traced = torch.jit.trace(model, (x, W))
+traced(x / 10, W)</pre>
+</div>
+<div class="co predict" id="p-trace" data-right="b">
+  <div class="h">Predict</div>
+  <p>What does the second call do?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>It raises an error: the input takes a path the trace never saw</button>
+    <button class="btn" data-o="b"><b>B</b>It returns a result computed as if the sum were still above 100, without any error</button>
+    <button class="btn" data-o="c"><b>C</b>It notices the new path, traces again and returns the right result</button>
+    <button class="btn" data-o="d"><b>D</b>It is right: the trace recorded both branches and selects one at run time</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> A trace is a record of the operations one run executed. The <code>if</code> was decided by Python while tracing, so the graph contains <code>h / 2</code> and no branch at all; tracing printed a <code>TracerWarning</code> once, and the trace replays the same operations on any input. On this page the replay differs from eager execution by up to <span id="pD"></span>, on outputs of size up to <span id="pM"></span>: nothing in the trace notices. The <code>torch.jit.trace</code> documentation warns of exactly this; the mechanisms later in this chapter exist to catch it, with guards, graph breaks, or an error.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="knows">What a stand-in knows</h2>
+<p>To get a graph out of a Python function, a framework runs the function with something in place of real tensors and watches what happens to it. What that stand-in knows decides what can be captured. Python constantly asks its values questions: is this true, how big is it, what number is this. Each question needs an answer before Python can go on.</p>
+<p><b>torch.jit.trace</b> passes real tensors and records every operation run on them. Every question gets a real answer, and every answer is frozen into the trace. <b>torch.fx</b> passes <code>Proxy</code> objects that hold nothing: neither values nor shapes. Each operation on a Proxy adds a node and returns another Proxy, even <code>x.shape[0]</code>; a question that needs a Python <code>bool</code> or <code>int</code> stops the trace. <b>JAX</b> passes abstract values that know their shape and type but not their contents, so questions about shapes get answers and questions about values are errors. <b>TorchDynamo</b> reads the function's bytecode with values that know their shapes (fake tensors): a shape question becomes a guard, a value question ends the graph there.</p>
+</div>
+<div>
+<p class="m">The table asks five questions of <code>x = randn(8, 64)</code> under each regime. The cells are not typed: each one runs this page's tracer.</p>
+<div class="scroll"><table class="kt stack" id="knT"></table></div>
+<p class="cap" id="knC">Left edge: grey, a plain value; yellow, answered with a warning or a graph break; red, an error; blue, the answer is a node in the graph, not a value.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="tracing">Tracing: loops vanish, branches freeze</h2>
+<div class="g2">
+<div>
+<p>A tracer records operations, not code. A Python loop over <code>range(n)</code> runs while tracing, so the graph gets the body <i>n</i> times, one after another: the loop is gone, its count is fixed, and a large <i>n</i> means a large graph that every later pass must walk. An <code>if</code> decided while tracing leaves only the branch taken. This is <i>specialisation</i>: the graph is right for inputs that would make the same decisions, and nothing records which inputs those are.</p>
+<p>For control flow that must survive, the program has to say so with an operation the tracer can record whole. JAX provides <code>jax.lax.cond</code>, <code>jax.lax.while_loop</code>, <code>jax.lax.fori_loop</code> and <code>jax.lax.scan</code> (documented in "Control flow and logical operators with JIT"); each takes Python functions, traces them once as subgraphs, and puts a single operation with those subgraphs into the jaxpr. <code>fori_loop</code> with bounds known while tracing becomes a <code>scan</code>, otherwise a <code>while</code>, as its documentation states. PyTorch's counterpart for branches is <code>torch.cond</code>, for <code>torch.compile</code> and <code>torch.export</code>. Elementwise choices need no control flow at all: <code>where(c, a, b)</code> computes both sides and selects, and every tracer records it.</p>
+<p>Switch between the two forms and move <i>n</i>.</p>
+</div>
+<div>
+<div class="row" id="lpM"></div>
+<div class="sl" style="margin-top:10px"><label for="lpN">n</label><input type="range" id="lpN" min="1" max="8" value="3"><output id="lpNv">3</output></div>
+<pre data-hl="python" id="lpS"></pre>
+<div class="panel" style="margin-top:12px"><div class="fig" id="lpF"><svg id="lpG" role="img" aria-label="The jaxpr-like graph of the loop"></svg></div></div>
+<div class="kv" id="lpK" style="margin-top:12px"></div>
+<p class="cap" id="lpC"></p>
+<pre data-hl="mlir" id="lpI"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="dynamo">Reading the bytecode: TorchDynamo</h2>
+<p>TorchDynamo, the front end of <code>torch.compile</code>, does not run the function with stand-ins. It installs a hook in CPython's frame evaluation (the API of PEP 523) and, when the function is called, interprets its bytecode itself, instruction by instruction, keeping a symbolic value for every stack slot and variable. Tensor operations go into an FX graph. Python-level work, such as looking up a global, calling a helper or running a loop over a Python list, is simply carried out during this symbolic run and leaves only its effect on the graph.</p>
+<p>When it meets something it cannot put in a graph, such as a jump that depends on a tensor's value, <code>.item()</code> or a <code>print</code>, it does not fail. It ends the graph there (a <b>graph break</b>), compiles what it has, and rewrites the function: call the compiled graph, run the troublesome instruction in ordinary Python, then call a <i>resume function</i> holding the rest of the original function, which Dynamo captures in turn the first time it runs. The documentation pages "Dynamo Overview" and "Dynamo Deep-Dive" describe this structure; <code>torch._dynamo.explain</code> reports the graphs and the reason for each break.</p>
+<p>The cost of a break is the boundary: everything that crosses it is written to memory, and no fusion can reach across it. The listing on the right follows the program at the top of the page.</p>
+</div>
+<div>
+<div class="lbl">The program from the top, as Dynamo splits it (numbers: graph; py: runs in Python)</div>
+<div class="dyl" id="dyL"></div>
+<pre data-hl="python" id="dyP" style="margin-top:12px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="guards">Guards: may the cached graph be reused?</h2>
+<div class="g2">
+<div>
+<p>A graph captured from one call is correct only for inputs that would make the same decisions. Dynamo writes those conditions down as <b>guards</b> and checks them on every later call before it runs the cached graph: the type, dtype, device and sizes of each input tensor, the value of every Python int, float or global the capture read, the identity of the functions and modules it looked up. If every guard of a cached entry holds, the entry runs; if none does, Dynamo captures and compiles again and adds the new entry to the function's cache. The jit trace has no guards: it runs on whatever it is given.</p>
+<p>Sizes get special treatment. By default the first compilation treats every size as a constant. When a later call fails a guard only because a size changed, Dynamo recompiles with that dimension symbolic, and the new guard is a range, <code>2 &lt;= size</code>, so later sizes reuse it ("automatic dynamic shapes" in the PyTorch documentation "Dynamic Shapes"). Sizes 0 and 1 stay specialised, because broadcasting treats 1 differently. <code>dynamic=False</code> turns this off; <code>torch._dynamo.mark_dynamic(x, 0)</code> makes a dimension symbolic from the first call. The number of entries per function is capped (<code>torch._dynamo.config.cache_size_limit</code>, 8 in PyTorch 2.6, renamed <code>recompile_limit</code> in 2.7); past it, the function runs eagerly. Chapter 13 weighs <a href="shapes.html#symbolic">specialising against symbolic code</a>.</p>
+<p>Pick a program and a setting, then call it with different batch sizes. The model behind this widget is the one described above, run on this page's tracer; the Recorded section compares it with a real run.</p>
+</div>
+<div>
+<div class="row" id="gsP"></div>
+<div class="row" id="gsS" style="margin-top:8px"></div>
+<pre data-hl="python" id="gsCode" style="margin-top:10px"></pre>
+<div class="row" style="margin-top:10px">
+<label for="gsB" class="chk">batch</label><input type="number" id="gsB" min="1" max="256" value="8">
+<span id="gsVw" class="chk"><input type="checkbox" id="gsV"><label for="gsV" id="gsVl"></label></span>
+<button class="btn pri" id="gsC" type="button">Call</button>
+<button class="btn" id="gsR" type="button">Calls 4, 8, 16, 7, 33, 8</button>
+<button class="btn" id="gsX" type="button">Reset</button>
+</div>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div class="scroll"><table class="stack" id="gsT"></table></div>
+<div><div class="lbl">The cache: entries and their guards</div><p class="cap" id="gsK" style="margin-top:0"></p><div class="ents" id="gsE"></div></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="export">Export: one graph, or an error</h2>
+<p><code>torch.export</code> captures for deployment: the result must run without Python, so there is nowhere to fall back to. A graph break is an error, a value-dependent branch must be written with <code>torch.cond</code>, and the exported program records its assumptions about the inputs instead of guarding a cache. Sizes are static unless the call says otherwise with <code>dynamic_shapes</code>, using <code>torch.export.Dim("batch", min=…, max=…)</code> per dimension. Export then checks that the program really works for every size in the range: an operation that forces a symbolic size to equal a constant, or a branch on a size that does not go the same way over the whole range, is reported as a constraint violation with a suggested fix (the "torch.export" documentation and its section on dynamic shapes).</p>
+<p>Mark dimensions dynamic and narrow the ranges. The checks run on this page's tracer: each operation compares the symbolic sizes it needs equal, and each Python decision on a size is tested over the declared range.</p>
+<p><b>ONNX</b> is the older route to a file. An ONNX model is a graph of operators from versioned operator sets, with tensors whose dimensions may be named symbols, and with <code>If</code>, <code>Loop</code> and <code>Scan</code> operators that carry subgraphs (the ONNX specification, "Open Neural Network Exchange - ONNX" IR and operator documents). PyTorch's original exporter, <code>torch.onnx.export</code>, traces with the TorchScript tracer and inherits its specialisation; its newer mode, <code>dynamo=True</code>, starts from <code>torch.export</code> ("TorchDynamo-based ONNX Exporter").</p>
+</div>
+<div>
+<div class="row" id="exP"></div>
+<pre data-hl="python" id="exCode" style="margin-top:10px"></pre>
+<div class="dms" id="exD"></div>
+<div class="rg"><span><code>Dim("batch")</code></span><label for="exB0">min</label><input type="number" id="exB0" min="0" max="512" value="2"><label for="exB1">max</label><input type="number" id="exB1" min="1" max="512" value="64"><output id="exBv"></output></div>
+<div class="rg"><span><code>Dim("seq")</code></span><label for="exS0">min</label><input type="number" id="exS0" min="0" max="512" value="2"><label for="exS1">max</label><input type="number" id="exS1" min="1" max="512" value="64"><output id="exSv"></output></div>
+<div class="verd" id="exV" aria-live="polite"></div>
+<ul id="exL"></ul>
+<pre data-hl="mlir" id="exO" style="margin-top:10px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="compare">Five mechanisms, seven programs</h2>
+<p>Each cell runs one of the hero's programs under one regime on this page's tracer. Read a column to see which mechanisms survive a construct; read a row to see a mechanism's habits.</p>
+<div class="lg2"><span><i style="background:var(--b)"></i>one graph</span><span><i style="background:var(--s2);box-shadow:inset 6px 0 0 var(--b)"></i>one graph with a control-flow operation</span><span><i style="background:var(--y)"></i>a graph, but something was baked in or dropped</span><span><i style="background:var(--s2);border-style:dashed;box-shadow:inset 6px 0 0 var(--y)"></i>several graphs, Python between them</span><span><i style="background:var(--r)"></i>error</span></div>
+<div class="cm"><table id="cmT"></table></div>
+<p class="cap">Pick a cell to open that case in the tracer at the top.</p>
+<div class="g2" style="margin-top:18px">
+<div>
+<h3>Two mechanisms not modelled here</h3>
+<p><b>torch.jit.script</b> compiles the function's source text, not a run of it, into TorchScript, a statically typed subset of Python. Control flow survives as <code>prim::If</code> and <code>prim::Loop</code> nodes, at the price of rejecting Python outside the subset. The TorchScript documentation now directs new work to <code>torch.export</code>.</p>
+<p><b>torch.onnx.export</b>, in its original form, is <code>torch.jit.trace</code> followed by a translation into ONNX operators, so its column would match the first row; with <code>dynamo=True</code> it matches the last.</p>
+</div>
+<div>
+<h3>What each one loses, and how it copes</h3>
+<p>Data-dependent control flow: the tracer freezes it (jit.trace), refuses it (fx, JAX, export) or splits the graph around it (Dynamo); the cure is an operation that keeps both sides (<code>where</code>, <code>cond</code>, <code>while_loop</code>). Python side effects: they run once at capture and vanish (tracers), or break the graph (Dynamo). Shapes: frozen (jit.trace, JAX's <code>jit</code>, which retraces for each new combination of shapes), symbolic from the start (fx, which knows no shapes at all), or specialised first and generalised on a guard failure (Dynamo).</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="recorded">Recorded: the real tools on a small MLP</h2>
+<div class="g2">
+<div>
+<p>One program ran the real front ends of PyTorch 2.6 on three small functions: an MLP of two linear layers with a GELU between them, <code>branchy</code> with an <code>if</code> on a sum, and <code>with_item</code> with <code>.item()</code> and a <code>print</code>. Everything below is its output, unedited. <span class="tag rec">recorded</span></p>
+<codefile src="programs/gpu/capture.py" lines="20-46" lang="python"/>
+<p><b>torch.fx</b> records the MLP at the level of modules: <code>call_module</code> nodes for <code>fc1</code>, <code>act</code> and <code>fc2</code>, with no shapes and no weights, because a Proxy knows neither. The code it regenerates from the graph is plain Python again, which is what makes FX a tool for rewriting programs.</p>
+<runlog src="runs/latest/gpu_capture_fx_graph.txt"/>
+<runlog src="runs/latest/gpu_capture_fx_code.py" lang="python"/>
+</div>
+<div>
+<p><b>torch.export</b> of the same MLP is a different kind of object. The parameters are lifted into inputs (<code>p_fc1_weight</code> …), every value carries its dtype and shape, the operations are ATen operators rather than modules, and <code>Range constraints</code> is empty: no dimension was declared dynamic, so every size is a constant. Decomposing to the Core ATen set turns each <code>linear</code> into a <code>permute</code> and an <code>addmm</code>, the vocabulary a backend has to implement.</p>
+<runlog src="runs/latest/gpu_capture_export.txt" lines="1-9,12,14-24" lang="python"/>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<h3>The data-dependent branch</h3>
+<p>On <code>branchy</code>, FX and export both stop at the <code>if</code>, with the errors below. The tracer on this page prints the same texts for the same situation; export's message points at <code>cond</code>, as the export widget above does.</p>
+<runlog src="runs/latest/gpu_capture_fx_branch.txt"/>
+<runlog src="runs/latest/gpu_capture_export_branch.txt" lines="1-2"/>
+<p>Dynamo splits instead. <code>torch._dynamo.explain</code> reports two graphs and one break for each function. In <code>branchy</code> the first graph computes the comparison and returns it, Python takes the jump, and the second graph holds the branch that ran. In <code>with_item</code> the first graph ends with the sum, Python calls <code>.item()</code> and prints, and the second graph divides by the float, which Dynamo has put into the code as a constant: it is specialised, and guarded. The <code>print</code> right after the break adds no second break, because no graph is open at that point.</p>
+</div>
+<div>
+<runlog src="runs/latest/gpu_capture_explain.txt"/>
+</div>
+</div>
+<div style="margin-top:18px"><runlog src="runs/latest/gpu_capture.err" lines="1-5"/>
+<p class="cap">The warning names the switch that keeps <code>.item()</code> inside the graph: <code>capture_scalar_outputs</code>, which makes the value an unbacked symbol, as in export.</p>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<h3>The same functions on this page's tracer</h3>
+<p>The toy has no <code>sin</code>, so <code>branchy</code> runs here with <code>tanh</code>; <code>with_item</code> runs as recorded. Compare the graph and break counts and the operations of each graph with the record beside. The toy's <code>sum</code> reduces one axis at a time, so a full sum shows twice. <span class="tag mod">model</span></p>
+<div class="scroll"><table class="stack" id="rxT"></table></div>
+</div>
+<div>
+<h3>Recompilations, recorded and modelled</h3>
+<p>A second program called <code>torch.compile(fn)</code> with <code>fn = gelu(x @ w + b)</code> on the batch sizes of the guard simulator, under the three settings. The table puts its record next to what the simulator above predicts for the same calls. <span class="tag rec">recorded</span> <span class="tag mod">model</span></p>
+<div class="scroll"><table class="stack" id="rcT"></table></div>
+<p class="cap" id="rcC"></p>
+</div>
+</div>
+<div style="margin-top:18px"><runlog src="runs/latest/gpu_recompiles.txt" lines="27-29,54-55"/>
+<p class="cap">From the log: the guard failure that triggered the second compilation, and the range guards of the entry that replaced it. The upper bound comes from Inductor, which checks that its 32-bit index arithmetic cannot overflow; the simulator models only the lower one.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>A quantisation step computes a scale from the data and divides by it:</p>
+<pre data-lang="python" data-label="scale.py">def quant(x):
+    s = x.abs().max().item() / 127
+    return round(x / s)</pre>
+<p>What does each regime make of it: <code>torch.jit.trace</code>, <code>torch.compile</code> with Dynamo's defaults, <code>torch.export</code>? Which of the three gives a wrong answer on the next batch without saying so, and how would you rewrite the function so that all three capture one correct graph?</p>
+<details class="reveal"><summary>Answer</summary><p><code>torch.jit.trace</code> turns the scale into a Python float while tracing (with a <code>TracerWarning</code>), and the float enters the trace as a constant: every later batch is divided by the first batch's scale, silently. Dynamo breaks the graph at <code>.item()</code>: one graph up to the maximum, Python computes <code>s</code>, a second graph divides; the answer is right, at the price of a boundary and a trip of the value to the host on every call. Worse, the recorded run above shows Dynamo putting such a float into the second graph as a constant, guarded by its value: every new scale fails the guard and compiles the second graph again, until the cache limit sends the function back to eager execution. <code>torch.export</code> has no Python to fall back to: the value must stay in the graph as a symbol unknown at export time (an unbacked symbol), what it accepts for a float read this way depends on the version, and any decision on it, such as <code>if s &gt; …</code>, is a data-dependent error. The rewrite is to stay in the tensor world: <code>s = x.abs().max() / 127</code> without <code>.item()</code>. Then <code>s</code> is a tensor of one element, every regime records the division as an operation on it, and all three capture the same single graph. Leaving tensors for Python numbers is the most common way a model defeats capture.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>Every compiler in chapter 15 starts with one of these front ends. <b>torch.compile</b> is TorchDynamo, producing FX graphs that AOTAutograd and TorchInductor take over (<a href="compilers.html#stages">the pipeline in chapter 15</a>). <b>JAX</b> traces into a jaxpr, lowers it to StableHLO and hands it to <b>XLA</b>. <b>torch.export</b> produces an <code>ExportedProgram</code> that AOTInductor, ExecuTorch, TensorRT (through Torch-TensorRT) and the new ONNX exporter consume. <b>TVM</b>'s Relax and <b>IREE</b> import from these formats rather than from Python.</p>
+<p>What a front end hands over matters downstream. Each graph break is a boundary no fusion crosses (<a href="fusion.html#why">chapter 5</a>), each specialised size is a constant a later pass may fold, and each symbolic size is a symbol every pass must carry (<a href="shapes.html#symbolic">chapter 13</a>). The toy compiler skips this step: its programs are written in its own language (<a href="toyc.html#eager">chapter 3</a>), which is why the graphs above can be printed back as toy programs and compiled. On a GPU the stakes are higher, since every kernel boundary is a round trip through device memory: <a href="https://apaznikov.github.io/gpu-from-the-inside/fusion.html">GPU from the inside, Fusion</a>.</p>
+</div>
+</div>
+</section>

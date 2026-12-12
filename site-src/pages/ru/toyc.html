@@ -1,0 +1,188 @@
+<!--{"title":"Игрушечный компилятор: язык и IR","desc":"Маленький тензорный язык, его разбор и графовое представление прямо на странице: напишите модель и посмотрите, как она становится графом.","js":["toyc.js","toyc-page.js"]}-->
+<style>
+#src{min-height:230px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+#gF{min-height:380px}
+.toks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.toks span{font:500 14px/1 var(--mono);padding:8px 9px;border:2px solid var(--ln);background:var(--s2)}
+.toks span.id{background:var(--y);color:var(--ony)}.toks span.num{background:var(--b);color:var(--on)}.toks span.op{background:var(--s2)}.toks span.kw{background:var(--r);color:var(--on)}
+.ast{font:500 14px/1.3 var(--mono);overflow-x:auto;padding-bottom:6px}
+.ast .nd{display:inline-flex;flex-direction:column;align-items:center;gap:8px;vertical-align:top;margin:0 4px}
+.ast .lb{padding:6px 10px;border:3px solid var(--ln);background:var(--s2);white-space:nowrap}
+.ast .lb.bin{background:var(--b);color:var(--on)}.ast .lb.call{background:var(--r);color:var(--on)}.ast .lb.leaf{background:var(--y);color:var(--ony)}
+.ast .ch{display:flex;gap:6px;padding-top:8px;border-top:3px solid var(--ln)}
+.insp{font-size:15px}.insp b{font-family:var(--mono)}
+.bcg{display:grid;gap:4px;font:500 15px/1 var(--mono);margin:12px 0;overflow-x:auto}
+.bcg .r{display:grid;grid-template-columns:7em repeat(4,minmax(3.2em,1fr));gap:4px;align-items:center}
+.bcg .c{padding:9px 6px;text-align:center;border:2px solid var(--ln);background:var(--s2)}
+.bcg .c.one{background:var(--y);color:var(--ony)}.bcg .c.bad{background:var(--r);color:var(--on)}.bcg .c.res{background:var(--b);color:var(--on)}.bcg .c.e{border-style:dashed;color:var(--mut)}
+.eager{display:grid;gap:6px;font:500 14px/1.35 var(--mono)}
+.eager div{padding:8px 10px;border:2px solid var(--ln);background:var(--s2);display:flex;gap:10px;justify-content:space-between}
+.eager div.now{background:var(--r);color:var(--on)}.eager div.fut{border-style:dashed;color:var(--mut);background:none}
+#parT td:first-child code{white-space:nowrap}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 3</div>
+<div class="hg">
+<div>
+<h1>Игрушечный компилятор: язык и IR</h1>
+<p class="lead">Через весь курс проходит один маленький компилятор. Он читает несколько строк на тензорном языке и превращает их в граф, который следующие главы переписывают, сливают и по которому генерируют код. Измените программу: граф перестраивается при каждом нажатии клавиши.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Программа</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" class="ok" aria-live="polite"></div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф потока данных программы: входы — жёлтые круги, параметры — жёлтые квадраты, операции — блоки"></svg></div></div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: одно выражение дважды</h2>
+<p>Программа ниже дважды вычисляет один и тот же полносвязный слой и складывает результаты. Её ещё никто не оптимизировал.</p>
+<pre data-lang="toy" data-label="twice.toy">input x[64, 128]
+param W[128, 256]
+param b[256]
+y = relu(x @ W + b) + relu(x @ W + b)
+output y</pre>
+</div>
+<div class="co predict" id="p-twice" data-right="c">
+  <div class="h">Предскажите</div>
+  <p>Сколько операций (блоков, не считая входов) парсер поместит в граф?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>4: парсер заметит повтор, построит слой один раз и добавит одно сложение</button>
+    <button class="btn" data-o="b"><b>B</b>2: один слой и одно сложение, ведь у двух половин одинаковый текст</button>
+    <button class="btn" data-o="c"><b>C</b>7: matmul, add и relu дважды, затем итоговое сложение</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Парсер переводит, а не оптимизирует: каждое вхождение становится своими узлами, всего <span id="pN"></span> операций. Заметить, что два подграфа вычисляют одно и то же, — задача отдельного прохода, устранения общих подвыражений (CSE), и с него начинается глава 4. Простой парсер и отдельные проходы позволяют проверять каждый проход сам по себе.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="eager">Зачем компилятору вся программа целиком</h2>
+<p>Фреймворк в немедленном (eager) режиме видит по одной операции: ему велят умножить — он умножает и пишет результат в память; потом велят сложить. Когда доходит очередь до relu, умножение уже закончилось и его результат лежит в памяти, нужен он там кому-то или нет.</p>
+<p>Компилятор видит всю программу до того, как что-либо запущено. Он знает, что впереди сложение и relu, и может выполнить их, пока результаты умножения ещё в регистрах, пропустить значение, которое никто не читает, и выбрать раскладку памяти, удобную всем потребителям тензора. Для всего этого программа нужна в виде структуры, по которой можно пройти: графа.</p>
+<p class="m">Глава 2 показывает, как настоящие фреймворки получают этот граф из Python. Здесь мы пишем программу на собственном языке, чтобы был виден каждый шаг от текста к графу.</p>
+</div>
+<div>
+<div class="lbl">Что знает eager-фреймворк, вызов за вызовом</div>
+<div class="eager" id="eg"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="egN" type="button">Следующий вызов</button><button class="btn" id="egR" type="button">Сначала</button></div>
+<p class="cap" id="egC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="tokens">От текста к токенам и дереву</h2>
+<p>Лексер режет строку на токены: имена, числа, операторы. Затем парсер строит дерево, где записано, какая операция к чему применяется. Здесь же решается приоритет: <code>x @ W + b</code> прибавляет <code>b</code> к произведению, потому что <code>@</code> и <code>*</code> связывают сильнее, чем <code>+</code>, как в Python.</p>
+<p>Парсер игрушечного языка занимает несколько десятков строк в <code>toyc.js</code>: рекурсивный спуск, по функции на уровень приоритета (<code>expr</code> для + и −, <code>term</code> для *, / и @, <code>unary</code>, <code>postfix</code> для <code>.T</code>, <code>primary</code>). Промышленные компиляторы, например GCC и Clang, тоже разбирают код рукописным рекурсивным спуском, хотя для бинарных операторов у них один цикл по таблице приоритетов, а не по функции на уровень.</p>
+<label class="lbl" for="tl">Одна строка</label>
+<input type="text" id="tl" value="h = relu(x @ W + b * 2)" style="width:100%" spellcheck="false" autocomplete="off">
+</div>
+<div>
+<div class="lbl">Токены</div>
+<div class="toks" id="tt"></div>
+<div class="lbl" style="margin-top:14px">Дерево</div>
+<div class="ast" id="ta"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="ssa">От дерева к графу: одно значение — одно имя</h2>
+<p>Понижение обходит дерево снизу вверх и даёт каждому промежуточному значению номер: <code>%3 = matmul %0, %1</code>. Каждое значение определяется ровно один раз и больше не меняется. Это форма статического единственного присваивания (SSA), та же, что в LLVM и MLIR: каждое использование указывает прямо на определение, и проход может следовать потоку данных, не выясняя, что означало имя в данной строке.</p>
+<p>У каждого узла есть и форма, которая вычисляется при создании узла. Имена из программы остаются только метками (<code># h</code>); у значения, которое программист не назвал, например у произведения внутри <code>relu(x @ W + b)</code>, есть только номер.</p>
+<p>Выберите узел в графе, чтобы увидеть, откуда он взялся и кто его читает.</p>
+<div class="panel insp" id="insp"></div>
+</div>
+<div>
+<pre data-hl="mlir" id="ir" aria-label="Программа в форме SSA"></pre>
+<div class="panel" style="margin-top:14px"><div class="fig" id="g2F" style="min-height:320px"><svg id="g2" role="img" aria-label="Тот же граф; выберите узел"></svg></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="shapes">Формы проверяются до запуска</h2>
+<p>Поэлементные операции расширяют формы (broadcasting), как numpy: формы выравниваются по правому краю, а измерение длины 1 или отсутствующее растягивается под другое. Так <code>x @ W + b</code> прибавляет вектор из 256 чисел к каждой строке произведения 64 × 256. Два измерения, которые различаются и оба больше 1, — ошибка, и игрушечный компилятор сообщает о ней с номером строки ещё до появления каких-либо данных.</p>
+<p>Редукции сохраняют свёрнутую ось с длиной 1, поэтому <code>x - max(x, axis=1)</code> работает без изменения формы. Настоящие компиляторы хранят ту же информацию, обычно богаче: тип элементов, раскладку, а иногда измерения, известные только во время выполнения (глава 13).</p>
+</div>
+<div>
+<div class="row">
+<div><label class="lbl" for="ba">Форма a</label><input type="text" id="ba" value="64, 256" style="width:9em" autocomplete="off"></div>
+<div><label class="lbl" for="bb">Форма b</label><input type="text" id="bb" value="256" style="width:9em" autocomplete="off"></div>
+</div>
+<div class="bcg" id="bo"></div>
+<p class="cap" id="boC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="run">Интерпретатор — эталон</h2>
+<p>Ещё до генерации кода игрушечный компилятор может выполнить граф напрямую: интерпретатор обходит узлы по порядку и целиком вычисляет каждый. Он медленный и простой, и в этом его задача: каждый следующий этап, каждый проход и каждый кусок сгенерированного кода должен давать те же числа, что интерпретатор, на тех же входах.</p>
+<p>Нажмите кнопку: страница создаст детерминированные входы, выполнит программу интерпретатором, затем сгенерирует для неё циклы на JavaScript, по ядру на операцию (слияния пока нет), выполнит их и сравнит результаты. Всё работает в вашем браузере. <span class="tag live">вживую, ваш браузер</span></p>
+<div class="row"><button class="btn pri" id="rb" type="button">Запустить программу</button></div>
+<div class="kv" id="rk" style="margin-top:14px"></div>
+<p class="cap" id="rC"></p>
+</div>
+<div>
+<div class="lbl">Сгенерированный JavaScript, по ядру на операцию</div>
+<pre data-hl="js" id="rc" style="max-height:440px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="parity">Два компилятора, один ответ</h2>
+<p>Эталону можно доверять ровно настолько, насколько мы уверены, что он прав. Поэтому игрушечный компилятор существует дважды: на JavaScript, на этой странице, и на Python, написанный отдельно по тем же правилам (<code>programs/toyc/toyc.py</code>). Скрипт запускает оба на одних программах и сравнивает всё, что они выдают: текст SSA и журнал после каждого прохода, ядра, стоимость, план буферов, сгенерированный C и результаты интерпретаторов на одинаковых входах. Затем он компилирует сгенерированный C с помощью clang и сверяет с интерпретатором. <span class="tag rec">записано</span></p>
+<p>Проверка окупилась: она нашла настоящую ошибку в проходе слияния. В <code>a = relu(x); h = x @ W; y = a + h</code> сложение попадало в ядро relu и читало <code>h</code> раньше, чем ядро умножения его записывало. Теперь оба компилятора отказываются от группировки, которая читает значение до его появления; программа осталась в тестовом наборе.</p>
+<codefile src="programs/toyc/parity.py" lang="python" lines="1-13"/>
+</div>
+<div>
+<div style="overflow-x:auto"><table id="parT"><thead><tr><th>пример</th><th>проходов совпало</th><th>выходы совпали</th><th>C и интерпретатор</th><th>ядер без слияния → со слиянием</th></tr></thead><tbody></tbody></table></div>
+<p class="cap">По каждому примеру: проходы, у которых совпали текст и журнал, побитовое совпадение выходов интерпретаторов и наибольшая разница между скомпилированным C и интерпретатором.</p>
+<p class="cap" id="parE"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Интерпретатор вычисляет <code>x @ W</code> с накопителем float32, складывая произведения по порядку <code>k</code>. В одной из следующих глав порядок изменится: тайлы по 8, потом по 64, потом сумма по потокам. Результаты разойдутся с интерпретатором в последних битах. Ошибается ли компилятор?</p>
+<details class="reveal"><summary>Ответ</summary><p>Не обязательно. Сложение с плавающей точкой не ассоциативно, поэтому любое изменение порядка суммирования меняет округление. Компилятор вправе тайлить или распараллеливать редукцию только при заданном допуске (в этом курсе — наибольшая абсолютная разница с эталоном, и курс её называет) или с флагом, который даёт такую свободу, например <code>-ffast-math</code> в компиляторах C. Эталон же ловит настоящую ошибку: неверный индекс, пропущенный элемент, сдвиг на единицу на краю тайла — она проявляется разницей намного больше округления.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p>У каждого тензорного компилятора есть такая входная часть, хотя собственный язык бывает редко. Компилятор PyTorch захватывает граф из выполняющегося кода на Python (TorchDynamo строит граф FX); JAX трассирует функции в jaxpr; ONNX — формат файла, в котором хранится такой граф; MLIR представляет его функциями из операций над тензорами, в форме SSA, как у нас. В главе 2 записано, что две входные части PyTorch, <code>torch.fx</code> и <code>torch.export</code>, выдают для небольшого перцептрона.</p>
+<p>Общее с игрушкой: значения определяются один раз, у каждого значения есть форма, а эталоном служит интерпретатор или немедленный режим. Чего у игрушки нет: типов элементов, устройств, динамических измерений, управляющих конструкций и гораздо большего числа операций. Глава 4 начинает переписывать граф.</p>
+</div>
+</div>
+</section>

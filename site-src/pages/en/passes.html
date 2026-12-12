@@ -1,0 +1,246 @@
+<!--{"title":"Graph passes","desc":"Shape inference, constant folding, algebraic simplification, CSE, DCE, decomposition and a layout pass, run step by step on the toy compiler, with every step checked against the reference interpreter.","js":["toyc.js","passes.js"]}-->
+<style>
+#src{min-height:250px}
+#gF{min-height:460px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:3px solid var(--ln);margin:12px 0 0}
+.stg button{font:600 14px/1 var(--mono);min-height:44px;padding:0 6px;border:0;border-right:2px solid var(--ln);border-bottom:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stg button:nth-child(4n){border-right:0}.stg button:nth-child(n+5){border-bottom:0}.stg button.on{background:var(--r);color:var(--on)}.stg button.done{background:var(--off)}
+.stg button:focus-visible{outline:3px solid var(--ink);outline-offset:-7px;box-shadow:inset 0 0 0 4px var(--y)}
+.plog{list-style:none;margin:10px 0 0;padding:0;font:500 14px/1.45 var(--mono);display:grid;gap:4px;max-height:220px;overflow:auto}
+.plog li{padding:6px 10px;border-left:6px solid var(--b);background:var(--s1);max-width:none}
+.plog li.none{border-left-color:var(--ln2);color:var(--mut)}
+.kv b{font-size:clamp(20px,2.2vw,28px)}
+.idg{display:grid;gap:2px;font:500 14px/1.2 var(--mono);margin-top:10px}
+.idg .r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 2.2em;gap:2px}
+.idg .r span{padding:7px 8px;background:var(--s2);border:1.5px solid var(--ln2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idg .r.h span{background:none;border:0;color:var(--mut);font-family:var(--sans)}
+.idg .r.bad span{background:var(--r);color:var(--on);border-color:var(--r)}.idg .r.sz span{background:var(--y);color:var(--ony);border-color:var(--y)}
+.verd{margin-top:10px;padding:10px 14px;border:3px solid var(--ln);font-weight:600}
+.verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}.verd.sz{background:var(--y);color:var(--ony)}
+.rules{display:grid;gap:6px}
+.rules .btn{text-align:left;font:500 14px/1.35 var(--mono);padding:8px 12px}
+.rules .btn small{display:block;font-family:var(--sans);font-size:13px;color:inherit;opacity:.85}
+.chk{display:grid;gap:6px;margin:10px 0}
+.chk label{display:flex;gap:10px;align-items:center;padding:6px 10px;border:2px solid var(--ln);background:var(--s2);font-size:15px;min-height:44px;cursor:pointer}
+.chk label.un{border-color:var(--r)}.chk input{width:20px;height:20px;accent-color:var(--r);flex:none}
+.seq{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:6px;border:2px dashed var(--ln);margin:8px 0}
+.seq span{font:600 14px/1 var(--mono);padding:9px 10px;background:var(--b);color:var(--on)}
+.seq em{color:var(--mut);font-style:normal;align-self:center;font-size:14px}
+td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
+#shT td,#vfT td,#orT td{font-size:14px}
+.fig.sm{min-height:320px}
+@media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}.stg button:nth-child(2n){border-right:0}.stg button:nth-child(4n+1),.stg button:nth-child(4n+3){border-right:2px solid var(--ln)}.stg button:nth-child(n+5){border-bottom:2px solid var(--ln)}.stg button:nth-child(n+7){border-bottom:0}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 4</div>
+<div class="hg">
+<div>
+<h1>Graph passes</h1>
+<p class="lead">A pass takes a graph and returns a graph that computes the same values with less work. Step through the toy compiler's passes on a program written carelessly: each step shows the graph before and after, what the pass did, how many kernels and bytes are left, and whether the result still agrees with the reference interpreter.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program (edit it; the passes rerun)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" aria-live="polite"></div>
+</div>
+<div>
+<div class="stg" id="stg" role="group" aria-label="Passes"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="prv" type="button">Previous</button><button class="btn pri" id="nxt" type="button">Next pass</button><div id="ba"></div></div>
+<div class="panel mark" style="margin-top:12px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="The graph at the current pass; removed nodes are dashed"></svg></div></div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+<ul class="plog" id="log" aria-live="polite"></ul>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: which rewrite is exact?</h2>
+<p>A simplifier replaces expressions by cheaper ones it knows to be equal. In mathematics on real numbers all four rewrites below are identities. A compiler working on float32 may apply a rewrite without the programmer's permission only if it gives the same bits for every input, including zero, infinity and NaN.</p>
+</div>
+<div class="co predict" id="p-exact" data-right="c">
+  <div class="h">Predict</div>
+  <p>Which one is exact in IEEE floating point for every float32 x, a, b, c?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>x × 0 → 0</button>
+    <button class="btn" data-o="b"><b>B</b>x − x → 0</button>
+    <button class="btn" data-o="c"><b>C</b>x × 1 → x</button>
+    <button class="btn" data-o="d"><b>D</b>(a + b) + c → a + (b + c)</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Multiplying by one is exact for every value, NaN and infinities included (a signalling NaN comes out quiet, a difference compilers such as LLVM disregard by default). The others fail: ∞ × 0 and NaN × 0 are NaN, and −1 × 0 is −0; ∞ − ∞ is NaN; and (10⁸ + (−10⁸)) + 1 is 1 while 10⁸ + (−10⁸ + 1) is 0 in float32, because −10⁸ + 1 rounds back to −10⁸. Try each in the identity checker below. The toy compiler's simplifier applies exact rewrites, and also x + 0 → x, which differs only in the sign of zero (−0 + 0 is +0); the identity checker below shows that case. Rewrites like the other three need a flag such as <code>-ffast-math</code>.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="shapes">Shape inference happens at lowering</h2>
+<p>Many compilers have a pass called shape inference: it walks the graph in order and computes each value's shape from its operands' shapes, by a rule per operation. The toy compiler does it while it builds the graph (chapter 3): the lowering asks each operation for its result shape the moment the node is created, and a mismatch is a compile error with a line number. Every pass after that can rely on shapes being present and consistent, and every pass that creates a node must give it a shape.</p>
+<p>The rules are short: elementwise operations broadcast, <code>@</code> takes rows from the left and columns from the right and requires the inner sizes to match, a transpose swaps, a reduction keeps its axis with length 1. Real graphs often leave a dimension unknown until run time, usually the batch. Shape inference then works with symbols: the widget lowers the program twice, with N = 2 and N = 3, and writes each dimension that changes as a function of N. Chapter 13 shows what compilers do with such shapes.</p>
+</div>
+<div>
+<label class="lbl" for="shS">A program with a symbolic batch N</label>
+<textarea id="shS" spellcheck="false" autocomplete="off" autocapitalize="off" style="min-height:170px"></textarea>
+<div id="shM"></div>
+<div class="scroll"><table id="shT" style="margin-top:10px"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="fold">Constant folding and algebraic simplification</h2>
+<p><b>Constant folding</b> evaluates at compile time every operation whose operands are all constants. A program writes <code>1 / sqrt(64)</code> or <code>2 * 0.5</code> for readability; the compiled program should not compute it on every call. In real graphs the larger case is weights: a transpose, a reshape or a quantisation applied to a parameter that never changes can be done once, ahead of time, if the compiler is allowed to treat the parameter as a constant.</p>
+<p><b>Algebraic simplification</b> replaces a pattern by a cheaper equal one: <code>x * 1</code> by <code>x</code>, <code>relu(relu(x))</code> by <code>relu(x)</code>, <code>(xᵀ)ᵀ</code> by <code>x</code>. The two feed each other: folding <code>3 - 2</code> produces the 1 that makes <code>x * 1</code> removable, and removing it can expose another constant expression. That is why compilers run them together, repeatedly, until nothing changes.</p>
+<p>The toy compiler's <code>simplify</code> knows x × 1, 1 × x, x + 0, 0 + x, x − 0, x ÷ 1, relu∘relu, −(−x) and (xᵀ)ᵀ. Each rewrite also checks that the result has the node's own shape: <code>x * 1</code> where 1 is a tensor of ones of a larger shape broadcasts x, and replacing it by x would change the shape.</p>
+</div>
+<div>
+<h2 id="ieee">Which identities hold in floating point</h2>
+<p>Pick an identity: both sides are computed in float32 for awkward values of x. A red row is a value where the sides differ; a yellow one differs only in the sign of zero.</p>
+<div class="row" id="idS"></div>
+<div class="idg" id="idG"></div>
+<div class="verd" id="idV"></div>
+<p class="cap" id="idC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="cse">Common-subexpression elimination</h2>
+<p>CSE finds two nodes that compute the same value and makes the users of the second read the first. The toy compiler's version walks the graph in order and builds a key for each node: its operation, its operands' ids and its attributes (the axis of a reduction, the value of a constant). The first node with a key is remembered; a later node with the same key is a repeat. Because nodes are visited in order, operands are already merged when a node is keyed, so one pass merges whole repeated subgraphs, bottom up.</p>
+<p>Addition and multiplication commute, so <code>b + x @ W</code> and <code>x @ W + b</code> are the same value. Sorting the operands of commutative operations before building the key catches that; switch it off and see which repeats are missed. Real CSE has one more condition the toy can ignore: an operation with a side effect, or one that draws random numbers like dropout, must never be merged, because two calls are meant to give two different results.</p>
+<p>CSE leaves the repeated nodes in the graph, now with no users. Removing them is another pass's job.</p>
+</div>
+<div>
+<div class="row" id="cseO"></div>
+<pre data-lang="toy" data-label="cse.toy" id="cseP">input x[64, 128]
+param W[128, 256]
+param b[256]
+y = relu(x @ W + b) + relu(b + x @ W)
+output y</pre>
+<div class="scroll"><table id="cseT"></table></div>
+<div class="panel" style="margin-top:12px"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="The graph after CSE; nodes left without users are dashed"></svg></div></div>
+<p class="cap" id="cseC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="dce">Dead code and decomposition</h2>
+<p><b>Dead-code elimination</b> keeps what an output needs and drops the rest. It is a reachability walk: mark the outputs, mark everything they read, and so on; whatever is unmarked is dead. Programs contain dead code less often than graphs produced by other passes do: every rewrite that redirects users leaves its old node behind, so DCE runs after them, and runs often.</p>
+<p><b>Decomposition</b> rewrites a composite operation into primitive ones the rest of the compiler knows. The toy compiler turns <code>softmax</code> into max, subtract, exp, sum and divide, and <code>mean</code> into sum and divide. Unfused, that is more kernels and more memory traffic, not less. The point is what comes next: the pieces are elementwise operations and reductions that fusion (chapter 5) knows how to merge, and the code generator needs no special case for softmax. The cost is that a hand-written library kernel for the composite may be faster than anything rebuilt from pieces, which is why compilers keep some operations whole and call a library.</p>
+<p>The decomposition is also where numerical care lives: subtracting the row maximum before <code>exp</code> changes nothing mathematically and keeps <code>exp</code> from overflowing. The verification section below shows what happens without it.</p>
+</div>
+<div>
+<div class="row" id="dcP"></div>
+<div class="row" id="dcS" style="margin-top:8px"></div>
+<div class="panel" style="margin-top:12px"><div class="fig sm" id="dcF"><svg id="dcG" role="img" aria-label="A composite operation, decomposed, and fused"></svg></div></div>
+<div class="kv" id="dcK" style="margin-top:14px"></div>
+<p class="cap" id="dcC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="layout">Layout: a pass built in this chapter</h2>
+<div class="g2">
+<div>
+<p>A tensor's layout is the order of its elements in memory. An image batch can be stored NCHW (all of channel 0, then channel 1, …) or NHWC (the channels of each pixel together). Frameworks long defaulted to NCHW, while many convolution kernels, on CPUs and on GPU tensor cores, want NHWC. A converter that wraps each layer in a transpose in and a transpose out produces a graph full of pairs that undo each other, each a full read and write of a tensor.</p>
+<p>The toy language has only matrices, so its transposes stand in for layout changes. The toy compiler itself only cancels <code>(xᵀ)ᵀ</code>; this chapter's script adds a <b>layout pass</b> on top of <code>window.TC</code>: rewrite rules that move transposes towards the outputs through operations that do not care about layout, so that pairs meet and cancel. Each rule fires only when it does not add work: a transpose read by two operations is left alone, since moving it would duplicate it.</p>
+<p>Pick a rule to see where it matches (yellow), apply it once, or let the greedy driver apply every rule until none matches, the way MLIR's pattern rewriter runs a pass's patterns to a fixed point.</p>
+</div>
+<div>
+<div class="rules" id="rwR"></div>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="row" id="rwP"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="rw1" type="button">Apply once</button><button class="btn pri" id="rwA" type="button">Run the greedy driver</button><button class="btn" id="rw0" type="button">Reset</button></div>
+<div class="kv" id="rwK" style="margin-top:14px"></div>
+<ul class="plog" id="rwL"></ul>
+</div>
+<div class="panel"><div class="fig" id="rwF" style="min-height:560px"><svg id="rwG" role="img" aria-label="The graph being rewritten; matches of the selected rule are yellow, removed nodes dashed"></svg></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="order">Order and fixed points</h2>
+<p>Passes enable each other, so their order matters. CSE leaves dead nodes, so DCE must run after it; DCE before CSE removes nothing CSE will later make dead. Folding makes the constants that simplification needs; simplification can make operands equal, which CSE needs. Build a sequence and compare the result with the best one.</p>
+<p>No fixed order is right for every program, which is why compilers run groups of passes repeatedly until the graph stops changing: a <b>fixed point</b>. XLA wraps its simplification passes in a fixed-point pipeline, and MLIR's greedy rewrite driver keeps applying patterns until none matches (with an iteration limit, since a badly written pair of patterns can undo each other forever).</p>
+<pre data-lang="toy" data-label="order.toy" id="orP">input x[64, 128]
+param W[128, 256]
+c = 3 - 2
+h = relu(x @ W) * c
+g = relu(x @ W)
+y = h + g
+output y</pre>
+</div>
+<div>
+<span class="lbl">Add a pass</span>
+<div class="row" id="orB"></div>
+<div class="seq" id="orQ" aria-live="polite"></div>
+<div class="row"><button class="btn" id="orX" type="button">Clear</button><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="orF"> <span id="orFl">repeat until nothing changes</span></label></div>
+<div class="row" id="orS" style="margin-top:8px"></div>
+<div class="scroll"><table id="orT" style="margin-top:10px"></table></div>
+<p class="cap" id="orC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="verify">Checking every pass against the reference</h2>
+<p>A pass that changes the meaning of a program is worse than no pass. The toy compiler's defence is the one every serious compiler uses in testing: run the reference interpreter on the program before and after every pass, on the same inputs, and compare. Exact equality is the expectation for exact rewrites; a rewrite that reorders floating-point arithmetic is allowed a tolerance; anything else is a bug.</p>
+<p>Below, the pipeline runs on a program built to contain each risky pattern. Switch on rewrites a careless simplifier might apply (red borders), choose the inputs, and see which pass the comparison blames. Some unsafe rewrites are caught only by unusual inputs: x × 0 → 0 is right for every finite x (up to the sign of zero), and only a NaN or an infinity shows it is wrong; the program has three outputs so that each pattern can be seen on its own. Testing with ordinary random numbers would let it through. <span class="tag live">live, your browser</span></p>
+<pre data-lang="toy" data-label="verify.toy" id="vfP">input x[32, 64]
+input r[32, 64]
+param b[64]
+z = x * 0 + r
+u = r - r + x
+t = (relu(x + b) + r) + x
+y = softmax(t * 4, axis=1)
+output z, u, y</pre>
+</div>
+<div>
+<div class="chk" id="vfU"></div>
+<span class="lbl">Inputs</span>
+<div class="row" id="vfI"></div>
+<div class="scroll"><table id="vfT" style="margin-top:12px"></table></div>
+<div class="verd" id="vfV"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>CSE is always a win in this chapter: one computation instead of two. Now let the repeated value be a large activation, computed early in the forward pass and needed again near the end, and let memory be the scarce resource. When would a compiler deliberately compute the same value twice?</p>
+<details class="reveal"><summary>Answer</summary><p>When keeping the value alive costs more than recomputing it. A merged value must stay in memory from its first use to its last; if that span covers the peak of memory use, the merge raises the peak. Recomputing it near its second use (rematerialisation) trades cheap arithmetic for scarce memory: XLA has a rematerialisation pass for this, and training frameworks offer activation checkpointing, which recomputes parts of the forward pass during backward. Fusion makes the same trade at a small scale: a cheap elementwise producer read by two kernels is often duplicated into both, so that neither has to read it from memory. A pass is a rewrite plus a cost model, and CSE's cost model (fewer operations is better) is not the only one.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p><b>MLIR</b> gives each operation a <code>fold</code> hook and a set of canonicalization patterns; the <code>canonicalize</code> pass collects them and runs the greedy pattern rewrite driver (<code>applyPatternsGreedily</code>), which keeps a worklist, folds constants, erases dead operations and applies patterns until a fixed point or an iteration limit, as described in the MLIR documentation "Operation Canonicalization" and "Pattern Rewriting: Generic DAG-to-DAG Rewriting". CSE is a separate pass, <code>-cse</code>. <b>XLA</b> runs <code>AlgebraicSimplifier</code>, a large set of HLO identities, together with constant folding, CSE and DCE inside fixed-point pass pipelines; its layout assignment pass chooses layouts for the whole graph and inserts copies only where they are needed. <b>TorchInductor</b> works on FX graphs: it decomposes most PyTorch operations into a smaller core set (the decomposition tables in <code>torch._decomp</code>) and applies pattern-matcher passes before lowering. <b>TVM</b>'s Relay had passes named FoldConstant, SimplifyExpr, EliminateCommonSubexpr, DeadCodeElimination and ConvertLayout, the last documented in "Convert Layout Pass".</p>
+<p>Greedy rewriting has a known weakness: applying one rule can destroy the match for a better one. <b>Equality saturation</b> keeps every rewritten form at once in an e-graph, a structure that stores many equivalent expressions compactly, and extracts the cheapest at the end; the egg library ("egg: Fast and Extensible Equality Saturation") made it practical, and "Equality Saturation for Tensor Graph Superoptimization" (TENSAT) applied it to tensor graphs. Chapter 5 turns the cleaned graph into fused kernels.</p>
+</div>
+</div>
+</section>

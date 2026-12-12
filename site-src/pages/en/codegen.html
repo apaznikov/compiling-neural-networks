@@ -1,0 +1,241 @@
+<!--{"title":"Code generation","desc":"Vectorisation, register tiling, instruction selection and matrix units: how a loop nest becomes machine code, read from recorded clang and llc output.","js":["toyc.js","codegen.js"]}-->
+<style>
+#src{min-height:150px}
+#vF{min-height:240px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.asm2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.asm2 pre{font-size:13px;max-height:420px;line-height:1.5}
+.asm2 pre .hot{background:var(--y);color:var(--ony)}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+#dF{min-height:230px}
+#lF{min-height:240px}
+.ex .run pre{max-height:none}
+.ex .run code>span{display:block;cursor:pointer;padding-inline:4px;margin-inline:-4px}
+.ex .run code>span:hover{background:var(--off)}
+.ex .run code>span.on{background:var(--y);color:var(--ony)}
+.ex .run code>span.on span{color:var(--ony)}
+.ex .run code>span.grp{box-shadow:inset 4px 0 0 var(--b)}
+#exN{min-height:7.5em}
+#sF{min-height:220px}
+#gF{min-height:120px}
+.zoo td:first-child{font-weight:600;white-space:nowrap}
+@media(max-width:900px){.asm2{grid-template-columns:minmax(0,1fr)}}
+
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 10</div>
+<div class="hg">
+<div>
+<h1>Code generation</h1>
+<p class="lead">The last step of a compiler turns loops into machine instructions. On a CPU the biggest single decision is to run several iterations at once in one vector instruction. Write an elementwise program for the toy compiler and watch its loop vectorised: one register holds 4, 8 or 16 elements, and the elements left over at the end take a remainder loop or a mask.</p>
+<div class="row" id="vPre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program (elementwise, 1-D)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="vMsg" aria-live="polite"></div>
+<div class="sl" style="margin-top:10px"><label for="vN">Trip count n</label><output id="vNo"></output></div>
+<input type="range" id="vN" min="1" max="100" step="1" value="37">
+<div class="lbl" style="margin-top:8px">Target</div>
+<div class="row" id="vT"></div>
+<div class="lbl" style="margin-top:8px">Elements left over</div>
+<div class="row" id="vR"></div>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="vF"><svg id="vG" role="img" aria-label="The loop's elements laid out in rows of vector lanes: each full row is one vector iteration, the last partial row the remainder"></svg></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" id="vP" type="button">Play</button><button class="btn" id="vS" type="button">Step</button><span class="m" id="vSt" aria-live="polite"></span></div>
+</div>
+<div class="kv" id="vK" style="margin-top:14px"></div>
+<p class="cap"><span class="tag mod">model</span> Instruction counts of the pseudo-assembly below: one instruction per load, operation and store, three for each loop iteration's counter, compare and branch; constants are loaded once, before the loop.</p>
+</div>
+</div>
+<div class="asm2">
+<div><div class="lbl">Scalar loop, one element per iteration</div><pre id="vAs"></pre></div>
+<div><div class="lbl" id="vAvL">Vectorised loop</div><pre id="vAv"></pre></div>
+</div>
+<div class="lbl" style="margin-top:14px">The C the toy compiler emits for this program (<code>TC.codegenC</code> after fusion): the loop a C compiler would vectorise</div>
+<pre data-hl="c" id="vC"></pre>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: which loop is refused?</h2>
+<p>Four small loops were compiled with clang 18 at <code>-O3 -march=native</code>, once more with <code>-ffast-math</code>, and the loop vectoriser was asked to explain every decision.</p>
+<codefile src="programs/10-codegen/loops.c" lines="5-8,12-17,34-37" lang="c"/>
+</div>
+<div class="co predict" id="p-refused" data-right="c">
+  <div class="h">Predict</div>
+  <p>Which loop did the vectoriser refuse even with <code>-ffast-math</code>?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b><code>saxpy</code>: x and y might overlap in memory</button>
+    <button class="btn" data-o="b"><b>B</b><code>dot</code>: a sum cannot be split across lanes</button>
+    <button class="btn" data-o="c"><b>C</b><code>recurrence</code>: each element needs the one before it</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">recorded</span> Under both flag sets clang reports for <code>recurrence</code>: "loop not vectorized: unsafe dependent memory operations in loop … Backward loop carried data dependence". <code>x[i]</code> needs <code>x[i-1]</code>, computed in the previous iteration: no two iterations can run at once, and no flag changes that, because the program's result would change. <code>saxpy</code> is vectorised in both builds; its pointers are <code>restrict</code>, and without it the compiler would add a run-time overlap check. <code>dot</code> is refused without <code>-ffast-math</code> and vectorised with it: splitting a sum across lanes is a reordering of float additions, which C does not allow by default.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="legal">When vectorising is legal</h2>
+<p>A vector instruction computes iterations <code>i … i+VF−1</code> at the same moment, so the vectoriser must prove that no iteration in that group needs a result another one in the group produces. Three things can stop it, and LLVM's documentation ("Auto-Vectorization in LLVM") lists the checks it makes for each.</p>
+<p><b>Dependences carried by the loop.</b> If iteration <code>i</code> reads what iteration <code>i − d</code> wrote, a group of <code>VF</code> iterations is safe only when <code>d ≥ VF</code>: then every value read was written by an earlier group. LLVM computes this maximum safe width from the dependence distance. Move the slider: with <code>d = 1</code>, the recorded <code>recurrence</code>, no width works.</p>
+<p><b>Aliasing.</b> Two pointers may point into the same array. When the compiler cannot prove they do not, it can still vectorise behind a run-time check of the address ranges, with the scalar loop as the fallback. <code>restrict</code> in C, or the knowledge that tensors are separate buffers in a tensor compiler, removes the question.</p>
+<p><b>Reductions.</b> A sum over the loop is a dependence of distance 1 on the accumulator, but a special one: it can be split into partial sums, one per lane, if the additions may be reordered. That is legal for integers and needs permission for floats (next section).</p>
+<runlog src="runs/latest/10-codegen_remarks.txt" lines="1-10,21-27"/>
+</div>
+<div>
+<pre data-lang="c" data-label="the loop the widget shows">for (i = d; i &lt; n; i++)
+  a[i] = 0.5f * a[i - d] + b[i];</pre>
+<div class="sl"><label for="dD">Dependence distance d</label><output id="dDo"></output></div>
+<input type="range" id="dD" min="1" max="20" step="1" value="1">
+<div class="lbl">Vector width VF</div>
+<div class="row" id="dV"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="dF"><svg id="dG" role="img" aria-label="Lanes of two vector iterations, with arrows from each element to the element it reads"></svg></div></div>
+<p class="cap" id="dCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="reduce">A sum, latency and -ffast-math</h2>
+<p>In <code>dot</code>, every iteration adds to <code>s</code>. Written as C says, that is one chain: each fused multiply-add waits for the previous one to finish, about 4 cycles on recent x86 cores, while the core could start two new FMAs every cycle. The recorded assembly without <code>-ffast-math</code> (the first listing below) unrolls the loop by 8 but keeps the chain: every <code>vfmadd…ss</code> reads the register the previous one wrote.</p>
+<p>With <code>-ffast-math</code> (the second listing) the compiler may reassociate: it keeps four vector accumulators of 8 lanes, 32 independent partial sums, and adds them together after the loop with a few shuffles. The result differs in the last bits, because floating-point addition is not associative; the box below sums the benchmark's own inputs both ways in float32.</p>
+<div class="co predict" id="p-fast" data-right="a">
+  <div class="h">Predict</div>
+  <p>The two builds of <code>dot</code> on 4096 floats, both in the L1 cache. How much faster is the <code>-ffast-math</code> one?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>More than 10 times</button>
+    <button class="btn" data-o="b"><b>B</b>About 2 times: the loads dominate</button>
+    <button class="btn" data-o="c"><b>C</b>No faster: the loop was unrolled already</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">recorded</span> <span class="num" id="fNat"></span> ns against <span class="num" id="fFast"></span> ns per call, <span class="num" id="fX"></span> times. Eight lanes times four chains is 32 times the parallelism; the latency model on the right accounts for most of it.</p></div>
+</div>
+<runlog src="runs/latest/10-codegen_dot.s" lang="asm" lines="20-39"/>
+<runlog src="runs/latest/10-codegen_dot_fastmath.s" lang="asm" lines="26-46"/>
+</div>
+<div>
+<div class="lbl">Latency model of a reduction over n = 4096 <span class="tag mod">model</span></div>
+<div class="sl"><label for="lK">Independent accumulators</label><output id="lKo"></output></div>
+<input type="range" id="lK" min="1" max="16" step="1" value="1">
+<div class="lbl">Lanes per accumulator</div>
+<div class="row" id="lW"></div>
+<div class="sl" style="margin-top:8px"><label for="lL">FMA latency, cycles</label><output id="lLo"></output></div>
+<input type="range" id="lL" min="2" max="6" step="1" value="4">
+<div class="panel" style="margin-top:10px"><div class="fig" id="lF"><svg id="lG" role="img" aria-label="Bars: modelled time per call against the recorded times of the four builds of dot"></svg></div></div>
+<p class="cap" id="lCap"></p>
+<div class="kv" id="rK" style="margin-top:12px"></div>
+<p class="cap" id="rCap"></p>
+<p class="cap" id="sseCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="asm">Reading the recorded assembly</h2>
+<p>Each listing is one function of <code>loops.c</code> as clang printed it, with the assembler directives removed. Pick a line for what it does. The shapes repeat: a check that the trip count is large enough for one vector iteration, the count rounded down to a multiple of the vector step, the vector loop, and a scalar loop for what is left.</p>
+<p>For <code>saxpy</code> the remark says "vectorization width: 8, interleaved count: 4": each iteration of the vector loop handles four registers of 8 floats, 32 elements, so that four independent FMAs are in flight. The baseline x86-64 target has only SSE2: registers of 4 floats, no FMA (a <code>mulps</code> and an <code>addps</code>), no broadcast instruction (a <code>shufps</code> does it).</p>
+<div class="lbl">Recorded time per element, every kernel and build <span class="tag rec">recorded</span></div>
+<div id="bB"></div>
+<p class="cap" id="bCap"></p>
+</div>
+<div class="ex">
+<div class="row" id="exS"></div>
+<div class="panel" id="exN" aria-live="polite" style="margin-top:12px"></div>
+<div id="exL">
+<div data-f="saxpy"><runlog src="runs/latest/10-codegen_saxpy.s" lang="asm"/></div>
+<div data-f="saxpy_sse2" hidden><runlog src="runs/latest/10-codegen_saxpy_sse2.s" lang="asm"/></div>
+<div data-f="recurrence" hidden><runlog src="runs/latest/10-codegen_recurrence.s" lang="asm"/></div>
+<div data-f="dot_fastmath" hidden><runlog src="runs/latest/10-codegen_dot_fastmath.s" lang="asm"/></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="tiling">Register tiling and SLP</h2>
+<p>The loop vectoriser widens a loop: lane <code>l</code> does iteration <code>i + l</code>. The SLP vectoriser (superword-level parallelism) looks instead for groups of similar, independent statements in straight-line code and packs them into one vector instruction. A register-tiled kernel is full of such statements: <code>ukr4x4</code> keeps a 4 × 4 block of C in registers while <code>k</code> runs, and each step does 16 multiply-adds that differ only in <code>i</code> and <code>j</code>.</p>
+<p>Without <code>-ffast-math</code> the remarks show the <code>k</code> loop refused (it is a reduction for every element of the block), yet the assembly holds the whole block in two 8-lane registers, <code>ymm0</code> and <code>ymm1</code>: rows 0–1 and rows 2–3 of C. Per step it duplicates the 4 values of B into both halves of a register (<code>vbroadcastf128</code>), spreads two values of A as <code>[a0 a0 a0 a0 a1 a1 a1 a1]</code> (<code>vpermps</code> with the index vector at line 23), and issues one FMA per pair of rows. The only SLP remarks are on the final stores of line 29 ("Stores SLP vectorized … tree size 10"); the SLP vectoriser grows its tree from such stores back through the accumulators' values into the loop, which is the likely origin of this packing, but the remark does not say so. This is chapter 8's micro-kernel made by the compiler, in miniature.</p>
+<runlog src="runs/latest/10-codegen_ukr4x4.s" lang="asm" lines="23-35"/>
+</div>
+<div>
+<div class="lbl">Pack the 16 statements of one k step</div>
+<div class="row" id="sW"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="sF"><svg id="sG" role="img" aria-label="The 4 by 4 statements acc[i][j] += a[i] * b[j], coloured by the vector instruction that computes them"></svg></div></div>
+<div class="kv" id="sK" style="margin-top:12px"></div>
+<p class="cap" id="sCap"></p>
+<div class="kv" id="uK" style="margin-top:12px"></div>
+<p class="cap" id="uCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="isel">Instruction selection, registers, scheduling</h2>
+<p>After the loop optimisations, LLVM's back end, described in "The LLVM Target-Independent Code Generator", turns IR into machine code in stages: instruction selection matches IR operations to the target's instructions (through SelectionDAG, or GlobalISel on some targets); type legalisation first splits vectors wider than a register and widens narrow ones; a scheduler orders instructions to hide latency; the register allocator maps unlimited virtual registers onto the real ones and spills to the stack when they run out; then the assembly is printed.</p>
+<p>Chapter 9's MLIR pipeline gives a clean example, its matmul tile in LLVM IR and then in assembly from <code>llc -O3 -mcpu=sapphirerapids</code>. In IR the tile is <code>&lt;32 x float&gt;</code> values; one <code>llvm.fmuladd</code> on them becomes two 512-bit FMAs, because a zmm register holds 16 floats. The splat (<code>insertelement</code> then <code>shufflevector</code> with a zero mask) becomes <code>vbroadcastss</code>. The <code>231</code> form of the FMA is chosen so that the accumulator is the register written. The lines marked Spill and Reload are the register allocator storing 8-byte integers, loop counters and pointers, to the stack; the vector accumulators all stay in registers. The record counts <span class="num" id="iF"></span> zmm FMAs in the function. <span class="tag rec">recorded</span></p>
+<runlog src="runs/latest/09-mlir_11_llvm_ir.ll" lang="llvm" lines="124-138"/>
+<runlog src="runs/latest/09-mlir_12_asm.s" lang="asm" lines="196-221"/>
+</div>
+<div>
+<div class="lbl">Type legalisation: one IR vector on a target</div>
+<div class="sl"><label for="gN">Elements in the IR vector</label><output id="gNo"></output></div>
+<input type="range" id="gN" min="0" max="6" step="1" value="5">
+<div class="lbl">Target registers</div>
+<div class="row" id="gT"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="The IR vector's lanes split into machine registers"></svg></div></div>
+<div class="kv" id="gK" style="margin-top:12px"></div>
+<p class="cap" id="gCap"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="isa">Vector instruction sets and matrix units</h2>
+<div class="g2">
+<div>
+<p>The vectoriser's width comes from the target. x86 grew from 128-bit SSE to 256-bit AVX2 and 512-bit AVX-512, which added per-lane mask registers, so a loop's tail can run as one masked iteration instead of a scalar loop. Arm's NEON is 128-bit; SVE leaves the width to the implementation and has the code ask for it at run time, with predicates for tails, so one binary runs on any width. RISC-V's vector extension is length-agnostic in the same way.</p>
+<p>Matrix units go one step further: one instruction multiplies small matrices. Intel AMX has eight tile registers of up to 16 rows of 64 bytes and multiplies whole tiles (<code>TDPBF16PS</code> for bf16 into float32). Arm SME adds a two-dimensional ZA storage and outer-product instructions (<code>FMOPA</code>) that add the product of two vectors into a tile of ZA. GPU tensor cores take a warp-wide matrix multiply-accumulate, such as PTX's <code>mma.sync</code> on 16 × 8 × 16 fp16 tiles. For a compiler they are the end point of register tiling: the micro-kernel's inner block becomes one instruction, and the tiling, packing and layout around it decide whether it is fed. The recorded processor lists <code>amx_tile</code>, <code>amx_bf16</code> and <code>amx_int8</code> among its flags; no program in this course uses them.</p>
+<div class="scroll"><table class="zoo stack" id="zT"></table></div>
+<p class="cap">Register counts and shapes as the vendors' architecture manuals give them; SVE and SME widths are implementation-defined.</p>
+</div>
+<div>
+<div class="lbl">Floating-point operations in one instruction <span class="tag mod">model</span>, bar length on a log scale</div>
+<div id="zB"></div>
+<p class="cap" id="zCap"></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>A tensor compiler emits a softmax as C: a loop for the row maximum, a loop for <code>exp(x − max)</code> and its sum, a loop that divides. Compiled with clang at <code>-O3 -march=native</code>, without <code>-ffast-math</code>, which of the three loops would you expect vectorised, and what could the tensor compiler do about the others?</p>
+<details class="reveal"><summary>Answer</summary><p>The divide loop is elementwise and vectorises, given non-overlapping pointers. The sum is a float reduction: refused without permission to reorder, like <code>dot</code>. The maximum is a reduction too; reordering a maximum does not change the result, but whether the vectoriser accepts <code>fmaxf</code> as a reduction without fast-math flags depends on the compiler and how NaNs are treated, so check the remarks. The <code>exp</code> calls vectorise only if the compiler knows a vector version of <code>expf</code> (clang's <code>-fveclib</code> names a vector math library). A tensor compiler need not wait for the C compiler: it knows the reduction may be split (it chose the summation order already, chapter 3's tolerance), so it can emit the partial sums and vector types itself, as MLIR's vector dialect does (chapter 9), and supply its own vector <code>exp</code>.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p><b>LLVM</b> has two vectorisers, both described in "Auto-Vectorization in LLVM": the loop vectoriser, which widens innermost loops and interleaves them, with a cost model choosing the width and the unroll count; and the SLP vectoriser, which packs straight-line code. Clang's <code>-Rpass</code>, <code>-Rpass-missed</code> and <code>-Rpass-analysis</code> print their decisions, as recorded here. GCC has the same pair of ideas (its loop and basic-block vectorisers).</p>
+<p><b>Tensor compilers</b> mostly do not rely on the C compiler's auto-vectoriser: they emit vectors themselves. MLIR's <code>vector</code> dialect carries explicit vector types down to LLVM IR (chapter 9's pipeline); XLA's CPU back end and TVM generate LLVM IR directly, with vector types where their schedules vectorise; Triton generates LLVM IR for GPUs from block-level programs; Halide's <code>vectorize</code> schedule directive does the same for its loops. LLVM's instruction selection, register allocation and scheduling then do the rest, for all of them. The GPU course's chapter on the same stage, from PTX to SASS: <a href="https://apaznikov.github.io/gpu-from-the-inside/backend.html">GPU from the inside, backend</a>.</p>
+</div>
+</div>
+</section>

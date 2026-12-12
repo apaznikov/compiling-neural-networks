@@ -1,0 +1,314 @@
+<!--{"title":"Тензорные IR и MLIR","desc":"Диалекты и постепенный спуск: одно ядро, relu(A·B + b), проведённое mlir-opt от linalg на тензорах к циклам, векторам, диалекту LLVM и ассемблеру x86, каждая стадия записана.","js":["toyc.js","mlir.js"]}-->
+<style>
+.lad{display:grid;gap:4px;margin-top:18px}
+.lad button{display:grid;grid-template-columns:14px 2.1em minmax(0,8.6em) minmax(0,1fr) 3.4em;gap:8px;align-items:center;min-height:40px;padding:4px 10px;border:2px solid var(--ln);background:var(--s2);color:var(--ink);font:500 14px/1.2 var(--sans);text-align:left;cursor:pointer}
+.lad button:hover{background:var(--off)}
+.lad button.on{border-width:3px;background:var(--y);color:var(--ony)}
+.lad button.on .mb{outline:1px solid var(--ony)}
+.lad .n{font:600 13px var(--mono)}.lad .o{font:500 13px var(--mono);text-align:right}
+.pth{width:14px;height:14px;border:2px solid var(--ln)}
+.pth.naive{background:var(--r)}.pth.scheduled{background:var(--b)}.pth.both{background:var(--y)}.pth.view{background:var(--off);border-style:dashed}
+.mb{display:flex;height:12px;min-width:2px}
+.mb i,.db i,.sw{display:block;height:100%}
+.d-linalg{background:var(--r)}.d-tensor{background:var(--y)}.d-memref{background:var(--b)}.d-scf{background:var(--ink)}
+.d-affine{background:repeating-linear-gradient(45deg,var(--ink) 0 3px,var(--s2) 3px 7px)}
+.d-vector{background:repeating-linear-gradient(45deg,var(--b) 0 4px,var(--s2) 4px 7px)}
+.d-arith{background:var(--mut)}.d-math{background:repeating-linear-gradient(90deg,var(--y) 0 3px,var(--s2) 3px 6px)}
+.d-bufferization{background:repeating-linear-gradient(90deg,var(--r) 0 3px,var(--s2) 3px 6px)}
+.d-llvm{background:repeating-linear-gradient(-45deg,var(--r) 0 4px,var(--s2) 4px 7px)}
+.d-other{background:radial-gradient(var(--mut) 1.2px,transparent 1.6px) 0 0/4px 4px,var(--s1)}.d-ins{background:repeating-linear-gradient(90deg,var(--mut) 0 2px,transparent 2px 5px)}
+.db{display:flex;height:30px;border:3px solid var(--ln);background:var(--s1);margin:6px 0 8px}
+.db i+i{border-left:2px solid var(--ln)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 13px var(--mono);margin-bottom:10px}
+.lg span{display:inline-flex;gap:6px;align-items:center}.lg .sw{width:14px;height:14px;border:1.5px solid var(--ln)}
+.sh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding-right:46px}
+.sh h3{margin:0;font:700 19px/1.2 var(--mono)}
+.sd{font-size:15px;margin:8px 0}
+.passes{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+.passes li{font:500 13px/1.3 var(--mono);padding:4px 7px;border:2px solid var(--ln);background:var(--code);max-width:100%;overflow-wrap:anywhere}
+.passes li.tool{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#hIR .run{margin:8px 0 0}#hIR .run pre,#hD pre{max-height:440px;font-size:13px}
+#hIR .sch .codebox{margin:6px 0}#hIR .sch pre{max-height:240px;font-size:13px}
+.dl{display:block;padding-left:1.6em;text-indent:-1.6em;white-space:pre}
+.dl.add{background:color-mix(in srgb,var(--b) 16%,transparent);box-shadow:inset 4px 0 0 var(--b)}
+.dl.del{background:color-mix(in srgb,var(--r) 14%,transparent);box-shadow:inset 4px 0 0 var(--r);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--r) 60%,transparent)}
+.dl.gap{color:var(--mut);font-style:italic}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--b)}
+.kgrid{overflow-x:auto}
+.kgrid table{font-size:14px;min-width:560px}.kgrid th,.kgrid td{text-align:center;padding:6px 4px}
+.kgrid th:first-child,.kgrid td:first-child{text-align:left}
+.kgrid tbody tr{cursor:pointer}.kgrid tbody tr:hover td,.kgrid tbody tr.on td{background:var(--off)}
+.kgrid tbody tr.on td:first-child{box-shadow:inset 6px 0 0 var(--r)}
+.kc{display:inline-block;width:22px;height:22px;border:2px solid var(--ln);vertical-align:middle}
+.kc.yes{background:var(--b)}.kc.part{background:var(--y);clip-path:polygon(0 0,100% 0,0 100%);border:0;outline:2px solid var(--ln);outline-offset:-2px}.kc.no{background:none;border-style:dashed;border-color:var(--mut)}
+.life{overflow-x:auto}.life table{font:500 13px var(--mono);min-width:640px}.life th{font:600 13px var(--mono);writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;text-align:left;padding:6px 2px;vertical-align:bottom}
+.life td{padding:3px 2px;text-align:center;border-bottom:1px solid var(--ln2)}.life td:first-child{text-align:left;padding-right:8px}
+.life .cell{display:flex;align-items:center;justify-content:center;gap:3px;min-width:2.6em}
+.life .cell i{display:inline-block;border:1.5px solid var(--ln)}
+.life .z{color:var(--ln2)}
+.life tr.pth-row td{border-bottom:0;padding-top:0}
+.anat{font:500 14px/1.7 var(--mono);white-space:pre;overflow-x:auto}
+.anat .pt{cursor:pointer;border-bottom:2px dotted var(--mut);padding:1px 0}
+.anat .pt:hover,.anat .pt:focus-visible{background:var(--off);outline:none}.anat .pt:focus-visible{outline:2px solid var(--ink);outline-offset:1px;box-shadow:none}
+.anat .pt.on{background:var(--y);color:var(--ony);border-bottom-color:var(--ony)}
+.anat .pt.on span{color:var(--ony)!important}
+#anD{min-height:7.5em}
+.ix{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-start;margin:10px 0}
+.ix .opd{display:grid;gap:4px}.ix .opd .lbl{margin:0;font:600 13px var(--mono);color:var(--ink)}
+.ix .opd .lbl small{font:500 13px var(--mono);color:var(--mut);display:block}
+.ix .gr{display:grid;gap:2px}.ix .gr span{width:24px;height:24px;border:2px solid var(--ln);background:var(--s2)}
+.ix .gr span.rd{background:var(--y)}.ix .gr span.wr{background:var(--b)}.ix .gr span.done{background:color-mix(in srgb,var(--b) 25%,var(--s2))}
+.sl{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em;gap:4px 10px;align-items:center;margin:2px 0}
+.sl output{font:600 15px var(--mono);text-align:right}.sl label{font:600 14px var(--mono)}
+.it{font:500 14px var(--mono)}.it .r{background:var(--r);color:var(--on);padding:0 5px}.it .p{background:var(--b);color:var(--on);padding:0 5px}
+#tcS{min-height:200px}
+#tcO{max-height:560px;font-size:13px}
+.note{font-size:14px;color:var(--mut);border-left:6px solid var(--y);padding:6px 12px;background:var(--s2);margin:10px 0}
+.bz{display:grid;gap:6px;margin:12px 0}
+.bz .r{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:center;font:500 14px var(--mono)}
+.bz .bf{display:flex;gap:4px;flex-wrap:wrap}
+.bz .bf span{padding:6px 8px;border:2px solid var(--ln);background:var(--s2)}
+.bz .bf span.arg{background:var(--y);color:var(--ony)}.bz .bf span.al{background:var(--b);color:var(--on)}.bz .bf span.cp{background:var(--r);color:var(--on)}
+#bzO{max-height:360px;font-size:13px}
+#tlF{min-height:480px}
+#tlV{grid-template-columns:repeat(auto-fit,minmax(7em,1fr))}
+#rcB .br{grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,7em)}
+.mm{font:500 14px var(--mono)}
+@media(max-width:600px){#tlV{grid-template-columns:minmax(0,1fr)}.lad button{grid-template-columns:12px 2em minmax(0,7em) minmax(0,1fr) 3em;gap:6px;padding:4px 6px}#tlF{min-height:330px}#rcB .br{grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,5em)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 9</div>
+<div class="hg">
+<div>
+<h1>Тензорные IR и MLIR</h1>
+<p class="lead">Одно ядро, <code>relu(A·B + b)</code> на матрицах 256 × 256, записанное в <span class="rL1"></span> строках MLIR и проведённое <code>mlir-opt</code> вниз по лестнице промежуточных представлений: от операций над целыми тензорами через циклы, векторы и диалект LLVM до ассемблера x86. Каждая ступень ниже — файл из записанного прогона. Выберите стадию, чтобы прочитать её IR, проходы, которые её получили, и что они изменили.</p>
+<div class="lad" id="hL" role="group" aria-label="Стадии спуска"></div>
+<p class="cap"><span class="pth naive" style="display:inline-block;vertical-align:-2px"></span> наивный путь &nbsp; <span class="pth scheduled" style="display:inline-block;vertical-align:-2px"></span> путь с расписанием &nbsp; <span class="pth both" style="display:inline-block;vertical-align:-2px"></span> оба &nbsp; <span class="pth view" style="display:inline-block;vertical-align:-2px"></span> вид сбоку. Полосы: операции по диалектам, длина в логарифмической шкале. <span class="tag rec">записано</span></p>
+</div>
+<div>
+<div class="panel mark">
+<div class="sh"><h3 id="hT"></h3><span class="m" id="hF"></span></div>
+<p class="sd" id="hS"></p>
+<div class="lbl" id="hPl">Как она получена</div>
+<ol class="passes" id="hP"></ol>
+<div id="hIR">
+<div class="sch" data-f="schedule_tile.mlir" hidden><codefile src="programs/09-mlir/schedule_tile.mlir" lang="mlir"/></div>
+<div class="sch" data-f="schedule_vectorize.mlir" hidden><codefile src="programs/09-mlir/schedule_vectorize.mlir" lang="mlir"/></div>
+<div class="sch" data-f="schedule_outerproduct.mlir" hidden><codefile src="programs/09-mlir/schedule_outerproduct.mlir" lang="mlir"/></div>
+<div class="sch" data-f="schedule_hoist.mlir" hidden><codefile src="programs/09-mlir/schedule_hoist.mlir" lang="mlir"/></div>
+<div class="lbl" style="margin-top:6px">Операции по диалектам</div>
+<div class="db" id="hB" role="img"></div>
+<div class="lg" id="hG"></div>
+<div class="row"><div id="hV"></div><label class="chk"><input type="checkbox" id="hN" checked> не учитывать нумерацию SSA</label></div>
+<p class="cap" id="hC" style="margin:6px 0 0"></p>
+<div class="stg" data-s="01_linalg"><runlog src="runs/latest/09-mlir_01_linalg.mlir" lang="mlir"/></div>
+<div class="stg" data-s="02_generic" hidden><runlog src="runs/latest/09-mlir_02_generic.mlir" lang="mlir"/></div>
+<div class="stg" data-s="03_bufferized" hidden><runlog src="runs/latest/09-mlir_03_bufferized.mlir" lang="mlir"/></div>
+<div class="stg" data-s="04_loops" hidden><runlog src="runs/latest/09-mlir_04_loops.mlir" lang="mlir"/></div>
+<div class="stg" data-s="04_affine" hidden><runlog src="runs/latest/09-mlir_04_affine.mlir" lang="mlir"/></div>
+<div class="stg" data-s="05_tiled" hidden><runlog src="runs/latest/09-mlir_05_tiled.mlir" lang="mlir"/></div>
+<div class="stg" data-s="06_vectorized" hidden><runlog src="runs/latest/09-mlir_06_vectorized.mlir" lang="mlir"/></div>
+<div class="stg" data-s="07_outerproduct" hidden><runlog src="runs/latest/09-mlir_07_outerproduct.mlir" lang="mlir"/></div>
+<div class="stg" data-s="08_vec_bufferized" hidden><runlog src="runs/latest/09-mlir_08_vec_bufferized.mlir" lang="mlir"/></div>
+<div class="stg" data-s="09_hoisted" hidden><runlog src="runs/latest/09-mlir_09_hoisted.mlir" lang="mlir"/></div>
+<div class="stg" data-s="10_llvm_dialect" hidden><runlog src="runs/latest/09-mlir_10_llvm_dialect.mlir" lang="mlir"/></div>
+<div class="stg" data-s="11_llvm_ir" hidden><runlog src="runs/latest/09-mlir_11_llvm_ir.ll" lang="llvm"/></div>
+<div class="stg" data-s="12_asm" hidden><runlog src="runs/latest/09-mlir_12_asm.s" lang="asm"/></div>
+<div id="hD" hidden><div class="run"><div class="rh"><span id="hDh"></span></div><pre id="hDp"></pre></div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: какой длины низ лестницы?</h2>
+<p>Первая стадия, linalg на тензорах, занимает <span class="rL1"></span> строк: fill, matmul и одна операция generic для смещения и relu. Путь с расписанием режет её на тайлы, превращает тайлы в векторные операции, а затем переводит всё в диалект LLVM: простые указатели, целочисленная арифметика над индексами, переходы и векторы из 32 чисел.</p>
+<p>Пока не смотрите на стадию 10 в лестнице.</p>
+</div>
+<div class="co predict" id="p-llvmlines" data-right="d">
+  <div class="h">Предскажите</div>
+  <p>Сколько строк в файле того же ядра на диалекте LLVM?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Около 30: каждая операция linalg становится одной-двумя операциями LLVM</button>
+    <button class="btn" data-o="b"><b>B</b>Около 60: три гнезда циклов добавляют заголовки и переходы</button>
+    <button class="btn" data-o="c"><b>C</b>Около 150: циклы плюс адресная арифметика для каждой загрузки и записи</button>
+    <button class="btn" data-o="d"><b>D</b>Около 500: циклы, адресная арифметика, дескрипторы memref и векторы, развёрнутые построчно</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> <span id="pL1"></span> строк превращаются в <span id="pL2"></span>, примерно в <span id="pLx"></span> раз больше <span class="tag rec">записано</span>. Каждый аргумент memref распадается на пять полей (два указателя, смещение, размеры, шаги), поэтому функция принимает <span id="pArgs"></span> аргументов; каждый цикл становится блоками и переходами; каждый индекс — умножением и сложением; а vector&lt;8x32xf32&gt; становится массивом из восьми vector&lt;32xf32&gt;, так что восемь внешних произведений расписаны построчно. Информации не прибавилось: её просто выписали подробно. Поэтому на этом уровне никто не режет на тайлы и не сливает.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="levels">Зачем столько уровней: постепенный спуск</h2>
+<p>Проходу компилятора нужны определённые факты, и каждый уровень представления делает одни факты дешёвыми для чтения, а другие дорогими. В linalg <code>linalg.matmul</code> одним словом говорит «это произведение матриц», а типы итераторов говорят, какой цикл — редукция. Тайлингу и слиянию нужно ровно это. После перевода в циклы те же факты можно только заново открыть, анализируя загрузки, записи и индексы. После перевода в LLVM их, практически говоря, нет.</p>
+<p>Верно и обратное: решений вроде размеров тайлов, ширины векторов и регистровых блоков наверху ещё нет. Они принимаются по дороге вниз, и каждое записывается в IR на том уровне, который может его выразить. <b>Постепенный спуск</b> (progressive lowering) — это дисциплина: принимать каждое решение на самом высоком уровне, способном удержать его результат, затем спускаться чуть ниже, чтобы каждый проход видел нужные ему факты и не больше.</p>
+<p>MLIR, Multi-Level Intermediate Representation (многоуровневое промежуточное представление), построен для этого. Это не одно IR, а каркас для многих: каждый <b>диалект</b> — набор операций, типов и атрибутов для одного уровня или одной предметной области, и в одном модуле диалекты свободно смешиваются. Проход переписывает часть операций одного диалекта в операции других и не трогает остальное.</p>
+<p>Выберите строку таблицы: на каких уровнях этот факт виден прямо?</p>
+</div>
+<div>
+<div class="kgrid"><table id="kT"><thead></thead><tbody></tbody></table></div>
+<p class="cap"><span class="kc yes"></span> явно в IR &nbsp; <span class="kc part"></span> восстанавливается анализом &nbsp; <span class="kc no"></span> не представлено или ещё не решено</p>
+<div class="panel" id="kD" aria-live="polite"></div>
+</div>
+</div>
+<div class="w" style="margin-top:34px">
+<h3>Где живут диалекты</h3>
+<p>Операции каждого диалекта на каждой записанной стадии, подсчитанные <code>mlir-opt --print-op-stats</code>. У именованных операций linalg есть скрытые тела (умножение, сложение и yield у matmul), поэтому уже на первой стадии операций linalg и arith насчитано больше, чем видно в тексте. «прочее» — это <code>func</code>, <code>ub</code> и модуль.</p>
+<div class="life" id="lfT"></div>
+<p class="cap" id="lfC"><span class="tag rec">записано</span> Размер квадрата растёт с числом операций. Стадии LLVM IR и ассемблера — уже не MLIR, диалектов у них нет.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="anatomy">Операции, регионы, блоки, атрибуты</h2>
+<p>В MLIR всё — <b>операция</b>: функция, цикл, сложение, целый модуль. У операции есть имя вида <code>dialect.op</code>, операнды (SSA-значения, как в игрушечном компиляторе <a href="toyc.html#ssa">главы 3</a>), результаты, <b>атрибуты</b> (константы времени компиляции: числа, отображения, строки, типы) и ноль или больше <b>регионов</b>. Регион содержит <b>блоки</b>; у блока есть аргументы и список операций, и он заканчивается терминатором. Этой одной рекурсивной формы хватает и для циклов, и для функций, и для ядер: цикл — это операция, регион которой является его телом.</p>
+<p><code>linalg.generic</code> на панели — это строки 1, 2 и с 8 по 13 первой записанной стадии, с добавленными переносами строк. Выберите любую его часть.</p>
+<p>Печатная форма не единственная. У каждой операции есть и общая запись, <code>"linalg.generic"(%arg2, %1) ({ … }) {…}</code>, которую может прочитать любой парсер, не зная диалекта; красивая форма — удобство, которое определяет каждый диалект.</p>
+</div>
+<div>
+<pre class="anat" id="anP" aria-label="Размеченная операция linalg.generic"></pre>
+<div class="panel" id="anD" aria-live="polite"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="structured">Структурированные операции: отображения индексов и типы итераторов</h2>
+<p><code>linalg.generic</code> описывает идеальное гнездо циклов, не выписывая сами циклы. У его <b>пространства итераций</b> по одному измерению на цикл (d0, d1, …). У каждого операнда есть <b>отображение индексов</b> (indexing map) — аффинная функция из индексов цикла в элемент, к которому обращается операнд. У каждого измерения есть <b>тип итератора</b>: <code>parallel</code>, если разные его значения пишут разные элементы выхода, и <code>reduction</code>, если все они накапливаются в один и тот же. Тело, регион с одним блоком, говорит, что сделать с одним элементом.</p>
+<p>Matmul — это generic с отображениями <code>(d0, d1, d2) → (d0, d2)</code> для A, <code>(d2, d1)</code> для B, <code>(d0, d1)</code> для C и итераторами parallel, parallel, reduction: вид сбоку <code>02_generic</code> в лестнице — ровно такое переписывание записанного ядра. Именованные операции вроде <code>linalg.matmul</code> — это generic с фиксированным телом и фиксированными отображениями, сохранённые под именем, чтобы следующий проход мог узнать их (или отдать библиотеке) без анализа.</p>
+<p>Раз отображения и типы итераторов — данные, проход может отвечать на вопросы, не глядя на циклы: какая часть операнда нужна тайлу выхода, могут ли две операции разделить гнездо циклов, можно ли раздать измерение потокам. Двигайте индексы цикла и смотрите, какие элементы читает каждый операнд.</p>
+</div>
+<div>
+<div class="lbl">Операция</div>
+<div class="row" id="ixO"></div>
+<pre data-hl="mlir" id="ixM" style="margin-top:12px"></pre>
+<div id="ixS" style="margin-top:12px"></div>
+<div class="row" style="margin-top:6px"><button class="btn" id="ixN" type="button">Следующая итерация</button><button class="btn" id="ixP" type="button">Пуск</button></div>
+<div class="ix" id="ixG"></div>
+<p class="cap" id="ixC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="from-toyc">Граф игрушечного компилятора, записанный в linalg</h2>
+<div class="g2">
+<div>
+<p>У каждой операции игрушечного компилятора (<a href="toyc.html">глава 3</a>) есть форма в linalg. Matmul становится <code>tensor.empty</code>, <code>linalg.fill</code> нулём и <code>linalg.matmul</code>. Транспонирование становится <code>linalg.transpose</code>. Каждая поэлементная операция становится <code>linalg.generic</code>, отображения которого кодируют broadcasting: смещение формы [256], читаемое в пространстве [64, 256], имеет отображение <code>(d0, d1) → (d1)</code>; построчная статистика формы [64, 1] — <code>(d0, d1) → (d0, 0)</code>. Редукция — это generic с одним итератором reduction, который пишет в тензор, заполненный её нейтральным элементом (0 для суммы, −∞ для максимума). Softmax и mean сначала раскладываются, как это делает <code>TC.decompose</code>.</p>
+<p>Со <b>слиянием</b> каждое ядро, которое образует <code>TC.fuse</code> (<a href="fusion.html#kinds">глава 5</a>), становится одним generic, тело которого вычисляет всю поэлементную цепочку, а пролог входит в тело своей редукции. Эпилог matmul остаётся отдельным generic после <code>linalg.matmul</code>: в MLIR это слияние делается тайлингом, как показывает путь с расписанием в лестнице, а не объединением двух операций.</p>
+<div class="note">Текст ниже иллюстративный: его порождает собственный генератор этой страницы, написанный для этой главы поверх <code>window.TC</code>, а не инструмент MLIR. Пока писалась глава, вывод каждой заготовки ниже, без слияния и со слиянием, был проверен <code>mlir-opt</code> из той же сборки LLVM, что и записанный прогон: он разбирается и проходит верификацию. Ваши собственные правки не проверены.</div>
+</div>
+<div>
+<div class="row" id="tcP"></div>
+<label class="lbl" for="tcS" style="margin-top:12px">Программа</label>
+<textarea id="tcS" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="tcE" class="m" aria-live="polite" style="font-size:14px;margin-top:6px"></div>
+<div class="row" id="tcF" style="margin-top:10px"></div>
+</div>
+</div>
+<div class="kv" id="tcK" style="margin-top:18px"></div>
+<p class="cap"><span class="tag mod">модель</span> Подсчитано по тексту ниже, который порождает эта страница.</p>
+<pre data-hl="mlir" id="tcO"></pre>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="bufferize">Тензоры, буферы и буферизация</h2>
+<p><code>tensor</code> в MLIR — значение: неизменяемое, без адреса. <code>linalg.fill ins(%zero) outs(%C)</code> не пишет в %C; она возвращает новый тензор, то есть %C, у которого все элементы равны нулю. Операнд <code>outs</code> лишь называет тензор, из которого строится результат: его форму и, для редукции, начальное значение. Это <b>стиль передачи назначения</b> (destination-passing style): каждая операция говорит, куда мог бы пойти её результат, не обещая положить его туда.</p>
+<p>Со значениями преобразования просты. Тайлинг на тензорах извлекает срезы и вставляет результаты как новые значения (<code>tensor.extract_slice</code>, <code>tensor.insert_slice</code> на стадии 05); ни одному проходу не надо спрашивать, не указывают ли два указателя на одно и то же. Но у машин есть память. <code>memref</code> — тип буфера в MLIR: указатель с размерами, шагами и смещением. <b>Буферизация</b> превращает каждый тензор в memref и решает, какие результаты могут занять буфер своего операнда <code>outs</code> (на месте), а каким нужен новый.</p>
+<p>One-Shot Bufferize анализирует всю функцию сразу. Результат можно записать на месте, если это не затрёт значение, которое кто-то ещё прочитает позже; иначе операция получает новый буфер, и если она читает свой <code>outs</code> (как generic со смещением и relu), туда сначала копируется старое содержимое (документация MLIR, <i>Bufferization</i>). На записанной стадии 03 каждая операция пишет в <code>%arg3</code>: старые значения никто не читает. Попробуйте заставить кого-нибудь их прочитать.</p>
+</div>
+<div>
+<div class="lbl">Значения, которые читаются после ядра (возвращаются вместе с результатом)</div>
+<div class="row" id="bzT"></div>
+<div class="bz" id="bzV"></div>
+<pre data-hl="mlir" id="bzO"></pre>
+<p class="cap" id="bzC"></p>
+<p class="cap">Все четыре вывода получены <code>mlir-opt</code> из сборки записанного прогона, с опциями <code>--one-shot-bufferize</code> из записи, пока писалась эта глава; тело generic сокращено.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="transform">Тайлинг и векторизация как преобразования: transform-диалект</h2>
+<p>Путь с расписанием ни разу не пишет цикл вручную. Он применяет четыре маленьких расписания, каждое — модуль MLIR на <b>transform-диалекте</b>: IR, которое преобразует другое IR. <code>transform.structured.match</code> находит операции в обрабатываемом коде (payload, здесь ядро) и возвращает на них дескриптор (handle); <code>transform.structured.fuse</code> режет generic со смещением и relu на тайлы 8 × 32 и втягивает matmul и fill в те же циклы; <code>tile_using_for</code> делит измерение k у matmul на части по 8. Проход-интерпретатор <code>--transform-interpreter</code> исполняет расписание.</p>
+<p>Это разделение алгоритма и расписания из <a href="schedules.html#what-how">главы 6</a> внутри одного компилятора: ядро говорит, что вычислять, transform-скрипт — как, и каждое можно менять, не трогая другого. После тайлинга каждая операция работает с тайлами фиксированного размера, поэтому <code>vectorize_children_and_apply_patterns</code> может превратить каждую в векторные операции: тайл matmul 8 × 8 на 8 × 32 становится одним <code>vector.contract</code>, затем восемью <code>vector.outerproduct</code>. После буферизации <code>hoist_redundant_vector_transfers</code> выносит чтение и запись аккумулятора из цикла по k.</p>
+<codefile src="programs/09-mlir/schedule_tile.mlir" lang="mlir" lines="4-16"/>
+</div>
+<div>
+<div class="lbl">Один тайл C и полосы A и B, которые он читает; ведите k по редукции</div>
+<div class="panel"><div class="fig" id="tlF"><svg id="tlG" role="img" aria-label="A, B и C с выбранным тайлом, его полосами A и B и текущим блоком по k"></svg></div></div>
+<div class="sl"><label for="tlK">шаг k</label><input type="range" id="tlK" min="0" max="31" value="0"><output id="tlKo">0</output></div>
+<div class="kv" id="tlV" style="margin-top:10px"></div>
+<p class="cap" id="tlC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="recorded">Записано: одно ядро, три спуска, замеры</h2>
+<div class="g2">
+<div>
+<p>Прогон дописывает к ядру обвязку (<code>main.mlir</code>), применяет проходы конвейера ко всей программе и исполняет её в <code>mlir-runner</code>, JIT из поставки MLIR. Три конвейера: <b>наивный</b> (буферизация, linalg в циклы, LLVM), <b>с тайлами и векторами</b> (стадии с 05 по 08, затем LLVM) и тот же <b>с вынесенным аккумулятором</b> (стадия 09). Каждый список проходов ниже — тот, что выполнялся.</p>
+<div class="lbl">GFLOP/s, одно ядро, 256 × 256 × 256 (больше — лучше)</div>
+<div class="bars" id="rcB"></div>
+<p class="cap" id="rcC"></p>
+<div class="kv" id="rcK" style="margin-top:14px"></div>
+<p class="cap" id="rcM"></p>
+</div>
+<div>
+<codefile src="programs/09-mlir/pipeline.py" lang="python" lines="33-43"/>
+<codefile src="programs/09-mlir/pipeline.py" lang="python" lines="57-72"/>
+</div>
+</div>
+<div class="g2" style="margin-top:20px">
+<div>
+<p>Стадия 12 — ядро с вынесенным аккумулятором, скомпилированное <code>llc</code> под этот процессор. Внутри цикла по k каждое из восьми внешних произведений держит одну строку B из 32 чисел в двух 512-битных регистрах и для каждой из восьми строк тайла делает broadcast одного элемента A и два слитых умножения-сложения (FMA), по одному на каждую половину строки: 16 FMA на внешнее произведение, во фрагменте показано одно. Шестнадцать аккумуляторов, <code>zmm8</code>–<code>zmm23</code>, — это тайл C 8 × 32, удерживаемый в регистрах: регистровое микроядро из <a href="matmul.html">главы 8</a>, сгенерированное, а не написанное.</p>
+<p id="rcF"></p>
+</div>
+<div>
+<runlog src="runs/latest/09-mlir_12_asm.s" lang="asm" lines="203-229"/>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>Путь с расписанием режет на тайлы, сливает и векторизует на тензорах, а буферизует только на стадии 08; после этого ему нужен отдельный шаг, вынос, чтобы аккумулятор не ходил в память. Почему бы не буферизовать сначала, как наивный путь, и делать всё на memref?</p>
+<details class="reveal"><summary>Ответ</summary><p>На тензорах тайл — значение: <code>tensor.extract_slice</code> не может случайно перекрыться с чем-то, и чтобы внести fill и matmul в циклы эпилога, достаточно идти по цепочкам use-def. На memref то же преобразование должно доказать, что никакая другая запись не трогает буфер между производителем и потребителем, а это анализ псевдонимов, и если доказать не удалось, преобразование отказывается. Работа со значениями к тому же позволяет буферизации увидеть итоговую программу и выбрать буферы один раз, для кода, который действительно будет исполняться.</p><p>Цена в том, что часть фактов о памяти появляется только после буферизации. На тензорах чтение и запись аккумулятора на каждом шаге k — просто передача значений; на memref они становятся загрузкой и записью одного и того же подвида 8 × 32 на каждой итерации. Этот узор виден только теперь, поэтому вынос выполняется после буферизации, на уровне, где его можно увидеть и доказать. Можно надеяться, что это позже сделает LLVM, но к тому времени подвид — указатель, вычисленный из аргумента функции, а загрузки A и B в том же цикле идут через другие указатели, различие которых LLVM не всегда может доказать; справился бы он здесь, не записано.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">Настоящие стеки на MLIR</h2>
+<p><b>IREE</b> — сквозной компилятор и среда исполнения на основе MLIR (документация IREE). Он импортирует модели через StableHLO, TOSA или torch-mlir, делит их на области диспетчеризации (dispatch regions) собственными диалектами (<code>flow</code>, <code>stream</code>, <code>hal</code>) и генерирует каждую из linalg тайлингом, векторизацией и буферизацией, близко к пути с расписанием из этой главы: для процессоров через LLVM, для видеокарт через SPIR-V, CUDA или ROCm.</p>
+<p><b>Triton</b> спускает ядро, написанное на Python, в диалект <code>tt</code> (TTIR: операции над блоками значений), затем в диалект <code>ttg</code> (TTGIR), который приписывает каждому тензору раскладку — какой поток и какой регистр держит какой элемент, — а оттуда в диалект LLVM и PTX или AMDGCN (определения диалектов в репозитории Triton). <a href="gpu.html">Глава 11</a> читает его вывод.</p>
+<p><b>torch-mlir</b> импортирует программы PyTorch в диалект <code>torch</code> и спускает их в linalg на тензорах, TOSA или StableHLO — «контракт бэкенда» (backend contract), определённый в его документации. <b>StableHLO</b> — диалект MLIR проекта OpenXLA: версионированный набор операций, который экспортируют JAX, TensorFlow и PyTorch/XLA и который потребляют XLA и IREE (спецификация StableHLO). XLA переводит его в собственный HLO для работы на уровне графа, а более новые части его генерации кода спускаются через диалекты MLIR.</p>
+<p><b>Mojo</b> от Modular документирован как язык, построенный на MLIR: его документация показывает типы и операции MLIR, используемые прямо из кода на Mojo (<code>__mlir_type</code>, <code>__mlir_op</code>). Соседний курс строит GPU-бэкенд для маленького компилятора: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/backend.html">GPU изнутри, GPU-бэкенд для своего компилятора</a>. <a href="codegen.html">Глава 10</a> продолжает ниже диалекта LLVM: как гнездо циклов становится машинным кодом.</p>
+</div>
+</div>
+</section>
