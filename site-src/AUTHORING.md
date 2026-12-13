@@ -5,6 +5,10 @@ while other pages are still missing). Chapter 3 (`pages/en/toyc.html`, `pages/ru
 `js/toyc-page.js`) is the reference chapter: read it first and follow its form. The landing
 page (`pages/*/index.html`) shows the tone.
 
+The same build also writes `docs/preview/`, the course in the "SSA notebook" design:
+`css/notebook.css` appended to `site.css`, with the same pages and widgets. Widgets take every
+colour from the tokens and never assume a font's width, so a page must read in both designs.
+
 ## Files of one chapter
 
 | File | Contents |

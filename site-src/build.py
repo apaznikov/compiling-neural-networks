@@ -29,7 +29,12 @@ OUT = pathlib.Path(os.environ["OUT_DIR"]).resolve() if os.environ.get("OUT_DIR")
 REPO = "https://github.com/apaznikov/compiling-neural-networks"
 LANGS = ["en", "ru"]
 EXTRA = ["exercises", "instructors", "glossary"]
-FONTS = "https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+# STYLE=notebook builds the "SSA notebook" design preview: css/notebook.css is appended to site.css
+# and each page carries a banner linking to the same page of the course. A default build of docs/
+# also builds it into docs/preview/, so that both designs can be compared on the live site.
+STYLE = os.environ.get("STYLE", "site")
+FONTS = {"site": "https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
+         "notebook": "https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"}[STYLE]
 # Patterns that must not reach docs/: local paths, plus host-specific ones listed one regular
 # expression per line in .leak-patterns at the repository root (not committed: it names the hosts).
 _local = ROOT / ".leak-patterns"
@@ -192,6 +197,8 @@ def build_lang(lang, chapters):
             pn += "</div></nav>"
         scripts = "".join(f'<script src="{pre}js/{s}"></script>' for s in meta.get("js", []))
         title = meta.get("title", titles[slug])
+        banner = ("" if STYLE == "site" else
+                  f'<div class="pv">{T["previewNote"]} <a href="{pre}../{"ru/" if lang == "ru" else ""}{slug}.html">{T["previewLink"]}</a></div>\n')
         full_title = T["site"] if slug == "index" else f'{title} · {T["site"]}'
         doc = f"""<!DOCTYPE html>
 <html lang="{lang}">
@@ -207,7 +214,7 @@ def build_lang(lang, chapters):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
 </head>
 <body>
-<a class="skip" href="#main">{T["skip"]}</a>
+{banner}<a class="skip" href="#main">{T["skip"]}</a>
 <header class="top"><div class="w"><a class="brand" href="index.html">{T["site"]}</a><nav class="strip" aria-label="chapters">{strip}</nav><a href="exercises.html" class="lang">{T["exercises"]}</a><a href="glossary.html" class="lang">{T["glossary"]}</a><a href="instructors.html" class="lang">{T["instructors"]}</a>{langsw}</div></header>
 {toc(body, T)}
 <main id="main">
@@ -232,11 +239,14 @@ def main():
     chapters = json.loads((SRC / "chapters.json").read_text())
     if OUT.exists():
         for p in OUT.iterdir():
-            if p.name not in (".nojekyll", "CNAME"):
+            if p.name not in (".nojekyll", "CNAME") and not (p.name == "preview" and STYLE == "site"):
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
     OUT.mkdir(exist_ok=True)
     (OUT / ".nojekyll").write_text("")
-    shutil.copy(SRC / "css" / "site.css", OUT / "site.css")
+    css = (SRC / "css" / "site.css").read_text()
+    if STYLE != "site":
+        css += "\n" + (SRC / "css" / f"{STYLE}.css").read_text()
+    (OUT / "site.css").write_text(css)
     shutil.copytree(SRC / "js", OUT / "js")
     (OUT / "data.js").write_text(data_js())
     for lang in LANGS:
@@ -253,7 +263,10 @@ def main():
     if errors:
         print("build refused:\n  " + "\n  ".join(errors), file=sys.stderr)
         sys.exit(1)
-    print(f"built {len(en)} pages x {len(LANGS)} languages into {OUT}/")
+    print(f"built {len(en)} pages x {len(LANGS)} languages into {OUT}/", flush=True)
+    if STYLE == "site" and not os.environ.get("OUT_DIR"):
+        env = dict(os.environ, STYLE="notebook", OUT_DIR=str(OUT / "preview"))
+        sys.exit(subprocess.run([sys.executable, __file__], env=env).returncode)
 
 
 if __name__ == "__main__":
