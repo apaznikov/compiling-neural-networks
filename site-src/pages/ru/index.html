@@ -3,12 +3,12 @@
 .idx h1{font-size:clamp(44px,6.6vw,84px);line-height:.95;max-width:12ch}
 /* "Компиляция" is wider than "Compiling": the Russian title is set smaller so that it fits its column */
 html[lang=ru] .idx h1{font-size:clamp(40px,5.4vw,70px)}
-.idx .shapes{display:flex;gap:10px;margin:22px 0 0}.idx .shapes i{display:block;width:34px;height:34px;border:3px solid var(--ln)}
+.idx .shapes{display:flex;gap:10px;margin:22px 0 0}.idx .shapes i{display:block;width:34px;height:34px;border:var(--rule) solid var(--ln)}
 .idx .shapes i:nth-child(1){background:var(--y);border-radius:50%}.idx .shapes i:nth-child(2){background:var(--r)}.idx .shapes i:nth-child(3){background:var(--b);clip-path:polygon(50% 0,100% 100%,0 100%);border:0}
 #hF{min-height:560px}
 .legend{display:grid;gap:12px}.legend div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:12px;align-items:start}
-.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:0;border-top:3px solid var(--ln)}
-.steps li{counter-increment:s;display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:3px solid var(--ln);max-width:none}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:0;border-top:var(--rule) solid var(--ln)}
+.steps li{counter-increment:s;display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:var(--rule) solid var(--ln);max-width:none}
 .steps li::before{content:counter(s);font:800 30px/1 var(--sans);color:var(--r)}.steps li:nth-child(3n+2)::before{color:var(--b)}.steps li:nth-child(3n)::before{color:var(--yt)}
 </style>
 

@@ -2,16 +2,16 @@
 <style>
 #hF{min-height:420px}#dF{min-height:260px}#sF{min-height:380px}
 .fig>svg{height:auto}
-.mat{display:inline-grid;grid-template-columns:repeat(2,4.2em);gap:6px;padding:6px 10px;border-left:3px solid var(--ln);border-right:3px solid var(--ln)}
+.mat{display:inline-grid;grid-template-columns:repeat(2,4.2em);gap:6px;padding:6px 10px;border-left:var(--rule) solid var(--ln);border-right:var(--rule) solid var(--ln)}
 .mat input{width:100%;text-align:center;font-family:var(--mono)}
-.vd{margin-top:12px;padding:10px 14px;border:2px solid var(--ln);border-left-width:10px;font-size:15px;background:var(--s2)}
+.vd{margin-top:12px;padding:10px 14px;border:var(--rule2) solid var(--ln);border-left-width:10px;font-size:15px;background:var(--s2)}
 .vd.good{border-left-color:var(--b)}.vd.bad{border-left-color:var(--r)}
 .yok{color:var(--b);font-weight:700}.nok{color:var(--r);font-weight:700}
 #pk{font-size:14px;color:var(--mut);margin-top:10px;overflow-wrap:anywhere}
 .ineq{font:500 15px/1.8 var(--mono)}
 .lgd{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:8px}
 .lgd span{display:inline-flex;gap:6px;align-items:center}.lgd i{display:inline-block;width:18px;height:3px;background:var(--mut)}.lgd i.r{background:var(--r);height:4px}
-.lgd b{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid var(--ln)}
+.lgd b{display:inline-block;width:13px;height:13px;border-radius:50%;border:var(--rule2) solid var(--ln)}
 .scroll table{min-width:520px}
 /* a stacked table (one card per row on phones) needs no minimum width */
 @media(max-width:600px){.scroll table.stack{min-width:0}}

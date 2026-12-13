@@ -7,15 +7,15 @@
 .ctl .seg .btn{min-width:44px;padding:0 9px}
 #hK{grid-template-columns:repeat(3,minmax(0,1fr))}
 #hK b{font-size:clamp(22px,2.4vw,30px)}
-#hK div:nth-child(3n){border-right:0}#hK div:nth-child(-n+3){border-bottom:3px solid var(--ln)}
+#hK div:nth-child(3n){border-right:0}#hK div:nth-child(-n+3){border-bottom:var(--rule) solid var(--ln)}
 #hK small,.kv small{display:block;font-size:13px;line-height:1.3;color:inherit;opacity:.85}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
 .leg i.hatch{background:repeating-linear-gradient(45deg,var(--ink) 0 2px,var(--s2) 2px 5px)}
 .br .t i.ref{background:var(--mut)}
 .lev{display:grid;gap:10px}
 .lev .lr{display:grid;gap:4px;font-size:14px}
-.lev .lr .t{height:24px;border:2px solid var(--ln);background:var(--off);position:relative;overflow:hidden}
+.lev .lr .t{height:24px;border:var(--rule2) solid var(--ln);background:var(--off);position:relative;overflow:hidden}
 .lev .lr .t i{position:absolute;inset:0 auto 0 0;background:var(--b)}
 .lev .lr .t i.over{background:var(--r)}
 .lev .lr .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -23,14 +23,14 @@
 #hCode{max-height:520px;font-size:13px}
 .sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:4px 0}
 .sl output{font:600 15px var(--mono);text-align:right}
-#coF{min-height:200px}#nvK b,#coK b,#ppK b{font-size:clamp(20px,2.2vw,28px)}#nvK{grid-template-columns:repeat(2,minmax(0,1fr))}#nvK div:nth-child(2n){border-right:0}#nvK div:nth-child(-n+2){border-bottom:3px solid var(--ln)}#laF{min-height:300px;overflow-x:auto}#ppF{min-height:100px}#frF{min-height:200px;overflow-x:auto}
+#coF{min-height:200px}#nvK b,#coK b,#ppK b{font-size:clamp(20px,2.2vw,28px)}#nvK{grid-template-columns:repeat(2,minmax(0,1fr))}#nvK div:nth-child(2n){border-right:0}#nvK div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}#laF{min-height:300px;overflow-x:auto}#ppF{min-height:100px}#frF{min-height:200px;overflow-x:auto}
 #laF>svg,#frF>svg{position:static;display:block}
-.two{border-top:3px solid var(--ln)}
+.two{border-top:var(--rule) solid var(--ln)}
 .two td:first-child{font-weight:600}
 .stg pre,.stg .run pre{max-height:460px}
 #thC,#lvC,#nvC{max-height:460px;font-size:13px}
 @media(max-width:600px){.hz{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:5.6em minmax(0,1fr)}.ctl .seg .btn{min-width:40px;padding:0 7px}
- #hK{grid-template-columns:repeat(2,minmax(0,1fr))}#hK div{border-bottom:3px solid var(--ln)!important;border-right:3px solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}}
+ #hK{grid-template-columns:repeat(2,minmax(0,1fr))}#hK div{border-bottom:var(--rule) solid var(--ln)!important;border-right:var(--rule) solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}}
 </style>
 
 <header class="band hero">

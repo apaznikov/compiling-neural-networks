@@ -1,8 +1,8 @@
 <!--{"title":"Что нейросеть требует от компьютера","desc":"Тензоры, флопы и байты распространённых слоёв, арифметическая интенсивность и roofline: в какую стену упирается каждая операция блока трансформера, в модели, которую вы настраиваете, и в вашем собственном браузере.","js":["toyc.js","demands.js"]}-->
 <style>
 #rfF{min-height:430px}#rlF{min-height:340px}#btF{min-height:320px}#lvF{min-height:340px}
-.stk{display:flex;height:36px;border:3px solid var(--ln);background:var(--off);margin-top:12px}
-.stk i{display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--r);color:var(--on);font:600 13px/1 var(--mono);font-style:normal;border-right:2px solid var(--ln);flex:none}
+.stk{display:flex;height:36px;border:var(--rule) solid var(--ln);background:var(--off);margin-top:12px}
+.stk i{display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--r);color:var(--on);font:600 13px/1 var(--mono);font-style:normal;border-right:var(--rule2) solid var(--ln);flex:none}
 .stk i:last-child{border-right:0}.stk i.cb{background:var(--b)}
 .lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:2px 12px;font-size:14px;margin-top:10px;color:var(--mut)}
 .lg span b{font-family:var(--mono);color:var(--ink);margin-right:6px}
@@ -11,7 +11,7 @@
 .ctl{display:grid;gap:12px;margin-top:18px}
 .fx{font-size:14px;line-height:1.55}
 .lvl{display:grid;gap:6px;margin-top:12px}
-.lvl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 10px;border:2px solid var(--ln);background:var(--s2);font-size:15px}
+.lvl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 10px;border:var(--rule2) solid var(--ln);background:var(--s2);font-size:15px}
 .lvl div.fit{background:var(--b);color:var(--on)}.lvl div span:last-child{text-align:right;font-family:var(--mono);font-size:14px;white-space:nowrap}
 .kv{grid-template-columns:repeat(auto-fit,minmax(8em,1fr))}#rlKv,#lvKv{grid-template-columns:repeat(2,minmax(0,1fr))}#rlKv div:nth-child(-n+2),#lvKv div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}.kv b{font-size:clamp(18px,2vw,24px)}
 .prm{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));gap:10px;margin:12px 0}
