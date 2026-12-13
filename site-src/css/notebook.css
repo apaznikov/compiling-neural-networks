@@ -1,4 +1,4 @@
-/* Compiling neural networks: the "SSA notebook" design, built into docs/preview/.
+/* Compiling neural networks: the "SSA notebook" design, the course's design.
    A design of its own, not a variation of the print style: this file is the whole stylesheet
    (site.css is not loaded), and each page's own rules come from css/notebook/<page>.css.
    A warm-dark notebook in either colour scheme. Bands alternate two deep greens; content sits on
@@ -43,8 +43,6 @@ pre .k{color:var(--hk)}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{colo
 pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
 
 /* the preview banner */
-.pv{background:var(--pan2);color:var(--mut);font:13.5px/1.5 var(--sans);padding:7px max(5vw,16px)}
-.pv a{color:var(--y)}
 
 /* top bar: the brand is the function's first value; the page's sections follow as a second line */
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln2)}
@@ -181,7 +179,7 @@ html[lang=ru] .map li.now .t::after{content:"  ← здесь"}
  .pn{grid-template-columns:minmax(0,1fr)}table{font-size:13.5px}.map{padding:14px 14px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln2)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font:12.5px/1.6 var(--mono)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-@media print{.top,.toc,.pn-wrap,.pv,.btn,.copy,.skip{display:none}.opts .btn{display:block}
+@media print{.top,.toc,.pn-wrap,.btn,.copy,.skip{display:none}.opts .btn{display:block}
  body,.band,.alt,.blue{background:#fff;color:#111}.panel,.co,.codebox,.kv div,.map,.run .rh{background:#fff}
  pre,.run pre{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;color:#111}
  .kv b,.kv div,.kv div:first-child b{color:#111}code{color:inherit}

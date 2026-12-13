@@ -29,11 +29,13 @@ OUT = pathlib.Path(os.environ["OUT_DIR"]).resolve() if os.environ.get("OUT_DIR")
 REPO = "https://github.com/apaznikov/compiling-neural-networks"
 LANGS = ["en", "ru"]
 EXTRA = ["exercises", "instructors", "glossary"]
-# STYLE=notebook builds the "SSA notebook" design preview: css/notebook.css replaces site.css,
-# css/notebook/<page>.css replaces each page's own <style>, and each page carries a banner
-# linking to the same page of the course. A default build of docs/
-# also builds it into docs/preview/, so that both designs can be compared on the live site.
-STYLE = os.environ.get("STYLE", "site")
+# The course is built in the "SSA notebook" design: css/notebook.css is the stylesheet and
+# css/notebook/<page>.css replaces each page's own <style>. STYLE=site builds the earlier print
+# design from css/site.css and the pages' own <style>. A default build of docs/ also builds the
+# print design into docs/preview/ (PREVIEW=1), each page with a banner linking to the same page
+# of the course, so that the earlier design stays visible on the live site.
+STYLE = os.environ.get("STYLE", "notebook")
+PREVIEW = os.environ.get("PREVIEW") == "1"
 FONTS = {"site": "https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
          "notebook": "https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"}[STYLE]
 # Patterns that must not reach docs/: local paths, plus host-specific ones listed one regular
@@ -200,7 +202,7 @@ def build_lang(lang, chapters):
             pn += "</div></nav>"
         scripts = "".join(f'<script src="{pre}js/{s}"></script>' for s in meta.get("js", []))
         title = meta.get("title", titles[slug])
-        banner = ("" if STYLE == "site" else
+        banner = ("" if not PREVIEW else
                   f'<div class="pv">{T["previewNote"]} <a href="{pre}../{"ru/" if lang == "ru" else ""}{slug}.html">{T["previewLink"]}</a></div>\n')
         full_title = T["site"] if slug == "index" else f'{title} · {T["site"]}'
         doc = f"""<!DOCTYPE html>
@@ -272,7 +274,7 @@ def main():
     chapters = json.loads((SRC / "chapters.json").read_text())
     if OUT.exists():
         for p in OUT.iterdir():
-            if p.name not in (".nojekyll", "CNAME") and not (p.name == "preview" and STYLE == "site"):
+            if p.name not in (".nojekyll", "CNAME") and not (p.name == "preview" and not PREVIEW):
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
     OUT.mkdir(exist_ok=True)
     (OUT / ".nojekyll").write_text("")
@@ -297,8 +299,8 @@ def main():
         print("build refused:\n  " + "\n  ".join(errors), file=sys.stderr)
         sys.exit(1)
     print(f"built {len(en)} pages x {len(LANGS)} languages into {OUT}/", flush=True)
-    if STYLE == "site" and not os.environ.get("OUT_DIR"):
-        env = dict(os.environ, STYLE="notebook", OUT_DIR=str(OUT / "preview"))
+    if not PREVIEW and not os.environ.get("OUT_DIR"):
+        env = dict(os.environ, STYLE="site", PREVIEW="1", OUT_DIR=str(OUT / "preview"))
         sys.exit(subprocess.run([sys.executable, __file__], env=env).returncode)
 
 

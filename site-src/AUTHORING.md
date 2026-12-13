@@ -5,15 +5,15 @@ while other pages are still missing). Chapter 3 (`pages/en/toyc.html`, `pages/ru
 `js/toyc-page.js`) is the reference chapter: read it first and follow its form. The landing
 page (`pages/*/index.html`) shows the tone.
 
-The same build also writes `docs/preview/`, the course in the "SSA notebook" design, a design of
-its own over the same pages and widgets: `css/notebook.css` is its whole stylesheet (site.css is
-not loaded), `css/notebook/<page>.css` replaces the page's `<style>`, and margins written in
-`style` attributes are dropped. A page you add or restyle needs its notebook rules too. A figure
-whose drawing differs between the designs branches on
+The course is built in the "SSA notebook" design: `css/notebook.css` is its whole stylesheet,
+`css/notebook/<page>.css` replaces the page's `<style>`, and margins written in `style`
+attributes are dropped. A page you add or restyle needs its notebook rules. The same build also
+writes `docs/preview/`, the earlier print design (`css/site.css` and the pages' own `<style>`),
+which must keep reading too. A figure whose drawing differs between the designs branches on
 `document.documentElement.dataset.style === 'notebook'`; widgets never assume a font's width.
-A caption that names a colour or a shape the notebook figure does not have ("red frames",
-"yellow circles") gets a rewording in `css/notebook/<page>.text.json`; the build refuses a
-reworded text it cannot find.
+Captions are written for the print design; one that names a colour or a shape the notebook
+figure does not have ("red frames", "yellow circles") gets a rewording in
+`css/notebook/<page>.text.json`; the build refuses a reworded text it cannot find.
 Border widths are `var(--rule)` (3 px) and `var(--rule2)` (2 px), not literal pixels.
 
 ## Files of one chapter
