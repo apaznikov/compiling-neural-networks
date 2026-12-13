@@ -8,6 +8,9 @@ page (`pages/*/index.html`) shows the tone.
 The same build also writes `docs/preview/`, the course in the "SSA notebook" design:
 `css/notebook.css` appended to `site.css`, with the same pages and widgets. Widgets take every
 colour from the tokens and never assume a font's width, so a page must read in both designs.
+A caption that names a colour or a shape of the print design ("red frames", "yellow circles")
+needs a rewording in `css/notebook-text.json`; the build refuses a reworded text it cannot find.
+Border widths are `var(--rule)` (3 px) and `var(--rule2)` (2 px), not literal pixels.
 
 ## Files of one chapter
 

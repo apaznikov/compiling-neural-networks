@@ -201,7 +201,7 @@ def build_lang(lang, chapters):
                   f'<div class="pv">{T["previewNote"]} <a href="{pre}../{"ru/" if lang == "ru" else ""}{slug}.html">{T["previewLink"]}</a></div>\n')
         full_title = T["site"] if slug == "index" else f'{title} · {T["site"]}'
         doc = f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{lang}"{"" if STYLE == "site" else f' data-style="{STYLE}"'}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -235,6 +235,21 @@ def build_lang(lang, chapters):
         (out / f"{slug}.html").write_text(doc)
 
 
+def restyle_text():
+    """A caption that names a colour or a shape of the print design is reworded for this design.
+    css/<style>-text.json lists [source file, text, replacement]; a text that is no longer in the
+    page refuses the build, so the list cannot fall silently out of date."""
+    table = SRC / "css" / f"{STYLE}-text.json"
+    for src, old, new in (json.loads(table.read_text()) if table.exists() else []):
+        part = pathlib.Path(src).parts
+        out = OUT / "js" / part[1] if part[0] == "js" else OUT / ("ru" if part[1] == "ru" else "") / part[2]
+        text = out.read_text()
+        if text.count(old) != 1:
+            fail(f"{table.name}: {src} has {text.count(old)} copies of {old[:50]!r}, not one")
+            continue
+        out.write_text(text.replace(old, new))
+
+
 def main():
     chapters = json.loads((SRC / "chapters.json").read_text())
     if OUT.exists():
@@ -251,6 +266,8 @@ def main():
     (OUT / "data.js").write_text(data_js())
     for lang in LANGS:
         build_lang(lang, chapters)
+    if STYLE != "site":
+        restyle_text()
     en = {p.name for p in (SRC / "pages/en").glob("*.html")}
     ru = {p.name for p in (SRC / "pages/ru").glob("*.html")}
     if en != ru and not PARTIAL:
