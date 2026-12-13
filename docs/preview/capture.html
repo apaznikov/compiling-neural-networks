@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-style="notebook">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,17 +24,17 @@
 #args{width:100%;font-family:var(--mono);font-size:14px}
 .err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);overflow-wrap:anywhere}
 .ok{margin-top:8px;font-size:15px;color:var(--mut)}
-.stdout{font:500 14px/1.45 var(--mono);border:2px solid var(--ln);background:var(--code);padding:6px 10px;min-height:44px;display:grid;gap:2px;overflow-x:auto}
+.stdout{font:500 14px/1.45 var(--mono);border:var(--rule2) solid var(--ln);background:var(--code);padding:6px 10px;min-height:44px;display:grid;gap:2px;overflow-x:auto}
 .stdout .w8{display:inline-block;min-width:9.5em;font-family:var(--sans);font-size:13px;color:var(--mut)}
 .stdout code{border:0;background:none;padding:0}
 .segs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 46px 10px 0;min-height:44px}
 .segs .sg{font:600 14px/1 var(--mono)}
 .segs .btn.sg{min-height:40px;padding:0 10px}
-.segs span.sg{padding:9px 8px;border:2px dashed var(--ln);flex:none}
-.segs span.br{background:var(--y);color:var(--ony);border:2px solid var(--ln)}
-.segs span.er{background:var(--r);color:var(--on);border:2px solid var(--ln)}
+.segs span.sg{padding:9px 8px;border:var(--rule2) dashed var(--ln);flex:none}
+.segs span.br{background:var(--y);color:var(--ony);border:var(--rule2) solid var(--ln)}
+.segs span.er{background:var(--r);color:var(--on);border:var(--rule2) solid var(--ln)}
 .segs span.none{color:var(--mut)}
-.lst{margin-top:14px;border:3px solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;max-height:520px;overflow-y:auto}
+.lst{margin-top:14px;border:var(--rule) solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;max-height:520px;overflow-y:auto}
 .lst .ln,.dyl .ln{display:grid;grid-template-columns:2.2em 3.2em minmax(0,1fr);gap:4px;align-items:baseline;padding:1px 8px 1px 0}
 .lst .ln code,.dyl .ln code{border:0;background:none;padding:0;white-space:pre;font-size:13.5px;overflow-wrap:normal}
 .lst .no,.dyl .no{color:var(--mut);text-align:right;font-size:13px}
@@ -58,21 +58,21 @@
 #lpI{max-height:260px;font-size:13px}
 .sl{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:10px;align-items:center}
 .sl output{font:600 15px var(--mono);text-align:right}
-.dyl{border:3px solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;padding:4px 0}
+.dyl{border:var(--rule) solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;padding:4px 0}
 #dyP{font-size:13px}
 #gsT td,#gsT th{font-size:14px}#gsT small{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
 #gsT .hit{color:var(--b);font-weight:700}#gsT .cmp,#rcT .cmp{color:var(--r);font-weight:700}
 #rxT td,#rcT td{font-size:14px}#rxT code,#rcT code{white-space:nowrap}#rxT small{font-size:13px;overflow-wrap:anywhere}
 .ents{display:grid;gap:6px;margin-top:8px}
-.ent{border:2px solid var(--ln);background:var(--s2);padding:6px 10px;font-size:14px}
+.ent{border:var(--rule2) solid var(--ln);background:var(--s2);padding:6px 10px;font-size:14px}
 .ent b{display:inline-block;min-width:1.6em;padding:0 4px;margin-right:8px;background:var(--b);color:var(--on);text-align:center;font-family:var(--mono)}
 .ent ul{margin:4px 0 0;padding-left:18px;font:500 13px/1.45 var(--mono)}.ent li{overflow-wrap:anywhere;max-width:none}.ent li.dyn,.ent li.sym{color:var(--b)}
 .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--r)}
 #gsB{width:5.5em}
 .dms{display:grid;gap:6px;margin:10px 0}
-.dm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:4px 8px;border:2px solid var(--ln);background:var(--s2);font-size:14px}
+.dm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:4px 8px;border:var(--rule2) solid var(--ln);background:var(--s2);font-size:14px}
 .dm select{min-height:40px;font-size:14px}
-.verd{margin-top:10px;padding:10px 14px;border:3px solid var(--ln);font-weight:600}
+.verd{margin-top:10px;padding:10px 14px;border:var(--rule) solid var(--ln);font-weight:600}
 .verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}
 #exL{font-size:14px;padding-left:18px;margin:8px 0 0}#exL li{margin-bottom:4px}
 #exO{font-size:13px;max-height:360px}
@@ -81,11 +81,11 @@
 .cm table{min-width:820px;font-size:13px}
 .cm th[scope=row]{font:600 13px var(--mono);color:var(--ink);white-space:nowrap}
 .cm td{padding:3px}
-.cm td button{width:100%;min-height:44px;font:600 13px/1.25 var(--sans);border:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;padding:4px 6px;text-align:left}
+.cm td button{width:100%;min-height:44px;font:600 13px/1.25 var(--sans);border:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;padding:4px 6px;text-align:left}
 .cm td.gr button{background:var(--b);color:var(--on)}.cm td.op button{background:var(--s2);box-shadow:inset 12px 0 0 var(--b);padding-left:18px}
 .cm td.sp button{background:var(--y);color:var(--ony)}.cm td.bk button{background:var(--s2);border-style:dashed;box-shadow:inset 12px 0 0 var(--y);padding-left:18px}.cm td.er button{background:var(--r);color:var(--on)}
 .cm td button:hover{outline:3px solid var(--ink);outline-offset:-3px}
-.lg2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lg2 span{display:inline-flex;gap:6px;align-items:center}.lg2 i{width:16px;height:16px;border:2px solid var(--ln);display:inline-block}
+.lg2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lg2 span{display:inline-flex;gap:6px;align-items:center}.lg2 i{width:16px;height:16px;border:var(--rule2) solid var(--ln);display:inline-block}
 @media(max-width:600px){.lst .ln,.dyl .ln{grid-template-columns:1.8em 2.6em minmax(0,1fr)}.lst .ev{margin-left:2em}#gF{min-height:340px}#lpF{min-height:340px}}
 </style>
 
@@ -110,7 +110,7 @@
 <div>
 <div class="panel mark">
 <div class="segs" id="segs" aria-label="Graphs captured"></div>
-<div class="fig" id="gF"><svg id="gG" role="img" aria-label="The captured graph: inputs as yellow circles, operations as blocks; dashed nodes are computed for Python, not for an output"></svg></div>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="The captured graph: inputs as grey pills, operations as coloured pills; dashed nodes are computed for Python, not for an output"></svg></div>
 </div>
 <div class="kv" id="kv" style="margin-top:14px"></div>
 <div class="lst" id="lst" aria-label="The function, line by line, with what the capture did on each line"></div>

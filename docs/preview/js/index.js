@@ -6,14 +6,14 @@ const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig
 const ru = lang === 'ru';
 const L = ru ? {
   stages: ['Как написано', 'После проходов', 'После слияния'],
-  cap: [c => `Как написано: ${c.kernels} ядер, по одному на операцию; softmax ещё одна операция.`, c => `Softmax разложен на max, sub, exp, sum и div; ${c.kernels} ядер.`, c => `Слияние: у каждого ядра свой цвет (два цвета чередуются), ядро из нескольких операций обведено красной рамкой. Ядер осталось: ${c.kernels}; промежуточных данных через память ${kb(c.intermediate)}.`],
+  cap: [c => `Как написано: ${c.kernels} ядер, по одному на операцию; softmax ещё одна операция.`, c => `Softmax разложен на max, sub, exp, sum и div; ${c.kernels} ядер.`, c => `Слияние: у каждого ядра свой цвет, ядро из нескольких операций обведено пунктирной рамкой. Ядер осталось: ${c.kernels}; промежуточных данных через память ${kb(c.intermediate)}.`],
   progs: ['Полносвязный слой', 'Нормализация слоя'], three: k => `${k} ядер`, one: k => k === 1 ? '1 ядро' : `${k} ядра`,
   run: 'Запустить обе версии в этом браузере', running: 'Считаю…', model: 'модель: оценка по байтам и операциям', live: 'вживую, ваш браузер',
   res: (a, b, s) => `Без слияния ${a}, со слиянием ${b}: ускорение ×${s}. Результаты обеих версий совпадают с интерпретатором.`,
   newT: 'новое',
 } : {
   stages: ['As written', 'After the passes', 'Fused'],
-  cap: [c => `As written: ${c.kernels} kernels, one per operation; softmax is still one operation.`, c => `Softmax decomposed into max, sub, exp, sum and div; ${c.kernels} kernels.`, c => `Fused: one colour per kernel, two colours taking turns, and a red frame round each kernel of several operations. ${c.kernels} kernels are left; ${kb(c.intermediate)} of intermediates through memory.`],
+  cap: [c => `As written: ${c.kernels} kernels, one per operation; softmax is still one operation.`, c => `Softmax decomposed into max, sub, exp, sum and div; ${c.kernels} kernels.`, c => `Fused: one colour per kernel, and a dashed frame round each kernel of several operations. ${c.kernels} kernels are left; ${kb(c.intermediate)} of intermediates through memory.`],
   progs: ['Dense layer', 'Layer norm'], three: k => `${k} kernels`, one: k => k === 1 ? '1 kernel' : `${k} kernels`,
   run: 'Run both in this browser', running: 'Running…', model: 'model: estimate from bytes and operations', live: 'live, your browser',
   res: (a, b, s) => `Unfused ${a}, fused ${b}: ×${s}. Both versions agree with the interpreter.`,

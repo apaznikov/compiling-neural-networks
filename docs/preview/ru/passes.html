@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,8 +22,8 @@
 #src{min-height:250px}
 #gF{min-height:460px}
 .err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
-.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:3px solid var(--ln);margin:12px 0 0}
-.stg button{font:600 14px/1 var(--mono);min-height:44px;padding:0 6px;border:0;border-right:2px solid var(--ln);border-bottom:2px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:var(--rule) solid var(--ln);margin:12px 0 0}
+.stg button{font:600 14px/1 var(--mono);min-height:44px;padding:0 6px;border:0;border-right:var(--rule2) solid var(--ln);border-bottom:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stg button:nth-child(4n){border-right:0}.stg button:nth-child(n+5){border-bottom:0}.stg button.on{background:var(--r);color:var(--on)}.stg button.done{background:var(--off)}
 .stg button:focus-visible{outline:3px solid var(--ink);outline-offset:-7px;box-shadow:inset 0 0 0 4px var(--y)}
 .plog{list-style:none;margin:10px 0 0;padding:0;font:500 14px/1.45 var(--mono);display:grid;gap:4px;max-height:220px;overflow:auto}
@@ -35,21 +35,21 @@
 .idg .r span{padding:7px 8px;background:var(--s2);border:1.5px solid var(--ln2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .idg .r.h span{background:none;border:0;color:var(--mut);font-family:var(--sans)}
 .idg .r.bad span{background:var(--r);color:var(--on);border-color:var(--r)}.idg .r.sz span{background:var(--y);color:var(--ony);border-color:var(--y)}
-.verd{margin-top:10px;padding:10px 14px;border:3px solid var(--ln);font-weight:600}
+.verd{margin-top:10px;padding:10px 14px;border:var(--rule) solid var(--ln);font-weight:600}
 .verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}.verd.sz{background:var(--y);color:var(--ony)}
 .rules{display:grid;gap:6px}
 .rules .btn{text-align:left;font:500 14px/1.35 var(--mono);padding:8px 12px}
 .rules .btn small{display:block;font-family:var(--sans);font-size:13px;color:inherit;opacity:.85}
 .chk{display:grid;gap:6px;margin:10px 0}
-.chk label{display:flex;gap:10px;align-items:center;padding:6px 10px;border:2px solid var(--ln);background:var(--s2);font-size:15px;min-height:44px;cursor:pointer}
+.chk label{display:flex;gap:10px;align-items:center;padding:6px 10px;border:var(--rule2) solid var(--ln);background:var(--s2);font-size:15px;min-height:44px;cursor:pointer}
 .chk label.un{border-color:var(--r)}.chk input{width:20px;height:20px;accent-color:var(--r);flex:none}
-.seq{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:6px;border:2px dashed var(--ln);margin:8px 0}
+.seq{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:6px;border:var(--rule2) dashed var(--ln);margin:8px 0}
 .seq span{font:600 14px/1 var(--mono);padding:9px 10px;background:var(--b);color:var(--on)}
 .seq em{color:var(--mut);font-style:normal;align-self:center;font-size:14px}
 td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
 #shT td,#vfT td,#orT td{font-size:14px}
 .fig.sm{min-height:320px}
-@media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}.stg button:nth-child(2n){border-right:0}.stg button:nth-child(4n+1),.stg button:nth-child(4n+3){border-right:2px solid var(--ln)}.stg button:nth-child(n+5){border-bottom:2px solid var(--ln)}.stg button:nth-child(n+7){border-bottom:0}}
+@media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}.stg button:nth-child(2n){border-right:0}.stg button:nth-child(4n+1),.stg button:nth-child(4n+3){border-right:var(--rule2) solid var(--ln)}.stg button:nth-child(n+5){border-bottom:var(--rule2) solid var(--ln)}.stg button:nth-child(n+7){border-bottom:0}}
 </style>
 
 <header class="band hero">

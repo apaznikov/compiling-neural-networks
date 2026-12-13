@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,7 +19,7 @@
 <main id="main">
 
 <style>
-.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:2px solid var(--ln);background:var(--s2)}
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:var(--rule2) solid var(--ln);background:var(--s2)}
 .ed textarea{border:0;min-height:300px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
 #gut{margin:0;padding:10px 8px 10px 10px;border:0;border-right:2px solid var(--ln2);background:var(--s1);color:var(--mut);font:14px/1.6 var(--mono);text-align:right;overflow:hidden;user-select:none;max-height:100%}
 #gut .e{background:var(--r);color:var(--on);display:inline-block;min-width:2ch}
@@ -31,11 +31,11 @@
 #node{font-size:14px;margin-top:10px;min-height:3em;overflow-wrap:anywhere}
 #kv .was{font-size:13px;color:inherit;opacity:.8}
 #kv b{font-size:clamp(22px,2.4vw,30px)}
-.bench{margin-top:26px;border-top:3px solid var(--ln);padding-top:18px}
+.bench{margin-top:26px;border-top:var(--rule) solid var(--ln);padding-top:18px}
 #out{margin-top:14px;min-height:200px}
 #out pre{max-height:520px}
 .plog{margin-bottom:12px}.plog ul{margin:4px 0 0;padding-left:20px;font-size:14px}
-.note{margin-top:12px;padding:10px 12px;border:2px solid var(--ln);border-left:10px solid var(--y);background:var(--s2);font-size:15px}
+.note{margin-top:12px;padding:10px 12px;border:var(--rule2) solid var(--ln);border-left:10px solid var(--y);background:var(--s2);font-size:15px}
 .ex{border:var(--rule) solid var(--ln);background:var(--s2);padding:16px 18px;position:relative}
 .ex h3{margin-top:0;font-size:19px}
 .ex .st{font:500 14px/1.4 var(--mono);color:var(--mut)}
@@ -44,9 +44,9 @@
 .arch{display:grid;gap:10px}
 .lane{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:2px solid var(--ln2)}
 .lane>span.k{flex:0 0 100%;font-size:13px;color:var(--mut);font-weight:600}
-.lane .d{font:500 13px/1 var(--mono);padding:7px 10px;background:var(--y);color:var(--ony);border-radius:999px;border:2px solid var(--ln)}
+.lane .d{font:500 13px/1 var(--mono);padding:7px 10px;background:var(--y);color:var(--ony);border-radius:999px;border:var(--rule2) solid var(--ln)}
 .lane .a{font:700 18px/1 var(--mono);color:var(--mut)}
-.lane button{font:700 14px/1 var(--mono);min-height:40px;padding:0 11px;border:3px solid var(--ln);background:var(--b);color:var(--on);cursor:pointer;box-shadow:4px 4px 0 var(--sh)}
+.lane button{font:700 14px/1 var(--mono);min-height:40px;padding:0 11px;border:var(--rule) solid var(--ln);background:var(--b);color:var(--on);cursor:pointer;box-shadow:4px 4px 0 var(--sh)}
 .lane button.on{background:var(--y);color:var(--ony)}
 .lane button.ref{background:var(--r)}
 #fnS{max-height:460px}
@@ -80,8 +80,8 @@
 <div>
 <div class="panel mark">
 <div class="row" style="margin-bottom:8px"><span class="lbl" style="margin:0">Стадия</span><div class="row" id="stg"></div></div>
-<div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф программы после выбранной стадии: входы — жёлтые круги, параметры — жёлтые квадраты, операции — блоки, синие и чёрные поочерёдно от ядра к ядру, с номерами k1, k2 и так далее, слитые ядра обведены красным"></svg></div>
-<p class="cap">Жёлтые круги — входы, жёлтые квадраты — параметры. Когда у графа есть ядра, блоки чередуются синий — чёрный (в тёмной теме белый) от ядра к ядру, с номерами k1, k2…, а красная рамка обводит операции, слитые в одно ядро. Щёлкните по блоку, чтобы увидеть его узел.</p>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф программы после выбранной стадии: входы и параметры — серые овалы, операции — цветные овалы, у каждого ядра свой цвет и номер k1, k2 и так далее, слитые ядра в пунктирных рамках"></svg></div>
+<p class="cap">Серым — входы и параметры. До слияния у каждого значения свой цвет; когда у графа есть ядра, у каждого ядра один цвет и номер, k1, k2…, а пунктирная рамка обводит операции, слитые в одно ядро. Щёлкните по операции, чтобы увидеть её узел.</p>
 <p class="cap" id="gcap"></p>
 <div id="node"></div>
 </div>

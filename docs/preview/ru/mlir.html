@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,12 +20,12 @@
 
 <style>
 .lad{display:grid;gap:4px;margin-top:18px}
-.lad button{display:grid;grid-template-columns:14px 2.1em minmax(0,8.6em) minmax(0,1fr) 3.4em;gap:8px;align-items:center;min-height:40px;padding:4px 10px;border:2px solid var(--ln);background:var(--s2);color:var(--ink);font:500 14px/1.2 var(--sans);text-align:left;cursor:pointer}
+.lad button{display:grid;grid-template-columns:14px 2.1em minmax(0,8.6em) minmax(0,1fr) 3.4em;gap:8px;align-items:center;min-height:40px;padding:4px 10px;border:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);font:500 14px/1.2 var(--sans);text-align:left;cursor:pointer}
 .lad button:hover{background:var(--off)}
 .lad button.on{border-width:3px;background:var(--y);color:var(--ony)}
 .lad button.on .mb{outline:1px solid var(--ony)}
 .lad .n{font:600 13px var(--mono)}.lad .o{font:500 13px var(--mono);text-align:right}
-.pth{width:14px;height:14px;border:2px solid var(--ln)}
+.pth{width:14px;height:14px;border:var(--rule2) solid var(--ln)}
 .pth.naive{background:var(--r)}.pth.scheduled{background:var(--b)}.pth.both{background:var(--y)}.pth.view{background:var(--off);border-style:dashed}
 .mb{display:flex;height:12px;min-width:2px}
 .mb i,.db i,.sw{display:block;height:100%}
@@ -36,15 +36,15 @@
 .d-bufferization{background:repeating-linear-gradient(90deg,var(--r) 0 3px,var(--s2) 3px 6px)}
 .d-llvm{background:repeating-linear-gradient(-45deg,var(--r) 0 4px,var(--s2) 4px 7px)}
 .d-other{background:radial-gradient(var(--mut) 1.2px,transparent 1.6px) 0 0/4px 4px,var(--s1)}.d-ins{background:repeating-linear-gradient(90deg,var(--mut) 0 2px,transparent 2px 5px)}
-.db{display:flex;height:30px;border:3px solid var(--ln);background:var(--s1);margin:6px 0 8px}
-.db i+i{border-left:2px solid var(--ln)}
+.db{display:flex;height:30px;border:var(--rule) solid var(--ln);background:var(--s1);margin:6px 0 8px}
+.db i+i{border-left:var(--rule2) solid var(--ln)}
 .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 13px var(--mono);margin-bottom:10px}
 .lg span{display:inline-flex;gap:6px;align-items:center}.lg .sw{width:14px;height:14px;border:1.5px solid var(--ln)}
 .sh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding-right:46px}
 .sh h3{margin:0;font:700 19px/1.2 var(--mono)}
 .sd{font-size:15px;margin:8px 0}
 .passes{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:4px}
-.passes li{font:500 13px/1.3 var(--mono);padding:4px 7px;border:2px solid var(--ln);background:var(--code);max-width:100%;overflow-wrap:anywhere}
+.passes li{font:500 13px/1.3 var(--mono);padding:4px 7px;border:var(--rule2) solid var(--ln);background:var(--code);max-width:100%;overflow-wrap:anywhere}
 .passes li.tool{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #hIR .run{margin:8px 0 0}#hIR .run pre,#hD pre{max-height:440px;font-size:13px}
 #hIR .sch .codebox{margin:6px 0}#hIR .sch pre{max-height:240px;font-size:13px}
@@ -59,8 +59,8 @@
 .kgrid th:first-child,.kgrid td:first-child{text-align:left;padding-left:14px}
 .kgrid tbody tr{cursor:pointer}.kgrid tbody tr:hover td,.kgrid tbody tr.on td{background:var(--off)}
 .kgrid tbody tr.on td:first-child{box-shadow:inset 6px 0 0 var(--ink)}
-.kc{display:inline-block;width:22px;height:22px;border:2px solid var(--ln);vertical-align:middle}
-.kc.yes{background:var(--b)}.kc.part{background:var(--y);clip-path:polygon(0 0,100% 0,0 100%);border:0;outline:2px solid var(--ln);outline-offset:-2px}.kc.no{background:none;border-style:dashed;border-color:var(--mut)}
+.kc{display:inline-block;width:22px;height:22px;border:var(--rule2) solid var(--ln);vertical-align:middle}
+.kc.yes{background:var(--b)}.kc.part{background:var(--y);clip-path:polygon(0 0,100% 0,0 100%);border:0;outline:var(--rule2) solid var(--ln);outline-offset:-2px}.kc.no{background:none;border-style:dashed;border-color:var(--mut)}
 .life{overflow-x:auto}.life table{font:500 13px var(--mono);min-width:640px}.life th{font:600 13px var(--mono);writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;text-align:left;padding:6px 2px;vertical-align:bottom}
 .life td{padding:3px 2px;text-align:center;border-bottom:1px solid var(--ln2)}.life td:first-child{text-align:left;padding-right:8px}
 .life .cell{display:flex;align-items:center;justify-content:center;gap:3px;min-width:2.6em}
@@ -76,7 +76,7 @@
 .ix{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-start;margin:10px 0}
 .ix .opd{display:grid;gap:4px}.ix .opd .lbl{margin:0;font:600 13px var(--mono);color:var(--ink)}
 .ix .opd .lbl small{font:500 13px var(--mono);color:var(--mut);display:block}
-.ix .gr{display:grid;gap:2px}.ix .gr span{width:24px;height:24px;border:2px solid var(--ln);background:var(--s2)}
+.ix .gr{display:grid;gap:2px}.ix .gr span{width:24px;height:24px;border:var(--rule2) solid var(--ln);background:var(--s2)}
 .ix .gr span.rd{background:var(--y)}.ix .gr span.wr{background:var(--b)}.ix .gr span.done{background:color-mix(in srgb,var(--b) 25%,var(--s2))}
 .sl{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em;gap:4px 10px;align-items:center;margin:2px 0}
 .sl output{font:600 15px var(--mono);text-align:right}.sl label{font:600 14px var(--mono)}
@@ -87,12 +87,12 @@
 .bz{display:grid;gap:6px;margin:12px 0}
 .bz .r{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:center;font:500 14px var(--mono)}
 .bz .bf{display:flex;gap:4px;flex-wrap:wrap}
-.bz .bf span{padding:6px 8px;border:2px solid var(--ln);background:var(--s2)}
+.bz .bf span{padding:6px 8px;border:var(--rule2) solid var(--ln);background:var(--s2)}
 .bz .bf span.arg{background:var(--y);color:var(--ony)}.bz .bf span.al{background:var(--b);color:var(--on)}.bz .bf span.cp{background:var(--r);color:var(--on)}
 #bzO{max-height:360px;font-size:13px}
 #tlF{min-height:480px}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
 #tlV{grid-template-columns:repeat(auto-fit,minmax(7em,1fr))}
 #rcB .br{grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,7em)}
 .mm{font:500 14px var(--mono)}

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-style="notebook">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,30 +23,30 @@
 .ctl .lbl{margin:0}.ctl .seg .btn{min-width:44px;padding:0 9px}
 #hF{min-height:420px}
 #hK{grid-template-columns:repeat(2,minmax(0,1fr))}
-#hK div:nth-child(2n){border-right:0}#hK div:nth-child(-n+2){border-bottom:3px solid var(--ln)}
+#hK div:nth-child(2n){border-right:0}#hK div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}
 #hK b{font-size:clamp(22px,2.4vw,30px)}
 .kv small{display:block;font-size:13px;line-height:1.3;color:inherit;opacity:.85}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
 .leg i.dl{width:18px;height:0;border:0;border-top:2px dashed var(--yt);vertical-align:4px}
 #rF{min-height:150px}
 .sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:4px 0}
 .sl output{font:600 15px var(--mono);text-align:right}
 .orow{display:flex;flex-wrap:wrap;gap:6px 4px;margin:10px 0}
-.orow span{font:500 14px/1.1 var(--mono);padding:7px 6px;min-width:3.9em;text-align:center;border:2px solid var(--ln);background:var(--s2)}
+.orow span{font:500 14px/1.1 var(--mono);padding:7px 6px;min-width:3.9em;text-align:center;border:var(--rule2) solid var(--ln);background:var(--s2)}
 .orow span small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
 .orow span.brk{margin-left:10px}
 .orow span.rd{background:var(--off)}.orow span.now{background:var(--y);color:var(--ony)}.orow span.now small{color:var(--ony)}
 #oT tr.hot td{background:var(--y);color:var(--ony)}
-.eq{font:500 15px/1.7 var(--mono);padding:12px 14px;border:2px solid var(--ln);background:var(--s2);overflow-x:auto;white-space:nowrap;margin:12px 0}
+.eq{font:500 15px/1.7 var(--mono);padding:12px 14px;border:var(--rule2) solid var(--ln);background:var(--s2);overflow-x:auto;white-space:nowrap;margin:12px 0}
 #iF{min-height:286px}
 #wF,#wF2{min-height:430px}
 #wT{font-size:13px}
 #raF{min-height:316px}
 .leg svg.sw{vertical-align:-3px;margin-right:6px;overflow:visible}
-#fF{min-height:300px}#fK{grid-template-columns:repeat(2,minmax(0,1fr))}#fK div:nth-child(2n){border-right:0}#fK div:nth-child(-n+2){border-bottom:3px solid var(--ln)}#fF>svg{position:static;display:block}
+#fF{min-height:300px}#fK{grid-template-columns:repeat(2,minmax(0,1fr))}#fK div:nth-child(2n){border-right:0}#fK div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}#fF>svg{position:static;display:block}
 .kv.sm b,#cK b,#wK b,#fK b,#oF b{font-size:clamp(20px,2.2vw,28px)}
-@media(max-width:600px){.ctl{grid-template-columns:5.6em minmax(0,1fr)}.ctl .seg .btn{min-width:40px;padding:0 7px}#hK div{border-right:3px solid var(--ln)!important;border-bottom:3px solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}#wF,#wF2{min-height:380px}}
+@media(max-width:600px){.ctl{grid-template-columns:5.6em minmax(0,1fr)}.ctl .seg .btn{min-width:40px;padding:0 7px}#hK div{border-right:var(--rule) solid var(--ln)!important;border-bottom:var(--rule) solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}#wF,#wF2{min-height:380px}}
 </style>
 
 <header class="band hero">
@@ -207,7 +207,7 @@
 </div>
 <div>
 <div class="row" id="wR"></div>
-<div class="panel" style="margin-top:10px"><div class="fig" id="wF"><svg id="wG" role="img" aria-label="The attention program after fusion, kernels framed in red, or after the rewrite, one attention node"></svg></div></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="wF"><svg id="wG" role="img" aria-label="The attention program after fusion, kernels in dashed frames, or after the rewrite, one attention node"></svg></div></div>
 <div class="kv" id="wK" style="margin-top:12px"></div>
 <p class="cap"><span class="tag mod">model</span> <span id="wC"></span></p>
 <div class="lbl">TC.kernels after TC.fuse</div>

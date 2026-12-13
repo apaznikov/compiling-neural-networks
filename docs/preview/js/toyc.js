@@ -517,34 +517,72 @@ function toText(g, opt = {}) {
   }).join('\n');
 }
 
-/* ---------- drawing (Bauhaus: inputs are yellow circles, operations blocks coloured by kernel) ---------- */
+/* ---------- drawing ----------
+   Two looks over one layout and one edge router. The print look (the course's default): inputs are
+   yellow circles, parameters yellow squares, operations blocks coloured by kernel inside red frames.
+   The notebook look (<html data-style="notebook">, the design preview): every value is an outlined
+   pill labelled with its SSA name, coloured by its kernel (or by its own number before fusion),
+   kernels in dashed frames of their colour, and an input or parameter with one user sits beside
+   that user instead of in a top row. */
+const NB = () => typeof document !== 'undefined' && document.documentElement.dataset.style === 'notebook';
+const isIn = n => n.op === 'input' || n.op === 'param';   // an input or a parameter: a leaf that is drawn
 function layout(g) {
+  const nb = NB(), U = {};
+  g.nodes.forEach(n => { if (n.op !== 'const') n.args.forEach(a => { (U[a] = U[a] || []).push(n.id); }); });
+  // operations are ranked by their longest chain of operations; leaves go in a row above them
   const rank = g.nodes.map(() => 0);
-  g.nodes.forEach(n => { if (n.op !== 'const') n.args.forEach(a => { if (g.nodes[a].op !== 'const') rank[n.id] = Math.max(rank[n.id], rank[a] + 1); }); });
-  const R = Math.max(0, ...rank), rows = Array.from({length: R + 1}, () => []);
-  g.nodes.forEach(n => { if (n.op !== 'const') rows[rank[n.id]].push(n.id); });
+  g.nodes.forEach(n => { if (n.op !== 'const' && !isIn(n)) rank[n.id] = 1 + Math.max(0, ...n.args.filter(a => g.nodes[a].op !== 'const').map(a => isIn(g.nodes[a]) ? 0 : rank[a])); });
+  const ops = g.nodes.filter(n => n.op !== 'const' && !isIn(n)), perRow = {};
+  ops.forEach(n => { perRow[rank[n.id]] = (perRow[rank[n.id]] || 0) + 1; });
+  // notebook: a leaf with a single user that is alone in its row is pinned beside that user
+  const pin = {};
+  if (nb) g.nodes.forEach(n => { const u = [...new Set(U[n.id] || [])]; if (isIn(n) && u.length === 1 && perRow[rank[u[0]]] === 1) pin[n.id] = u[0]; });
+  const top = g.nodes.some(n => isIn(n) && !(n.id in pin));
+  const shift = top || !ops.length ? 0 : 1;
+  const R = Math.max(0, ...ops.map(n => rank[n.id] - shift)), rows = Array.from({length: R + 1}, () => []);
+  g.nodes.forEach(n => { if (n.op === 'const' || n.id in pin) return; rows[isIn(n) ? 0 : rank[n.id] - shift].push(n.id); });
   const pos = {};
   rows.forEach((r, y) => {
     if (y) r.sort((a, b) => avg(a) - avg(b));
     r.forEach((id, x) => { pos[id] = {x: (x + 0.5) / r.length, y, row: r.length}; });
   });
   function avg(id) { const p = g.nodes[id].args.filter(a => pos[a]).map(a => pos[a].x); return p.length ? p.reduce((s, v) => s + v, 0) / p.length : 0.5; }
+  for (const id in pin) { const c = pin[id], sib = Object.keys(pin).filter(l => pin[l] === c).map(Number); pos[id] = {...pos[c], pin: c, slot: sib.indexOf(+id), of: sib.length}; }
   return {pos, rows: R + 1};
 }
 const KC = ['var(--b)', 'var(--ink)'];   // red is kept for kernel frames and for "slow" elsewhere
 function draw(svg, g, opt = {}) {
-  const W = svg.clientWidth || 600, H = svg.clientHeight || 400, L = layout(g), pad = 30;
-  const gap = L.rows > 1 ? (H - 2 * pad) / L.rows : H, nh = Math.max(20, Math.min(34, gap * 0.6)), fs = nh < 28 ? 12.5 : 14;
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 400, L = layout(g), pad = 30, nb = NB();
+  const gap = L.rows > 1 ? (H - 2 * pad) / L.rows : H, nh = Math.max(20, Math.min(nb ? 28 : 34, gap * (nb ? 0.55 : 0.6))), fs = nh < 28 && !nb ? 12.5 : 14;
+  // notebook: each kernel, or before fusion each value, keeps one hue; leaves are grey
+  const HC = ['var(--mint, var(--b))', 'var(--r)', 'var(--v, var(--b))', 'var(--b)', 'var(--y)', 'var(--pink, var(--r))'];
+  const labOf = n => isIn(n) ? n.name : (nb ? `%${n.id} ` : '') + (SYM[n.op] || n.op) + constTail(g, n);
+  const pinned = id => L.pos[id] && L.pos[id].pin !== undefined;
+  const grouped = g.nodes.some(n => n.group !== undefined && n.group !== null) && opt.kernels !== false;
   // a kernel frame sits in the free space between rows, so that two frames, or a frame and the next node, never touch
   const fm = Math.max(2, Math.min(9, (gap - nh) / 2 - 5));
   // each node is as wide as its own row allows: a row of four inputs does not squeeze a chain of single operations
-  const NW = id => Math.max(24, Math.min(opt.nodeW || 112, (W - 2 * pad) / L.pos[id].row - 12));
+  // notebook: the operations move right a little to make room for the leaves pinned on their left
+  const off = nb && Object.keys(L.pos).some(pinned) ? Math.min(W * 0.1, 48) : 0;
+  // (notebook: as wide as its label, up to the same limit)
+  const NW = id => nb ? (pinned(id) ? String(labOf(g.nodes[id])).length * 8.4 + 24 : Math.max(24, Math.min(String(labOf(g.nodes[id])).length * 8.4 + 26, (W - 2 * pad - off) / L.pos[id].row - 12)))
+    : Math.max(24, Math.min(opt.nodeW || 112, (W - 2 * pad) / L.pos[id].row - 12));
   // a label wider than its node is set smaller, down to 12 px, and only then condensed (after drawing) to the node's width
   const fit = (lab, f, nw) => { const em = String(lab).length * 0.68, room = nw - 10, f2 = Math.max(12, Math.min(f, room / em));
     return ` font-size="${+f2.toFixed(1)}" data-fit="${room}"`; };
-  const px = id => pad + L.pos[id].x * (W - 2 * pad), py = id => pad + nh / 2 + (L.rows > 1 ? L.pos[id].y / (L.rows - 1) : 0.5) * (H - 2 * pad - nh);
+  const px0 = id => pad + off + L.pos[id].x * (W - 2 * pad - off), py0 = id => pad + nh / 2 + (L.rows > 1 ? L.pos[id].y / (L.rows - 1) : 0.5) * (H - 2 * pad - nh);
+  /* a pinned leaf sits left of its user, several stacked about the user's centre; leaves that would
+     overlap are pushed apart downwards */
+  const PIN = {};
+  const pins = Object.keys(L.pos).map(Number).filter(pinned).map(id => { const c = L.pos[id].pin, p = L.pos[id];
+    // beside the user, or beside the widest node of the user's kernel, outside its frame
+    const kin = grouped && g.nodes[c].group !== null && g.nodes[c].group !== undefined ? Object.keys(L.pos).map(Number).filter(o => !pinned(o) && g.nodes[o].group === g.nodes[c].group && Math.abs(px0(o) - px0(c)) < 1) : [c];
+    const left = Math.min(...kin.map(o => px0(o) - NW(o) / 2)) - (kin.length > 1 ? fm + 8 + 26 : 28);
+    return {id, x: Math.max(4 + NW(id) / 2, left - NW(id) / 2), y: py0(c) + (p.slot - (p.of - 1) / 2) * (nh + 6)}; }).sort((a, b) => a.y - b.y);
+  pins.forEach((q, i) => { for (const o of pins.slice(0, i)) if (Math.abs(o.x - q.x) < (NW(o.id) + NW(q.id)) / 2 + 6 && q.y - o.y < nh + 6) q.y = o.y + nh + 6; PIN[q.id] = q; });
+  const px = id => PIN[id] ? PIN[id].x : px0(id), py = id => PIN[id] ? PIN[id].y : py0(id);
   const ghost = new Set(opt.ghost || []), mark = new Set(opt.mark || []);
-  const grouped = g.nodes.some(n => n.group !== undefined && n.group !== null) && opt.kernels !== false;
+  const hue = id => HC[(grouped && g.nodes[id].group !== null && g.nodes[id].group !== undefined ? g.nodes[id].group : id) % HC.length];
   let s = '';
   /* A kernel is framed piece by piece: each run of its nodes joined by its own edges gets a frame, and a
      piece whose frame would take in another kernel's node is framed node by node instead. The k-labels
@@ -560,7 +598,9 @@ function draw(svg, g, opt = {}) {
       for (let i = 0; i < comp.length; i++) for (const o of mine) if (!seen.has(o) && (g.nodes[o].args.includes(comp[i]) || g.nodes[comp[i]].args.includes(o))) { seen.add(o); comp.push(o); }
       const f = frame(comp), foreign = Object.keys(L.pos).map(Number).some(id => !mine.has(id) && px(id) > f.x0 && px(id) < f.x1 && py(id) > f.y0 && py(id) < f.y1);
       for (const part of foreign ? comp.map(id => [id]) : [comp]) {
-        const b = frame(part); s += `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="none" stroke="var(--r)" stroke-width="4"/>`; }
+        const b = frame(part);
+        s += nb ? `<rect x="${b.x0 - 8}" y="${b.y0}" width="${b.x1 - b.x0 + 16}" height="${b.y1 - b.y0}" rx="10" fill="none" stroke="${HC[g.nodes[part[0]].group % HC.length]}" stroke-width="1.5" stroke-dasharray="4 5"/>`
+          : `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="none" stroke="var(--r)" stroke-width="4"/>`; }
     }
   }
   /* An edge is drawn straight unless that line would run under another node (a residual input in a
@@ -582,6 +622,10 @@ function draw(svg, g, opt = {}) {
     return Math.sign(dx(a)) * step * (same.indexOf(a) + (centre ? 1 : 0.5)) / (centre && same.length > 1 ? 1.5 : 1);
   };
   function edge(a, b) {
+    if (PIN[a]) {   // a pinned leaf: across into its user's left side
+      const x1 = px(a) + NW(a) / 2, y1 = py(a), x2 = px(b) - NW(b) / 2, y2 = py(b) + Math.max(-nh / 4, Math.min(nh / 4, y1 - py(b))), xm = (x1 + x2) / 2;
+      return `<path fill="none" d="M${x1} ${y1}C${xm} ${y1} ${xm} ${y2} ${x2} ${y2}"`;
+    }
     const x1 = px(a), y1 = py(a) + nh / 2, x2 = px(b) + port(a, b), y2 = py(b) - nh / 2, ym = (y1 + y2) / 2;
     // vertical at both ends: an edge leaves downwards and enters from above, never along a frame or a row
     const line = Math.abs(x1 - x2) < 1 ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"` : `<path fill="none" d="M${x1} ${y1}C${x1} ${ym} ${x2} ${ym} ${x2} ${y2}"`;
@@ -616,13 +660,22 @@ function draw(svg, g, opt = {}) {
   }
   for (const n of g.nodes) for (const a of n.args) {
     if (!L.pos[a] || !L.pos[n.id]) continue;
-    const inside = grouped && n.group === g.nodes[a].group && n.group !== null;
-    s += `${edge(a, n.id)} stroke="${ghost.has(n.id) || ghost.has(a) ? 'var(--mut)' : 'var(--ln)'}" stroke-width="${inside ? 5 : 2.5}"${ghost.has(n.id) || ghost.has(a) ? ' stroke-dasharray="5 5"' : ''}/>`;
+    const inside = grouped && n.group === g.nodes[a].group && n.group !== null, gh = ghost.has(n.id) || ghost.has(a);
+    if (nb) s += `${edge(a, n.id)} stroke="${gh || isIn(g.nodes[a]) ? 'var(--mut)' : hue(a)}" stroke-width="${inside ? 3 : 2}" stroke-opacity="${isIn(g.nodes[a]) ? 0.6 : 0.85}"${gh ? ' stroke-dasharray="5 5"' : ''}/>`;
+    else s += `${edge(a, n.id)} stroke="${gh ? 'var(--mut)' : 'var(--ln)'}" stroke-width="${inside ? 5 : 2.5}"${gh ? ' stroke-dasharray="5 5"' : ''}/>`;
   }
   for (const n of g.nodes) {
     if (!L.pos[n.id]) continue;
-    const x = px(n.id), y = py(n.id), nw = NW(n.id), lab = n.op === 'input' || n.op === 'param' ? n.name : (SYM[n.op] || n.op) + constTail(g, n);
+    const x = px(n.id), y = py(n.id), nw = NW(n.id), lab = labOf(n);
     const tip = `%${n.id} = ${n.op}${n.name ? ' (' + n.name + ')' : ''} [${n.shape}]`;
+    if (nb) {
+      const gh = ghost.has(n.id), mk = mark.has(n.id), c = gh || isIn(n) ? 'var(--mut)' : hue(n.id), pick = opt.onPick && !isIn(n) && !gh;
+      s += `<g data-id="${n.id}" style="cursor:${pick ? 'pointer' : 'default'}"${pick ? ' tabindex="0" role="button"' : ''}><title>${tip}</title>`
+        + `<rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" rx="${nh / 2}" fill="${mk ? 'var(--y)' : 'var(--halo, var(--s2))'}" stroke="${mk ? 'var(--y)' : c}" stroke-width="2"${gh ? ' stroke-dasharray="5 4"' : ''}/>`
+        + `<text x="${x}" y="${y + 4.8}" text-anchor="middle" style="font-family:var(--mono)" font-weight="500" fill="${mk ? 'var(--ony)' : c}"${fit(lab, fs, nw)}>${lab}</text>`
+        + (kn && !isIn(n) && n.group !== null && n.group !== undefined ? `<text class="ax" x="${x + Math.max(...placed.filter(o => !pinned(o) && g.nodes[o].group === n.group && Math.abs(px(o) - x) < 1).map(o => NW(o) / 2)) + fm + 16}" y="${sideR.has(n.id) ? y + nh / 4 + 4.5 : y + 4.5}" fill="${c}">k${n.group + 1}</text>` : '') + '</g>';
+      continue;
+    }
     if (ghost.has(n.id)) { s += `<g data-id="${n.id}"><title>${tip}</title><rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="var(--s2)" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/><text x="${x}" y="${y + 5}" text-anchor="middle" fill="var(--mut)" font-weight="700"${fit(lab, 14, nw)}>${lab}</text></g>`; continue; }
     if (n.op === 'input' || n.op === 'param') {
       const shape = n.op === 'input' ? `<circle cx="${x}" cy="${y}" r="${nh / 2 + 2}" fill="var(--y)" stroke="var(--ln)" stroke-width="3"/>` : `<rect x="${x - nh / 2 - 2}" y="${y - nh / 2 - 2}" width="${nh + 4}" height="${nh + 4}" fill="var(--y)" stroke="var(--ln)" stroke-width="3"/>`;

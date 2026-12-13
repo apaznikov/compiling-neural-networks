@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,25 +26,25 @@
 .mm3 .lbl{text-align:center;margin:6px 0 0}
 .mm3 svg{display:block;width:100%;height:auto}
 #oF{min-height:150px}
-.walk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:3px solid var(--ln);margin-top:12px}
-.walk div{padding:8px 10px;border-right:3px solid var(--ln);font-size:14px;background:var(--s2)}.walk div:last-child{border-right:0}
+.walk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:var(--rule) solid var(--ln);margin-top:12px}
+.walk div{padding:8px 10px;border-right:var(--rule) solid var(--ln);font-size:14px;background:var(--s2)}.walk div:last-child{border-right:0}
 .walk b{display:block;font:600 17px/1.3 var(--mono)}
 .walk .row1 b{color:var(--b)}.walk .col b{color:var(--r)}.walk .fix b{color:var(--mut)}
 .sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
 .sl output{font:600 15px var(--mono);text-align:right}
 .lev{display:grid;gap:10px;margin-top:12px}
 .lev .lr{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:14px}
-.lev .lr .t{height:26px;border:2px solid var(--ln);background:var(--off);position:relative;overflow:hidden}
+.lev .lr .t{height:26px;border:var(--rule2) solid var(--ln);background:var(--off);position:relative;overflow:hidden}
 .lev .lr .t i{position:absolute;inset:0 auto 0 0;background:var(--b)}
 .lev .lr .t i.over{background:var(--r)}
-.lev .lr .t s{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--ln)}
+.lev .lr .t s{position:absolute;top:0;bottom:0;width:0;border-left:var(--rule2) dashed var(--ln)}
 .lev .lr .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .lev .lr .h b{font-family:var(--mono);font-weight:600}
 #uF{min-height:330px}
 #rfF{min-height:420px}
 #rcF{min-height:380px}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
 @media(max-width:600px){#hF{min-height:600px}.mm3{gap:6px}.walk div{padding:6px}.walk b{font-size:15px}}
 </style>
 
