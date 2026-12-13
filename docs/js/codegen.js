@@ -33,7 +33,7 @@ const L = ru ? {
   exPick: 'Выберите строку листинга.',
   bCap: 'нс на элемент (для ukr4x4 — на шаг k), медиана 7 серий; синие — лучшая сборка для ядра.',
   kern: {saxpy: 'saxpy', dot: 'dot', ukr4x4: 'ukr4x4', recurrence: 'recurrence'},
-  sw: ['скалярно', '4 дорожки', '8 дорожек'],
+  sw: ['скалярно', '4 дорожки', '8 дорожек'], sCol: ' Один цвет — клетки, которые вычисляет одна векторная FMA.',
   sFma: 'FMA за шаг k', sShuf: 'загрузок и перестановок за шаг', sAcc: 'регистров-накопителей',
   sCap: ['Каждое из 16 умножений-сложений — отдельная скалярная инструкция.', 'Строка i блока — один регистр из 4: b[0..3] загружается как есть, a[i] размножается (broadcast) на все дорожки. Четыре FMA за шаг.', 'Две строки блока в одном регистре из 8, как в записанном ассемблере: b[0..3] дублируется в обе половины (vbroadcastf128), a[i] и a[i+1] раскладываются как [a0 a0 a0 a0 a1 a1 a1 a1] (vpermps). Две FMA за шаг.'],
   uCap: 'ukr4x4, GFLOP/s по сборкам. Без векторизации (scalar) — 16 скалярных FMA за шаг; native — упаковка SLP из ассемблера выше; fastmath векторизует и сам цикл по k.',
@@ -74,7 +74,7 @@ const L = ru ? {
   exPick: 'Pick a line of the listing.',
   bCap: 'ns per element (per k step for ukr4x4), median of 7 batches; blue: the best build for the kernel.',
   kern: {saxpy: 'saxpy', dot: 'dot', ukr4x4: 'ukr4x4', recurrence: 'recurrence'},
-  sw: ['scalar', '4 lanes', '8 lanes'],
+  sw: ['scalar', '4 lanes', '8 lanes'], sCol: ' One colour marks the cells one vector FMA computes.',
   sFma: 'FMAs per k step', sShuf: 'loads and shuffles per step', sAcc: 'accumulator registers',
   sCap: ['Each of the 16 multiply-adds is its own scalar instruction.', 'Row i of the block is one register of 4: b[0..3] is loaded as it is, a[i] is broadcast to every lane. Four FMAs per step.', 'Two rows of the block in one register of 8, as in the recorded assembly: b[0..3] is duplicated into both halves (vbroadcastf128), a[i] and a[i+1] are spread as [a0 a0 a0 a0 a1 a1 a1 a1] (vpermps). Two FMAs per step.'],
   uCap: 'ukr4x4, GFLOP/s per build. Without vectorisation (scalar), 16 scalar FMAs per step; native, the SLP packing in the assembly above; fastmath also vectorises the k loop itself.',
@@ -240,11 +240,20 @@ function build() {
   try { $('vC').textContent = TC.codegenC(g); } catch (e) { $('vC').textContent = ''; }
   showAsm(); lanes();
 }
+/* AT&T assembly, one line at a time: label, mnemonic, registers, immediates and the trailing comment
+   take the classes the build gives recorded assembly (G.hl has no assembly mode) */
+function hlAsm(l) {
+  const h = l.indexOf('#'), code = h < 0 ? l : l.slice(0, h), com = h < 0 ? '' : l.slice(h);
+  const m = code.match(/^(\s*)(\.\w+:|[a-z][a-z0-9]*)?([\s\S]*)$/);
+  const head = m[2] ? `<span class="${m[2].endsWith(':') ? 'p' : 'k'}">${esc(m[2])}</span>` : '';
+  const ops = esc(m[3]).replace(/%\w+/g, r => `<span class="v">${r}</span>`).replace(/\$-?\w+/g, n => `<span class="n">${n}</span>`);
+  return m[1] + head + ops + (com ? `<span class="c">${esc(com)}</span>` : '');
+}
 function showAsm() {
   if (!K) return;
   const {sL, vL, vStart, vEnd, rStart, rEnd} = K.lines, p = phase();
-  $('vAs').innerHTML = sL.map(l => esc(l)).join('\n');
-  $('vAv').innerHTML = vL.map((l, i) => { const hot = (p.kind === 'V' && i >= vStart && i < vEnd) || ((p.kind === 'R' || p.kind === 'M') && i >= rStart && i < rEnd); return hot ? `<span class="hot">${esc(l)}</span>` : esc(l); }).join('\n');
+  $('vAs').innerHTML = sL.map(hlAsm).join('\n');
+  $('vAv').innerHTML = vL.map((l, i) => { const hot = (p.kind === 'V' && i >= vStart && i < vEnd) || ((p.kind === 'R' || p.kind === 'M') && i >= rStart && i < rEnd); return hot ? `<span class="hot">${hlAsm(l)}</span>` : hlAsm(l); }).join('\n');
 }
 function steps() { if (!K) return 0; return K.nv + (K.rem ? (K.masked ? 1 : K.rem) : 0); }
 function phase() {
@@ -265,6 +274,7 @@ function lanes() {
   per = Math.max(1, Math.floor((avail + gap) / (w * cs + gap))); rows = Math.ceil(nb / per);
   const want = Math.max(80, rows * (cs + gap) + 8);
   if (Math.abs(fig.clientHeight - want) > 1) { fig.style.minHeight = want + 'px'; fig.style.height = want + 'px'; }
+  svg.setAttribute('viewBox', `0 0 ${W} ${want}`);   // the new height, not the one measured before the resize
   let o = '';
   for (let b = 0; b < nb; b++) {
     const bx = 2 + (b % per) * (w * cs + gap), by = 4 + Math.floor(b / per) * (cs + gap);
@@ -277,7 +287,8 @@ function lanes() {
       else if (K.masked) { if (ph > K.nv) { fill = p.kind === 'M' ? 'var(--y)' : 'var(--b)'; txt = p.kind === 'M' ? 'var(--ony)' : 'var(--on)'; } }
       else { const j = i - K.nv * w + 1; if (ph - K.nv >= j) { fill = (p.kind === 'R' && p.i === j) ? 'var(--y)' : 'var(--r)'; txt = (p.kind === 'R' && p.i === j) ? 'var(--ony)' : 'var(--on)'; } }
       o += `<rect x="${x + .5}" y="${by + .5}" width="${cs - 1}" height="${cs - 1}" fill="${fill}" stroke="var(--ln)" stroke-width="1.5" ${dash}/>`;
-      if (cs >= 22 && i < N) o += `<text x="${x + cs / 2}" y="${by + cs / 2 + 4}" text-anchor="middle" style="font:500 13px var(--mono);fill:${txt}">${i}</text>`;
+      // 16 lanes on a phone leave 18 px cells: two-digit indices still fit at 12 px
+      if (i < N && (cs >= 22 || cs >= 18 && i < 100)) o += `<text x="${x + cs / 2}" y="${by + cs / 2 + 4}" text-anchor="middle" style="font:500 ${cs >= 22 ? 13 : 12}px var(--mono);fill:${txt}">${i}</text>`;
     }
     o += `<rect x="${bx}" y="${by}" width="${w * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
   }
@@ -324,7 +335,9 @@ function dep() {
     const inSame = l - d >= 0, x = x0 + l * cs, col = inSame ? 'var(--r)' : 'var(--b)';
     o += `<rect x="${x + 1}" y="${yS}" width="${cs - 2}" height="${cs - 2}" fill="${col}" stroke="var(--ln)" stroke-width="1.5"/>`;
     o += `<rect x="${x + 1}" y="${yD}" width="${cs - 2}" height="${cs - 2}" fill="var(--s2)" stroke="var(--ln)" stroke-width="2"/>`;
-    if (cs >= 26) { o += `<text x="${x + cs / 2}" y="${yS + cs / 2 + 4}" text-anchor="middle" style="font:500 13px var(--mono);fill:var(--on)">${l - d >= 0 ? '+' : ''}${l - d}</text><text x="${x + cs / 2}" y="${yD + cs / 2 + 4}" text-anchor="middle" style="font:500 13px var(--mono)">+${l}</text>`; }
+    // a narrow cell (16 lanes on a phone) drops the plus sign and keeps the offset at 12 px
+    const big = cs >= 26, fs = big ? 13 : 12, sg = big ? '+' : '';
+    if (cs >= 17) { o += `<text x="${x + cs / 2}" y="${yS + cs / 2 + 4}" text-anchor="middle" style="font:500 ${fs}px var(--mono);fill:var(--on)">${l - d >= 0 ? sg : ''}${l - d}</text><text x="${x + cs / 2}" y="${yD + cs / 2 + 4}" text-anchor="middle" style="font:500 ${fs}px var(--mono)">${sg}${l}</text>`; }
     o += `<line x1="${x + cs / 2}" y1="${yS + cs}" x2="${x + cs / 2}" y2="${yD - 2}" stroke="${col}" stroke-width="2"/>`;
   }
   o += `<rect x="${x0}" y="${yD - 1}" width="${dv * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
@@ -429,7 +442,8 @@ safe(exSetup);
 
 /* ---------- SLP packing of the 4×4 tile ---------- */
 let sw = 2;
-const FILL = ['var(--b)', 'var(--y)', 'var(--r)', 'var(--ink)'], TXT = ['var(--on)', 'var(--ony)', 'var(--on)', 'var(--bg)'];
+// four groups need four fills; red is left out, since on this site it means slow or illegal
+const FILL = ['var(--b)', 'var(--y)', 'var(--off)', 'var(--ink)'], TXT = ['var(--on)', 'var(--ony)', 'var(--ink)', 'var(--bg)'];
 seg($('sW'), L.sw, 2, i => { sw = i; safe(slp); });
 function slp() {
   const fig = $('sF'), svg = $('sG'), W = fig.clientWidth, H = fig.clientHeight;
@@ -449,7 +463,7 @@ function slp() {
   }
   const fm = [16, 4, 2][sw], sh = ['4 + 4', '1 + 4', '1 + 2 + 2'][sw], ac = [16, 4, 2][sw];
   $('sK').innerHTML = [[fm, L.sFma], [sh, L.sShuf], [ac, L.sAcc]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
-  $('sCap').innerHTML = `<span class="tag mod">${L.model}</span> ` + esc(L.sCap[sw]);
+  $('sCap').innerHTML = `<span class="tag mod">${L.model}</span> ` + esc(L.sCap[sw] + (sw ? L.sCol : ''));
 }
 new ResizeObserver(() => safe(slp)).observe($('sF'));
 safe(slp);
@@ -468,14 +482,16 @@ function legal() {
   $('gNo').textContent = `<${N} x float>`;
   $('gK').innerHTML = [[r, L.gReg], [r, L.gIns], [`${Math.min(N, r * T.w)} / ${r * T.w}`, L.gUse]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   $('gCap').textContent = L.gCap(N, T.w, r);
-  const fig = $('gF'), svg = $('gG'), W = fig.clientWidth, H = fig.clientHeight;
+  const fig = $('gF'), svg = $('gG'), W = fig.clientWidth;
   if (!W) return;
+  const tot = r * T.w, perRow = Math.min(tot, 32), cs = Math.min(24, (W - 8) / perRow), rows = Math.ceil(tot / perRow), H = rows * (cs + 14) + 16;
+  // the height is fixed before the view box, so the drawing is never scaled to a stale height
+  fig.style.minHeight = H + 'px';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const tot = r * T.w, perRow = Math.min(tot, 32), cs = Math.min(24, (W - 8) / perRow), rows = Math.ceil(tot / perRow);
   let o = '';
   for (let i = 0; i < tot; i++) {
     const x = 4 + (i % perRow) * cs, y = 6 + Math.floor(i / perRow) * (cs + 14);
-    o += `<rect x="${x + .5}" y="${y}" width="${cs - 1}" height="${cs}" fill="${i < N ? 'var(--b)' : 'var(--off)'}" stroke="var(--ln2)" stroke-width="1"/>`;
+    o += `<rect x="${x + .5}" y="${y}" width="${cs - 1}" height="${cs}" fill="${i < N ? 'var(--b)' : 'var(--off)'}" stroke="var(--mut)" stroke-width="1"/>`;   // --mut: unused lanes stay visible in the dark theme
   }
   for (let q = 0; q < r; q++) {
     const i0 = q * T.w, x = 4 + (i0 % perRow) * cs, y = 6 + Math.floor(i0 / perRow) * (cs + 14);
@@ -483,7 +499,6 @@ function legal() {
     if (T.w * cs > 40) o += `<text class="ax" x="${x + 3}" y="${y + cs + 12}">${T.r}${q}</text>`;
   }
   svg.innerHTML = o;
-  fig.style.minHeight = (rows * (cs + 14) + 12) + 'px';
 }
 new ResizeObserver(() => safe(legal)).observe($('gF'));
 safe(legal);

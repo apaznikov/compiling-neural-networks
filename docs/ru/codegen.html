@@ -37,7 +37,12 @@
 #exN{min-height:7.5em}
 #sF{min-height:220px}
 #gF{min-height:120px}
-.zoo td:first-child{font-weight:600;white-space:nowrap}
+.zoo td:first-child{font-weight:600}
+/* the notes column needs room for its longest word; the set names wrap instead */
+@media(min-width:601px){.zoo td:first-child{min-width:7.5em}.zoo td:last-child{min-width:8.5em}}
+.asm2 pre .hot span{color:var(--ony)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
 @media(max-width:900px){.asm2{grid-template-columns:minmax(0,1fr)}}
 
 </style>
@@ -62,6 +67,7 @@
 </div>
 <div>
 <div class="panel mark"><div class="fig" id="vF"><svg id="vG" role="img" aria-label="Элементы цикла, разложенные по строкам из векторных дорожек: каждая полная строка — одна векторная итерация, последняя неполная строка — остаток"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>векторная итерация, выполнена</span><span><i style="background:var(--y)"></i>текущий шаг</span><span><i style="background:var(--r)"></i>скалярный остаток</span><span><i style="background:var(--off);border-style:dashed"></i>дорожка под маской</span></div>
 <div class="row" style="margin-top:10px"><button class="btn pri" id="vP" type="button">Пуск</button><button class="btn" id="vS" type="button">Шаг</button><span class="m" id="vSt" aria-live="polite"></span></div>
 </div>
 <div class="kv" id="vK" style="margin-top:14px"></div>
@@ -527,7 +533,8 @@ loops.c:35:3: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
 <input type="range" id="gN" min="0" max="6" step="1" value="5">
 <div class="lbl">Регистры целевой архитектуры</div>
 <div class="row" id="gT"></div>
-<div class="panel" style="margin-top:10px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Дорожки вектора IR, разбитые по машинным регистрам"></svg></div></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Дорожки вектора IR, разбитые по машинным регистрам"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>дорожки значения</span><span><i style="background:var(--off);border-width:1px;border-color:var(--mut)"></i>лишние дорожки</span><span><i style="background:none;border-width:3px"></i>один регистр</span></div></div>
 <div class="kv" id="gK" style="margin-top:12px"></div>
 <p class="cap" id="gCap"></p>
 </div>

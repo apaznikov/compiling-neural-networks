@@ -291,10 +291,10 @@ const L = ru ? {
   liveCap: (n) => `Пунктир — модель: промахи кэша на ${SZ}×${SZ}, относительные. Сплошные — время в вашем браузере на ${n}×${n}, лучшее из трёх. Каждый результат сверен с TC.run.`,
   liveRes: (b, w, x) => `Быстрее всего: ${b}; медленнее всего: ${w}; разница ×${x}. Каждый результат сверен с TC.run.`,
   mism: 'не совпадает с эталоном!', hits: 'попадания', misses: 'промахи', cold: 'первое обращение',
-  hcap: (m, c, l) => `${nf(m)} промахов из ${nf(c)} обращений в кэше на ${l} ${strok(l)} (${L.kb(l * LINE)}). Расстояние повторного использования меньше ёмкости — попадание.`,
-  tiles: 'размер тайла', none: 'без тайлов (i k j)', tcap: (c, b) => `Кэш ${c}: меньше всего промахов у тайла ${b}. Итераций циклов тем больше, чем мельче тайл.`,
+  hcap: (m, c, l) => `${nf(m)} промахов из ${nf(c)} обращений в кэше на ${l} ${strok(l)} (${L.kb(l * LINE)}). Расстояние повторного использования меньше ёмкости — попадание: синие столбцы попадают, красные промахиваются.`,
+  tiles: 'размер тайла', none: 'без тайлов (i k j)', tcap: (c, b) => `Кэш ${c}: меньше всего промахов (синий столбец) у тайла ${b}. Итераций циклов тем больше, чем мельче тайл.`,
   pl: ['inline', 'compute_root', 'at(xo), тайл 8×8', 'at(xo), тайл 4×4', 'at(yo), полосы по 4'],
-  ccap: 'Модель на 32×32 с кэшем 1 КиБ. Работа: сколько раз вычислено значение bx (минимум — 1024, по разу на точку).',
+  ccap: 'Модель на 32×32 с кэшем 1 КиБ. Работа: сколько раз вычислено значение bx (минимум — 1024, по разу на точку). Синий — ни одно значение не вычислено дважды, красный — повторные вычисления.',
   work: 'вычислений bx', store: 'буфер bx, чисел', missC: 'промахов (1 КиБ)',
   same: 'Одинаковый результат: расхождение', race: 'гонка',
   sideL: 'Слева', sideR: 'Справа',
@@ -314,10 +314,10 @@ const L = ru ? {
   liveCap: (n) => `Dashed: the model, cache misses at ${SZ}×${SZ}, relative. Solid: time in your browser at ${n}×${n}, best of three. Every result is checked against TC.run.`,
   liveRes: (b, w, x) => `Fastest: ${b}; slowest: ${w}; a factor of ${x}. Every result is checked against TC.run.`,
   mism: 'does not match the reference!', hits: 'hits', misses: 'misses', cold: 'first touch',
-  hcap: (m, c, l) => `${nf(m)} misses out of ${nf(c)} accesses with a cache of ${l} lines (${L.kb(l * LINE)}). An access whose reuse distance is below the capacity is a hit.`,
-  tiles: 'tile size', none: 'no tiles (i k j)', tcap: (c, b) => `With ${c} of cache the fewest misses come from tile ${b}. Loop iterations grow as tiles shrink.`,
+  hcap: (m, c, l) => `${nf(m)} misses out of ${nf(c)} accesses with a cache of ${l} lines (${L.kb(l * LINE)}). An access whose reuse distance is below the capacity is a hit: blue bars hit, red bars miss.`,
+  tiles: 'tile size', none: 'no tiles (i k j)', tcap: (c, b) => `With ${c} of cache the fewest misses (the blue bar) come from tile ${b}. Loop iterations grow as tiles shrink.`,
   pl: ['inline', 'compute_root', 'at(xo), tiles 8×8', 'at(xo), tiles 4×4', 'at(yo), strips of 4'],
-  ccap: 'Model at 32×32 with a 1 KiB cache. Work: how many times a bx value is computed (the minimum is 1024, once per point).',
+  ccap: 'Model at 32×32 with a 1 KiB cache. Work: how many times a bx value is computed (the minimum is 1024, once per point). Blue: no value computed twice; red: recomputation.',
   work: 'bx computations', store: 'bx buffer, floats', missC: 'misses (1 KiB)',
   same: 'Same result: difference', race: 'race',
   sideL: 'Left', sideR: 'Right',
@@ -451,12 +451,12 @@ function draw() {
       const idx = r * n + c, t = lt[idx];
       let fill;
       if (t < 0) fill = col.off;
-      else if (ai - t <= recent) fill = col.r;
+      else if (ai - t <= recent) fill = col.y;   // yellow: the accesses of the last frame
       else {
         const bb = g === 1 && alg === 'blur' && cur.at !== 'root' ? null : g;
         const inC = bb === null ? null : lru.has((base(bb) + idx * 4) / LINE | 0);
-        fill = inC === false ? col.y : col.b;
-        if (bb === null) fill = col.y;
+        fill = inC === false ? col.r : col.b;    // red: evicted, the next access misses
+        if (bb === null) fill = col.r;
       }
       ctx.fillStyle = fill;
       ctx.fillRect(ox + c * cell, oy + lh + r * cell, cell - (cell > 4 ? 1 : 0), cell - (cell > 4 ? 1 : 0));
@@ -541,8 +541,12 @@ safe(() => {
     for (let e = 0; e < d.length; e++) { if (d[e] < 0) cnt[B]++; else cnt[Math.min(B - 1, d[e] === 0 ? 0 : Math.floor(Math.log2(d[e])) + 1)]++; }
     const axT = ru ? 'расстояние повторного использования, строк (шкала ×2)' : 'reuse distance, lines (doubling bins)';
     // a narrow chart staggers the labels that are wider than a bar and breaks the axis title after its comma
-    const svg = $('hG'), W = svg.parentElement.clientWidth, H = 300, pl = 10, axT2 = axT.length * 7.9 > W - 8, pt = 18;
-    const mx = Math.max(...cnt), bw = (W - pl * 2) / (B + 1), stag = bw < 44, pb = axT2 ? 76 : stag ? 62 : 52;
+    // on a narrow chart the value labels are wider than the bars: they stand upright above their bars instead,
+    // and the chart grows to make room; the capacity label has a strip of its own above the bars
+    const svg = $('hG'), W = svg.parentElement.clientWidth, pl = 10, axT2 = axT.length * 7.9 > W - 8;
+    if (!W) return;
+    const mx = Math.max(...cnt), bw = (W - pl * 2) / (B + 1), stag = bw < 44, rot = stag, H = rot ? 350 : 300, pt = rot ? 84 : 40, pb = axT2 ? 76 : stag ? 62 : 52;
+    svg.parentElement.style.minHeight = H + 'px';
     const lab = k => k === B ? (ru ? 'перв.' : '1st') : k === 0 ? '0' : k === 1 ? '1' : `${1 << (k - 1)}+`;
     const capK = Math.log2(cacheL.v) + 1;   // bucket index where d >= cap starts
     let s = '';
@@ -552,11 +556,14 @@ safe(() => {
       s += `<rect x="${x + 2}" y="${H - pb - h}" width="${bw - 4}" height="${h}" fill="var(${miss ? '--r' : '--b'})" stroke="var(--ln)" stroke-width="2"/>`;
       const up = stag && k % 2 ? 15 : 0;
       s += `<text class="ax" x="${x + bw / 2}" y="${H - pb + 18 + up}" text-anchor="middle">${lab(k)}</text>`;
-      if (c) s += `<text class="ax lb" x="${x + bw / 2}" y="${H - pb - h - 5 - up}" text-anchor="middle">${fmtK(c)}</text>`;
+      if (c && rot) { const yv = H - pb - h - 6; s += `<text class="ax lb" x="${x + bw / 2}" y="${yv}" dominant-baseline="central" transform="rotate(-90 ${x + bw / 2} ${yv})">${fmtK(c)}</text>`; }
+      else if (c) s += `<text class="ax lb" x="${x + bw / 2}" y="${H - pb - h - 6}" text-anchor="middle">${fmtK(c)}</text>`;
     });
     const xc = pl + capK * bw;
-    s += `<line x1="${xc}" x2="${xc}" y1="${pt - 8}" y2="${H - pb + 4}" stroke="var(--ink)" stroke-width="3" stroke-dasharray="6 4"/>`;
-    s += `<text x="${Math.min(xc + 6, W - 150)}" y="${pt + 4}" class="lb">${ru ? 'ёмкость' : 'capacity'} ${cacheL.v}</text>`;
+    s += `<line x1="${xc}" x2="${xc}" y1="4" y2="${H - pb + 4}" stroke="var(--ink)" stroke-width="3" stroke-dasharray="6 4"/>`;
+    // the label stays on the right of its line unless it would run out of the chart
+    const capT = `${ru ? 'ёмкость' : 'capacity'} ${cacheL.v}`, capR = xc + 6 + capT.length * 8 > W;
+    s += `<text x="${capR ? xc - 6 : xc + 6}" y="17" class="lb"${capR ? ' text-anchor="end"' : ''}>${capT}</text>`;
     const [t1, t2] = axT2 ? [axT.slice(0, axT.indexOf(',') + 1), axT.slice(axT.indexOf(',') + 2)] : [axT, ''];
     s += `<text class="ax" x="${W / 2}" y="${H - (t2 ? 24 : 8)}" text-anchor="middle">${t1}${t2 ? `<tspan x="${W / 2}" dy="16">${t2}</tspan>` : ''}</text>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
@@ -652,7 +659,8 @@ safe(() => {
   $('rC3').textContent = nf(t8.ms / t32.ms, 1); $('rC5').textContent = nf(t16.ms / t32.ms, 1); $('rC4').textContent = best.param.replace('T=', 'T = ');
   const lab = r => r.schedule + (r.param !== '-' ? ' ' + r.param : '');
   const fast = Math.min(...rows.map(r => r.ms));
-  bars($('rB'), rows.map(r => ({label: esc(lab(r)), value: r.ms, text: nf(r.ms, 2), cls: r.ms === fast ? 'lo' : ''})));
+  // logarithmic bars: root_cols is some 60 times the fastest and would flatten every other bar to a sliver
+  bars($('rB'), rows.map(r => ({label: esc(lab(r)), value: Math.log2(r.ms / fast) + 1, text: nf(r.ms, 2), cls: r.ms === fast ? 'lo' : ''})));
 });
 
 }

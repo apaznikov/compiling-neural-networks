@@ -221,6 +221,9 @@ const stageObj = () => C && (C.st.find(s => s.name === stageSel) || C.st[C.st.le
 function drawGraph() {
   const s = stageObj(); if (!s) return;
   const mark = ['fold', 'simplify', 'cse'].includes(s.name) ? [...new Set(s.log.map(l => +((/%(\d+)/.exec(l) || [])[1])).filter(x => !isNaN(x)))] : [];
+  // the figure's height follows the graph's rows, so that a long chain is not squeezed and a short one leaves no empty field
+  const h = Math.max(260, TC.layout(s.g).rows * 52 + 40) + 'px', fig = $('gF');
+  if (fig.style.height !== h) { fig.style.height = h; fig.style.minHeight = h; }
   TC.draw($('gG'), s.g, {kernels: grouped(s.g), mark: pick !== null ? [pick] : mark, onPick: id => { pick = id; drawGraph(); }});
   const n = pick !== null && s.g.nodes[pick];
   $('node').innerHTML = n ? `<code>${esc(JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, v]) => v !== undefined))))}</code><br>${ru ? 'читают' : 'read by'}: ${s.g.nodes.filter(u => u.args.includes(n.id)).map(u => '%' + u.id).join(', ') || (s.g.outputs.includes(n.id) ? (ru ? 'выход' : 'an output') : '—')}` : esc(L.pick);

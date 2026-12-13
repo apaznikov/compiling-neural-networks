@@ -8,6 +8,8 @@
    variant without commutativity, and the symbolic-shape probe. */
 {
 const {$, esc, nf, seg, safe, lang, RM} = window.G, TC = window.TC;
+/* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
+const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru';
 
 const L = ru ? {
@@ -239,7 +241,7 @@ function hDraw() {
   const g = showBefore ? before.g : s.g;
   const ghost = showBefore ? (s.name === 'dce' ? deadOps(before.g) : []) : deadOps(g);
   const mark = showBefore && s.name !== 'dce' ? ids(s.log).filter(i => i < before.g.nodes.length) : [];
-  TC.draw($('gG'), g, {kernels: false, ghost, mark});
+  fitH($('gF'), g); TC.draw($('gG'), g, {kernels: false, ghost, mark});
   $('prv').disabled = hs === 0; $('nxt').disabled = hs === H.length - 1;
   $('ba').hidden = hs === 0;
   const c = s.c, v = verdict(s.cmp);
@@ -332,7 +334,7 @@ function cseShow() {
   const g0 = TC.compile($('cseP').textContent), r = cseMine(g0, cseC === 0), th = L.cseTh;
   $('cseT').innerHTML = `<thead><tr>${th.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>` + r.rows.filter(x => g0.nodes[x[0]].op !== 'const').map(([id, key, k]) =>
     `<tr><td class="num">%${id} ${esc(g0.nodes[id].op)}</td><td class="num" style="white-space:normal">${esc(key)}</td><td class="${k === null ? '' : 'ok'}">${k === null ? L.cseNew : L.cseRep(k)}</td></tr>`).join('') + '</tbody>';
-  TC.draw($('cseG'), r.g, {kernels: false, ghost: deadOps(r.g)});
+  fitH($('cseF'), r.g); TC.draw($('cseG'), r.g, {kernels: false, ghost: deadOps(r.g)});
   $('cseC').textContent = L.cseCap(r.merged, liveOps(r.g));
 }
 
@@ -344,7 +346,7 @@ seg($('dcS'), L.dcS, dcs, i => { dcs = i; safe(dcShow); });
 function dcShow() {
   const g0 = TC.compile(DCP[dcp]), gd = TC.decompose(g0).g, gf = TC.fuse(gd).g, g = [TC.unfused(g0), TC.unfused(gd), gf][dcs];
   const c = TC.cost(g);
-  TC.draw($('dcG'), g, {kernels: dcs === 2, kernelNumbers: false});
+  fitH($('dcF'), g); TC.draw($('dcG'), g, {kernels: dcs === 2, kernelNumbers: false});
   $('dcK').innerHTML = [[liveOps(g), L.dcK[0]], [c.kernels, L.dcK[1]], [fB(c.bytes), L.dcK[2]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   $('dcC').textContent = L.dcCap[dcs];
 }
@@ -357,7 +359,7 @@ seg($('rwP'), L.rwP, 0, i => { rwp = i; rwReset(); });
 function rwReset() { RG = TC.compile([PRE[2], PRE[3]][rwp]); if (rwp === 1) RG = TC.fold(RG).g; rwLog = []; rwDraw(); }
 function rwDraw() {
   const ms = matches(work(RG), RULES[rwr]), mark = [...new Set(ms.flatMap(m => m.nodes))];
-  TC.draw($('rwG'), RG, {kernels: false, mark, ghost: deadOps(RG)});
+  fitH($('rwF'), RG); TC.draw($('rwG'), RG, {kernels: false, mark, ghost: deadOps(RG)});
   const c = emitted(TC.dce(RG).g), nT = (() => { const s = live(RG); return RG.nodes.filter(n => s.has(n.id) && n.op === 'transpose').length; })();
   $('rwK').innerHTML = [[nT, L.rwK[0]], [c.kernels, L.rwK[1]], [fB(c.bytes), L.rwK[2]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   const anyRule = RULES.some(r => matches(work(RG), r).length);

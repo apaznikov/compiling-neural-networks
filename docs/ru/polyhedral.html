@@ -31,6 +31,8 @@
 .lgd span{display:inline-flex;gap:6px;align-items:center}.lgd i{display:inline-block;width:18px;height:3px;background:var(--mut)}.lgd i.r{background:var(--r);height:4px}
 .lgd b{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid var(--ln)}
 .scroll table{min-width:520px}
+/* a stacked table (one card per row on phones) needs no minimum width */
+@media(max-width:600px){.scroll table.stack{min-width:0}}
 #kc{font-size:13px}
 #uT td.mono{white-space:nowrap}
 </style>
@@ -220,7 +222,7 @@
 <p class="m">Один прогон, медиана пяти запусков; машина и компилятор описаны в README прогона.</p>
 </div>
 <div>
-<div class="lbl">Время, мс; ✗ — недопустимый порядок <span class="tag rec">записано</span></div>
+<div class="lbl">Время, мс; красная с ✗ — недопустимый порядок, синяя — самый быстрый <span class="tag rec">записано</span></div>
 <div id="rB"></div>
 </div>
 </div>

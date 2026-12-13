@@ -855,6 +855,8 @@ window.CAP = {capture, parse, lex, replay, toToy, ssa, guardsOf, MODES, evalE, s
 if (typeof document === 'undefined' || !document.getElementById('src')) { /* engine only (tests) */ }
 else {
 const {$, esc, nf, seg, safe, lang} = window.G, TC = window.TC, C = window.CAP;
+/* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
+const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru';
 const L = ru ? {
   modes: ['eager', 'torch.jit.trace', 'torch.fx', 'jax.make_jaxpr', 'TorchDynamo', 'torch.export'],
@@ -1029,10 +1031,15 @@ function draw() {
   const svg = $('gG'), r = last;
   if (!r) return;
   if (mode === 0) {
-    const W = svg.clientWidth || 600, H = svg.clientHeight || 400, n = r.launched.length, rows = Math.min(n, 12), bh = Math.min(30, (H - 70) / Math.max(rows, 1) - 6);
+    $('gF').style.height = '';
+    // the sentence under the list is wrapped to the width of the figure, never cut
+    const W = svg.clientWidth || 600, H = svg.clientHeight || 400, n = r.launched.length, rows = Math.min(n, 12);
+    const words = L.eagerFig(n).split(' '), per = Math.max(16, Math.floor((W - 24) / 7.9)), lines = [''];
+    for (const w of words) { const c = lines[lines.length - 1]; if (c && (c + ' ' + w).length > per) lines.push(w); else lines[lines.length - 1] = c ? c + ' ' + w : w; }
+    const bh = Math.min(30, (H - 40 - lines.length * 17) / Math.max(rows, 1) - 6);
     let s = r.launched.slice(0, 12).map((o, i) => `<rect x="${W * 0.18}" y="${20 + i * (bh + 6)}" width="${W * 0.64}" height="${bh}" fill="var(--s2)" stroke="var(--ln)" stroke-width="2"/><text x="${W / 2}" y="${20 + i * (bh + 6) + bh / 2 + 5}" text-anchor="middle" font-family="var(--mono)" font-size="13">${i + 1}. ${esc(o.op)} → [${o.shape}]</text>`).join('');
     if (n > 12) s += `<text x="${W / 2}" y="${20 + 12 * (bh + 6) + 14}" text-anchor="middle" class="ax">+ ${n - 12}</text>`;
-    s += `<text x="${W / 2}" y="${H - 14}" text-anchor="middle" class="ax">${esc(L.eagerFig(n).slice(0, 60))}…</text>`;
+    s += lines.map((t, i) => `<text x="${W / 2}" y="${H - 14 - (lines.length - 1 - i) * 17}" text-anchor="middle" class="ax">${esc(t)}</text>`).join('');
     svg.innerHTML = s; return;
   }
   const S = r.segs[pick];
@@ -1040,7 +1047,7 @@ function draw() {
   const g = S.g.outputs.length ? S.g : {...S.g, outputs: [S.g.nodes.length - 1]};
   const live = liveIds(g), ghost = g.nodes.filter(n => !live.has(n.id) && n.op !== 'input' && n.op !== 'const').map(n => n.id);
   const mark = S.brk && S.brk.kind === 'jump' ? [g.outputs[0]] : [];
-  TC.draw(svg, g, {ghost, mark, nodeW: 104});
+  fitH($('gF'), g); TC.draw(svg, g, {ghost, mark, nodeW: 104});
 }
 function listing(r) {
   const lines = SRC.value.split('\n'), segOf = {};
@@ -1127,7 +1134,7 @@ function loops() {
   $('lpS').textContent = src;
   const r = C.capture(src, 'randn(8, 32), randn(32, 32)', 'jax');
   const g = r.segs[0].g;
-  TC.draw($('lpG'), g, {nodeW: 96});
+  fitH($('lpF'), g); TC.draw($('lpG'), g, {nodeW: 96});
   const ops = g.nodes.filter(x => x.op !== 'input' && x.op !== 'const').length, sub = g.nodes.filter(x => x.sub).length;
   $('lpK').innerHTML = [[ops, L.lpK[0]], [sub, L.lpK[1]], [n, L.lpK[2]]].map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('');
   $('lpC').textContent = L.lpCap(lpM, n);

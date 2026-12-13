@@ -339,7 +339,8 @@ function hero() {
   pk.forEach(([v, lab, an, dy]) => { if (!v) return; const x = X(v); o += `<line x1="${x}" x2="${x}" y1="${top - 8}" y2="${H - bot}" stroke="var(--ln)" stroke-width="2" stroke-dasharray="5 4"/>`; if (lab) o += `<text class="ax lb" x="${an === 'end' ? x - 4 : x + 4}" y="${top - dy}" text-anchor="${an}">${esc(lab)}</text>`; });
   for (let s = 0; s < 7; s++) {
     const y = top + s * rh, rec = recGF(CV[s], hn), lv = live[s];
-    o += `<text x="${x0}" y="${y + 15}" font-weight="600">${s + 1} ${esc(L.steps[s])}</text>`;
+    // the step name sits on a halo of the panel colour, so the grid and peak lines stop short of its letters
+    o += `<text x="${x0}" y="${y + 15}" class="lb" font-weight="600">${s + 1} ${esc(L.steps[s])}</text>`;
     const bh = Math.min(13, (rh - 22) / 2 - 1), yb = y + 21, yl = yb + bh + 3;
     // values sit on a plate of the panel colour: the dashed peak lines would otherwise show between their digits
     const plate = (x, y, t) => `<rect x="${x - 2}" y="${y - 11}" width="${String(t).length * 7.9 + 4}" height="14" fill="var(--s2)"/>`;
@@ -347,7 +348,7 @@ function hero() {
     else o += `<text class="ax" x="${x0}" y="${yb + bh - 2}">C: ${esc(L.skipped)}</text>`;
     if (lv && lv.gf) o += `<rect x="${x0}" y="${yl}" width="${Math.max(2, X(lv.gf) - x0)}" height="${bh}" fill="var(--r)"/>${plate(X(lv.gf) + 5, yl + bh - 2, fmtGF(lv.gf))}<text class="ax lb" x="${X(lv.gf) + 5}" y="${yl + bh - 2}" style="fill:var(--r)">${fmtGF(lv.gf)}</text>`;
     else if (lv && lv.fail) o += `<text class="ax" x="${x0}" y="${yl + bh - 2}">${esc(s === 6 ? L.noWorkers : L.notYet)}</text>`;
-    else o += `<rect x="${x0}" y="${yl}" width="${(x1 - x0) * 0.22}" height="${bh}" fill="none" stroke="var(--y)" stroke-width="2" stroke-dasharray="6 4"/>`;
+    else o += `<rect x="${x0}" y="${yl}" width="${(x1 - x0) * 0.22}" height="${bh}" fill="none" stroke="var(--yt)" stroke-width="2" stroke-dasharray="6 4"/>`;
   }
   svg.innerHTML = o;
 }
@@ -458,7 +459,9 @@ function ukDraw() {
   const I = ISA[isa], MR = +$('uM').value, NV = +$('uN').value, NR = NV * I.lanes;
   $('uMo').textContent = MR; $('uNo').textContent = `${NV} (NR = ${NR})`;
   const used = MR * NV + NV + 1, over = used > I.regs;
-  const fig = $('uF'), svg = $('uG'), W = fig.clientWidth, H = fig.clientHeight;
+  // the figure grows with MR so that every accumulator keeps a 30 px row and a readable name
+  const fig = $('uF'), svg = $('uG'), W = fig.clientWidth, H = Math.max(330, 34 + 8 + MR * 30 + 34);
+  fig.style.minHeight = H + 'px';
   if (W) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const lx = 46, top = 34, cw = Math.min(110, (W - lx - 8) / NV), ch = Math.min(30, (H - top - 30) / MR);
@@ -468,12 +471,13 @@ function ukDraw() {
     let n = 0;
     for (let i = 0; i < MR; i++) {
       const y = top + 8 + i * ch, act = ph === i + 1;
-      o += `<circle cx="${lx / 2}" cy="${y + ch / 2}" r="${Math.min(12, ch / 2 - 2)}" fill="${act ? 'var(--y)' : 'var(--s2)'}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${lx / 2}" y="${y + ch / 2 + 4}" text-anchor="middle" ${act ? 'style="fill:var(--ony)"' : ''}>a${i}</text>`;
+      // a pill rather than a circle: a10 to a15 are wider than a 24 px circle
+      o += `<rect x="${lx / 2 - 19}" y="${y + ch / 2 - 11}" width="38" height="22" rx="11" fill="${act ? 'var(--y)' : 'var(--s2)'}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${lx / 2}" y="${y + ch / 2 + 4}" text-anchor="middle" ${act ? 'style="fill:var(--ony)"' : ''}>a${i}</text>`;
       for (let j = 0; j < NV; j++) {
         n++;
         const sp = NV + 1 + n > I.regs;
         o += `<rect x="${lx + j * cw + 2}" y="${y + 2}" width="${cw - 4}" height="${ch - 4}" fill="${sp ? 'var(--r)' : act ? 'var(--y)' : 'var(--b)'}" stroke="var(--ln)" stroke-width="2" ${sp ? 'stroke-dasharray="4 3"' : ''}/>`;
-        if (ch >= 16) o += `<text class="ax" x="${lx + j * cw + cw / 2}" y="${y + ch / 2 + 4}" text-anchor="middle" style="fill:${act ? 'var(--ony)' : 'var(--on)'}">c${i}${j}</text>`;
+        if (ch >= 16) o += `<text class="ax" x="${lx + j * cw + cw / 2}" y="${y + ch / 2 + 4}" text-anchor="middle" style="fill:${act ? 'var(--ony)' : 'var(--on)'}">c${MR > 9 ? i + ',' + j : '' + i + j}</text>`;
       }
     }
     o += `<text class="ax" x="${lx}" y="${H - 8}">${esc(L.acc)}: ${MR} × ${NV}</text>`;
@@ -511,7 +515,7 @@ function roof() {
   let o = '';
   [0.1, 1, 10].forEach(v => { o += `<line x1="${X(v)}" x2="${X(v)}" y1="${t}" y2="${H - b}" stroke="var(--ln2)"/><text class="ax" x="${X(v)}" y="${H - b + 16}" text-anchor="middle">${nf(v, v < 1 ? 1 : 0)}</text>`; });
   [1, 10, 100, 1000].forEach(v => { o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln2)"/><text class="ax" x="${l - 4}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`; });
-  o += `<text class="ax" x="${W - r}" y="${H - 4}" text-anchor="end">${esc(L.rfAxX)}</text>`;
+  o += `<text class="ax" x="${W - r}" y="${H - 4}" text-anchor="end">${esc(L.rfAxX)}</text><text class="ax lb" x="${l + 6}" y="${t + 12}">${esc(L.rfAxY)}</text>`;
   const sc = GHZ * 2 * 2, ceils = [[sc, L.ceil.sc, 1], [peak('avx2_fma', 1), L.ceil.a2, 1], [peak('avx512_fma', 1), L.ceil.a5, 1], [peak('avx2_fma', THR), L.ceil.a2n(THR), THR], [peak('avx512_fma', THR), L.ceil.a5n(THR), THR]];
   const gbs = bw * GHZ;
   [[1, 'var(--ink)'], [THR, 'var(--mut)']].forEach(([c, col]) => {
@@ -519,17 +523,31 @@ function roof() {
     const xr = top / B;
     o += `<line x1="${X(xlo)}" y1="${Y(Math.max(ylo, B * xlo))}" x2="${X(Math.min(xhi, xr))}" y2="${Y(Math.min(top, B * Math.min(xhi, xr)))}" stroke="${col}" stroke-width="3"/>`;
   });
+  // boxes already taken by text and points: each point label below takes the first free place around its point
+  const taken = [], hit = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
   ceils.forEach(([v, lab, c]) => {
-    const xs = v / (gbs * c);
-    o += `<line x1="${X(Math.max(xlo, xs))}" x2="${X(xhi)}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c === 1 ? 'var(--ink)' : 'var(--mut)'}" stroke-width="2" stroke-dasharray="${c === 1 ? '0' : '6 4'}"/><text class="ax lb" x="${W - r - 2}" y="${Y(v) - 4}" text-anchor="end">${esc(lab)} ${nf(v, 0)}</text>`;
+    const xs = v / (gbs * c), tw = (lab.length + 1 + nf(v, 0).length) * 7.9;
+    taken.push({x0: W - r - 2 - tw, x1: W - r - 2, y0: Y(v) - 18, y1: Y(v) - 4});
+    o += `<line x1="${X(Math.max(xlo, xs))}" x2="${X(xhi)}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c === 1 ? 'var(--ink)' : 'var(--mut)'}" stroke-width="2" stroke-dasharray="${c === 1 ? '0' : '6 4'}"/><text class="ax lb" x="${W - r - 2}" y="${Y(v) - 7}" text-anchor="end">${esc(lab)} ${nf(v, 0)}</text>`;
   });
   // a narrow chart keeps only the number on the slanted roof: the full label would run into the ceiling labels
   o += `<text class="ax lb" x="${X(0.055)}" y="${Y(gbs * 0.055) - 8}" transform="rotate(${-Math.atan2(Y(gbs * 0.055) - Y(gbs * 0.55), X(0.55) - X(0.055)) * 180 / Math.PI} ${X(0.055)} ${Y(gbs * 0.055) - 8})">${W < 560 ? '' : esc(L.rfRoof) + ': '}${nf(gbs, 0)} GB/s</text>`;
   const ai = {naive: 0.25, ikj: 1 / 6, blocked: 1 / 6, packed: 1 / 6, ukr_c: 2 * 6 * 16 / (4 * 22), ukr_avx2: 2 * 6 * 16 / (4 * 22), ukr_avx2_omp: 2 * 6 * 16 / (4 * 22)};
   const jit = {ikj: 0.9, blocked: 1, packed: 1.1, ukr_c: 0.94, ukr_avx2: 1.06};
   const pts = CV.map(v => ({v, x: ai[v] * (jit[v] || 1), y: recGF(v, rn)})).filter(p => p.y);
+  pts.forEach(p => { taken.push({x0: X(p.x) - 8, x1: X(p.x) + 8, y0: Y(p.y) - 8, y1: Y(p.y) + 8}); });
   pts.forEach(p => { const red = ['naive', 'ikj', 'blocked', 'packed'].includes(p.v); o += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${red ? 'var(--r)' : 'var(--b)'}" stroke="var(--ln)" stroke-width="2"/>`; });
-  const lab = (x, y, s, an = 'start', dy = -10) => `<text class="lb" x="${X(x) + (an === 'start' ? 8 : -8)}" y="${Y(y) + dy}" text-anchor="${an}" font-size="14">${esc(s)}</text>`;
+  const lab = (x, y, s, an = 'start', dy = -10) => {
+    const tw = s.length * 7.4, other = an === 'start' ? 'end' : 'start', cand = [];
+    [dy, -10, 20, -24, 34, -38, 48].forEach(d => cand.push([an, d], [other, d]));
+    const box = ([a, d]) => { const x0 = a === 'start' ? X(x) + 8 : X(x) - 8 - tw; return {x0, x1: x0 + tw, y0: Y(y) + d - 12, y1: Y(y) + d + 3}; };
+    const inside = q => q.x0 >= l && q.x1 <= W - r && q.y0 >= t && q.y1 <= H - b;
+    // the first free place; failing that, the place inside the chart that overlaps least
+    const over = q => taken.reduce((sum, u) => sum + Math.max(0, Math.min(q.x1, u.x1) - Math.max(q.x0, u.x0)) * Math.max(0, Math.min(q.y1, u.y1) - Math.max(q.y0, u.y0)), 0);
+    const [a, d] = cand.find(c => inside(box(c)) && !hit(box(c))) || cand.filter(c => inside(box(c))).sort((p, q) => over(box(p)) - over(box(q)))[0] || cand[0];
+    taken.push(box([a, d]));
+    return `<text class="lb" x="${X(x) + (a === 'start' ? 8 : -8)}" y="${Y(y) + d}" text-anchor="${a}" font-size="14">${esc(s)}</text>`;
+  };
   const g = v => recGF(v, rn);
   if (g('naive')) o += lab(0.25, g('naive'), L.rfPts.naive, 'start', 18);
   if (g('packed')) o += lab(1 / 6, Math.min(g('ikj'), g('blocked'), g('packed')), L.rfPts.ikj, 'start', 24);
@@ -561,14 +579,15 @@ function recChart() {
   const fig = $('rcF'), svg = $('rcG'), W = fig.clientWidth, H = fig.clientHeight;
   if (!W) return;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const l = 44, r = 16, t = 14, b = 34, ylo = 0.2, yhi = 2000;
+  const l = 44, r = 16, t = 14, b = 40, ylo = 0.2, yhi = 2000;
   // the first and last n sit 14 px inside the plot, clear of the value labels on the left
   const X = n => l + 14 + (Math.log2(n) - 8) / 3 * (W - l - r - 28), Y = v => H - b - (Math.log10(v) - Math.log10(ylo)) / (Math.log10(yhi) - Math.log10(ylo)) * (H - t - b);
   let o = '';
   [1, 10, 100, 1000].forEach(v => { o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln2)"/><text class="ax" x="${l - 4}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`; });
   RN.forEach(n => { o += `<text class="ax" x="${X(n)}" y="${H - b + 18}" text-anchor="middle">${n}</text>`; });
-  o += `<text class="ax" x="${W - r}" y="${H - 2}" text-anchor="end">n</text>`;
-  [peak('avx2_fma', 1), peak('avx2_fma', THR)].forEach(v => { if (v) o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)" stroke-width="2" stroke-dasharray="5 4"/><text class="ax lb" x="${X(362)}" y="${Y(v) - 5}" text-anchor="middle">${nf(v, 0)}</text>`; });
+  o += `<text class="ax" x="${(l + W - r) / 2}" y="${H - 3}" text-anchor="middle">n</text>`;
+  // each peak line is named at its right end, above the line, where no series comes close
+  [[peak('avx2_fma', 1), L.ceil.a2], [peak('avx2_fma', THR), L.ceil.a2n(THR)]].forEach(([v, lab]) => { if (v) o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)" stroke-width="2" stroke-dasharray="5 4"/><text class="ax lb" x="${W - r}" y="${Y(v) - 6}" text-anchor="end">${esc(lab)} ${nf(v, 0)}</text>`; });
   SER.forEach(s => {
     const pts = RN.map(n => ({n, g: recGF(s.v, n)})).filter(p => p.g !== null);
     o += `<polyline points="${pts.map(p => `${X(p.n)},${Y(p.g)}`).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-dasharray="${s.d}"/>`;

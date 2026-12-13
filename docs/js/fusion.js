@@ -10,6 +10,8 @@
      cost model only. */
 {
 const {$, esc, nf, seg, safe, lang, timeCPU, RM} = window.G, TC = window.TC;
+/* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
+const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru', TM = ru ? 'модель' : 'model';
 /* Russian plural of "kernel" after a number: 1 ядро, 3 ядра, 5 ядер */
 const yader = n => n % 10 === 1 && n % 100 !== 11 ? 'ядро' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'ядра' : 'ядер';
@@ -187,7 +189,7 @@ $('hT').innerHTML = L.sw.map((s, i) => `<button class="btn${on[i] ? ' on' : ''}"
 $('hT').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; on[i] = !on[i]; b.classList.toggle('on', on[i]); b.setAttribute('aria-pressed', on[i]); safe(hero); };
 function hero() {
   const g = G0[hp], u = TC.unfused(g), f = fuse(g, opts()), cu = TC.cost(u), cf = TC.cost(f);
-  TC.draw($('hG'), f, {nodeW: 96});
+  fitH($('hF'), f); TC.draw($('hG'), f, {nodeW: 96});
   const arrow = (a, b) => a === b ? `${a}` : `${a} <small>→</small> ${b}`;
   $('hK').innerHTML = [[arrow(cu.kernels, cf.kernels), L.kv[0]], [arrow(MB(cu.bytes), MB(cf.bytes)), L.kv[1]], [arrow(MB(cu.intermediate), MB(cf.intermediate)), L.kv[2]], [arrow(BIG(cu.flops), BIG(cf.flops)), L.kv[3]]]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
@@ -219,7 +221,7 @@ function chain() {
   const reg = GPU.launch > Math.max(mem, comp) ? L.regLaunch : comp > mem ? L.regComp : L.regMem;
   $('cC').innerHTML = `<span class="tag mod">${TM}</span> ${esc(L.chainCap(nf(un / fu, 2), reg))}`;
   // curve: speed-up against tensor size
-  const svg = $('cG'), W = svg.clientWidth || 500, H = svg.clientHeight || 240, pl = 46, pr = 34, pt = 14, pb = 40;
+  const svg = $('cG'), W = svg.clientWidth || 500, H = svg.clientHeight || 240, pl = 66, pr = 34, pt = 22, pb = 40;
   const xs = [], lo = 10, hi = 28;
   for (let e = lo; e <= hi; e += 0.25) xs.push(e);
   const sp = xs.map(e => { const r = t(2 ** e, n, w); return r[0] / r[1]; });
@@ -229,9 +231,13 @@ function chain() {
   for (let v = 1; v <= ymax; v += ymax > 6 ? 2 : 1) s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln2)"/><text class="ax" x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">×${v}</text>`;
   for (let e = lo; e <= hi; e += 6) s += `<text class="ax" x="${X(e)}" y="${H - pb + 18}" text-anchor="middle">${BIG(2 ** e)}</text>`;
   s += `<text class="ax" x="${(pl + W - pr) / 2}" y="${H - 6}" text-anchor="middle">${ru ? 'элементов в тензоре' : 'elements in the tensor'}</text>`;
+  s += `<text class="ax" transform="translate(14 ${(pt + H - pb) / 2}) rotate(-90)" text-anchor="middle">${ru ? 'ускорение' : 'speed-up'}</text>`;
   s += `<line x1="${pl}" x2="${pl}" y1="${pt}" y2="${H - pb}" stroke="var(--ln)" stroke-width="2"/><line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--ln)" stroke-width="2"/>`;
   s += `<polyline fill="none" stroke="var(--b)" stroke-width="4" points="${xs.map((e, i) => `${X(e).toFixed(1)},${Y(sp[i]).toFixed(1)}`).join(' ')}"/>`;
-  const ce = Math.log2(N); s += `<line x1="${X(ce)}" x2="${X(ce)}" y1="${pt}" y2="${H - pb}" stroke="var(--r)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${X(ce)}" cy="${Y(un / fu)}" r="7" fill="var(--y)" stroke="var(--ln)" stroke-width="3"/>`;
+  // the chosen size: a grey dashed line and a yellow point, labelled with its speed-up beside the point
+  const ce = Math.log2(N), cx = X(ce), cy = Y(un / fu), lr = cx + 90 < W - pr, ly = cy - 12 < pt + 8 ? cy + 22 : cy - 12;
+  s += `<line x1="${cx}" x2="${cx}" y1="${pt}" y2="${H - pb}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${cx}" cy="${cy}" r="7" fill="var(--y)" stroke="var(--ln)" stroke-width="3"/>`;
+  s += `<text class="lb" x="${cx + (lr ? 12 : -12)}" y="${ly}" font-size="13" font-weight="700"${lr ? '' : ' text-anchor="end"'}>×${nf(un / fu, 2)}</text>`;
   svg.innerHTML = s;
 }
 ['cn', 'cs', 'cw'].forEach(id => $(id).addEventListener('input', () => safe(chain)));
@@ -262,7 +268,7 @@ function kinds() {
   const K = KINDS[ki], g = prep(K.src), u = TC.unfused(g);
   let f = fuse(g, K.opt || {});
   if (K.hz) f = horizontal(f);
-  TC.draw($('kG'), f, {nodeW: 84});
+  fitH($('kF'), f); TC.draw($('kG'), f, {nodeW: 84});
   const cu = TC.cost(u), cf = TC.cost(f);
   $('kK').innerHTML = [[`${cu.kernels} → ${cf.kernels}`, L.kv[0]], [`${MB(cu.bytes)} → ${MB(cf.bytes)}`, L.kv[1]], [cu.flops === cf.flops ? BIG(cf.flops) : `${BIG(cu.flops)} → ${BIG(cf.flops)}`, L.kv[3]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   $('kT').innerHTML = $('kd' + ki).innerHTML;
@@ -418,7 +424,7 @@ function decide() {
   const lab = [L.strat[0], L.strat[1], L.strat[2]];
   G.bars($('dR'), res.map((r, i) => ({label: lab[i], value: r.t, text: fmtT(r.t), cls: i === 2 ? 'lo' : i === 0 ? '' : 'md'})));
   const show = res[ds];
-  TC.draw($('dG'), show.f, {nodeW: 74, kernelNumbers: false});
+  fitH($('dF'), show.f); TC.draw($('dG'), show.f, {nodeW: 74, kernelNumbers: false});
   $('dK').innerHTML = res.map((r, i) => `<div><b>${r.c.kernels} · ${MB(r.c.bytes)}</b>${lab[i]}, ${BIG(r.c.flops)} ${ru ? 'оп.' : 'ops'}</div>`).join('');
   const bi = best === none ? 0 : best.S.length === greedy.S.length ? 1 : 2;
   $('dC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(L.decCap(lab[bi], greedy.t > none.t ? (ru ? 'Жадный пересчёт здесь хуже, чем никакой.' : 'Greedy recomputation is worse here than none.') : ''));

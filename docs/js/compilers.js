@@ -165,6 +165,8 @@ input v[64, 32]
 p = softmax(q @ k.T * 0.17677, axis=1)
 o = p @ v
 output o`];
+// a graph figure as tall as its rows need: a long chain is not squeezed, a short one leaves no empty field
+function fitFig(fig, g) { const h = Math.max(260, TC.layout(g).rows * 52 + 40) + 'px'; if (fig.style.height !== h) { fig.style.height = h; fig.style.minHeight = h; } }
 let tsP = 0, tsS = 1;
 const TSN = ru ? ['Перцептрон', 'Нормализация слоя', 'Голова внимания'] : ['A dense layer', 'Layer norm', 'An attention head'];
 seg($('tsP'), TSN, 0, i => { tsP = i; safe(toyStage); });
@@ -185,7 +187,7 @@ function toyStage() {
   }
   $('tsO').dataset.hl = lang; $('tsO').textContent = txt;
   $('tsC').textContent = cap;
-  TC.draw($('tsG'), g, opt);
+  fitFig($('tsF'), g); TC.draw($('tsG'), g, opt);
 }
 safe(toyStage);
 
@@ -355,7 +357,7 @@ function partition() {
   }
   const counts = {};
   for (let p = 0; p < np; p++) counts[p] = g.nodes.filter(n => part[n.id] === p).length;
-  TC.draw($('paG'), g2, {ghost: host.map(n => n.id), kernelNumbers: false});
+  fitFig($('paF'), g2); TC.draw($('paG'), g2, {ghost: host.map(n => n.id), kernelNumbers: false});
   $('paK').innerHTML = [[np, ru ? 'подграфов на ускорителе' : 'subgraphs on the accelerator'], [host.length, ru ? 'операций на запасном пути' : 'operations on the fallback'], [cross, ru ? 'передач тензоров через границу (со входами)' : 'tensors crossing a boundary (inputs included)'], [nf(bytes), ru ? 'байт через границы' : 'bytes across boundaries']].map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('');
   $('paC').textContent = ru ? `Цвет и рамка — подграфы, отданные ускорителю (каждый, слитый внутри, стал бы одним вызовом); пунктир — операции, оставшиеся на запасном пути. ${np > 1 ? 'Чем больше подграфов, тем больше передач данных между ними.' : ''}` : `Colour and frames: subgraphs handed to the accelerator (each, fused inside, would be one call); dashed: operations left on the fallback. ${np > 1 ? 'The more subgraphs, the more hand-overs between them.' : ''}`;
 }
