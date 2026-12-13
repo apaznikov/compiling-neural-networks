@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-style="notebook">
+<html lang="ru" data-style="notebook" data-page="attention">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,34 +19,138 @@
 <main id="main">
 
 <style>
-.ctl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:14px}
-.ctl .lbl{margin:0}.ctl .seg .btn{min-width:44px;padding:0 9px}
+/* Attention as a compiler problem: notebook design.
+   Every figure is one card: its keys on top, the figure, its caption at the bottom. A card takes
+   the other green of its band, and what sits inside it (key figures, inner panels) takes the band's
+   green again, so --card is redefined inside each card for the shared rules. */
+
+/* figure cards: the whole column is the card */
+.hg>div:last-child,.w.g2>div:has(>#cS),.w.g2>div:has(>#oS),.w.g2>div:has(>#iS),.w.g2>div:has(>#wR),.w.g2>div:has(>#raS),.w.g2>div:has(>#fM){
+  border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);background:var(--pan);--card:var(--bg);--halo:var(--pan);align-self:start}
+.alt :is(.w.g2>div:has(>#oS),.w.g2>div:has(>#wR),.w.g2>div:has(>#raS)){background:var(--bg);--card:var(--pan);--halo:var(--bg)}
+:where(.hg,.w.g2) .panel{background:none;padding:0;border-radius:0}
+:where(.hg,.w.g2) .cap:last-child{margin-bottom:0}
+/* the live bars: their label and the bars form one card (the column holds nothing else) */
+.w.g2>div:has(>#lB){border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);background:var(--pan);align-self:start}
+
+/* controls that follow a column's text: a card from the first control to the end of the column.
+   The column becomes a grid with one row per child, and its ::before spans the card's rows */
+.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR){
+  --gp:clamp(16px,1.8vw,20px);display:grid;grid-template-columns:var(--gp) minmax(0,1fr) var(--gp);align-content:start;isolation:isolate}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>*{grid-column:1/-1}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))::before{content:"";grid-column:1/-1;border-radius:var(--rad);background:var(--card);z-index:-1}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(1){grid-row:1}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(2){grid-row:2}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(3){grid-row:3}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(4){grid-row:4}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(5){grid-row:5}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(6){grid-row:6}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(7){grid-row:7}
+:where(.hg>div:first-child,.w.g2>div:has(>#wS),.w.g2>div:has(#lR))>:nth-child(8){grid-row:8}
+/* hero: the keys, the key figures and their caption, children 3 to 5 */
+.hg>div:first-child::before{grid-row:3/6}
+.hg>div:first-child>:nth-child(n+3){grid-column:2;--card:var(--bg)}
+.hg>div:first-child>.lead{margin-bottom:26px}
+.hg>div:first-child>.cap{margin:12px 0 var(--gp)}
+/* why fusion alone: the sizes, the program and its unfused graph, children 5 to 8 */
+.w.g2>div:has(>#wS)::before{grid-row:5/9}
+.w.g2>div:has(>#wS)>:nth-child(n+5){grid-column:2}
+.w.g2>div:has(>#wS)>:nth-child(4){margin-bottom:26px}
+#wS{margin-top:var(--gp)}
+#wSrc{margin-top:12px}
+.w.g2>div:has(>#wS)>.lbl{margin-top:16px}
+.w.g2>div:has(>#wS)>.panel{margin-bottom:var(--gp)}
+/* live: the run key, the table, the caption, children 4 to 6 */
+.w.g2>div:has(#lR)::before{grid-row:4/7}
+.w.g2>div:has(#lR)>:nth-child(n+4){grid-column:2}
+.w.g2>div:has(#lR)>:nth-child(3){margin-bottom:26px}
+.w.g2>div:has(#lR)>.row{margin-top:var(--gp)}
+.w.g2>div:has(#lR)>.scroll{margin-top:12px}
+#lC{margin:10px 0 var(--gp)}
+#lC:empty{margin-top:0}
+
+/* hero: the four choices as labelled rows of keys */
+.ctl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 14px;align-items:start;margin-top:var(--gp)}
+.ctl .lbl{margin:0;line-height:40px}
+.ctl>div{display:flex;flex-wrap:wrap;gap:6px}
+.ctl .seg .btn,.ctl>div .btn{min-width:46px;padding:6px 10px}
+#hK{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+#hK b{font-size:clamp(22px,2.4vw,28px)}
+.kv small{display:block;font-size:13px;line-height:1.35;color:var(--mut);margin-top:2px}
+/* hero figure: Play, Step and Reset above the tile matrix, the row's scores under it */
+.hg>div:last-child>.panel{display:flex;flex-direction:column}
+.hg>div:last-child>.panel>.row{order:-1;margin:0 0 14px}
 #hF{min-height:420px}
-#hK{grid-template-columns:repeat(2,minmax(0,1fr))}
-#hK div:nth-child(2n){border-right:0}#hK div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}
-#hK b{font-size:clamp(22px,2.4vw,30px)}
-.kv small{display:block;font-size:13px;line-height:1.3;color:inherit;opacity:.85}
-.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
-.leg i.dl{width:18px;height:0;border:0;border-top:2px dashed var(--yt);vertical-align:4px}
+#hSt{margin-top:8px}
+#rL{margin:16px 0 6px;padding-top:14px;border-top:1px solid var(--ln2)}
 #rF{min-height:150px}
-.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:4px 0}
-.sl output{font:600 15px var(--mono);text-align:right}
-.orow{display:flex;flex-wrap:wrap;gap:6px 4px;margin:10px 0}
-.orow span{font:500 14px/1.1 var(--mono);padding:7px 6px;min-width:3.9em;text-align:center;border:var(--rule2) solid var(--ln);background:var(--s2)}
-.orow span small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
+
+/* legends: small rounded swatches; a dashed line for a limit */
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:10px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+#hLeg i{width:14px;height:14px;box-shadow:inset 0 0 0 1px var(--ln)}
+.leg i.dl{width:18px;height:0;border-radius:0;border-top:2px dashed var(--yt);vertical-align:4px}
+.leg svg.sw{vertical-align:-3px;margin-right:7px;overflow:visible}
+/* the block mask's legend matches its cells: tinted and outlined */
+.panel:has(#fF) .leg i[style*="--b"]{background:color-mix(in srgb,var(--b) 28%,transparent)!important;box-shadow:inset 0 0 0 1px var(--b)}
+.panel:has(#fF) .leg i[style*="--y"]{background:color-mix(in srgb,var(--y) 28%,transparent)!important;box-shadow:inset 0 0 0 1px var(--y)}
+.panel:has(#fF) .leg i[style*="--off"]{background:none!important;box-shadow:inset 0 0 0 1px var(--ln)}
+
+/* sliders: the label, its value in mono at the right edge, the track under them */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;margin:14px 0 0;font-size:15px}
+.sl:first-child{margin-top:0}
+.sl output{font:500 14px var(--mono);color:var(--mint);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{display:block;margin:2px 0 0}
+
+/* cost: key figures, then the time per kernel */
+#cK{margin-top:16px}
+.w.g2>div:has(>#cS)>.lbl{margin-top:18px}
+.kv.sm b,#cK b,#wK b,#fK b,#oF b{font-size:min(clamp(20px,2.2vw,26px),13cqi)}
+
+/* online softmax: the identities as code, the row as cells, the read blocks dimmed, the current yellow */
+.eq{font:500 14.5px/1.75 var(--mono);padding:14px 18px;background:var(--code);border-radius:10px;overflow-x:auto;white-space:nowrap;margin:14px 0 16px}
+#oS{margin-bottom:4px}
+.w.g2>div:has(>#oS)>.row:not(.seg){margin-top:14px}
+.w.g2>div:has(>#oS)>.lbl{margin-top:16px}
+.orow{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.orow span{font:500 14px/1.15 var(--mono);padding:7px 6px;min-width:4em;text-align:center;border:1px solid var(--ln);border-radius:7px;color:var(--ink)}
+.orow span small{display:block;font-size:12.5px;color:var(--mut);margin-top:3px}
 .orow span.brk{margin-left:10px}
-.orow span.rd{background:var(--off)}.orow span.now{background:var(--y);color:var(--ony)}.orow span.now small{color:var(--ony)}
-#oT tr.hot td{background:var(--y);color:var(--ony)}
-.eq{font:500 15px/1.7 var(--mono);padding:12px 14px;border:var(--rule2) solid var(--ln);background:var(--s2);overflow-x:auto;white-space:nowrap;margin:12px 0}
+.orow span.rd{color:var(--mut);border-color:var(--ln2);background:color-mix(in srgb,var(--mut) 8%,transparent)}
+.orow span.now{border-color:var(--y);color:var(--y);background:color-mix(in srgb,var(--y) 12%,transparent)}
+.orow span.now small{color:var(--y)}
+.w.g2>div:has(>#oS)>.scroll{margin-top:14px}
+#oT tr.hot td{background:color-mix(in srgb,var(--y) 10%,transparent);color:var(--y)}
+#oF{margin-top:10px}
+
+/* flash attention: the IO chart */
 #iF{min-height:286px}
+.w.g2>div:has(>#iS)>.panel{margin-top:14px}
+
+/* why fusion alone does not find it */
 #wF,#wF2{min-height:430px}
+#wR{margin-bottom:14px}
+#wK{margin-top:14px}
+.w.g2>div:has(>#wR)>.lbl{margin-top:16px}
 #wT{font-size:13px}
+
+/* recorded: time or memory against length */
 #raF{min-height:316px}
-.leg svg.sw{vertical-align:-3px;margin-right:6px;overflow:visible}
-#fF{min-height:300px}#fK{grid-template-columns:repeat(2,minmax(0,1fr))}#fK div:nth-child(2n){border-right:0}#fK div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}#fF>svg{position:static;display:block}
-.kv.sm b,#cK b,#wK b,#fK b,#oF b{font-size:clamp(20px,2.2vw,28px)}
-@media(max-width:600px){.ctl{grid-template-columns:5.6em minmax(0,1fr)}.ctl .seg .btn{min-width:40px;padding:0 7px}#hK div{border-right:var(--rule) solid var(--ln)!important;border-bottom:var(--rule) solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}#wF,#wF2{min-height:380px}}
+#raS{margin-bottom:14px}
+.w.g2>div:has(>#raS)>.lbl{margin-top:18px}
+
+/* FlexAttention's block mask */
+#fF{min-height:300px}
+#fF>svg{position:static;display:block}
+#fM{margin-bottom:14px}
+#fK{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+#fC{margin-top:14px}
+
+@media(max-width:600px){
+ .ctl{grid-template-columns:minmax(0,1fr);gap:4px}.ctl .lbl:not(:first-child){margin-top:8px}
+ .ctl .seg .btn,.ctl>div .btn{min-width:42px;padding:6px 8px}
+ #wF,#wF2{min-height:380px}
+}
 </style>
 
 <header class="band hero">
@@ -62,15 +166,15 @@
 <span class="lbl">тайл K/V</span><div id="hBk"></div>
 <span class="lbl">вариант</span><div id="hMo"></div>
 </div>
-<div class="kv" id="hK" style="margin-top:18px"></div>
+<div class="kv" id="hK"></div>
 <p class="cap"><span class="tag mod">модель</span> Один слой из 16 голов, d = 64, fp16. Чтения и записи каждого ядра считаются по одному разу; наивный вариант — тот, что записан ниже: <code>Q·Kᵀ</code>, отдельное умножение на масштаб, softmax, <code>P·V</code>.</p>
 </div>
 <div>
 <div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="Матрица оценок S на S в тайлах: блоки Q слева, блоки K и V сверху; тайлы заполняются по мере продвижения ядра"></svg></div>
 <div class="leg" id="hLeg"></div>
-<div class="row" style="margin-top:8px"><button class="btn pri" id="hPlay" type="button">Пуск</button><button class="btn" id="hStep" type="button">Шаг</button><button class="btn" id="hReset" type="button">Сначала</button></div>
+<div class="row"><button class="btn pri" id="hPlay" type="button">Пуск</button><button class="btn" id="hStep" type="button">Шаг</button><button class="btn" id="hReset" type="button">Сначала</button></div>
 <p class="cap" id="hSt" aria-live="polite"></p>
-<div class="lbl" id="rL" style="margin-top:10px"></div>
+<div class="lbl" id="rL"></div>
 <div class="fig" id="rF"><svg id="rG" role="img" aria-label="Оценки выбранной строки и текущий максимум по уже обработанным блокам"></svg></div>
 <p class="cap" id="rC" aria-live="polite"></p>
 </div>
@@ -111,8 +215,8 @@
 <input type="range" id="cS" min="9" max="15" step="1" value="12">
 <div class="sl"><label for="cD">Размерность головы d</label><output id="cDo"></output></div>
 <input type="range" id="cD" min="32" max="256" step="32" value="64">
-<div class="kv" id="cK" style="margin-top:12px"></div>
-<div class="lbl" style="margin-top:14px">Время на ядро, 16 голов, fp16, модельная 2080 Ti</div>
+<div class="kv" id="cK"></div>
+<div class="lbl">Время на ядро, 16 голов, fp16, модельная 2080 Ti</div>
 <div class="bars" id="cB"></div>
 <p class="cap" id="cC"></p>
 </div>
@@ -131,14 +235,14 @@
 </div>
 <div>
 <div class="row" id="oS"></div>
-<div class="sl" style="margin-top:10px"><label for="oBk">Размер блока</label><output id="oBko"></output></div>
+<div class="sl"><label for="oBk">Размер блока</label><output id="oBko"></output></div>
 <input type="range" id="oBk" min="1" max="12" step="1" value="4">
-<div class="lbl" style="margin-top:8px">Строка x, под каждым элементом — значение v</div>
+<div class="lbl">Строка x, под каждым элементом — значение v</div>
 <div class="orow" id="oRow"></div>
 <div class="row"><button class="btn pri" id="oN" type="button">Шаг</button><button class="btn" id="oR" type="button">Сначала</button></div>
-<div class="scroll" style="margin-top:12px"><table class="stack" id="oT"></table></div>
+<div class="scroll"><table class="stack" id="oT"></table></div>
 <p class="cap" id="oC" aria-live="polite"></p>
-<div class="kv sm" id="oF" style="margin-top:8px"></div>
+<div class="kv sm" id="oF"></div>
 </div>
 </div>
 </section>
@@ -186,7 +290,7 @@
 <div>
 <div class="sl"><label for="iS">Длина последовательности S (степени 2)</label><output id="iSo"></output></div>
 <input type="range" id="iS" min="9" max="15" step="1" value="13">
-<div class="panel" style="margin-top:10px"><div class="fig" id="iF"><svg id="iG" role="img" aria-label="Трафик HBM тайлового ядра в зависимости от размера тайла Q (синие круги, логарифмически), трафик наивного варианта (красный пунктир) и память на кристалле на программу (жёлтые квадраты, правая шкала), 64 КиБ разделяемой памяти — пунктир"></svg></div>
+<div class="panel"><div class="fig" id="iF"><svg id="iG" role="img" aria-label="Трафик HBM тайлового ядра в зависимости от размера тайла Q (синие круги, логарифмически), трафик наивного варианта (красный пунктир) и память на кристалле на программу (жёлтые квадраты, правая шкала), 64 КиБ разделяемой памяти — пунктир"></svg></div>
 <div class="leg"><span><i style="background:var(--b)"></i>байты HBM, тайлы (слева, логарифмически)</span><span><i style="background:var(--y)"></i>на кристалле на программу (справа, линейно)</span><span><i style="background:var(--r)"></i>байты HBM, наивное</span><span><i class="dl"></i>64 КиБ: разделяемая память SM</span></div></div>
 <p class="cap"><span class="tag mod">модель</span> <span id="iC"></span> На кристалле: тайлы Q, K и V в fp16 (тайл K/V 64), тайл оценок и аккумулятор в fp32.</p>
 </div>
@@ -200,15 +304,15 @@
 <p>Дайте игрушечному компилятору одну голову внимания. После разложения softmax — это максимум, вычитание, экспонента, сумма и деление, и <code>TC.fuse</code> останавливается на каждой редукции: семь ядер и три промежуточных значения размера S × S, записанных в память между ними. Проход слияния получше, с эпилогами редукций и слиянием с несколькими выходами, объединил бы больше, но любая его версия вычисляет те же значения в том же порядке, а максимум строки должен быть готов до её первой экспоненты.</p>
 <p>FlashAttention вычисляет другие значения. Его частичные суммы берутся относительно максимума, который потом заменяется, а выход делится после второго умножения матриц, а не до. Это законно благодаря двум алгебраическим тождествам: <code>exp(x − m′) = exp(x − m) · exp(m − m′)</code>, которое позволяет максимуму и сумме делить один проход, и <code>(P / l) · V = (P · V) / l</code>, которое переносит деление через редукцию по ключам, выполняемую вторым умножением. Слияние лишь перегруппировывает операции, которые в программе уже есть; здесь же переписывания через редукции, и в плавающей точке они меняют результат в последних битах (<a href="passes.html#ieee">глава 4</a>). Компилятору они нужны как правила, и нужно знать, что окупаются они, только когда оценки не помещаются на кристалле.</p>
 <p>Поэтому компиляторы пошли практичным путём: узнать подграф и заменить его ядром, которое кто-то однажды написал. Включите переписывание этой главы: оно находит <code>softmax(q @ k.T · c) @ v</code> в графе toyc и заменяет девять найденных операций одним узлом <code>attention</code>. Так, по сути, и поступает TorchInductor, о нём ниже.</p>
-<div class="row" id="wS" style="margin-top:10px"></div>
-<pre data-hl="toy" id="wSrc" style="margin-top:10px"></pre>
-<div class="lbl" style="margin-top:12px">Найденный подграф (жёлтый), без слияния</div>
+<div class="row" id="wS"></div>
+<pre data-hl="toy" id="wSrc"></pre>
+<div class="lbl">Найденный подграф (жёлтый), без слияния</div>
 <div class="panel"><div class="fig" id="wF2"><svg id="wG2" role="img" aria-label="Разложенный граф внимания; операции, которые находит переписывание, жёлтые"></svg></div></div>
 </div>
 <div>
 <div class="row" id="wR"></div>
-<div class="panel" style="margin-top:10px"><div class="fig" id="wF"><svg id="wG" role="img" aria-label="Программа внимания после слияния, ядра в пунктирных рамках, или после переписывания, один узел attention"></svg></div></div>
-<div class="kv" id="wK" style="margin-top:12px"></div>
+<div class="panel"><div class="fig" id="wF"><svg id="wG" role="img" aria-label="Программа внимания после слияния, ядра в пунктирных рамках, или после переписывания, один узел attention"></svg></div></div>
+<div class="kv" id="wK"></div>
 <p class="cap"><span class="tag mod">модель</span> <span id="wC"></span></p>
 <div class="lbl">TC.kernels после TC.fuse</div>
 <pre id="wT"></pre>
@@ -223,7 +327,7 @@
 <p>Обе версии ниже — обычный JavaScript на одном ядре, одна голова, d = 64, float32. Наивная материализует S, перезаписывает её в P, затем умножает на V. Тайловая обходит тайлы 64 × 64 с онлайн softmax: её рабочее множество — тайл оценок 64 × 64 и аккумулятор 64 × 64 при любом S. Они сверяются друг с другом и, до S = 512, с интерпретатором toyc на той же программе; затем каждая замеряется <code>G.timeCPU</code>.</p>
 <p>Ожидайте, что времена будут близки. Обе делают те же 4S²d флопов в тех же скалярных циклах, а на процессоре матрица оценок, 4 МиБ при S = 1024, проходит через кэши, которые поглощают большую часть её трафика; тайловая версия добавляет несколько перемасштабирований на строку и блок. Разница, не зависящая от машины, — память: наивная версия выделяет S² чисел под оценки, тайловая — 64 × 64 при любом S. На GPU, где трафик S² наивного варианта идёт в DRAM, а тайлы помещаются в разделяемую память и регистры, расходятся и времена: на сколько — показывают записанные прогоны ниже.</p>
 <div class="row"><button class="btn pri" id="lR" type="button">Измерить в этом браузере</button></div>
-<div class="scroll" style="margin-top:12px"><table class="stack" id="lT"></table></div>
+<div class="scroll"><table class="stack" id="lT"></table></div>
 <p class="cap" id="lC"></p>
 </div>
 <div>
@@ -278,10 +382,10 @@ triton	16384	ok	23032.2723	47.7379	32	3.363e-05</code></pre></div>
 </div>
 <div>
 <div class="row" id="raS"></div>
-<div class="panel" style="margin-top:10px"><div class="fig" id="raF"><svg id="raG" role="img" aria-label="Время или пиковая память четырёх реализаций внимания в зависимости от длины последовательности, логарифмически; наивная исчерпывает память на самой большой длине"></svg></div>
+<div class="panel"><div class="fig" id="raF"><svg id="raG" role="img" aria-label="Время или пиковая память четырёх реализаций внимания в зависимости от длины последовательности, логарифмически; наивная исчерпывает память на самой большой длине"></svg></div>
 <div class="leg" id="raL"></div></div>
 <p class="cap" id="raC"><span class="tag rec">записано</span> Логарифмические шкалы; OOM отмечает длину, на которой версии не хватило 11 ГБ карты.</p>
-<div class="lbl" style="margin-top:12px">Бэкенды SDPA на sm_75 и ядра, которые каждый запустил</div>
+<div class="lbl">Бэкенды SDPA на sm_75 и ядра, которые каждый запустил</div>
 <div class="scroll"><table class="stack" id="raB"></table></div>
 </div>
 </div>
@@ -297,10 +401,10 @@ triton	16384	ok	23032.2723	47.7379	32	3.363e-05</code></pre></div>
 </div>
 <div>
 <div class="row" id="fM"></div>
-<div class="panel" style="margin-top:10px"><div class="fig" id="fF"><svg id="fG" role="img" aria-label="Блочная маска FlexAttention при S = 2048: синие блоки видны целиком, жёлтые частично, серые пропускаются"></svg></div>
+<div class="panel"><div class="fig" id="fF"><svg id="fG" role="img" aria-label="Блочная маска FlexAttention при S = 2048: синие блоки видны целиком, жёлтые частично, серые пропускаются"></svg></div>
 <div class="leg"><span><i style="background:var(--b)"></i>полный блок</span><span><i style="background:var(--y)"></i>частичный: маска вычисляется</span><span><i style="background:var(--off)"></i>пустой: пропускается</span></div></div>
-<div class="kv" id="fK" style="margin-top:12px"></div>
-<pre data-hl="python" id="fC" style="margin-top:12px"></pre>
+<div class="kv" id="fK"></div>
+<pre data-hl="python" id="fC"></pre>
 <p class="cap"><span class="tag mod">модель</span> Блоки классифицированы на странице по функции маски; код следует документированному API.</p>
 </div>
 </div>

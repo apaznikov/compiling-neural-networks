@@ -405,6 +405,8 @@ $('acts').onclick = e => { const b = e.target.closest('[data-a]'); if (b) safe((
 const cv = $('cv'), ctx = cv.getContext('2d');
 let ai = 0, playing = false, raf = 0, lru = new Map(), lastT = null, speed = 400;
 const col = {};
+// the notebook design (the preview's <html data-style="notebook">): no frames, mono labels, evicted cells at 70 % strength
+const NB = document.documentElement.dataset.style === 'notebook';
 function colours() {
   const pr = document.createElement('span'); document.body.appendChild(pr);
   for (const [k, v] of [['r', '--r'], ['b', '--b'], ['y', '--y'], ['off', '--off'], ['ink', '--ink'], ['s2', '--s2'], ['mut', '--mut']]) { pr.style.color = `var(${v})`; col[k] = getComputedStyle(pr).color; }
@@ -441,7 +443,7 @@ function draw() {
   const {cell, gw, across, gap, lh} = geo, recent = Math.max(1, Math.round(speed / 2));
   const n = SZ, base = b => b * (n * n * 4 + 4 * LINE);
   ctx.clearRect(0, 0, geo.w, geo.h);
-  ctx.font = '600 14px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+  ctx.font = (NB ? '500 13px ' : '600 14px ') + getComputedStyle(document.body).getPropertyValue('--mono');
   const show = ALG[alg].show;
   show.forEach((s, g) => {
     const ox = (g % across) * (gw + gap), oy = Math.floor(g / across) * (gw + lh + gap);
@@ -459,9 +461,13 @@ function draw() {
         if (bb === null) fill = col.r;
       }
       ctx.fillStyle = fill;
+      // notebook: a mass of evicted cells is red at 70 % strength, so the yellow and blue cells stand out
+      if (NB && fill === col.r) ctx.globalAlpha = 0.7;
       ctx.fillRect(ox + c * cell, oy + lh + r * cell, cell - (cell > 4 ? 1 : 0), cell - (cell > 4 ? 1 : 0));
+      ctx.globalAlpha = 1;
     }
-    ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(ox - 1, oy + lh - 1, gw + 1, gw + 1);
+    // notebook: no frame; the untouched cells already mark out the matrix on the card
+    if (!NB) { ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(ox - 1, oy + lh - 1, gw + 1, gw + 1); }
   });
 }
 function autoPlay() {

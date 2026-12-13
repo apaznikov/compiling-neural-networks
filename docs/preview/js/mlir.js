@@ -488,16 +488,29 @@ function tiles() {
   const [ti, tj] = tile, K = kk * 8;
   let h = '';
   const box = (x, y, w, hh, f, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${f}" ${extra}/>`;
-  h += box(ax, ay, s, s, 'var(--s2)', 'stroke="var(--ln)" stroke-width="3"') + box(bx, by, s, s, 'var(--s2)', 'stroke="var(--ln)" stroke-width="3"') + box(cx, cy, s, s, 'var(--s2)', 'stroke="var(--ln)" stroke-width="3"');
+  // the notebook design draws the matrices as rounded tiles of the card's next green, without frames
+  const NB = document.documentElement.dataset.style === 'notebook';
+  if (NB) h += [[ax, ay], [bx, by], [cx, cy]].map(([x, y]) => box(x, y, s, s, 'var(--card)', 'rx="6"')).join('');
+  else h += box(ax, ay, s, s, 'var(--s2)', 'stroke="var(--ln)" stroke-width="3"') + box(bx, by, s, s, 'var(--s2)', 'stroke="var(--ln)" stroke-width="3"') + box(cx, cy, s, s, 'var(--s2)', 'stroke="var(--ln)" stroke-width="3"');
   // tile grid in C
   for (let r = 1; r < 32; r++) h += `<line x1="${cx}" x2="${cx + s}" y1="${cy + r * 8 * u}" y2="${cy + r * 8 * u}" stroke="var(--ln2)" stroke-width="1"/>`;
   for (let c = 1; c < 8; c++) h += `<line y1="${cy}" y2="${cy + s}" x1="${cx + c * 32 * u}" x2="${cx + c * 32 * u}" stroke="var(--ln2)" stroke-width="1"/>`;
   // panels
+  if (NB) {
+    // panels as a soft yellow band, the current blocks and the C tile as solid rounded marks
+    const pan = 'fill="color-mix(in srgb,var(--y) 16%,transparent)" stroke="var(--y)" stroke-opacity=".55" stroke-width="1"';
+    h += `<rect x="${ax}" y="${ay + ti * 8 * u}" width="${s}" height="${8 * u}" rx="2" ${pan}/>`;
+    h += `<rect x="${bx + tj * 32 * u}" y="${by}" width="${32 * u}" height="${s}" rx="2" ${pan}/>`;
+    h += box(ax + K * u, ay + ti * 8 * u, 8 * u, 8 * u, 'var(--y)', 'rx="2"');
+    h += box(bx + tj * 32 * u, by + K * u, 32 * u, 8 * u, 'var(--y)', 'rx="2"');
+    h += box(cx + tj * 32 * u, cy + ti * 8 * u, 32 * u, 8 * u, 'var(--b)', 'rx="2"');
+  } else {
   h += box(ax, ay + ti * 8 * u, s, 8 * u, 'color-mix(in srgb,var(--y) 45%,transparent)');
   h += box(bx + tj * 32 * u, by, 32 * u, s, 'color-mix(in srgb,var(--y) 45%,transparent)');
   h += box(ax + K * u, ay + ti * 8 * u, 8 * u, 8 * u, 'var(--y)', 'stroke="var(--ln)" stroke-width="2"');
   h += box(bx + tj * 32 * u, by + K * u, 32 * u, 8 * u, 'var(--y)', 'stroke="var(--ln)" stroke-width="2"');
   h += box(cx + tj * 32 * u, cy + ti * 8 * u, 32 * u, 8 * u, 'var(--b)', 'stroke="var(--ln)" stroke-width="2"');
+  }
   h += `<text x="${ax + s / 2}" y="${ay + s + 18 > H ? ay - 6 : ay + s + 18}" text-anchor="middle" class="ax">A 256×256</text>`;
   h += `<text x="${bx + s / 2}" y="${by - 6}" text-anchor="middle" class="ax">B 256×256</text>`;
   h += `<text x="${cx + s / 2}" y="${cy + s + 18}" text-anchor="middle" class="ax">${W < 520 ? 'C' : `C · ${ru ? 'тайл' : 'tile'} [${ti * 8}:${ti * 8 + 8}, ${tj * 32}:${tj * 32 + 32}]`}</text>`;

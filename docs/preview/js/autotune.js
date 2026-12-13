@@ -243,9 +243,12 @@ function spearman(a, b) {
 }
 
 /* ---------- drawing helpers ---------- */
+// the notebook design (docs/preview) draws hairline axes and rounded marks without black frames
+const NB = document.documentElement.dataset.style === 'notebook';
+const AXW = NB ? 1 : 3, MK = NB ? 'var(--halo)' : 'var(--ln)';
 const SC = ['var(--ink)', 'var(--y)', 'var(--r)', 'var(--b)'], DASH = ['6 5', '', '', ''];
 function axes(W, H, m, xmax, ymax, xl, yl) {
-  let s = `<line x1="${m.l}" y1="${H - m.b}" x2="${W - m.r}" y2="${H - m.b}" stroke="var(--ln)" stroke-width="3"/><line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H - m.b}" stroke="var(--ln)" stroke-width="3"/>`;
+  let s = `<line x1="${m.l}" y1="${H - m.b}" x2="${W - m.r}" y2="${H - m.b}" stroke="var(--ln)" stroke-width="${AXW}"/><line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H - m.b}" stroke="var(--ln)" stroke-width="${AXW}"/>`;
   const yt = niceTicks(ymax), xt = niceTicks(xmax);
   yt.forEach(v => { const y = H - m.b - v / ymax * (H - m.t - m.b); s += `<line x1="${m.l}" y1="${y}" x2="${W - m.r}" y2="${y}" stroke="var(--ln2)" stroke-width="1"/><text class="ax" x="${m.l - 6}" y="${y + 4}" text-anchor="end">${nf(v, v < 10 && v % 1 ? 1 : 0)}</text>`; });
   xt.forEach(v => { const x = m.l + v / xmax * (W - m.l - m.r); s += `<text class="ax" x="${x}" y="${H - m.b + 18}" text-anchor="middle">${nf(v)}</text>`; });
@@ -263,7 +266,7 @@ function legend(kds, right, dashed) {   // right-aligned, wrapping onto a second
   rows.forEach((r, ri) => {
     let x = right - r.reduce((a, i) => a + w[i], 0);
     r.forEach(i => { const kd = kds[i], y = 4 + ri * 19;
-      s += kd < 0 ? `<line x1="${x}" x2="${x + 14}" y1="${y + 7}" y2="${y + 7}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="3 4"/>` : `<rect x="${x}" y="${y}" width="14" height="14" fill="${SC[kd]}" stroke="var(--ln)" stroke-width="2"/>`;
+      s += kd < 0 ? `<line x1="${x}" x2="${x + 14}" y1="${y + 7}" y2="${y + 7}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="3 4"/>` : (NB ? `<rect x="${x}" y="${y + 1}" width="12" height="12" rx="3" fill="${SC[kd]}"/>` : `<rect x="${x}" y="${y}" width="14" height="14" fill="${SC[kd]}" stroke="var(--ln)" stroke-width="2"/>`);
       s += `<text x="${x + 19}" y="${y + 12}" font-size="13">${lab(kd)}</text>`; x += w[i]; });
   });
   return s;
@@ -323,7 +326,7 @@ function drawHero() {
   if (def) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(def.gf)}" y2="${Y(def.gf)}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="3 4"/>`;
   for (const kd of [0, 1, 2, 3]) {
     const r = runs[kd]; if (!r || !r.length) continue;
-    if (lastHist && kd === curKd) r.forEach((p, i) => { s += `<circle cx="${X(i + 1)}" cy="${Y(p.gf)}" r="3.5" fill="${SC[kd]}" stroke="var(--ln)" stroke-width="1" opacity=".75"/>`; });
+    if (lastHist && kd === curKd) r.forEach((p, i) => { s += `<circle cx="${X(i + 1)}" cy="${Y(p.gf)}" r="3.5" fill="${SC[kd]}" stroke="${MK}" stroke-width="1" opacity=".75"/>`; });
     let d = ''; r.forEach((p, i) => { d += `${i ? 'L' : 'M'}${X(i + 1)},${Y(p.best)}${i + 1 < r.length ? ` H${X(i + 2)}` : ''}`; });
     s += `<path d="${d}" fill="none" stroke="${SC[kd]}" stroke-width="${kd === 1 ? 5 : 4}" stroke-dasharray="${DASH[kd]}"/>`;
   }
@@ -345,9 +348,9 @@ function drawHeat() {
   let s = '';
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const r = cell[x + ',' + y], X = ml + x * cw, Y = mt + y * ch;
-    if (!r) { s += `<rect x="${X}" y="${Y}" width="${cw - 3}" height="${ch - 3}" fill="var(--off)"/>`; continue; }
+    if (!r) { s += `<rect x="${X}" y="${Y}" width="${cw - 3}" height="${ch - 3}" fill="${NB ? 'var(--card)' : 'var(--off)'}"${NB ? ' rx="4"' : ''}/>`; continue; }
     const f = hi > lo ? (Math.log(r.gf) - lo) / (hi - lo) : 1;
-    s += `<rect x="${X}" y="${Y}" width="${cw - 3}" height="${ch - 3}" style="fill:color-mix(in srgb, var(--b) ${Math.round(f * 100)}%, var(--r))"><title>${esc(cfgText(r.c))}: ${nf(r.gf, 2)} GFLOP/s</title></rect>`;
+    s += `<rect x="${X}" y="${Y}" width="${cw - 3}" height="${ch - 3}"${NB ? ' rx="4"' : ''} style="fill:color-mix(in srgb, var(--b) ${Math.round(f * 100)}%, var(--r))"><title>${esc(cfgText(r.c))}: ${nf(r.gf, 2)} GFLOP/s</title></rect>`;
     if (cw > 34) s += `<text x="${X + (cw - 3) / 2}" y="${Y + ch / 2 + 3}" text-anchor="middle" font-size="13" font-family="var(--mono)" fill="var(--on)" pointer-events="none">${nf(r.gf, 1)}</text>`;
   }
   SP[dx].forEach((v, x) => { s += `<text class="ax" x="${ml + x * cw + (cw - 3) / 2}" y="${mt + rows * ch + 16}" text-anchor="middle">${v}</text>`; });
@@ -468,10 +471,10 @@ function fitView() {
   let s = axes(W, H, mg, mx, mx, (ru ? 'измерено, ' : 'measured, ') + L.gf, L.pred + ', ' + L.gf);
   s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(mx)}" y2="${Y(mx)}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4 4"/>`;
   tr.forEach(p => { s += `<circle cx="${X(p.gf)}" cy="${Y(Math.min(mx, P(p)))}" r="4" fill="none" stroke="var(--mut)" stroke-width="2"/>`; });
-  te.forEach(p => { s += `<rect x="${X(p.gf) - 5}" y="${Y(Math.min(mx, P(p))) - 5}" width="10" height="10" fill="var(--b)" stroke="var(--ln)" stroke-width="1.5"/>`; });
+  te.forEach(p => { s += `<rect x="${X(p.gf) - 5}" y="${Y(Math.min(mx, P(p))) - 5}" width="10" height="10" fill="var(--b)" stroke="${MK}" stroke-width="1.5"${NB ? ' rx="2"' : ''}/>`; });
   // the key goes top left, above the diagonal, where a model that ranks well puts no points
   const lx = mg.l + 16;
-  s += `<circle cx="${lx}" cy="${mg.t + 8}" r="4" fill="none" stroke="var(--mut)" stroke-width="2"/><text x="${lx + 10}" y="${mg.t + 13}" font-size="13">${L.train}</text><rect x="${lx - 5}" y="${mg.t + 22}" width="10" height="10" fill="var(--b)" stroke="var(--ln)"/><text x="${lx + 10}" y="${mg.t + 32}" font-size="13">${L.test}</text>`;
+  s += `<circle cx="${lx}" cy="${mg.t + 8}" r="4" fill="none" stroke="var(--mut)" stroke-width="2"/><text x="${lx + 10}" y="${mg.t + 13}" font-size="13">${L.train}</text><rect x="${lx - 5}" y="${mg.t + 22}" width="10" height="10" fill="var(--b)" stroke="${MK}"${NB ? ' rx="2"' : ''}/><text x="${lx + 10}" y="${mg.t + 32}" font-size="13">${L.test}</text>`;
   svg.innerHTML = s;
   const w = m.w.map((v, i) => ({i, v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 8);
   const wm = Math.max(...w.map(x => Math.abs(x.v)));
@@ -508,14 +511,14 @@ function drawNoise() {
   let s = '';
   [[A, 50, 'A', 'var(--b)'], [B, 110, 'B', 'var(--y)']].forEach(([v, y, nm, col]) => {
     s += `<text x="6" y="${y + 5}" font-weight="800">${nm}</text><line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--ln2)"/>`;
-    v.forEach((t, i) => { s += `<circle cx="${X(t)}" cy="${y + ((i % 5) - 2) * 4}" r="4" fill="${col}" stroke="var(--ln)" stroke-width="1"/>`; });
-    const md = median(v); s += `<line x1="${X(md)}" x2="${X(md)}" y1="${y - 18}" y2="${y + 18}" stroke="var(--ln)" stroke-width="3"/>`;
+    v.forEach((t, i) => { s += `<circle cx="${X(t)}" cy="${y + ((i % 5) - 2) * 4}" r="4" fill="${col}" stroke="${MK}" stroke-width="1"/>`; });
+    const md = median(v); s += `<line x1="${X(md)}" x2="${X(md)}" y1="${y - 18}" y2="${y + 18}" stroke="${NB ? 'var(--ink)' : 'var(--ln)'}" stroke-width="${NB ? 2.5 : 3}"${NB ? ' stroke-linecap="round"' : ''}/>`;
   });
   // round ticks inside [lo, hi], about one per 80 px, with a short mark on a baseline
   const nT = Math.max(2, Math.floor((W - m.l - m.r) / 80)), st = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10].find(v => (hi - lo) / v <= nT) || (hi - lo) / nT;
   const dg = st < 0.01 ? 3 : st < 0.1 ? 2 : st < 1 ? 1 : 0;
-  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - 40}" y2="${H - 40}" stroke="var(--ln)" stroke-width="2"/>`;
-  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) { const x = m.l + (v - lo) / (hi - lo) * (W - m.l - m.r); s += `<line x1="${x}" x2="${x}" y1="${H - 40}" y2="${H - 34}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${x}" y="${H - 18}" text-anchor="middle">${nf(v, dg)}</text>`; }
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - 40}" y2="${H - 40}" stroke="var(--ln)" stroke-width="${NB ? 1 : 2}"/>`;
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) { const x = m.l + (v - lo) / (hi - lo) * (W - m.l - m.r); s += `<line x1="${x}" x2="${x}" y1="${H - 40}" y2="${H - 34}" stroke="var(--ln)" stroke-width="${NB ? 1 : 2}"/><text class="ax" x="${x}" y="${H - 18}" text-anchor="middle">${nf(v, dg)}</text>`; }
   s += `<text class="ax" x="${W - m.r}" y="${H - 2}" text-anchor="end">${ru ? 'мс на умножение' : 'ms per product'}</text>`;
   svg.innerHTML = s;
   const q = (v, p) => { const s2 = v.slice().sort((a, b) => a - b); return s2[Math.floor(p * (s2.length - 1))]; };
@@ -621,7 +624,7 @@ function gpuView() {
   let s = axes(W, H, m, ok.length, ymax, ru ? 'конфигурации, по убыванию' : 'configurations, fastest first', ru ? 'TFLOP/s' : 'TFLOP/s');
   s += `<path d="M${m.l},${H - m.b}${ok.map((r, i) => `V${Y(r.tflops)}H${m.l + (i + 1) * bw}`).join('')}V${H - m.b}Z" fill="var(--mut)"/>`;
   ok.forEach((r, i) => { const hi = i === 0 || r.n_spills, w = hi ? Math.max(3, bw) : bw; s += `<rect x="${m.l + i * bw + (bw - w) / 2}" y="${Y(r.tflops)}" width="${w}" height="${H - m.b - Y(r.tflops)}" fill="${i === 0 ? 'var(--b)' : r.n_spills ? 'var(--r)' : 'transparent'}"><title>${esc(GL.cfg(r))}: ${nf(r.tflops, 2)}</title></rect>`; });
-  if (cb) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(cb.tflops)}" y2="${Y(cb.tflops)}" stroke="var(--ln)" stroke-width="2" stroke-dasharray="6 4"/><text class="ax lb" x="${W - m.r - 4}" y="${Y(cb.tflops) - 6}" text-anchor="end">cuBLAS</text>`;
+  if (cb) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(cb.tflops)}" y2="${Y(cb.tflops)}" stroke="${NB ? 'var(--ink)' : 'var(--ln)'}" stroke-width="${NB ? 1.5 : 2}" stroke-dasharray="6 4"/><text class="ax lb" x="${W - m.r - 4}" y="${Y(cb.tflops) - 6}" text-anchor="end">cuBLAS</text>`;
   svg.innerHTML = s;
   $('gpP').textContent = GL.dist(ok.length, all.length, oor, sp);
   /* table: the five fastest and the three slowest */
@@ -636,9 +639,9 @@ function gpuView() {
   let h = '';
   ys.forEach((y, j) => xs.forEach((x, i) => {
     const r = cell[x + ',' + y], X = ml + i * cw, Yp = mt + j * ch;
-    if (!r) { h += `<rect x="${X}" y="${Yp}" width="${cw - 3}" height="${ch - 3}" fill="var(--off)"/>`; return; }
+    if (!r) { h += `<rect x="${X}" y="${Yp}" width="${cw - 3}" height="${ch - 3}" fill="${NB ? 'var(--card)' : 'var(--off)'}"${NB ? ' rx="4"' : ''}/>`; return; }
     const f = hi > lo ? (r.tflops - lo) / (hi - lo) : 1;
-    h += `<rect x="${X}" y="${Yp}" width="${cw - 3}" height="${ch - 3}" style="fill:color-mix(in srgb, var(--b) ${Math.round(f * 100)}%, var(--r))"><title>${esc(GL.cfg(r))}</title></rect><text x="${X + (cw - 3) / 2}" y="${Yp + ch / 2 + 3}" text-anchor="middle" font-size="13" font-family="var(--mono)" fill="var(--on)">${nf(r.tflops, 1)}</text>`;
+    h += `<rect x="${X}" y="${Yp}" width="${cw - 3}" height="${ch - 3}"${NB ? ' rx="4"' : ''} style="fill:color-mix(in srgb, var(--b) ${Math.round(f * 100)}%, var(--r))"><title>${esc(GL.cfg(r))}</title></rect><text x="${X + (cw - 3) / 2}" y="${Yp + ch / 2 + 3}" text-anchor="middle" font-size="13" font-family="var(--mono)" fill="var(--on)">${nf(r.tflops, 1)}</text>`;
   }));
   xs.forEach((x, i) => { h += `<text class="ax" x="${ml + i * cw + (cw - 3) / 2}" y="${mt + ys.length * ch + 16}" text-anchor="middle">${x}</text>`; });
   ys.forEach((y, j) => { h += `<text class="ax" x="${ml - 6}" y="${mt + j * ch + ch / 2 + 2}" text-anchor="end">${y}</text>`; });

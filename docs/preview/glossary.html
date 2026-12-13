@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook">
+<html lang="en" data-style="notebook" data-page="glossary">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,26 +19,60 @@
 <main id="main">
 
 <style>
-.gq{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:22px}
-.gq input{width:min(100%,26em)}
-.gq .m{font-size:15px}
-.jump{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px}
-.jump a{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0 6px;border:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);text-decoration:none;font:600 15px var(--mono)}
-.jump a:hover{background:var(--y);color:var(--ony)}
-.gl{display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:0 18px;border-top:var(--rule) solid var(--ln);padding:16px 0}
-.gL{margin:0;font:800 40px/1 var(--sans);color:var(--r)}
-.gl:nth-of-type(3n+2) .gL{color:var(--b)}.gl:nth-of-type(3n) .gL{color:var(--yt)}
-.gl dl{margin:0;display:grid;gap:12px}
-.ge{display:grid;grid-template-columns:minmax(0,16rem) minmax(0,1fr);gap:4px 24px;padding:8px 10px;scroll-margin-top:100px;border-left:6px solid transparent}
-.ge dt{font-weight:700;font-size:17px;line-height:1.35}
-.ge dt .en{font-weight:400;color:var(--mut);font-size:15px}
-.ge dd{margin:0}.ge dd p{margin:0 0 4px}
-.ge .gc{font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;gap:2px 12px}
-.ge:target{background:var(--s2);border-left-color:var(--y)}
-.ge mark{background:var(--y);color:var(--ony)}
-@media(max-width:760px){.gl{grid-template-columns:minmax(0,1fr)}.ge{grid-template-columns:minmax(0,1fr);padding:8px 0 8px 8px}}
+/* glossary, notebook design: a filter card in the hero, then one card per letter, the letter in
+   the margin like a label in a listing and the terms as rows of term / definition */
+
+/* the hero's lower padding gives way: the terms follow on the same green, not a new band */
+.hero{padding-bottom:8px}
+
+/* the filter is one card in two boxes (the page has them as siblings): label above the field,
+   the count beside it, then the letters as small keys */
+.gq{display:grid;grid-template-columns:minmax(0,26em) auto;gap:8px 16px;align-items:center;justify-content:start;margin-top:26px;background:var(--card);border-radius:var(--rad) var(--rad) 0 0;padding:clamp(14px,1.8vw,20px) clamp(14px,1.8vw,20px) 0;max-width:920px}
+.gq .lbl{grid-column:1/-1;margin:0}
+.gq input{width:100%;font-family:var(--mono);font-size:15px}
+.gq input::placeholder{color:var(--mut);opacity:1}
+.gq .m{font:500 13.5px/1.4 var(--mono);white-space:nowrap}
+.jump{display:flex;flex-wrap:wrap;gap:6px;max-width:920px;background:var(--card);border-radius:0 0 var(--rad) var(--rad);padding:14px clamp(14px,1.8vw,20px) clamp(14px,1.8vw,20px)}
+.jump a{display:inline-grid;place-items:center;min-width:36px;min-height:36px;padding:0 6px;border:1px solid var(--frame);border-radius:8px;color:var(--ink);text-decoration:none;font:500 14px/1 var(--mono);transition:border-color .15s}
+.jump a:hover{border-color:var(--mint);color:var(--mint)}
+
+/* a letter group: the letter in a margin column, sticky while its terms scroll past */
+.gl{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:0 clamp(12px,2vw,24px);align-items:start;margin:0 0 16px}
+.gL{margin:0;position:sticky;top:72px;padding-top:14px;font:600 26px/1 var(--head);color:var(--mint)}
+.gl:nth-of-type(6n+2) .gL{color:var(--r)}.gl:nth-of-type(6n+3) .gL{color:var(--v)}
+.gl:nth-of-type(6n+4) .gL{color:var(--sky)}.gl:nth-of-type(6n+5) .gL{color:var(--y)}.gl:nth-of-type(6n) .gL{color:var(--pink)}
+.gl dl{margin:0;background:var(--card);border-radius:var(--rad);padding:4px clamp(14px,1.8vw,20px)}
+
+/* a term: name left, definition and links right, rows split by hairlines */
+.ge{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:4px 28px;padding:14px 10px;margin:0 -10px;border-radius:9px;border:1px solid transparent;scroll-margin-top:90px;position:relative}
+.ge:not([hidden])~.ge::before{content:"";position:absolute;left:10px;right:10px;top:-1px;border-top:1px solid var(--ln2)}
+.ge dt{font:600 16.5px/1.4 var(--sans)}
+.ge dt .en{display:block;font:400 13px/1.5 var(--mono);color:var(--mut)}
+.ge dd{margin:0}.ge dd p{margin:0 0 6px;max-width:68ch}
+.ge .gc{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:14px;line-height:1.5}
+.ge .gc span{font:500 12.5px/1.7 var(--mono);color:var(--mut)}
+.ge .gc span::after{content:" →"}
+.ge .gc a{text-decoration:none}.ge .gc a:hover{text-decoration:underline}
+/* the term the address points at: outlined in yellow, the course's "current" colour */
+.ge:target{border-color:var(--y);background:var(--pan2)}
+.ge:target::before,.ge:target+.ge::before{display:none}
+.ge mark{background:var(--y);color:var(--ony);border-radius:3px;padding:0 1px}
+#gE{background:var(--card);border-radius:var(--rad);padding:14px 18px;font-family:var(--mono);font-size:14.5px}
+
+@media(max-width:760px){
+ .gl{grid-template-columns:minmax(0,1fr)}
+ .gL{position:static;padding:0 0 8px}
+ .ge{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+ .gq{grid-template-columns:minmax(0,1fr)}
+ /* "See" stays in its own column and the chapter links stack beside it */
+ .ge .gc{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 10px}
+ .ge .gc span{grid-row:1}.ge .gc a{grid-column:2}
+ .jump a{min-width:40px;min-height:40px}
+}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media print{.gq,.jump{display:none}.ge{break-inside:avoid}}
+@media print{.gq,.jump{display:none}.gL{position:static}.gl dl{background:#fff;padding:0}.ge{break-inside:avoid}.ge mark{background:none;color:inherit}}
 </style>
 
 <header class="band hero">
@@ -46,7 +80,7 @@
 <div class="eyebrow">Reference</div>
 <h1>Glossary</h1>
 <p class="lead">The terms this course uses, each defined in a sentence or two, with links to the chapters where it is introduced and used. Type to filter; the filter looks in terms and definitions.</p>
-<div class="gq"><label class="lbl" for="gQ" style="margin:0">Filter terms</label><input type="text" id="gQ" placeholder="fusion, memref, roofline…" autocomplete="off" spellcheck="false"><span class="m" id="gN" role="status"></span></div>
+<div class="gq"><label class="lbl" for="gQ">Filter terms</label><input type="text" id="gQ" placeholder="fusion, memref, roofline…" autocomplete="off" spellcheck="false"><span class="m" id="gN" role="status"></span></div>
 <nav class="jump" aria-label="Letters"><a href="#l-a">A</a> <a href="#l-b">B</a> <a href="#l-c">C</a> <a href="#l-d">D</a> <a href="#l-e">E</a> <a href="#l-f">F</a> <a href="#l-g">G</a> <a href="#l-h">H</a> <a href="#l-i">I</a> <a href="#l-j">J</a> <a href="#l-k">K</a> <a href="#l-l">L</a> <a href="#l-m">M</a> <a href="#l-o">O</a> <a href="#l-p">P</a> <a href="#l-r">R</a> <a href="#l-s">S</a> <a href="#l-t">T</a> <a href="#l-v">V</a> <a href="#l-x">X</a></nav>
 </div>
 </header>

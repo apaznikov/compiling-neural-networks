@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-style="notebook">
+<html lang="ru" data-style="notebook" data-page="passes">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,37 +19,124 @@
 <main id="main">
 
 <style>
-#src{min-height:250px}
+/* chapter 4, notebook design. The hero holds two cards: the editor under the title, and the pass
+   stepper beside it (stages, then previous / next, the graph, its numbers and the pass log).
+   Every other figure is one card: keys on top, the figure, its numbers and caption, 14px apart. */
+
+/* the editor card is drawn behind the editor's rows of the reading column (see toyc.css) */
+.hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
+.hg>div:first-child>*{grid-column:1/-1;margin:0}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/7;background:var(--pan);border-radius:var(--rad);margin-top:10px}
+.hg>div:first-child>h1{grid-row:1;margin-bottom:18px}
+.hg>div:first-child>.lead{grid-row:2}
+#pre{grid-column:2;grid-row:3;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
+.hg>div:first-child>label{grid-column:2;grid-row:4;margin:16px 0 8px}
+#src{grid-column:2;grid-row:5;min-height:250px;width:100%;white-space:pre;overflow-x:auto}
+#msg{grid-column:2;grid-row:6;margin:0 0 clamp(14px,1.8vw,20px)}
+#msg.err{margin-top:10px}
+
+/* the identities column keeps its heading and text on the band; its widget gets a card drawn
+   behind rows 3 to 6 the same way */
+.g2>div:has(>#idS){display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
+:where(.g2>div:has(>#idS))>*{grid-column:1/-1;margin:0}
+:where(.g2>div:has(>#idS))>p:not(.cap){margin-bottom:14px}
+.g2>div:has(>#idS)::before{content:"";grid-column:1/-1;grid-row:3/7;background:var(--card);border-radius:var(--rad);margin-top:4px}
+:where(.g2>div:has(>#idS))>h2{grid-row:1}
+:where(.g2>div:has(>#idS))>p:not(.cap){grid-row:2}
+#idS{grid-column:2;grid-row:3;margin-top:calc(4px + clamp(14px,1.8vw,20px))}
+#idG{grid-column:2;grid-row:4;margin-top:14px}
+#idV{grid-column:2;grid-row:5;margin-top:14px}
+:where(.g2>div:has(>#idS))>p.cap{grid-column:2;grid-row:6;margin:14px 0 clamp(14px,1.8vw,20px)}
+
+/* figure cards */
+.hg>div:last-child,
+.g2>div:has(>#shS),
+.g2>div:has(>#cseO),
+.g2>div:has(>#dcP),
+.g2>div:has(>#rwR),
+.g2>div:has(>#rwP),
+.g2>div:has(>#orB),
+.g2>div:has(>#vfU){background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);display:flex;flex-direction:column;gap:14px;--halo:var(--card)}
+.hg>div:last-child{background:var(--pan);--halo:var(--pan)}
+.hg>div:last-child>*,.g2>div:has(>#shS)>*,.g2>div:has(>#cseO)>*,.g2>div:has(>#dcP)>*,.g2>div:has(>#rwR)>*,.g2>div:has(>#rwP)>*,.g2>div:has(>#orB)>*,.g2>div:has(>#vfU)>*{margin:0}
+.hg>div:last-child>.panel,.g2>div>.panel:has(.fig){background:none;padding:0;border-radius:0}
+.g2>div:is(:has(>#shS),:has(>#orB),:has(>#vfU))>.lbl{margin-bottom:-6px}
+/* the layout section: the rules beside the text, then the driver's keys beside the graph */
+.g2:has(>div>#rwP){margin-top:22px}
+#rwF{min-height:560px}
+
 #gF{min-height:460px}
-.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
-.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:var(--rule) solid var(--ln);margin:12px 0 0}
-.stg button{font:600 14px/1 var(--mono);min-height:44px;padding:0 6px;border:0;border-right:var(--rule2) solid var(--ln);border-bottom:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stg button:nth-child(4n){border-right:0}.stg button:nth-child(n+5){border-bottom:0}.stg button.on{background:var(--r);color:var(--on)}.stg button.done{background:var(--off)}
-.stg button:focus-visible{outline:3px solid var(--ink);outline-offset:-7px;box-shadow:inset 0 0 0 4px var(--y)}
-.plog{list-style:none;margin:10px 0 0;padding:0;font:500 14px/1.45 var(--mono);display:grid;gap:4px;max-height:220px;overflow:auto}
-.plog li{padding:6px 10px;border-left:6px solid var(--b);background:var(--s1);max-width:none}
-.plog li.none{border-left-color:var(--ln2);color:var(--mut)}
-.kv b{font-size:clamp(20px,2.2vw,28px)}
-.idg{display:grid;gap:2px;font:500 14px/1.2 var(--mono);margin-top:10px}
-.idg .r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 2.2em;gap:2px}
-.idg .r span{padding:7px 8px;background:var(--s2);border:1.5px solid var(--ln2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.idg .r.h span{background:none;border:0;color:var(--mut);font-family:var(--sans)}
-.idg .r.bad span{background:var(--r);color:var(--on);border-color:var(--r)}.idg .r.sz span{background:var(--y);color:var(--ony);border-color:var(--y)}
-.verd{margin-top:10px;padding:10px 14px;border:var(--rule) solid var(--ln);font-weight:600}
-.verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}.verd.sz{background:var(--y);color:var(--ony)}
-.rules{display:grid;gap:6px}
-.rules .btn{text-align:left;font:500 14px/1.35 var(--mono);padding:8px 12px}
-.rules .btn small{display:block;font-family:var(--sans);font-size:13px;color:inherit;opacity:.85}
-.chk{display:grid;gap:6px;margin:10px 0}
-.chk label{display:flex;gap:10px;align-items:center;padding:6px 10px;border:var(--rule2) solid var(--ln);background:var(--s2);font-size:15px;min-height:44px;cursor:pointer}
-.chk label.un{border-color:var(--r)}.chk input{width:20px;height:20px;accent-color:var(--r);flex:none}
-.seq{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:6px;border:var(--rule2) dashed var(--ln);margin:8px 0}
-.seq span{font:600 14px/1 var(--mono);padding:9px 10px;background:var(--b);color:var(--on)}
-.seq em{color:var(--mut);font-style:normal;align-self:center;font-size:14px}
-td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
-#shT td,#vfT td,#orT td{font-size:14px}
 .fig.sm{min-height:320px}
-@media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}.stg button:nth-child(2n){border-right:0}.stg button:nth-child(4n+1),.stg button:nth-child(4n+3){border-right:var(--rule2) solid var(--ln)}.stg button:nth-child(n+5){border-bottom:var(--rule2) solid var(--ln)}.stg button:nth-child(n+7){border-bottom:0}}
+#shS{min-height:170px}
+
+/* the pass stepper: eight keys, two rows of four; the current one is mint, those already run carry
+   a mint edge */
+.stg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stg button{font:500 13.5px/1.2 var(--mono);min-height:40px;padding:6px 8px;border:1px solid var(--frame);border-radius:9px;background:transparent;color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background .15s,border-color .15s}
+.stg button:hover{border-color:var(--edge)}
+.stg button.done{color:var(--mut);border-color:color-mix(in srgb,var(--mint) 45%,var(--frame))}
+.stg button.on{background:var(--mint);border-color:var(--mint);color:var(--on)}
+.hg>div:last-child>.row{gap:6px}
+#ba{margin-left:auto}
+
+/* key figures inside a card: values in a row under a hairline */
+.hg .kv,#dcK,#rwK{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px 16px;border-radius:0;overflow:visible;border-top:1px solid var(--ln2);padding-top:12px}
+.hg .kv div,#dcK div,#rwK div{background:none;padding:0;font-size:13px}
+.kv b{font-size:clamp(20px,2.2vw,26px)}
+
+/* the pass log: comment lines, as in a listing */
+.plog{list-style:none;margin:0;padding:0;font:500 13.5px/1.5 var(--mono);display:grid;gap:4px;max-height:220px;overflow:auto;color:var(--ink)}
+.plog li{max-width:none;margin:0;padding-left:3ch;text-indent:-3ch}
+.plog li::before{content:"// ";color:var(--mint)}
+.plog li.none{color:var(--mut)}.plog li.none::before{color:var(--mut)}
+.plog:empty{display:none}
+
+/* parser messages */
+.err{padding:10px 14px;border:1px solid var(--r);border-radius:10px;font:500 13.5px/1.5 var(--mono);color:var(--r);background:color-mix(in srgb,var(--r) 8%,var(--card));overflow-wrap:anywhere}
+
+/* identities: a value table with hairlines; a row where the sides differ is tinted red, one that
+   differs only in the sign of zero yellow */
+.idg{display:grid;gap:0;font:500 13.5px/1.2 var(--mono)}
+.idg .r{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 2.2em;gap:0;border-bottom:1px solid var(--ln2)}
+.idg .r span{padding:7px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idg .r span:last-child{text-align:center}
+.idg .r.h{border-bottom-color:var(--ln)}
+.idg .r.h span{color:var(--mut);font:500 12.5px/1.4 var(--mono)}
+.idg .r.bad{background:color-mix(in srgb,var(--r) 16%,transparent);color:var(--r)}
+.idg .r.sz{background:color-mix(in srgb,var(--y) 14%,transparent);color:var(--y)}
+/* verdicts: an outlined note in the colour of the outcome */
+.verd{padding:10px 14px;border:1px solid var(--frame);border-radius:10px;font-weight:500;line-height:1.5}
+.verd:empty{display:none}
+.verd.ok{border-color:var(--b);background:color-mix(in srgb,var(--b) 10%,transparent)}
+.verd.bad{border-color:var(--r);background:color-mix(in srgb,var(--r) 10%,transparent)}
+.verd.sz{border-color:var(--y);background:color-mix(in srgb,var(--y) 10%,transparent)}
+
+/* the layout rules: keys with a gloss under the pattern */
+.rules{display:grid;gap:6px}
+.rules .btn{text-align:left;font:500 14px/1.35 var(--mono);padding:9px 14px}
+.rules .btn small{display:block;font:13px/1.4 var(--sans);color:var(--mut);margin-top:2px}
+.rules .btn.on small{color:var(--on)}
+
+/* order: the sequence is a well of blue pass names */
+.seq{display:flex;flex-wrap:wrap;gap:6px;min-height:48px;padding:8px;border-radius:10px;background:var(--code)}
+.seq span{font:500 13.5px/1 var(--mono);padding:8px 11px;border:1px solid var(--b);border-radius:999px;color:var(--b)}
+.seq em{color:var(--mut);font-style:normal;align-self:center;font-size:14px;padding-left:4px}
+.g2>div:has(>#orB)>.row:has(#orX){gap:6px 14px}
+.g2>div:has(>#orB)>.row label{font-size:15px}
+#orF{width:18px;height:18px;accent-color:var(--mint)}
+
+/* verification: the careless rewrites are switches with red borders */
+.chk{display:grid;gap:6px}
+.chk label{display:flex;gap:12px;align-items:center;padding:6px 12px;border:1px solid color-mix(in srgb,var(--r) 70%,var(--frame));border-radius:9px;font-size:15px;min-height:44px;cursor:pointer}
+.chk label:has(input:checked){background:color-mix(in srgb,var(--r) 12%,transparent);border-color:var(--r)}
+.chk input{width:18px;height:18px;accent-color:var(--r);flex:none}
+
+td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
+#shT td,#vfT td,#orT td{font-size:14px}
+
+@media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}#ba{margin-left:0}
+ .idg .r.h span{white-space:normal}
+ :is(#shT,#cseT,#orT,#vfT) :is(th,td){padding:7px 4px;font-size:12.5px}}
 </style>
 
 <header class="band hero">
@@ -59,16 +146,16 @@ td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
 <div>
 <h1>Проходы по графу</h1>
 <p class="lead">Проход берёт граф и возвращает граф, который вычисляет те же значения с меньшей работой. Пройдите по проходам игрушечного компилятора на небрежно написанной программе: каждый шаг показывает граф до и после, что сделал проход, сколько осталось ядер и байт и совпадает ли результат с эталонным интерпретатором.</p>
-<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<div class="row" id="pre"></div>
 <label class="lbl" for="src">Программа (меняйте её, проходы перезапускаются)</label>
 <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
 <div id="msg" aria-live="polite"></div>
 </div>
 <div>
 <div class="stg" id="stg" role="group" aria-label="Проходы"></div>
-<div class="row" style="margin-top:10px"><button class="btn" id="prv" type="button">Назад</button><button class="btn pri" id="nxt" type="button">Следующий проход</button><div id="ba"></div></div>
-<div class="panel mark" style="margin-top:12px"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф на текущем проходе; удалённые узлы — пунктиром"></svg></div></div>
-<div class="kv" id="kv" style="margin-top:14px"></div>
+<div class="row"><button class="btn" id="prv" type="button">Назад</button><button class="btn pri" id="nxt" type="button">Следующий проход</button><div id="ba"></div></div>
+<div class="panel mark"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф на текущем проходе; удалённые узлы — пунктиром"></svg></div></div>
+<div class="kv" id="kv"></div>
 <ul class="plog" id="log" aria-live="polite"></ul>
 </div>
 </div>
@@ -106,7 +193,7 @@ td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
 <label class="lbl" for="shS">Программа с символьным пакетом N</label>
 <textarea id="shS" spellcheck="false" autocomplete="off" autocapitalize="off" style="min-height:170px"></textarea>
 <div id="shM"></div>
-<div class="scroll"><table id="shT" style="margin-top:10px"></table></div>
+<div class="scroll"><table id="shT"></table></div>
 </div>
 </div>
 </section>
@@ -146,7 +233,7 @@ td.ok{color:var(--b);font-weight:700}td.bad{color:var(--r);font-weight:700}
 y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
 <span class="k">output</span> y</code></pre></div>
 <div class="scroll"><table id="cseT"></table></div>
-<div class="panel" style="margin-top:12px"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="Граф после CSE; узлы, оставшиеся без пользователей, — пунктиром"></svg></div></div>
+<div class="panel"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="Граф после CSE; узлы, оставшиеся без пользователей, — пунктиром"></svg></div></div>
 <p class="cap" id="cseC"></p>
 </div>
 </div>
@@ -162,9 +249,9 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @
 </div>
 <div>
 <div class="row" id="dcP"></div>
-<div class="row" id="dcS" style="margin-top:8px"></div>
-<div class="panel" style="margin-top:12px"><div class="fig sm" id="dcF"><svg id="dcG" role="img" aria-label="Составная операция, разложенная и слитая"></svg></div></div>
-<div class="kv" id="dcK" style="margin-top:14px"></div>
+<div class="row" id="dcS"></div>
+<div class="panel"><div class="fig sm" id="dcF"><svg id="dcG" role="img" aria-label="Составная операция, разложенная и слитая"></svg></div></div>
+<div class="kv" id="dcK"></div>
 <p class="cap" id="dcC"></p>
 </div>
 </div>
@@ -183,11 +270,11 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @
 <div class="rules" id="rwR"></div>
 </div>
 </div>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div>
 <div class="row" id="rwP"></div>
-<div class="row" style="margin-top:10px"><button class="btn" id="rw1" type="button">Применить один раз</button><button class="btn pri" id="rwA" type="button">Запустить жадный драйвер</button><button class="btn" id="rw0" type="button">Сначала</button></div>
-<div class="kv" id="rwK" style="margin-top:14px"></div>
+<div class="row"><button class="btn" id="rw1" type="button">Применить один раз</button><button class="btn pri" id="rwA" type="button">Запустить жадный драйвер</button><button class="btn" id="rw0" type="button">Сначала</button></div>
+<div class="kv" id="rwK"></div>
 <ul class="plog" id="rwL"></ul>
 </div>
 <div class="panel"><div class="fig" id="rwF" style="min-height:560px"><svg id="rwG" role="img" aria-label="Переписываемый граф; совпадения выбранного правила — жёлтым, удалённые узлы — пунктиром"></svg></div></div>
@@ -214,8 +301,8 @@ y = h + g
 <div class="row" id="orB"></div>
 <div class="seq" id="orQ" aria-live="polite"></div>
 <div class="row"><button class="btn" id="orX" type="button">Очистить</button><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="orF"> <span id="orFl">повторять, пока граф меняется</span></label></div>
-<div class="row" id="orS" style="margin-top:8px"></div>
-<div class="scroll"><table id="orT" style="margin-top:10px"></table></div>
+<div class="row" id="orS"></div>
+<div class="scroll"><table id="orT"></table></div>
 <p class="cap" id="orC"></p>
 </div>
 </div>
@@ -240,7 +327,7 @@ y = <span class="f">softmax</span>(t * <span class="n">4</span>, axis=<span clas
 <div class="chk" id="vfU"></div>
 <span class="lbl">Входы</span>
 <div class="row" id="vfI"></div>
-<div class="scroll"><table id="vfT" style="margin-top:12px"></table></div>
+<div class="scroll"><table id="vfT"></table></div>
 <div class="verd" id="vfV"></div>
 </div>
 </div>

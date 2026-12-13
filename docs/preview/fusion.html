@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook">
+<html lang="en" data-style="notebook" data-page="fusion">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,29 +19,92 @@
 <main id="main">
 
 <style>
+/* chapter 5, fusion: notebook design. A figure, its keys and its caption share one card; the toy
+   compiler's graphs are drawn by TC.draw in its own notebook look. */
+
+/* figure cards: the column that holds a figure becomes the card, and a panel inside it goes flat */
+.hero .hg>div:last-child,
+:is(section:has(#why),section:has(#kinds),section:has(#live),section:has(#when),section:has(#decide),section:has(#softmax),section:has(#reduce)) .w.g2>div:last-child{background:var(--card);--halo:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.hg .panel,.g2 .panel{background:none;padding:0}
+/* key figures inside a card are a ruled row of values rather than cards of their own */
+.g2>div:last-child .kv{gap:0;border-radius:0;border-top:1px solid var(--ln2);margin-top:16px}
+.g2>div:last-child .kv div{background:none;padding:12px 14px 2px 0}
+
+/* hero: program and rule keys on the left, the graph card on the right */
+.hero .lbl{margin:20px 0 8px}
+#hT .btn{font-weight:500}
+#hK{margin-top:20px}
 #hF{min-height:470px}
-#hT .btn{font-weight:600}
+#hC{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--ln2)}
 #hK b small{font-size:.6em;color:inherit}
-.kn{display:inline-block;font:600 13px/1.5 var(--mono);padding:0 6px;background:var(--r);color:var(--on);margin-right:2px}
+/* the kernel names in the caption: outlined tags in their kernel's hue, in the order TC.draw gives them */
+.kn{display:inline-block;font:500 12.5px/1.5 var(--mono);padding:0 6px;border:1px solid currentColor;border-radius:5px;margin:3px 4px 3px 0;color:var(--mint)}
+#hC .kn:nth-of-type(6n+2){color:var(--r)}#hC .kn:nth-of-type(6n+3){color:var(--v)}#hC .kn:nth-of-type(6n+4){color:var(--b)}
+#hC .kn:nth-of-type(6n+5){color:var(--y)}#hC .kn:nth-of-type(6n){color:var(--pink)}
+.kv.sm{grid-template-columns:repeat(auto-fit,minmax(10em,1fr))}
+.kv.sm b{font-size:clamp(19px,1.9vw,24px);white-space:normal;overflow-wrap:anywhere}.kv.sm b small{font-size:.7em}
+
+/* sliders: the name on the left, its value in mono on the right, the track below */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:4px 12px;align-items:baseline;margin:10px 0 0;font-size:15px}
+.sl:first-child{margin-top:0}
+.sl output{font:500 14px var(--mono);text-align:right;color:var(--mint);font-variant-numeric:tabular-nums}
+#cB{margin-top:14px}
 #cF{min-height:250px}
-#kF,#dF{min-height:400px}
-.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:4px 12px;align-items:center;margin:6px 0}
-.sl output{font:600 15px var(--mono);text-align:right}
-.code2 pre{max-height:520px;font-size:13px}
-.code2 .lbl{margin-top:4px}
-#lT{font-size:14px}#lT th{white-space:normal}#lT td b{font-size:15px}
-.kv.sm{grid-template-columns:repeat(auto-fit,minmax(10em,1fr))}.kv.sm b{font-size:clamp(20px,2.1vw,26px);white-space:normal;overflow-wrap:anywhere}.kv.sm b small{font-size:.7em}
-.orow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.orow span{font:500 14px/1 var(--mono);padding:9px 8px;min-width:4.2em;text-align:center;border:var(--rule2) solid var(--ln);background:var(--s2)}
-.orow span.rd{background:var(--off)}.orow span.now{background:var(--y);color:var(--ony)}
-.orow span.out{background:var(--b);color:var(--on);border-color:var(--ln)}
-.wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+section:has(#why) .panel{margin-top:16px}
+
+/* five kinds: keys, then the chosen kind's description; the graph and its kernel code on the card */
+#kS{margin-top:18px}
+#kT{margin-top:16px}
 .kinds-d{display:none}
-.cases{display:grid;gap:0;border-top:var(--rule) solid var(--ln);margin:0;padding:0;list-style:none}
-.cases li{max-width:none;padding:12px 0;border-bottom:var(--rule) solid var(--ln);display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px}
-.cases li::before{content:"";width:22px;height:22px;background:var(--r);margin-top:4px}
-.cases li:nth-child(2)::before{background:var(--b)}.cases li:nth-child(3)::before{background:var(--y);clip-path:polygon(50% 0,100% 100%,0 100%)}.cases li:nth-child(4)::before{border-radius:50%;background:var(--ink)}
-@media(max-width:600px){#hF{min-height:420px}#kF,#dF{min-height:360px}}
+#kK{margin-top:14px}
+#kF,#dF{min-height:400px}
+#kL{margin:16px 0 8px}
+
+/* the same program, unfused and fused: each listing is a card with its label */
+#sP{margin:16px 0 18px}
+.code2>div{background:var(--card);border-radius:var(--rad);padding:12px 16px 16px}
+.code2 pre{max-height:520px;font-size:13px}
+
+/* recorded */
+section:has(#recorded) .g2+.g2{margin-top:28px}
+section:has(#recorded) .run+.lbl,section:has(#recorded) .run+.run{margin-top:16px}
+#rBars{margin-top:2px}
+.wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* measured in the browser */
+#lR{margin-top:4px}
+#lT{font-size:14px}#lT th{white-space:normal}#lT td b{font-size:15px}
+.scroll+.lbl{margin-top:18px}
+
+/* when fusion does not pay: a numbered listing, the number in the heading face, hairlines between */
+.cases{list-style:none;margin:0;padding:0;display:grid;counter-reset:c}
+.cases li{counter-increment:c;max-width:none;margin:0;padding:14px 0;border-top:1px solid var(--ln2);display:grid;grid-template-columns:3ch minmax(0,1fr);gap:12px}
+.cases li:first-child{border-top:0;padding-top:4px}
+.cases li::before{content:counter(c);font:600 15px/1.62 var(--head);color:var(--mint)}
+.cases li:nth-child(2)::before{color:var(--r)}.cases li:nth-child(3)::before{color:var(--v)}.cases li:nth-child(4)::before{color:var(--sky)}
+
+/* legal and profitable: program keys and machine sliders on the left; the strategies' card on the right */
+#dP{margin:20px 0 14px}
+section:has(#decide) .g2>div:first-child .scroll{margin-top:16px}
+#dS{margin:16px 0 14px;padding-top:16px;border-top:1px solid var(--ln2)}
+#dK{margin-top:14px}#dK b{font-size:clamp(17px,1.6vw,20px)}
+/* the layer-norm bars carry "kernels · bytes": a wider value column keeps it inside the card */
+@media(min-width:601px){#rB .br{grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,8.2em)}}
+
+/* online softmax: the row as mono cells; read cells fade, the current one is yellow, outputs blue */
+.orow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.orow span{font:500 13.5px/1 var(--mono);font-variant-numeric:tabular-nums;padding:9px 6px;min-width:4.6em;text-align:center;border:1px solid var(--frame);border-radius:7px;color:var(--ink)}
+.orow span.rd{color:var(--mut);border-color:var(--ln2)}
+.orow span.now{color:var(--y);border-color:var(--y)}
+.orow span.out{color:var(--b);border-color:color-mix(in srgb,var(--b) 60%,transparent)}
+#oC{min-height:2.9em}
+#oC+.lbl,#rB+.cap+.lbl{margin-top:18px;padding-top:16px;border-top:1px solid var(--ln2)}
+
+@media(max-width:600px){
+ #hF{min-height:420px}#kF,#dF{min-height:360px}
+ .orow span{min-width:4.2em;font-size:13px}
+ .code2>div{padding:10px 12px 12px}
+}
 </style>
 
 <header class="band hero">
@@ -51,11 +114,11 @@
 <div>
 <h1>Fusion</h1>
 <p class="lead">A fused kernel does the work of several operations in one pass: a value one operation produces is consumed by the next while it is still in a register, and never goes to memory. Pick a program and switch the toy compiler's fusion rules on and off; the dashed frames are the kernels it would launch.</p>
-<div class="lbl" style="margin-top:18px">Program</div>
+<div class="lbl">Program</div>
 <div class="row" id="hP"></div>
-<div class="lbl" style="margin-top:14px">Fusion rules (<code>TC.fuse</code> options)</div>
+<div class="lbl">Fusion rules (<code>TC.fuse</code> options)</div>
 <div class="row" id="hT" role="group" aria-label="Fusion rules"></div>
-<div class="kv sm" id="hK" style="margin-top:18px"></div>
+<div class="kv sm" id="hK"></div>
 <p class="cap"><span class="tag mod">model</span> Bytes count every kernel's reads and writes once, 4 bytes per number, as <code>TC.cost</code> does.</p>
 </div>
 <div>
@@ -105,9 +168,9 @@ y = e / z</code></pre></div>
 <input type="range" id="cs" min="10" max="28" step="1" value="22">
 <div class="sl"><label for="cw">Arithmetic per element per operation</label><output id="cwV"></output></div>
 <input type="range" id="cw" min="1" max="200" step="1" value="1">
-<div class="bars" id="cB" style="margin-top:14px"></div>
+<div class="bars" id="cB"></div>
 <p class="cap" id="cC"></p>
-<div class="panel" style="margin-top:12px"><div class="fig" id="cF"><svg id="cG" role="img" aria-label="Model speed-up of the fused chain against tensor size"></svg></div></div>
+<div class="panel"><div class="fig" id="cF"><svg id="cG" role="img" aria-label="Model speed-up of the fused chain against tensor size"></svg></div></div>
 </div>
 </div>
 </section>
@@ -118,17 +181,17 @@ y = e / z</code></pre></div>
 <h2 id="kinds">Five kinds of fusion</h2>
 <p>Compilers name fusions by the shape of what they merge. Pick one to see it on the toy compiler: the graph with its kernels framed, and the code of the fused kernel.</p>
 <div class="row" id="kS"></div>
-<div id="kT" style="margin-top:16px"></div>
+<div id="kT"></div>
 <div class="kinds-d" id="kd0"><p><b>Elementwise chain</b> (loop fusion). Operations that map each element to one element, over the same shape, become one loop whose body is the whole expression. The easiest kind, and always profitable: no data are reused across elements, so nothing has to be kept anywhere but a register.</p></div>
 <div class="kinds-d" id="kd1"><p><b>Reduction with an elementwise prologue</b> (input fusion). The elementwise work that feeds a reduction runs inside the reduction's loop, on each element as it is read: <code>sum(exp(x - c))</code> never stores <code>exp(x - c)</code>. The reduction's own result, one number per row, is the only write.</p></div>
 <div class="kinds-d" id="kd2"><p><b>Matmul epilogue</b> (output fusion). Each element of a matmul's output ends as an accumulator in a register; the bias and the activation can be applied there, before the store. This is the form libraries ship: cuBLASLt and cuDNN take an epilogue as a parameter of the call.</p></div>
 <div class="kinds-d" id="kd3"><p><b>Producer and consumer with recomputation.</b> A value with two users cannot disappear into either. If it is cheap, each user can compute its own copy: here <code>exp(x - m)</code> is computed in the kernel that sums it and again in the kernel that divides by the sum. The intermediate tensor is gone; the exponentials are paid twice. This is this chapter's extension of <code>TC.fuse</code>: the <code>recompute</code> pass copies the value for each user first.</p></div>
 <div class="kinds-d" id="kd4"><p><b>Horizontal fusion</b>. Two operations that do not depend on each other but read the same input can share one pass over it: the sum and the sum of squares that layer normalisation needs, or the three projections of attention. Nothing flows from one to the other; what is shared is the load. The toy compiler fuses only along edges, so the merged kernel here is grouped by this chapter's script for the cost model, and its code is written by hand.</p></div>
-<div class="kv sm" id="kK" style="margin-top:12px"></div>
+<div class="kv sm" id="kK"></div>
 </div>
 <div>
 <div class="panel"><div class="fig" id="kF"><svg id="kG" role="img" aria-label="The example program after fusion"></svg></div></div>
-<div class="lbl" id="kL" style="margin-top:14px"></div>
+<div class="lbl" id="kL"></div>
 <pre data-hl="js" id="kC" style="max-height:360px"></pre>
 </div>
 </div>
@@ -138,7 +201,7 @@ y = e / z</code></pre></div>
 <div class="w">
 <h2 id="code">The same program, unfused and fused</h2>
 <p>The toy compiler's code generator writes one loop nest per kernel. Unfused, every operation gets a loop and a buffer; fused, the kernel's operations become one expression inside one loop, and the buffers of the values that stay inside disappear. Both are the JavaScript that runs below.</p>
-<div class="row" id="sP" style="margin:12px 0 16px"></div>
+<div class="row" id="sP"></div>
 <div class="g2 code2">
 <div><div class="lbl">Unfused: <span id="sUk"></span></div><pre data-hl="js" id="sU"></pre></div>
 <div><div class="lbl">Fused: <span id="sFk"></span></div><pre data-hl="js" id="sF"></pre></div>
@@ -182,12 +245,12 @@ softmax_ops	fp32	32768x1024	2010.16	558.608	5	1
 softmax_torch	fp32	1024x1024	17.5025	57.1404	1	1
 softmax_torch	fp32	8192x1024	145.0427	139.072	1	1
 softmax_torch	fp32	32768x1024	573.344	554.32	1	1</code></pre></div>
-<div class="lbl" style="margin-top:12px">Eager (red) against compiled (blue), per call</div>
+<div class="lbl">Eager (red) against compiled (blue), per call</div>
 <div class="bars" id="rBars"></div>
 <p class="cap"><span class="tag rec">recorded</span> Medians of CUDA-event samples; each includes the launch cost of every kernel.</p>
 </div>
 </div>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div>
 <div class="lbl">Inductor's layer norm: one persistent-reduction kernel (8192 × 1024)</div>
 <div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_layernorm.py">raw record: gpu_inductor_layernorm.py</a></div><pre><code><span class="v">@triton.jit</span>
@@ -261,7 +324,7 @@ softmax_torch	fp32	32768x1024	573.344	554.32	1	1</code></pre></div>
         <span class="c"># Topologically Sorted Source Nodes: [add, gelu], Original ATen: [aten.add, aten.gelu]</span>
         stream0 = <span class="f">get_raw_stream</span>(<span class="n">0</span>)
         triton_poi_fused_add_gelu_0.<span class="f">run</span>(buf1, arg2_1, <span class="n">16777216</span>, grid=<span class="f">grid</span>(<span class="n">16777216</span>), stream=stream0)</code></pre></div>
-<div class="lbl" style="margin-top:12px">Kernel names from the profiler, eager and compiled</div>
+<div class="lbl">Kernel names from the profiler, eager and compiled</div>
 <div class="wrap"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_fusion_kernels.txt">raw record: gpu_fusion_kernels.txt</a></div><pre><code>layernorm 8192x1024 max_abs_diff=1.91e-06
   eager:    [&#x27;void at::native::reduce_kernel&lt;512, 1, at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt; &gt;(at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt;)&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt;, std::array&lt;char*, 3ul&gt; &gt;(int, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt;, std::array&lt;char*, 3ul&gt;)&#x27;, &#x27;void at::native::reduce_kernel&lt;512, 1, at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt; &gt;(at::native::ReduceOp&lt;float, at::native::MeanOps&lt;float, float, float, float&gt;, unsigned int, float, 4&gt;)&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::CUDAFunctorOnSelf_add&lt;float&gt;, std::array&lt;char*, 2ul&gt; &gt;(int, at::native::CUDAFunctorOnSelf_add&lt;float&gt;, std::array&lt;char*, 2ul&gt;)&#x27;, &#x27;void at::native::vectorized_elementwise_kernel&lt;4, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&amp;)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array&lt;char*, 2ul&gt; &gt;(int, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&amp;)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array&lt;char*, 2ul&gt;)&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; &gt;(at::TensorIteratorBase&amp;, at::native::BinaryFunctor&lt;float, float, float, at::native::binary_internal::MulFunctor&lt;float&gt; &gt; const&amp;)::{lambda(int)#1})&#x27;, &#x27;void at::native::elementwise_kernel&lt;128, 2, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1}&gt;(int, at::native::gpu_kernel_impl_nocast&lt;at::native::CUDAFunctor_add&lt;float&gt; &gt;(at::TensorIteratorBase&amp;, at::native::CUDAFunctor_add&lt;float&gt; const&amp;)::{lambda(int)#1})&#x27;]
   compiled: [&#x27;triton_per_fused_add_mean_mul_rsqrt_sub_0&#x27;]
@@ -287,7 +350,7 @@ softmax_ops 8192x1024 max_abs_diff=1.49e-08
 </div>
 <div>
 <div class="scroll"><table class="stack" id="lT"></table></div>
-<div class="lbl" style="margin-top:16px">Speed-up from fusion (dashed: model; solid: measured)</div>
+<div class="lbl">Speed-up from fusion (dashed: model; solid: measured)</div>
 <div class="bars" id="lB"></div>
 </div>
 </div>
@@ -328,19 +391,19 @@ y = a + h
 <span class="k">output</span> y</code></pre></div>
 <p>Recomputation is where greedy goes wrong. The table lists every value with several users. Greedy recomputes every legal one; the cost-based strategy tries every subset and keeps the one with the shortest model time. In softmax both agree. In layer norm, greedy copies <code>d = x − mu</code> for its two users, but neither copy can disappear: <code>d * d</code> reads its copy twice, and the toy compiler fuses only a producer with a single use, so the copies become two more kernels. Legal, and slower. In the attention head, recomputing the scaling <code>mul</code> alone gains nothing; it pays only together with the <code>exp</code> behind it.</p>
 <p>The sliders change the machine. On these programs they move the times more than the decisions: a few extra operations per element are cheap beside a tensor that no longer goes through memory. What defeats greedy here is structure, not arithmetic; a cost model catches both, which is why real compilers moved from fixed rules to cost models.</p>
-<div class="row" id="dP" style="margin:6px 0 10px"></div>
+<div class="row" id="dP"></div>
 <div class="sl"><label for="dB">Machine balance: operations per byte</label><output id="dBv"></output></div>
 <input type="range" id="dB" min="1" max="60" step="1" value="10">
 <div class="sl"><label for="dL">Kernel launch, µs</label><output id="dLv"></output></div>
 <input type="range" id="dL" min="0" max="20" step="1" value="4">
-<div class="scroll" style="margin-top:10px"><table class="stack" id="dT"></table></div>
+<div class="scroll"><table class="stack" id="dT"></table></div>
 </div>
 <div>
 <div class="bars" id="dR"></div>
 <p class="cap" id="dC"></p>
-<div class="row" id="dS" style="margin:10px 0"></div>
+<div class="row" id="dS"></div>
 <div class="panel"><div class="fig" id="dF"><svg id="dG" role="img" aria-label="The program fused under the chosen strategy"></svg></div></div>
-<div class="kv sm" id="dK" style="margin-top:12px"></div>
+<div class="kv sm" id="dK"></div>
 </div>
 </div>
 </section>
@@ -357,7 +420,7 @@ y = a + h
 <div class="orow" id="oR"></div>
 <div class="row"><button class="btn" id="oN" type="button">Step</button><button class="btn" id="oX" type="button">New row</button></div>
 <p class="cap" id="oC" aria-live="polite"></p>
-<div class="lbl" style="margin-top:18px">Memory traffic of softmax on 1024 × 2048, in volumes of the input</div>
+<div class="lbl">Memory traffic of softmax on 1024 × 2048, in volumes of the input</div>
 <div class="bars" id="pB"></div>
 <p class="cap"><span class="tag mod">model</span> The first three bars are <code>TC.cost</code> of the toy compiler's kernels; the last two count the reads and writes of the algorithm.</p>
 </div>
@@ -375,7 +438,7 @@ y = a + h
 <div class="lbl">Layer norm on 1024 × 2048: kernels and bytes, time on the model GPU</div>
 <div class="bars" id="rB"></div>
 <p class="cap"><span class="tag mod">model</span> The middle bar is grouped by this chapter's script for the cost model; the toy compiler cannot generate its code.</p>
-<div class="lbl" style="margin-top:14px">The toy compiler's six kernels</div>
+<div class="lbl">The toy compiler's six kernels</div>
 <pre data-hl="js" id="rL"></pre>
 </div>
 </div>

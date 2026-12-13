@@ -248,8 +248,11 @@ const L = ru ? {
 const PRES = [[[1, 0], [0, 1]], [[0, 1], [1, 0]], [[1, 0], [0, -1]], [[1, 0], [1, 1]], [[1, 1], [1, 0]], [[1, 0], [2, 1]]];
 
 /* ---------- drawing an iteration space: original on the left, transformed on the right ---------- */
+// the notebook design (the preview's <html data-style="notebook">): points are outlined rings on the card,
+// filled only when done or running; mono panel titles; thin dashed tile lines
+const NB = () => document.documentElement.dataset.style === 'notebook';
 function drawSpace(svg, o) {
-  const {k, N, T, s, ev, done, cur, pick} = o;
+  const {k, N, T, s, ev, done, cur, pick} = o, nb = NB();
   // two panels side by side when each gets at least ~230 px; a dense figure (o.stack) stacks them below 900 px
   const W = svg.parentElement.clientWidth, stack = (W < 470 || o.stack && W < 900) && o.both !== false, both = o.both !== false;
   const pw = both ? (stack ? W : (W - 24) / 2) : W, ph = Math.min(stack ? W * 0.9 : pw, o.maxH || 420);
@@ -268,13 +271,14 @@ function drawSpace(svg, o) {
     const sx = Math.min(fx, fy * asp), sy = Math.min(fy, fx * asp), sc = Math.min(sx, sy);
     const X = x => pn.ox + pad + (x - x0) * sx, Y = y => pn.oy + ph - pad - (y - y0) * sy;
     const r = Math.max(3, Math.min(9, sc * 0.28));
-    out += `<text x="${pn.ox + 2}" y="${pn.oy + 16}" class="lb" font-weight="600">${esc(pn.lab)}</text>`;
+    out += nb ? `<text x="${pn.ox + 2}" y="${pn.oy + 15}" class="lb" style="font:500 13px var(--mono);fill:var(--mut)">${esc(pn.lab)}</text>`
+      : `<text x="${pn.ox + 2}" y="${pn.oy + 16}" class="lb" font-weight="600">${esc(pn.lab)}</text>`;
     out += `<text class="ax lb" x="${X((x0 + x1) / 2)}" y="${pn.oy + ph - 5}" text-anchor="middle">${pn.ax[0]} →</text>`;
     out += `<text class="ax" x="${pn.ox + 14}" y="${Y((y0 + y1) / 2)}" text-anchor="middle" transform="rotate(-90 ${pn.ox + 14} ${Y((y0 + y1) / 2)})">${pn.ax[1]} →</text>`;
     if (pi === 1 && s) {
       // tile boundaries stop short of the panel title and the axis names; --mut at half strength stays visible in the dark theme
       const gl = Math.max(pn.ox + 22, X(x0 - 0.5)), gr = Math.min(pn.ox + pw, X(x1 + 0.5)), gt = Math.max(pn.oy + 24, Y(y1 + 0.5)), gb = Math.min(pn.oy + ph - 18, Y(y0 - 0.5));
-      const tl = `stroke="var(--mut)" stroke-opacity=".45" stroke-width="2"`;
+      const tl = nb ? `stroke="var(--edge)" stroke-opacity=".6" stroke-width="1" stroke-dasharray="4 3"` : `stroke="var(--mut)" stroke-opacity=".45" stroke-width="2"`;
       for (let g = Math.ceil(x0 / s) * s; g <= x1 + 0.5; g += s) if (X(g - 0.5) >= gl) out += `<line x1="${X(g - 0.5)}" x2="${X(g - 0.5)}" y1="${gt}" y2="${gb}" ${tl}/>`;
       for (let g = Math.ceil(y0 / s) * s; g <= y1 + 0.5; g += s) if (Y(g - 0.5) <= gb && Y(g - 0.5) >= gt) out += `<line y1="${Y(g - 0.5)}" y2="${Y(g - 0.5)}" x1="${gl}" x2="${gr}" ${tl}/>`;
     }
@@ -287,7 +291,7 @@ function drawSpace(svg, o) {
       if (hot && d.s !== pick && d.t !== pick) continue;
       const a = Q[d.s], b = Q[d.t], dx = X(b[0]) - X(a[0]), dy = Y(b[1]) - Y(a[1]), len = Math.hypot(dx, dy) || 1;
       const sh = r + 1;
-      const seg = `<line x1="${X(a[0]) + dx / len * sh}" y1="${Y(a[1]) + dy / len * sh}" x2="${X(b[0]) - dx / len * sh}" y2="${Y(b[1]) - dy / len * sh}" stroke="var(--${bad ? 'r' : hot ? 'b' : 'mut'})" stroke-width="${bad ? 2.5 : 1.5}" marker-end="url(#ah-${svg.id}-${bad ? 'r' : hot ? 'b' : 'mut'})"${bad || hot ? '' : ' opacity=".7"'}/>`;
+      const seg = `<line x1="${X(a[0]) + dx / len * sh}" y1="${Y(a[1]) + dy / len * sh}" x2="${X(b[0]) - dx / len * sh}" y2="${Y(b[1]) - dy / len * sh}" stroke="var(--${bad ? 'r' : hot ? 'b' : 'mut'})" stroke-width="${bad ? (nb ? 2 : 2.5) : 1.5}" marker-end="url(#ah-${svg.id}-${bad ? 'r' : hot ? 'b' : 'mut'})"${bad || hot ? '' : ' opacity=".7"'}/>`;
       (bad ? badLines : lines).push(seg);
     }
     out += lines.join('') + badLines.join('');
@@ -297,6 +301,14 @@ function drawSpace(svg, o) {
       if (done && done[i] === 2) fill = 'var(--b)';
       if (done && done[i] === 1) fill = 'var(--y)';
       const sel = i === pick;
+      if (nb) {
+        // notebook: a ring in the edge colour on the card (or on the darker cell of alternate tiles); done and running
+        // points are filled in their colour; the picked point is a wider ink ring
+        const st = done && done[i] === 2 ? 'var(--b)' : done && done[i] === 1 ? 'var(--y)' : sel ? 'var(--ink)' : 'var(--edge)';
+        const fc = done && done[i] ? st : tl ? 'var(--off)' : 'var(--card)';
+        out += `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${sel ? r + 2 : r}" fill="${fc}" stroke="${st}" stroke-width="${sel ? 2.5 : 1.5}" data-i="${i}"${pi === 0 && o.onPick ? ' style="cursor:pointer"' : ''}/>`;
+        return;
+      }
       // the picked point: a thick ink ring (red stays reserved for violated dependences)
       out += `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${sel ? r + 3 : r}" fill="${fill}" stroke="var(--ink)" stroke-width="${sel ? 4 : 1.5}" data-i="${i}"${pi === 0 && o.onPick ? ' style="cursor:pointer"' : ''}/>`;
     });

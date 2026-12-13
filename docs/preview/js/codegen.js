@@ -7,6 +7,8 @@
 {
 const {$, esc, nf, seg, safe, lang, RM, bars} = window.G, TC = window.TC;
 const ru = lang === 'ru';
+// the notebook design (docs/preview) draws the figures as rounded marks without black frames
+const NB = document.documentElement.dataset.style === 'notebook';
 const rec = (b, k) => { const r = (window.G.rec('10-codegen_bench_' + b, 'kernels') || []).find(r => r.kernel === k); return r || null; };
 const BUILDS = ['scalar', 'sse2', 'native', 'fastmath'], KERNELS = ['saxpy', 'dot', 'ukr4x4', 'recurrence'];
 const PK = window.G.rec('08-matmul_matmul', 'peak_model') || [];
@@ -286,11 +288,18 @@ function lanes() {
       else if (full) { if (ph > b) { fill = (p.kind === 'V' && p.i === b + 1) ? 'var(--y)' : 'var(--b)'; txt = (p.kind === 'V' && p.i === b + 1) ? 'var(--ony)' : 'var(--on)'; } }
       else if (K.masked) { if (ph > K.nv) { fill = p.kind === 'M' ? 'var(--y)' : 'var(--b)'; txt = p.kind === 'M' ? 'var(--ony)' : 'var(--on)'; } }
       else { const j = i - K.nv * w + 1; if (ph - K.nv >= j) { fill = (p.kind === 'R' && p.i === j) ? 'var(--y)' : 'var(--r)'; txt = (p.kind === 'R' && p.i === j) ? 'var(--ony)' : 'var(--on)'; } }
+      if (NB) {
+        // an idle lane is a tile of the card's next green; a masked lane a dashed ring
+        const f = fill === 'var(--s2)' ? 'var(--card)' : fill === 'var(--off)' ? 'none' : fill;
+        o += `<rect x="${x + 1.5}" y="${by + 1.5}" width="${cs - 3}" height="${cs - 3}" rx="4" fill="${f}" ${dash ? 'stroke="var(--mut)" stroke-width="1" ' + dash : ''}/>`;
+      } else
       o += `<rect x="${x + .5}" y="${by + .5}" width="${cs - 1}" height="${cs - 1}" fill="${fill}" stroke="var(--ln)" stroke-width="1.5" ${dash}/>`;
       // 16 lanes on a phone leave 18 px cells: two-digit indices still fit at 12 px
       if (i < N && (cs >= 22 || cs >= 18 && i < 100)) o += `<text x="${x + cs / 2}" y="${by + cs / 2 + 4}" text-anchor="middle" style="font:500 ${cs >= 22 ? 13 : 12}px var(--mono);fill:${txt}">${i}</text>`;
     }
-    o += `<rect x="${bx}" y="${by}" width="${w * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+    // one vector register: a thin rounded outline round its lanes
+    o += NB ? `<rect x="${bx - 1}" y="${by - 1}" width="${w * cs + 2}" height="${cs + 2}" rx="6" fill="none" stroke="var(--edge)" stroke-width="1"/>`
+      : `<rect x="${bx}" y="${by}" width="${w * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
   }
   svg.innerHTML = o;
   const n = steps();
@@ -333,15 +342,19 @@ function dep() {
   let o = `<text x="${x0}" y="${yS - 8}" class="ax">${esc(L.reads)}</text><text x="${x0}" y="${yD + cs + 18}" class="ax">${esc(L.writes)}, i = i0 … i0+${dv - 1}</text>`;
   for (let l = 0; l < dv; l++) {
     const inSame = l - d >= 0, x = x0 + l * cs, col = inSame ? 'var(--r)' : 'var(--b)';
+    if (NB) o += `<rect x="${x + 2}" y="${yS}" width="${cs - 4}" height="${cs - 4}" rx="4" fill="${col}"/><rect x="${x + 2}" y="${yD + 1}" width="${cs - 4}" height="${cs - 4}" rx="4" fill="var(--card)"/>`;
+    else {
     o += `<rect x="${x + 1}" y="${yS}" width="${cs - 2}" height="${cs - 2}" fill="${col}" stroke="var(--ln)" stroke-width="1.5"/>`;
     o += `<rect x="${x + 1}" y="${yD}" width="${cs - 2}" height="${cs - 2}" fill="var(--s2)" stroke="var(--ln)" stroke-width="2"/>`;
+    }
     // a narrow cell (16 lanes on a phone) drops the plus sign and keeps the offset at 12 px
     const big = cs >= 26, fs = big ? 13 : 12, sg = big ? '+' : '';
     if (cs >= 17) { o += `<text x="${x + cs / 2}" y="${yS + cs / 2 + 4}" text-anchor="middle" style="font:500 ${fs}px var(--mono);fill:var(--on)">${l - d >= 0 ? sg : ''}${l - d}</text><text x="${x + cs / 2}" y="${yD + cs / 2 + 4}" text-anchor="middle" style="font:500 ${fs}px var(--mono)">${sg}${l}</text>`; }
-    o += `<line x1="${x + cs / 2}" y1="${yS + cs}" x2="${x + cs / 2}" y2="${yD - 2}" stroke="${col}" stroke-width="2"/>`;
+    o += `<line x1="${x + cs / 2}" y1="${yS + cs - (NB ? 4 : 0)}" x2="${x + cs / 2}" y2="${yD - 2}" stroke="${col}" stroke-width="${NB ? 1.5 : 2}"/>`;
   }
-  o += `<rect x="${x0}" y="${yD - 1}" width="${dv * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
-  svg.innerHTML = o + `<g transform="translate(${x0},${H - 24})"><rect y="-11" width="12" height="12" fill="var(--b)"/><text x="16" y="0" class="ax">${esc(L.done)}</text></g><g transform="translate(${x0},${H - 4})"><rect y="-11" width="12" height="12" fill="var(--r)"/><text x="16" y="0" class="ax">${esc(L.same)}</text></g>`;
+  o += NB ? `<rect x="${x0 - 1}" y="${yD - 2}" width="${dv * cs + 2}" height="${cs}" rx="7" fill="none" stroke="var(--edge)" stroke-width="1"/>`
+    : `<rect x="${x0}" y="${yD - 1}" width="${dv * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+  svg.innerHTML = o + `<g transform="translate(${x0},${H - 24})"><rect y="-11" width="12" height="12" ${NB ? 'rx="3" ' : ''}fill="var(--b)"/><text x="16" y="0" class="ax">${esc(L.done)}</text></g><g transform="translate(${x0},${H - 4})"><rect y="-11" width="12" height="12" ${NB ? 'rx="3" ' : ''}fill="var(--r)"/><text x="16" y="0" class="ax">${esc(L.same)}</text></g>`;
 }
 new ResizeObserver(() => safe(dep)).observe($('dF'));
 safe(dep);
@@ -366,7 +379,10 @@ function lat() {
   items.forEach((it, i) => {
     const y = 5 + i * rh, bw = Math.max(2, it.v / mx * (x1 - lx)), bh = Math.min(24, rh - 8);
     o += `<text x="${lx - 8}" y="${y + bh / 2 + 5}" text-anchor="end" font-size="14">${esc(it.l)}</text>`;
-    o += it.m ? `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" fill="var(--y)" stroke="var(--ln)" stroke-width="2" stroke-dasharray="6 3"/>` : `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" fill="${it.b === 'fastmath' ? 'var(--b)' : 'var(--r)'}" stroke="var(--ln)" stroke-width="2"/>`;
+    // the model's bar is an outline with a faint fill, the recorded ones solid; both rounded
+    if (NB) o += it.m ? `<rect x="${lx + .75}" y="${y + .75}" width="${bw - 1.5}" height="${bh - 1.5}" rx="4" fill="color-mix(in srgb,var(--y) 22%,transparent)" stroke="var(--y)" stroke-width="1.5" stroke-dasharray="5 3"/>`
+      : `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${it.b === 'fastmath' ? 'var(--b)' : 'var(--r)'}"/>`;
+    else o += it.m ? `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" fill="var(--y)" stroke="var(--ln)" stroke-width="2" stroke-dasharray="6 3"/>` : `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" fill="${it.b === 'fastmath' ? 'var(--b)' : 'var(--r)'}" stroke="var(--ln)" stroke-width="2"/>`;
     o += `<text class="ax" x="${lx + bw + 6}" y="${y + bh / 2 + 5}">${nf(it.v, 0)} ns</text>`;
   });
   svg.innerHTML = o;
@@ -447,7 +463,7 @@ safe(exSetup);
 /* ---------- SLP packing of the 4×4 tile ---------- */
 let sw = 2;
 // four groups need four fills; red is left out, since on this site it means slow or illegal
-const FILL = ['var(--b)', 'var(--y)', 'var(--off)', 'var(--ink)'], TXT = ['var(--on)', 'var(--ony)', 'var(--ink)', 'var(--bg)'];
+const FILL = NB ? ['var(--b)', 'var(--y)', 'var(--mint)', 'var(--pink)'] : ['var(--b)', 'var(--y)', 'var(--off)', 'var(--ink)'], TXT = NB ? ['var(--on)', 'var(--on)', 'var(--on)', 'var(--on)'] : ['var(--on)', 'var(--ony)', 'var(--ink)', 'var(--bg)'];
 seg($('sW'), L.sw, 2, i => { sw = i; safe(slp); });
 function slp() {
   const fig = $('sF'), svg = $('sG'), W = fig.clientWidth, H = fig.clientHeight;
@@ -458,7 +474,8 @@ function slp() {
     let o = '';
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
       const gI = grp(i, j), c = sw === 0 ? 'var(--s2)' : FILL[gI % 4], t = sw === 0 ? 'var(--ink)' : TXT[gI % 4];
-      o += `<rect x="${4 + j * cw + 1}" y="${4 + i * ch + 1}" width="${cw - 2}" height="${ch - 2}" fill="${c}" stroke="var(--ln)" stroke-width="2"/>`;
+      o += NB ? `<rect x="${4 + j * cw + 2}" y="${4 + i * ch + 2}" width="${cw - 4}" height="${ch - 4}" rx="6" fill="${sw === 0 ? 'var(--card)' : c}"/>`
+        : `<rect x="${4 + j * cw + 1}" y="${4 + i * ch + 1}" width="${cw - 2}" height="${ch - 2}" fill="${c}" stroke="var(--ln)" stroke-width="2"/>`;
       // 12 mono characters need about 7.9 px each at 13 px; a narrow cell takes them on two lines
       const fs = cw < 80 ? 13 : 14, x = 4 + j * cw + cw / 2, y = 4 + i * ch + ch / 2, two = 12 * fs * 0.61 > cw - 8;
       o += `<text x="${x}" y="${two ? y - 3 : y + 5}" text-anchor="middle" style="font:500 ${fs}px var(--mono);fill:${t}">${two ? `<tspan x="${x}">c${i}${j} +=</tspan><tspan x="${x}" dy="16">a${i}·b${j}</tspan>` : `c${i}${j} += a${i}·b${j}`}</text>`;
@@ -495,11 +512,14 @@ function legal() {
   let o = '';
   for (let i = 0; i < tot; i++) {
     const x = 4 + (i % perRow) * cs, y = 6 + Math.floor(i / perRow) * (cs + 14);
+    if (NB) o += `<rect x="${x + 1.5}" y="${y + 2}" width="${cs - 3}" height="${cs - 4}" rx="2" fill="${i < N ? 'var(--b)' : 'none'}" ${i < N ? '' : 'stroke="var(--mut)" stroke-width="1"'}/>`;
+    else
     o += `<rect x="${x + .5}" y="${y}" width="${cs - 1}" height="${cs}" fill="${i < N ? 'var(--b)' : 'var(--off)'}" stroke="var(--mut)" stroke-width="1"/>`;   // --mut: unused lanes stay visible in the dark theme
   }
   for (let q = 0; q < r; q++) {
     const i0 = q * T.w, x = 4 + (i0 % perRow) * cs, y = 6 + Math.floor(i0 / perRow) * (cs + 14);
-    o += `<rect x="${x}" y="${y}" width="${T.w * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+    o += NB ? `<rect x="${x + .5}" y="${y + .5}" width="${T.w * cs - 1}" height="${cs - 1}" rx="5" fill="none" stroke="var(--edge)" stroke-width="1"/>`
+      : `<rect x="${x}" y="${y}" width="${T.w * cs}" height="${cs}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
     if (T.w * cs > 40) o += `<text class="ax" x="${x + 3}" y="${y + cs + 12}">${T.r}${q}</text>`;
   }
   svg.innerHTML = o;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook">
+<html lang="en" data-style="notebook" data-page="gpu">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,37 +19,119 @@
 <main id="main">
 
 <style>
-.hz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.hz .fig{min-height:240px}
-.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:14px}
+/* Chapter 11, GPU code generation, in the notebook design.
+   A figure column is one card: its keys and sliders on top, the figure, its caption at the bottom.
+   The card takes the other green of its band (--fc); tiles inside it take the next one (--card). */
+.hero .hg>div:last-child,.hero .g2>div:first-child,
+.g2>div:is(:has(>.panel>#coF),:has(>#nvC),:has(>.panel>#laF),:has(>.panel>#ppF),:has(>.panel>#frF),:has(>#rcBfp16),:has(>#lvC),:has(>#thC)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>.panel>#coF),:has(>#nvC),:has(>.panel>#laF),:has(>.panel>#ppF),:has(>.panel>#frF),:has(>#rcBfp16),:has(>#lvC),:has(>#thC)){--fc:var(--bg);--card:var(--pan)}
+:is(.hero .hg>div:last-child,.g2>div) .panel{background:none;padding:0;margin-top:16px!important;--halo:var(--fc)}
+.g2>div>.lbl:not(:first-child){margin-top:18px!important}
+.g2>div>.cap{margin-top:12px}
+.g2>div>.row+pre,.g2>div>.lbl+pre{margin-top:14px!important}
+.g2>div>.lbl+.row{margin-top:0}
+
+/* the hero's controls: one card of labelled key rows under the lead */
+.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 12px;align-items:center;margin-top:22px;background:var(--pan);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
 .ctl .lbl{margin:0}
-.ctl .seg .btn{min-width:44px;padding:0 9px}
+.ctl .seg{gap:6px}.ctl .seg .btn{min-width:44px;padding:0 10px;min-height:38px}
+/* the hero figure: two panels side by side, the legend under both */
+.hz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.hz .fig{min-height:240px}
+.hz .lbl{margin-bottom:10px}
+.hz .cap{margin-top:8px}
+.hz .row{margin-top:12px!important}
+#hKs{font-size:15px;margin-left:6px}
+.hero .hg>div:last-child>.panel{margin-top:0!important}
+.hero .hg>div:last-child>.kv{margin-top:16px!important}
 #hK{grid-template-columns:repeat(3,minmax(0,1fr))}
 #hK b{font-size:clamp(22px,2.4vw,30px)}
-#hK div:nth-child(3n){border-right:0}#hK div:nth-child(-n+3){border-bottom:var(--rule) solid var(--ln)}
-#hK small,.kv small{display:block;font-size:13px;line-height:1.3;color:inherit;opacity:.85}
-.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
-.leg i.hatch{background:repeating-linear-gradient(45deg,var(--ink) 0 2px,var(--s2) 2px 5px)}
-.br .t i.ref{background:var(--mut)}
-.lev{display:grid;gap:10px}
-.lev .lr{display:grid;gap:4px;font-size:14px}
-.lev .lr .t{height:24px;border:var(--rule2) solid var(--ln);background:var(--off);position:relative;overflow:hidden}
-.lev .lr .t i{position:absolute;inset:0 auto 0 0;background:var(--b)}
+#hK small,.kv small{display:block;font-size:13px;line-height:1.35;color:var(--mut)}
+.kv div{color:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;line-height:1.5;color:var(--mut);margin-top:14px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.leg i.hatch{background:repeating-linear-gradient(45deg,var(--mut) 0 1.5px,transparent 1.5px 4px)}
+/* "framed: the picked thread": an outline, as in the layout figure */
+.panel:has(>#laF)+.leg span:last-child i{background:none!important;box-shadow:inset 0 0 0 1.5px var(--ink)}
+/* "K slices done" as the figure draws them: grey over the card */
+.hero .panel.mark>.leg span:nth-child(4) i{background:color-mix(in srgb,var(--mut) 40%,var(--pan2))!important}
+/* the limits of one SM: meters with a hairline track; a limit passed turns the fill red */
+.hero .g2{margin-top:28px!important;gap:clamp(20px,3vw,40px)}
+.lev{display:grid;gap:14px}
+.lev .lr{display:grid;gap:6px;font-size:15px}
+.lev .lr .t{height:10px;border-radius:5px;background:var(--card);position:relative;overflow:hidden}
+.lev .lr .t i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--b)}
 .lev .lr .t i.over{background:var(--r)}
 .lev .lr .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.lev .lr .h b{font-family:var(--mono);font-weight:600}
+.lev .lr .h b{font:500 14px var(--mono);font-variant-numeric:tabular-nums}
+.hero .g2>div:last-child .lbl{margin-bottom:8px}
 #hCode{max-height:520px;font-size:13px}
-.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:4px 0}
-.sl output{font:600 15px var(--mono);text-align:right}
-#coF{min-height:200px}#nvK b,#coK b,#ppK b{font-size:clamp(20px,2.2vw,28px)}#nvK{grid-template-columns:repeat(2,minmax(0,1fr))}#nvK div:nth-child(2n){border-right:0}#nvK div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}#laF{min-height:300px;overflow-x:auto}#ppF{min-height:100px}#frF{min-height:200px;overflow-x:auto}
+
+/* sliders: label and value on one line, the range under them */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:14px 0 0}
+.sl label{font-size:15px}
+.sl output{font:500 14px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.sl+input[type=range]{margin:0}
+.sl:first-child{margin-top:0}
+
+#coF{min-height:200px}
+#nvK b,#coK b,#ppK b{font-size:clamp(20px,2.2vw,28px)}
+#nvK{grid-template-columns:repeat(2,minmax(0,1fr))}
+#laF{min-height:300px;overflow-x:auto}#ppF{min-height:100px}#frF{min-height:200px;overflow-x:auto}
 #laF>svg,#frF>svg{position:static;display:block}
-.two{border-top:var(--rule) solid var(--ln)}
+#laD{font-size:13px;color:var(--ink)}
+
+/* toyc's kernel: the size keys and the key figures follow the text; they form one card */
+#nvS,#nvK{background:var(--pan);margin:0;padding-inline:20px;--card:var(--pan2)}
+#nvS{border-radius:var(--rad) var(--rad) 0 0;padding-top:20px;padding-bottom:14px;margin-top:22px!important}
+#nvK{margin:0 20px 20px!important;padding:0;box-shadow:0 0 0 20px var(--pan)}
+.band.alt #nvS{background:var(--bg);--card:var(--pan)}.band.alt #nvK{box-shadow:0 0 0 20px var(--bg)}
+
+/* the Triton division of labour */
+.two{margin-top:22px}
 .two td:first-child{font-weight:600}
+
+/* the recorded pipeline: the stage keys, their counts and the note form one card in the text column */
+#stS,#stK,.stx{background:var(--bg);--card:var(--pan);padding-inline:20px}
+#stS{border-radius:var(--rad) var(--rad) 0 0;padding-top:20px;padding-bottom:14px;margin-top:22px}
+#stK{margin:0 20px!important;padding:0;box-shadow:0 0 0 20px var(--bg)}
+.stx{border-radius:0 0 var(--rad) var(--rad);padding-top:16px;padding-bottom:6px}
+.stx p{font-size:15.5px}
+.kv.sm b{font-size:clamp(18px,2vw,24px)}
 .stg pre,.stg .run pre{max-height:460px}
+.stg .run{margin:0}
+
+/* reference bars (cuBLAS, torch, Inductor) are grey, as the labels say */
+.br .t i.ref{background:var(--mut)}
+/* the recorded comparison: bars, a table, the tuning bars and the raw record in one card */
+#rcT{font-size:14px}
+@media(min-width:601px){#rcT th,#rcT td{padding:7px 8px}}
+#atK{margin-top:0}
+.g2>div:has(>#rcBfp16) .run{margin:18px 0 0}
+
+/* live: the size keys, the run key, the status and the results follow the text; one card */
+.lbl:has(+#lvS),.lbl:has(+#lvS)~*{background:var(--pan);margin:0;padding-inline:20px;--card:var(--pan2);max-width:none}
+.lbl:has(+#lvS){border-radius:var(--rad) var(--rad) 0 0;padding-top:20px;margin-top:22px}
+.lbl:has(+#lvS)~.row{padding-top:12px}
+#lvR{margin:0}
+#lvSt{margin:0!important;padding:14px 20px 0;border-radius:0;font-size:15px}
+#lvSt:empty{display:none}
+#lvBL{padding-top:16px;margin:0!important}#lvBL:empty{padding-top:0}
+#lvB{padding-top:8px}
+.lbl:has(+#lvS)~.scroll{padding-top:12px;margin:0!important}
+#lvCap{border-radius:0 0 var(--rad) var(--rad);padding-top:10px;padding-bottom:20px}
+#lvK{margin-bottom:0}
+
 #thC,#lvC,#nvC{max-height:460px;font-size:13px}
-@media(max-width:600px){.hz{grid-template-columns:minmax(0,1fr)}.ctl{grid-template-columns:5.6em minmax(0,1fr)}.ctl .seg .btn{min-width:40px;padding:0 7px}
- #hK{grid-template-columns:repeat(2,minmax(0,1fr))}#hK div{border-bottom:var(--rule) solid var(--ln)!important;border-right:var(--rule) solid var(--ln)!important}#hK div:nth-child(2n){border-right:0!important}#hK div:nth-last-child(-n+2){border-bottom:0!important}}
+
+@media(max-width:600px){
+ .hz{grid-template-columns:minmax(0,1fr)}
+ .ctl{grid-template-columns:minmax(0,1fr);gap:6px}.ctl .lbl{margin-top:8px}.ctl .lbl:first-child{margin-top:0}
+ .ctl .seg .btn{min-width:40px;padding:0 8px}
+ #hK{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #nvK{grid-template-columns:minmax(0,1fr)}}
 </style>
 
 <header class="band hero">
@@ -72,17 +154,17 @@
 <div>
 <div class="panel mark">
 <div class="hz">
-<div><div class="lbl">Output C: programs coloured by wave</div><div class="fig" id="hF1"><svg id="hG1" role="img" aria-label="The output matrix split into programs, each coloured by the wave of blocks it runs in; click a program to pick it"></svg></div><p class="cap" id="hPk" style="margin-top:4px"></p></div>
+<div><div class="lbl">Output C: programs coloured by wave</div><div class="fig" id="hF1"><svg id="hG1" role="img" aria-label="The output matrix split into programs, each coloured by the wave of blocks it runs in; click a program to pick it"></svg></div><p class="cap" id="hPk"></p></div>
 <div><div class="lbl">One program, its K steps</div><div class="fig" id="hF2"><svg id="hG2" role="img" aria-label="The picked program's tile divided among warps, with the K panels of A and B it reads, one stage at a time"></svg></div>
-<div class="row" style="margin-top:4px"><button class="btn pri" id="hPlay" type="button">Play</button><button class="btn" id="hStep" type="button">k step</button><span class="m" id="hKs" aria-live="polite"></span></div></div>
+<div class="row"><button class="btn pri" id="hPlay" type="button">Play</button><button class="btn" id="hStep" type="button">k step</button><span class="m" id="hKs" aria-live="polite"></span></div></div>
 </div>
 <div class="leg"><span><i style="background:var(--b)"></i>a full wave (alternating shades)</span><span><i style="background:var(--r)"></i>last partial wave</span><span><i style="background:var(--y)"></i>picked program; current K slice</span><span><i style="background:var(--off)"></i>K slices done</span><span><i class="hatch"></i>outside the matrix (masked)</span></div>
 </div>
-<div class="kv" id="hK" style="margin-top:14px"></div>
+<div class="kv" id="hK"></div>
 <p class="cap" id="hC"></p>
 </div>
 </div>
-<div class="g2" style="margin-top:24px">
+<div class="g2">
 <div>
 <div class="lbl">Limits of one SM, compute capability 7.5</div>
 <div class="lev" id="hL"></div>
@@ -126,10 +208,10 @@
 <div>
 <div class="lbl">Thread mapping of one warp</div>
 <div class="row" id="coS"></div>
-<pre data-hl="wgsl" id="coW" style="margin-top:10px"></pre>
-<div class="panel" style="margin-top:10px"><div class="fig" id="coF"><svg id="coG" role="img" aria-label="The elements of A and B one warp reads in one step of k (blue) and the 32-byte sectors they bring in (yellow)"></svg></div></div>
+<pre data-hl="wgsl" id="coW"></pre>
+<div class="panel"><div class="fig" id="coF"><svg id="coG" role="img" aria-label="The elements of A and B one warp reads in one step of k (blue) and the 32-byte sectors they bring in (yellow)"></svg></div></div>
 <div class="leg"><span><i style="background:var(--b)"></i>element a thread of the warp reads</span><span><i style="background:var(--y)"></i>rest of the 32-byte sectors it brings in</span></div>
-<div class="kv" id="coK" style="margin-top:12px"></div>
+<div class="kv" id="coK"></div>
 <p class="cap"><span class="tag mod">model</span> <span id="coC"></span></p>
 </div>
 </div>
@@ -142,13 +224,13 @@
 <p>The toy compiler's GPU back end, <code>TC.codegenWGSL</code>, writes a compute shader per kernel in WGSL, WebGPU's shading language. Its mapping is the simplest legal one: one thread (an invocation, in WebGPU's terms) per element of the kernel's output, 64 threads per workgroup, a one-dimensional dispatch. For a matmul, thread <code>gid.x</code> computes <code>C[i][j]</code> with <code>i = gid.x / N</code>, <code>j = gid.x % N</code>, and runs the whole loop over <code>k</code> on its own.</p>
 <p>It is correct and has plenty of parallelism, n² threads, and it happens to coalesce: neighbouring threads take neighbouring <code>j</code>, so a warp reads a row segment of B and one value of A. What it lacks is reuse. Each thread loads 2n values and does 2n flops, so the kernel requests 2n³ values, n times what it needs: 0.25 flop per byte requested, against a ridge of about 22 flops per byte on the 2080 Ti (about 13.4 TFLOP/s fp32 and 616 GB/s by its specification; <a href="demands.html#roofline">chapter 1</a>). Caches catch some of the repeats; they cannot make the kernel compute-bound.</p>
 <p>The fix is the one chapter 8 applied on a CPU (<a href="matmul.html#blocking">blocking</a>, then a <a href="matmul.html#ukernel">register block</a>): a workgroup loads a tile of A and of B into shared memory once and every thread reuses it, and each thread computes a small block of outputs so that every value it loads feeds several multiply-adds. The bars count the bytes requested under each scheme. Two of those kernels are written in WGSL at the end of the chapter and run in your browser.</p>
-<div class="row" id="nvS" style="margin-top:12px"></div>
-<div class="kv" id="nvK" style="margin-top:12px"></div>
+<div class="row" id="nvS"></div>
+<div class="kv" id="nvK"></div>
 </div>
 <div>
 <div class="lbl">TC.codegenWGSL for <code>C = A @ B</code></div>
 <pre data-hl="wgsl" id="nvC"></pre>
-<div class="lbl" style="margin-top:14px">Bytes requested from global memory <span class="tag mod">model</span></div>
+<div class="lbl">Bytes requested from global memory <span class="tag mod">model</span></div>
 <div class="bars" id="nvB"></div>
 <p class="cap" id="nvBC"></p>
 </div>
@@ -223,7 +305,7 @@
 <p>Triton compiles a kernel in five steps, and the recorded run kept every one of them for the kernel above with <code>BLOCK_M = BLOCK_N = 64</code>, <code>BLOCK_K = 32</code>, 4 warps and <code>num_stages = 2</code>, fp16, compiled by Triton 3.2 for the 2080 Ti. Triton IR is the program as written, over whole blocks. TritonGPU IR gives every tensor a <em>layout</em>, the decision of which thread holds which element; that is where the GPU mapping happens. The conversion to LLVM IR expands each operation into the code of one thread, LLVM's NVPTX back end prints PTX, and <code>ptxas</code> assembles SASS for sm_75.</p>
 <p>Pick a stage. The counts under the selector are taken from the recorded text in your browser.</p>
 <div class="row" id="stS"></div>
-<div class="kv sm" id="stK" style="margin-top:10px"></div>
+<div class="kv sm" id="stK"></div>
 <div class="stx" data-s="ttir"><p>No threads yet: <code>tt.load</code> of a 64 × 32 tensor of pointers with a mask, <code>tt.dot</code> on whole blocks, the loop over <code>k</code> as <code>scf.for</code>. Nothing says who loads what.</p></div>
 <div class="stx" data-s="ttgir"><p>Every tensor now carries a layout. <code>#blocked</code>: each thread loads 8 consecutive fp16 of a row, 16 bytes, and a warp covers 8 × 4 such pieces of A; that is the coalescing of <a href="#grid">the grid section</a>. <code>#mma</code> (version 2, instruction shape 16 × 8, warps 2 × 2) is the accumulator's layout for <code>mma.sync</code>, and <code>dot_op</code> the operands'. <code>#shared</code> with <code>vec</code>, <code>perPhase</code> and <code>maxPhase</code> is a swizzle that spreads a tile's rows over the banks so <code>ldmatrix</code> reads without conflicts. In the loop: <code>tt.load</code> in <code>#blocked</code>, <code>local_alloc</code> into shared memory, <code>local_load</code> into the operand layout, <code>tt.dot</code>. There is one buffer per operand and no <code>async_copy</code>: on sm_75 Triton did not pipeline (<a href="#pipelining">below</a>). After the loop one <code>convert_layout</code> moves the result from <code>#mma</code> to <code>#blocked</code> for a coalesced store.</p></div>
 <div class="stx" data-s="llir"><p>The code of one thread. Shared memory is <code>addrspace(3)</code>, barriers are <code>llvm.nvvm.barrier0</code>, and the tensor-core instructions are inline assembly strings: LLVM has no instruction of its own for <code>mma.sync</code> or <code>ldmatrix</code> at this level, so Triton writes the PTX text itself.</p></div>
@@ -2607,7 +2689,7 @@ $L__func_end0:
 <div>
 <div class="row" id="laS"></div>
 <p class="cap"><code id="laD"></code> · <span id="laSrc"></span></p>
-<div class="panel" style="margin-top:8px"><div class="fig" id="laF"><svg id="laG" role="img" aria-label="A 64-row tile coloured by the warp that holds each element; pick one to see its thread"></svg></div></div>
+<div class="panel"><div class="fig" id="laF"><svg id="laG" role="img" aria-label="A 64-row tile coloured by the warp that holds each element; pick one to see its thread"></svg></div></div>
 <div class="leg"><span><i style="background:var(--b)"></i>warp 0</span><span><i style="background:var(--y)"></i>warp 1</span><span><i style="background:var(--hs)"></i>warp 2</span><span><i style="background:var(--hp)"></i>warp 3</span><span><i style="background:var(--s2);border-width:3px"></i>framed: the picked thread</span></div>
 <p class="cap" id="laC" aria-live="polite"></p>
 <p class="cap">The dot-operand view shows A for one k slice of 32: the warps that share a row of the split hold copies of the same rows, so only the first warp of each row is coloured.</p>
@@ -2626,12 +2708,12 @@ $L__func_end0:
 <div>
 <div class="lbl">num_stages</div>
 <div class="row" id="ppS"></div>
-<div class="sl" style="margin-top:10px"><label for="ppL">Load latency, cycles</label><output id="ppLo"></output></div>
+<div class="sl"><label for="ppL">Load latency, cycles</label><output id="ppLo"></output></div>
 <input type="range" id="ppL" min="50" max="800" step="25" value="400">
 <div class="sl"><label for="ppC">mma work per k step, cycles</label><output id="ppCo"></output></div>
 <input type="range" id="ppC" min="20" max="400" step="10" value="160">
-<div class="panel" style="margin-top:10px"><div class="fig" id="ppF"><svg id="ppG" role="img" aria-label="Timeline of loads into each shared-memory buffer (yellow) and mma steps (blue) for eight steps of K"></svg></div></div>
-<div class="kv" id="ppK" style="margin-top:12px"></div>
+<div class="panel"><div class="fig" id="ppF"><svg id="ppG" role="img" aria-label="Timeline of loads into each shared-memory buffer (yellow) and mma steps (blue) for eight steps of K"></svg></div></div>
+<div class="kv" id="ppK"></div>
 <p class="cap"><span class="tag mod">model</span> <span id="ppCap"></span></p>
 </div>
 </div>
@@ -2648,7 +2730,7 @@ $L__func_end0:
 <div>
 <div class="sl"><label for="frL">Lane</label><output id="frLo"></output></div>
 <input type="range" id="frL" min="0" max="31" step="1" value="0">
-<div class="panel" style="margin-top:10px"><div class="fig" id="frF"><svg id="frG" role="img" aria-label="Fragments of mma.m16n8k8: the elements of A, B and C held by the chosen lane are yellow, framed"></svg></div></div>
+<div class="panel"><div class="fig" id="frF"><svg id="frG" role="img" aria-label="Fragments of mma.m16n8k8: the elements of A, B and C held by the chosen lane are yellow, framed"></svg></div></div>
 <p class="cap" id="frC" aria-live="polite"></p>
 <p class="cap">From the PTX ISA, "Matrix fragments for mma.m16n8k8" (.f16): groupID = lane / 4, threadID_in_group = lane % 4. Shading alternates by groupID.</p>
 </div>
@@ -2721,14 +2803,14 @@ exit 0</code></pre></div>
 <div>
 <div class="lbl">Triton (blue) and cuBLAS (grey), fp16, TFLOP/s</div>
 <div class="bars" id="rcBfp16"></div>
-<div class="lbl" style="margin-top:12px">The same in fp32</div>
+<div class="lbl">The same in fp32</div>
 <div class="bars" id="rcBfp32"></div>
-<div class="scroll" style="margin-top:12px"><table class="stack" id="rcT"></table></div>
-<div class="lbl" style="margin-top:12px">Row softmax, GB/s (Triton blue, torch grey; the bar's end is 616 GB/s)</div>
+<div class="scroll"><table class="stack" id="rcT"></table></div>
+<div class="lbl">Row softmax, GB/s (Triton blue, torch grey; the bar's end is 616 GB/s)</div>
 <div class="bars" id="rcS"></div>
-<div class="lbl" style="margin-top:16px">Autotuning at n = 4096, fp16, TFLOP/s: the five fastest (blue), the configuration of the IR above (yellow stripes), the slowest (red); cuBLAS and Inductor in grey. Labels: BLOCK_M×BLOCK_N×BLOCK_K, warps (w), stages (s)</div>
+<div class="lbl">Autotuning at n = 4096, fp16, TFLOP/s: the five fastest (blue), the configuration of the IR above (yellow stripes), the slowest (red); cuBLAS and Inductor in grey. Labels: BLOCK_M×BLOCK_N×BLOCK_K, warps (w), stages (s)</div>
 <div class="kv sm" id="atK"></div>
-<div class="bars" id="atB" style="margin-top:10px"></div>
+<div class="bars" id="atB"></div>
 <div class="run"><div class="rh"><span><span class="tag rec">recorded</span> recorded on NVIDIA GeForce RTX 2080 Ti, 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_codegen.tsv">raw record: gpu_codegen.tsv</a></div><pre><code># device	NVIDIA GeForce RTX 2080 Ti
 # sm	7.5
 # sms	68
@@ -2763,17 +2845,17 @@ rows	cols	triton_us	torch_us	triton_gbps	torch_gbps	max_abs_diff
 <p>Three kernels for the same <code>C = A @ B</code>: the one <code>TC.codegenWGSL</code> emits; a 16 × 16 tile staged through workgroup memory; and a 64 × 64 tile per workgroup of 256 invocations, each keeping a 4 × 4 block of C in registers and doing an outer product per step of <code>k</code>, the structure Triton generates from a 64 × 64 <code>tl.dot</code>, written by hand without tensor cores. All three read the same inputs, and each result is compared with toyc's interpreter.</p>
 <div class="lbl">n</div>
 <div class="row" id="lvS"></div>
-<div class="row" style="margin-top:12px"><button class="btn pri" id="lvR" type="button">Run on the GPU</button></div>
-<div class="status" id="lvSt" style="margin-top:12px" aria-live="polite"></div>
+<div class="row"><button class="btn pri" id="lvR" type="button">Run on the GPU</button></div>
+<div class="status" id="lvSt" aria-live="polite"></div>
 <div class="lbl" id="lvBL"></div>
 <div class="bars" id="lvB"></div>
-<div class="scroll" style="margin-top:12px"><table class="stack" id="lvT"></table></div>
+<div class="scroll"><table class="stack" id="lvT"></table></div>
 <p class="cap" id="lvCap"></p>
 </div>
 <div>
 <div class="lbl">Kernel</div>
 <div class="row" id="lvK"></div>
-<pre data-hl="wgsl" id="lvC" style="margin-top:10px"></pre>
+<pre data-hl="wgsl" id="lvC"></pre>
 </div>
 </div>
 </section>
@@ -2788,7 +2870,7 @@ rows	cols	triton_us	torch_us	triton_gbps	torch_gbps	max_abs_diff
 </div>
 <div>
 <div class="row" id="thS"></div>
-<pre data-hl="python" id="thC" style="margin-top:10px"></pre>
+<pre data-hl="python" id="thC"></pre>
 <p class="cap" id="thCap"></p>
 </div>
 </div>

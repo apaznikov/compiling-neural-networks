@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-style="notebook">
+<html lang="ru" data-style="notebook" data-page="demands">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,29 +19,85 @@
 <main id="main">
 
 <style>
+/* chapter 1, notebook design: every figure is one card holding its keys, the figure, its numbers
+   and its caption, in that order, at one rhythm (14px between blocks, 8px under a label) */
+.hg>div:last-child,
+.hero .ctl,
+.g2>div:has(>#tsP),
+.g2>div:has(>#rlDev),
+.g2>div:has(>div>.sl>#btD),
+.g2>div:has(>#foB),
+.g2>div:has(>.panel #lvF),
+.g2>.panel{background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);display:flex;flex-direction:column;gap:14px;--halo:var(--card)}
+.hg>div:last-child>*,.hero .ctl>*,.g2>div:has(>#tsP)>*,.g2>div:has(>#rlDev)>*,.g2>div:has(>div>.sl>#btD)>*,.g2>div:has(>#foB)>*,.g2>div:has(>.panel #lvF)>*,.g2>.panel>*{margin:0}
+/* a figure inside a card is not a card of its own */
+.hg>div:last-child>.panel,.g2>div>.panel{background:none;padding:0;border-radius:0}
+/* a label sits 8px over what it names */
+.hg>div:last-child>.lbl{margin-bottom:-6px}
+
+/* the hero: the reading column keeps its text, the settings sit under it on a card of their own */
+.hero .ctl{margin-top:22px;background:var(--pan);gap:16px}
+.hero .ctl .lbl{margin-bottom:8px}
 #rfF{min-height:430px}#rlF{min-height:340px}#btF{min-height:320px}#lvF{min-height:340px}
-.stk{display:flex;height:36px;border:var(--rule) solid var(--ln);background:var(--off);margin-top:12px}
-.stk i{display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--r);color:var(--on);font:600 13px/1 var(--mono);font-style:normal;border-right:var(--rule2) solid var(--ln);flex:none}
-.stk i:last-child{border-right:0}.stk i.cb{background:var(--b)}
-.lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:2px 12px;font-size:14px;margin-top:10px;color:var(--mut)}
-.lg span b{font-family:var(--mono);color:var(--ink);margin-right:6px}
-.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin-top:6px}
-.sl output{font:600 15px/1 var(--mono);text-align:right;white-space:nowrap}
-.ctl{display:grid;gap:12px;margin-top:18px}
-.fx{font-size:14px;line-height:1.55}
-.lvl{display:grid;gap:6px;margin-top:12px}
-.lvl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 10px;border:var(--rule2) solid var(--ln);background:var(--s2);font-size:15px}
-.lvl div.fit{background:var(--b);color:var(--on)}.lvl div span:last-child{text-align:right;font-family:var(--mono);font-size:14px;white-space:nowrap}
-.kv{grid-template-columns:repeat(auto-fit,minmax(8em,1fr))}#rlKv,#lvKv{grid-template-columns:repeat(2,minmax(0,1fr))}#rlKv div:nth-child(-n+2),#lvKv div:nth-child(-n+2){border-bottom:var(--rule) solid var(--ln)}.kv b{font-size:clamp(18px,2vw,24px)}
-.prm{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));gap:10px;margin:12px 0}
+
+/* sliders: the track, then its value right-aligned in mono */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:12px;align-items:center}
+.sl input[type=range]{margin:0}
+.sl output{font:500 14px/1 var(--mono);text-align:right;white-space:nowrap;color:var(--ink);font-variant-numeric:tabular-nums}
+.ctl{display:grid;gap:16px}
+
+/* where the time goes: one bar of tinted segments, each underlined in its colour (red memory-bound,
+   blue compute-bound); a thin gap of the card separates neighbours */
+.stk{display:flex;height:30px;border-radius:6px;overflow:hidden;background:var(--code)}
+.stk i{display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;font:500 12.5px/1 var(--mono);font-style:normal;color:var(--ink);
+  background:color-mix(in srgb,var(--r) 40%,var(--card));box-shadow:inset 0 -3px 0 var(--r),inset -2px 0 0 var(--card)}
+.stk i.cb{background:color-mix(in srgb,var(--b) 34%,var(--card));box-shadow:inset 0 -3px 0 var(--b),inset -2px 0 0 var(--card)}
+.stk i:last-child{box-shadow:inset 0 -3px 0 var(--r)}.stk i.cb:last-child{box-shadow:inset 0 -3px 0 var(--b)}
+/* the key to the numbers: number in mono, then the operation */
+.lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:2px 14px;font-size:14px;line-height:1.5;color:var(--mut)}
+.lg span b{font:500 13px var(--mono);color:var(--ink);margin-right:8px;display:inline-block;min-width:2ch}
+
+/* key figures inside a card: a row of values under a hairline, no tiles */
+.kv{grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:12px 16px;border-radius:0;overflow:visible;border-top:1px solid var(--ln2);padding-top:12px}
+.kv div{background:none;padding:0;font-size:13px}
+.kv b{font-size:clamp(18px,2vw,24px)}
+#rlKv,#lvKv{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* tensors: presets, then the shape and its type side by side, aligned on their controls */
+.g2>div:has(>#tsP)>.row:has(#tsS){align-items:flex-end;gap:12px 18px}
+.g2>div:has(>#tsP) .lbl{margin-bottom:8px}
+#tsS{width:12em}
+/* the memory levels: a listing; a level the tensor fits in gets a blue dot and a blue verdict */
+.lvl{display:grid;gap:0;border-top:1px solid var(--ln2)}
+.lvl div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--ln2);font-size:14.5px;color:var(--mut)}
+.lvl div::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid var(--edge)}
+.lvl div span:last-child{text-align:right;font:500 13px var(--mono);white-space:nowrap}
+.lvl div.fit{color:var(--ink)}.lvl div.fit::before{background:var(--b);border-color:var(--b)}.lvl div.fit span:last-child{color:var(--b)}
+
+/* one layer's cost */
+.prm{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));gap:12px}
+.prm .lbl,.g2>.panel>div>.lbl{margin-bottom:8px}
 .prm input{width:100%}
-.sh3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
-.sh3 .stk{margin-top:4px}
-#bkT td:first-child{font-family:var(--mono)}#bkT tr.cb td:first-child{color:var(--b);font-weight:700}#bkT tr.mb td:first-child{color:var(--r);font-weight:700}
-@media(max-width:600px){.sh3{grid-template-columns:minmax(0,1fr)}}
-/* the key of the batch chart, under it: swatches as thick as the lines they stand for */
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:8px}.key span{display:inline-flex;gap:8px;align-items:center}
-.key i{width:22px;height:6px;flex:none;outline:1.5px solid var(--ln)}.key i.dash{height:0;outline:0;border-top:2px dashed var(--mut)}
+.fx{font-size:13.5px;line-height:1.6}
+
+/* which wall: the two key rows that set the table */
+#bkMode{margin-top:4px}#bkDev{margin-top:6px}
+#bkT td:first-child{font-family:var(--mono)}#bkT tr.cb td:first-child{color:var(--b)}#bkT tr.mb td:first-child{color:var(--r)}
+.g2+.scroll{margin-top:22px}
+
+/* batch: the key under the chart, swatches drawn as the lines they stand for */
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut)}.key span{display:inline-flex;gap:8px;align-items:center}
+.key i{width:22px;height:3px;border-radius:2px;flex:none}
+.key span:nth-child(2) i{background:var(--edge)!important}
+.key i.dash{height:0;border-radius:0;border-top:2px dashed var(--mut)}
+
+/* few operations: three bars, each under its label */
+.sh3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.sh3 .lbl{margin-bottom:8px}
+.g2>div:has(>#foB)>.lbl{margin-top:6px;margin-bottom:-6px}
+
+@media(max-width:600px){.sh3{grid-template-columns:minmax(0,1fr)}
+ #foT th,#foT td{padding:7px 4px;font-size:13px}#foT td:first-child{overflow-wrap:anywhere}.sl{grid-template-columns:minmax(0,1fr) 5.5em}}
 </style>
 
 <header class="band hero">
@@ -61,10 +117,10 @@
 </div>
 <div>
 <div class="panel mark"><div class="fig" id="rfF"><svg id="rfG" role="img" aria-label="Roofline: достижимое число операций в секунду в зависимости от арифметической интенсивности, с операциями одного блока трансформера"></svg></div></div>
-<div class="lbl" style="margin-top:14px">На что уходит время одного блока <span class="tag mod">модель</span></div>
+<div class="lbl">На что уходит время одного блока <span class="tag mod">модель</span></div>
 <div class="stk" id="hBar"></div>
 <div class="lg" id="hLg"></div>
-<div class="kv" id="hKv" style="margin-top:14px"></div>
+<div class="kv" id="hKv"></div>
 <p class="cap" id="hCap"></p>
 </div>
 </div>
@@ -101,11 +157,11 @@
 </div>
 <div>
 <div class="row" id="tsP"></div>
-<div class="row" style="margin-top:12px">
+<div class="row">
 <div><label class="lbl" for="tsS">Форма</label><input type="text" id="tsS" value="4096, 11008" style="width:12em" autocomplete="off" spellcheck="false"></div>
 <div><span class="lbl">Тип элемента</span><div class="row" id="tsT"></div></div>
 </div>
-<div class="kv" id="tsKv" style="margin-top:14px"></div>
+<div class="kv" id="tsKv"></div>
 <div class="lvl" id="tsL"></div>
 <p class="cap" id="tsC"></p>
 </div>
@@ -124,8 +180,8 @@
 <div class="row" id="lcK"></div>
 <div class="prm" id="lcP"></div>
 <div><span class="lbl">Байт на элемент</span><div class="row" id="lcS"></div></div>
-<div class="kv" id="lcKv" style="margin-top:14px"></div>
-<pre class="fx" id="lcF" style="margin-top:12px"></pre>
+<div class="kv" id="lcKv"></div>
+<pre class="fx" id="lcF"></pre>
 <p class="cap" id="lcC"></p>
 </div>
 </div>
@@ -147,8 +203,8 @@
 <div><label class="lbl" for="rlB">Пропускная способность памяти B</label><div class="sl"><input type="range" id="rlB" min="9" max="13" step="0.01" value="12.5"><output id="rlBo" for="rlB"></output></div></div>
 <div><label class="lbl" for="rlI">Интенсивность одной операции</label><div class="sl"><input type="range" id="rlI" min="-2" max="4" step="0.05" value="0"><output id="rlIo" for="rlI"></output></div></div>
 </div>
-<div class="panel" style="margin-top:14px"><div class="fig" id="rlF"><svg id="rlG" role="img" aria-label="Roofline с одной операцией, которую вы размещаете"></svg></div></div>
-<div class="kv" id="rlKv" style="margin-top:14px"></div>
+<div class="panel"><div class="fig" id="rlF"><svg id="rlG" role="img" aria-label="Roofline с одной операцией, которую вы размещаете"></svg></div></div>
+<div class="kv" id="rlKv"></div>
 </div>
 </div>
 </section>
@@ -164,10 +220,10 @@
 <div>
 <p class="m">Модель считает умножения внимания без экономии от причинной маски, softmax — по 5 флопов на элемент, GELU — по 10, а шаг обучения — как прямой проход плюс обратный, который стоит примерно вдвое больше прямого и по флопам, и по байтам. Она не учитывает накладные расходы на запуск ядер, существенные для маленьких шагов декодирования (как их увидеть, показывает глава курса о GPU про <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/profiling.html">профилирование</a>).</p>
 <div class="row" id="bkMode"></div>
-<div class="row" id="bkDev" style="margin-top:8px"></div>
+<div class="row" id="bkDev"></div>
 </div>
 </div>
-<div class="scroll" style="margin-top:18px"><table class="stack" id="bkT"></table></div>
+<div class="scroll"><table class="stack" id="bkT"></table></div>
 </div>
 </section>
 
@@ -181,9 +237,9 @@
 </div>
 <div>
 <div><label class="lbl" for="btD">Ширина модели d</label><div class="sl"><input type="range" id="btD" min="9" max="14" step="1" value="12"><output id="btDo" for="btD"></output></div></div>
-<div class="panel" style="margin-top:10px"><div class="fig" id="btF"><svg id="btG" role="img" aria-label="Интенсивность полносвязного слоя и внимания при декодировании в зависимости от числа токенов, с гребнями процессора и видеокарты"></svg></div></div>
+<div class="panel"><div class="fig" id="btF"><svg id="btG" role="img" aria-label="Интенсивность полносвязного слоя и внимания при декодировании в зависимости от числа токенов, с гребнями процессора и видеокарты"></svg></div></div>
 <div class="key" id="btK"></div>
-<div class="kv" id="btKv" style="margin-top:14px"></div>
+<div class="kv" id="btKv"></div>
 <p class="cap" id="btC"></p>
 </div>
 </div>
@@ -200,7 +256,7 @@
 <div>
 <div class="sh3" id="foB"></div>
 <p class="cap" id="foC"></p>
-<div class="lbl" style="margin-top:18px">Игрушечный блок, по ядру на операцию: доля каждого вида <span class="tag mod">модель</span></div>
+<div class="lbl">Игрушечный блок, по ядру на операцию: доля каждого вида <span class="tag mod">модель</span></div>
 <div class="scroll"><table id="foT"></table></div>
 <p class="cap" id="foTC"></p>
 </div>
@@ -219,7 +275,7 @@
 </div>
 <div>
 <div class="panel"><div class="fig" id="lvF"><svg id="lvG" role="img" aria-label="Roofline, измеренный в вашем браузере, с ядрами игрушечного компилятора"></svg></div></div>
-<div class="kv" id="lvKv" style="margin-top:14px"></div>
+<div class="kv" id="lvKv"></div>
 </div>
 </div>
 </section>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook">
+<html lang="en" data-style="notebook" data-page="workshop">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,44 +19,111 @@
 <main id="main">
 
 <style>
-.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:var(--rule2) solid var(--ln);background:var(--s2)}
-.ed textarea{border:0;min-height:300px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
-#gut{margin:0;padding:10px 8px 10px 10px;border:0;border-right:2px solid var(--ln2);background:var(--s1);color:var(--mut);font:14px/1.6 var(--mono);text-align:right;overflow:hidden;user-select:none;max-height:100%}
-#gut .e{background:var(--r);color:var(--on);display:inline-block;min-width:2ch}
-.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.ok{margin-top:8px;font-size:14px;color:var(--mut)}
-.tg{font-size:14px;min-height:40px;padding:0 11px}
-.tg:not(.on){text-decoration:line-through;text-decoration-thickness:2px;color:var(--mut)}
+/* Build your own: notebook design.
+   The bench is three cards: the editor with its passes and fusion rules, the graph with its stage
+   keys and key figures, and the outputs with the run keys. Inside a card --card is the band's green
+   again, so the shared rules (key figures, bars) set themselves off from the card. */
+
+/* the editor card: children 3 to 12 of the hero's left column, painted by the column's ::before */
+.hg>div:first-child{--gp:clamp(16px,1.8vw,20px);display:grid;grid-template-columns:var(--gp) minmax(0,1fr) var(--gp);align-content:start;isolation:isolate}
+.hg>div:first-child>*{grid-column:1/-1}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/13;border-radius:var(--rad);background:var(--pan);z-index:-1}
+.hg>div:first-child>:nth-child(1){grid-row:1}.hg>div:first-child>:nth-child(2){grid-row:2}.hg>div:first-child>:nth-child(3){grid-row:3}
+.hg>div:first-child>:nth-child(4){grid-row:4}.hg>div:first-child>:nth-child(5){grid-row:5}.hg>div:first-child>:nth-child(6){grid-row:6}
+.hg>div:first-child>:nth-child(7){grid-row:7}.hg>div:first-child>:nth-child(8){grid-row:8}.hg>div:first-child>:nth-child(9){grid-row:9}
+.hg>div:first-child>:nth-child(10){grid-row:10}.hg>div:first-child>:nth-child(11){grid-row:11}.hg>div:first-child>:nth-child(12){grid-row:12}
+.hg>div:first-child>:nth-child(n+3){grid-column:2}
+.hg>div:first-child>.lead{margin-bottom:26px}
+#pre{margin-top:var(--gp)}
+.hg>div:first-child>label.lbl{margin-top:16px}
+.hg>div:first-child>span.lbl{margin-top:18px;padding-top:16px;border-top:1px solid var(--ln2)}
+.hg>div:first-child>span.lbl+.row+span.lbl{border-top:0;padding-top:0;margin-top:14px}
+#shareR{margin:6px 0 0}#shareR:empty{display:none}
+#fopts{margin-bottom:var(--gp)}
+
+/* the editor: line numbers beside the text, one frame round both */
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--frame);border-radius:9px;background:var(--code);overflow:hidden}
+.ed textarea{border:0;border-radius:0;background:none;min-height:300px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+.ed textarea:focus-visible{outline:0}
+.ed:focus-within{border-color:var(--edge)}
+#gut{margin:0;padding:12px 8px 12px 12px;border:0;border-right:1px solid var(--ln2);border-radius:0;background:none;color:var(--mut);font:14px/1.6 var(--mono);text-align:right;overflow:hidden;user-select:none;max-height:100%}
+#gut .e{color:var(--r);background:color-mix(in srgb,var(--r) 18%,transparent);border-radius:3px;display:inline-block;min-width:2ch}
+.ok{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.err{margin:8px 0 0;padding:8px 12px;border:1px solid var(--r);border-radius:8px;background:color-mix(in srgb,var(--r) 10%,transparent);font-size:14.5px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.hg>div:first-child>.row:not(.seg){margin-top:12px}
+/* passes and fusion rules: a key that is off is struck through */
+.tg:not(.on){text-decoration:line-through;text-decoration-thickness:1px;color:var(--mut)}
+
+/* the graph card: the stage keys, the graph, its captions, the picked node, the key figures */
+.hg>div:last-child{background:var(--pan);--card:var(--bg);--halo:var(--pan);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);align-self:start}
+.hg>div:last-child>.panel{background:none;padding:0;border-radius:0}
+.hg>div:last-child>.panel>.row:first-child{flex-wrap:nowrap;align-items:flex-start;gap:12px;margin-bottom:14px}
+.hg>div:last-child>.panel>.row:first-child>.lbl{line-height:40px;flex:none}
 #gF{min-height:420px}#gF.stale{opacity:.35}
-#node{font-size:14px;margin-top:10px;min-height:3em;overflow-wrap:anywhere}
-#kv .was{font-size:13px;color:inherit;opacity:.8}
-#kv b{font-size:clamp(22px,2.4vw,30px)}
-.bench{margin-top:26px;border-top:var(--rule) solid var(--ln);padding-top:18px}
+#node{font-size:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ln2);min-height:3em;overflow-wrap:anywhere;color:var(--mut)}
+#node code{color:var(--y)}
+#kv{margin-top:16px}
+#kv .was{display:block;font-size:13px;color:var(--mut)}
+#kv b{font-size:min(clamp(22px,2.4vw,28px),15cqi)}
+
+/* the outputs card: tabs, the output, the run keys with their bars */
+.bench{margin-top:28px;background:var(--pan);--card:var(--bg);--halo:var(--pan);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px)}
 #out{margin-top:14px;min-height:200px}
 #out pre{max-height:520px}
+#out table{font-size:14px}
+.bench>.g2{margin-top:18px}
+#rk{margin-top:12px}
+.bench .m{font-size:14px;margin:10px 0 0}
 .plog{margin-bottom:12px}.plog ul{margin:4px 0 0;padding-left:20px;font-size:14px}
-.note{margin-top:12px;padding:10px 12px;border:var(--rule2) solid var(--ln);border-left:10px solid var(--y);background:var(--s2);font-size:15px}
-.ex{border:var(--rule) solid var(--ln);background:var(--s2);padding:16px 18px;position:relative}
-.ex h3{margin-top:0;font-size:19px}
-.ex .st{font:500 14px/1.4 var(--mono);color:var(--mut)}
-.ex.done{border-left:12px solid var(--b)}.ex.done .st{color:var(--b);font-weight:600}
+.note{margin-top:12px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--y) 60%,transparent);border-radius:10px;background:color-mix(in srgb,var(--y) 7%,transparent);font-size:15px}
+.note b{color:var(--y);font:600 14px var(--head)}
+
+/* exercises: cards; a solved one is outlined in blue */
+.ex{background:var(--card);border-radius:var(--rad);padding:18px 20px;position:relative}
+.w>.g2:has(>.ex){gap:18px;margin-top:20px}
+.ex h3{margin:0 0 8px;font:600 15px/1.45 var(--head)}
+.ex p{font-size:15.5px}
+.ex .st{font:500 13.5px/1.45 var(--mono);color:var(--mut);margin-bottom:8px}
+.ex.done{box-shadow:inset 0 0 0 1px var(--b)}.ex.done .st{color:var(--b)}
 .ex pre{margin:8px 0}
-.arch{display:grid;gap:10px}
-.lane{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:2px solid var(--ln2)}
-.lane>span.k{flex:0 0 100%;font-size:13px;color:var(--mut);font-weight:600}
-.lane .d{font:500 13px/1 var(--mono);padding:7px 10px;background:var(--y);color:var(--ony);border-radius:999px;border:var(--rule2) solid var(--ln)}
-.lane .a{font:700 18px/1 var(--mono);color:var(--mut)}
-.lane button{font:700 14px/1 var(--mono);min-height:40px;padding:0 11px;border:var(--rule) solid var(--ln);background:var(--b);color:var(--on);cursor:pointer;box-shadow:4px 4px 0 var(--sh)}
-.lane button.on{background:var(--y);color:var(--ony)}
-.lane button.ref{background:var(--r)}
+
+/* how toyc is built: lanes of data and functions */
+.w.g2>div:has(>.arch){background:var(--bg);--card:var(--pan);--halo:var(--bg);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);align-self:start}
+.arch{display:grid;gap:0}
+.lane{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--ln2)}
+.lane:first-child{padding-top:0}
+.lane>span.k{flex:0 0 100%;font:500 13px var(--mono);color:var(--mut)}
+.lane .d{font:500 13px/1 var(--mono);padding:7px 11px;border:1px solid color-mix(in srgb,var(--y) 65%,transparent);border-radius:999px;color:var(--y)}
+.lane .a{font:15px/1 var(--mono);color:var(--mut)}
+.lane button{font:500 13.5px/1 var(--mono);min-height:36px;padding:0 12px;border:1px solid color-mix(in srgb,var(--b) 55%,transparent);border-radius:8px;background:none;color:var(--b);cursor:pointer}
+.lane button:hover{border-color:var(--b)}
+.lane button.on{background:var(--mint);border-color:var(--mint);color:var(--on)}
+.lane button.ref{border-color:color-mix(in srgb,var(--r) 60%,transparent);color:var(--r)}
+.lane button.ref.on{background:var(--r);border-color:var(--r);color:var(--on)}
+#fnD{margin-top:14px}
 #fnS{max-height:460px}
 .tw{overflow-x:auto}
 .bad{color:var(--r)}
-#pk{list-style:none;padding:0;margin:10px 0;display:grid;gap:4px;font-size:15px}
-#pk li.y{color:var(--b);font-weight:600}#pk li.n{color:var(--r);font-weight:600}
+
+/* extending toyc */
+#xs{margin-bottom:18px}
+#x1>div:last-child{background:var(--pan);--card:var(--bg);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);align-self:start}
+#x1 .row{align-items:center}
+#x1 .row>.lbl{margin:0}
+#pk{list-style:none;padding:0;margin:12px 0;display:grid;gap:4px;font-size:15px}
+#pk:empty{display:none}
+#pk li{max-width:none}
+#pk li.y{color:var(--b)}#pk li.n{color:var(--r)}
 #pc{min-height:330px;white-space:pre;overflow-x:auto}
 #pt{min-height:140px}
+#pl:empty,#ps:empty{min-height:44px}
+#x1 .lbl{margin-top:14px}
+#x1>div:last-child>.lbl:first-child{margin-top:0}
+
+/* the Python twin: the fused bar draws over the unfused one */
+.w.g2>div:has(>#twB){background:var(--bg);--card:var(--pan);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);align-self:start}
 .twb .br .t i+i{z-index:1}
+#twC{margin-bottom:14px}
 </style>
 
 <header class="band hero" id="workshop">
@@ -66,32 +133,32 @@
 <div>
 <h1>Build your own</h1>
 <p class="lead">Every piece of the course's compiler on one bench. Write a program, switch passes and fusion rules on and off, look at the graph after each stage, read the code it emits, and run it against the interpreter. The state is saved in this browser and in the page's address, so a link reproduces exactly what you see.</p>
-<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<div class="row" id="pre"></div>
 <label class="lbl" for="src">Program</label>
 <div class="ed"><pre id="gut" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></div>
 <div id="msg" class="ok" aria-live="polite"></div>
-<div class="row" style="margin-top:10px"><button class="btn" id="undo" type="button"></button><button class="btn" id="redo" type="button"></button><button class="btn" id="share" type="button"></button><button class="btn" id="reset" type="button"></button></div>
+<div class="row"><button class="btn" id="undo" type="button"></button><button class="btn" id="redo" type="button"></button><button class="btn" id="share" type="button"></button><button class="btn" id="reset" type="button"></button></div>
 <p class="cap" id="shareR" aria-live="polite"></p>
-<span class="lbl" style="margin-top:14px">Passes, in pipeline order</span>
+<span class="lbl">Passes, in pipeline order</span>
 <div class="row" id="passes"></div>
-<span class="lbl" style="margin-top:10px">Fusion rules</span>
+<span class="lbl">Fusion rules</span>
 <div class="row" id="fopts"></div>
 </div>
 <div>
 <div class="panel mark">
-<div class="row" style="margin-bottom:8px"><span class="lbl" style="margin:0">Stage</span><div class="row" id="stg"></div></div>
+<div class="row"><span class="lbl">Stage</span><div class="row" id="stg"></div></div>
 <div class="fig" id="gF"><svg id="gG" role="img" aria-label="The program's graph after the selected stage: inputs and parameters as grey pills, operations as coloured pills, one colour per kernel and numbered k1, k2 and so on, fused kernels in dashed frames"></svg></div>
 <p class="cap">Grey: inputs and parameters. Before fusion each value has a colour of its own; once the graph has kernels, each kernel has one colour and a number, k1, k2…, and a dashed frame holds the operations fused into one kernel. Click an operation to see its node.</p>
 <p class="cap" id="gcap"></p>
 <div id="node"></div>
 </div>
-<div class="kv" id="kv" style="margin-top:14px"></div>
+<div class="kv" id="kv"></div>
 </div>
 </div>
 <div class="bench">
 <div class="row" id="tabs"></div>
 <div id="out"></div>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div>
 <div class="row"><button class="btn pri" id="run" type="button"></button><button class="btn" id="gpu" type="button"></button></div>
 <p class="cap" id="rC" aria-live="polite"></p>
@@ -99,8 +166,8 @@
 </div>
 <div>
 <div class="bars" id="rb"></div>
-<div class="kv" id="rk" style="margin-top:12px"></div>
-<p class="m" style="font-size:14px;margin-top:8px">Times <span class="tag live">live, your browser</span>, each the best of three rounds of about 120 ms.</p>
+<div class="kv" id="rk"></div>
+<p class="m" style="font-size:14px">Times <span class="tag live">live, your browser</span>, each the best of three rounds of about 120 ms.</p>
 </div>
 </div>
 </div>
@@ -191,7 +258,7 @@
 <section class="band">
 <div class="w">
 <h2 id="extend">Extending toyc</h2>
-<div class="row" id="xs" style="margin-bottom:16px"></div>
+<div class="row" id="xs"></div>
 <div id="x0" class="g2">
 <div>
 <p>A new elementwise operation, say <code>abs</code>, touches every layer, which is why the list below is longer than the operation is interesting. In <code>toyc.js</code>: add it to <code>ELT1</code> (the parser and the shape rules then accept <code>abs(x)</code>, and fusion treats it as elementwise); give the interpreter its meaning in <code>UN</code>; give constant folding the same function in <code>fold</code>'s table; and give <code>scalar</code> its spelling in each language: <code>Math.abs</code>, <code>fabsf</code>, <code>abs</code>. If it is costlier than one flop, add it to the table in <code>cost</code>.</p>
@@ -217,12 +284,12 @@
 <div>
 <label class="lbl" for="pc">Your pass</label>
 <textarea id="pc" spellcheck="false" autocomplete="off"></textarea>
-<div class="row" style="margin-top:10px"><span class="lbl" style="margin:0">Insert</span><div class="row" id="pa"></div></div>
-<div class="row" style="margin-top:10px"><button class="btn pri" id="pr" type="button"></button><button class="btn" id="prs" type="button"></button></div>
+<div class="row"><span class="lbl">Insert</span><div class="row" id="pa"></div></div>
+<div class="row"><button class="btn pri" id="pr" type="button"></button><button class="btn" id="prs" type="button"></button></div>
 <ul id="pk"></ul>
 <div class="lbl">Your pass's log</div>
 <pre id="pl"></pre>
-<div class="lbl" style="margin-top:10px">The program after the whole pipeline</div>
+<div class="lbl">The program after the whole pipeline</div>
 <pre data-hl="mlir" id="ps"></pre>
 </div>
 </div>

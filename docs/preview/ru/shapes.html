@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-style="notebook">
+<html lang="ru" data-style="notebook" data-page="shapes">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,29 +19,150 @@
 <main id="main">
 
 <style>
-#src{min-height:200px}
-.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
-.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+/* Shapes, quantisation and memory: notebook design.
+   Every figure is one card: its keys on top, the figure, its caption at the bottom. A card takes
+   the other green of its band, and what sits inside the card (key figures, inner panels) takes the
+   band's green again, so --card is redefined inside each card for the shared rules. */
+
+/* figure cards: the whole column is the card */
+.hg>div:last-child,.w.g2>div:has(>#gD),.w.g2>div:has(>.qgrid),.w.g2>div:has(>#mT),.w.g2>div:has(>#mP),#oG,.w.g2>div:has(>#cS),.g2:has(>div>#fx){
+  border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);background:var(--pan);--card:var(--bg);--halo:var(--pan);align-self:start}
+.alt :is(.w.g2>div:has(>.qgrid),.w.g2>div:has(>#mT),.w.g2>div:has(>#mP),#oG,.w.g2>div:has(>#cS)){background:var(--bg);--card:var(--pan);--halo:var(--bg)}
+:where(.hg,.w.g2) .panel{background:none;padding:0;border-radius:0}
+:where(.hg,.w.g2) .cap:last-child{margin-bottom:0}
+
+/* keys and sliders that follow a column's text: a card from the first control to the end of the
+   column. The column becomes a grid with one row per child, and its ::before spans the card's rows */
+.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL){
+  --gp:clamp(16px,1.8vw,20px);display:grid;grid-template-columns:var(--gp) minmax(0,1fr) var(--gp);align-content:start;isolation:isolate}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>*{grid-column:1/-1}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))::before{content:"";grid-column:1/-1;border-radius:var(--rad);background:var(--card);z-index:-1}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(1){grid-row:1}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(2){grid-row:2}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(3){grid-row:3}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(4){grid-row:4}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(5){grid-row:5}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(6){grid-row:6}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(7){grid-row:7}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(8){grid-row:8}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(9){grid-row:9}
+:where(.hg>div:first-child,.w.g2>div:has(>#qG),.w.g2>div:has(>#mK),.w.g2>div:has(>#cL))>:nth-child(10){grid-row:10}
+/* hero: the editor card holds children 3 to 10 */
+.hg>div:first-child::before{grid-row:3/11}
+.hg>div:first-child>:nth-child(n+3){grid-column:2;--card:var(--bg)}
+.hg>div:first-child>.lead{margin-bottom:26px}
+#hP{margin-top:var(--gp)}
+#hC{margin-bottom:var(--gp)}
+/* quantisation: children 4 to 8 */
+.w.g2>div:has(>#qG)::before{grid-row:4/9}
+.w.g2>div:has(>#qG)>:nth-child(n+4){grid-column:2}
+.w.g2>div:has(>#qG)>:nth-child(3){margin-bottom:26px}
+#qG{margin-top:var(--gp)}#qS{margin-top:6px}#qO{margin-top:0}
+#qb{margin-bottom:calc(var(--gp) - 6px)}
+/* the integer product: children 5 to 7 */
+.w.g2>div:has(>#mK)::before{grid-row:5/8}
+.w.g2>div:has(>#mK)>:nth-child(n+5){grid-column:2}
+.w.g2>div:has(>#mK)>:nth-child(4){margin-bottom:26px}
+.w.g2>div:has(>#mK)>.sl{margin-top:var(--gp)}
+#mO{margin:4px 0 var(--gp)}
+/* checkpointing: children 4 to 7 */
+.w.g2>div:has(>#cL)::before{grid-row:4/8}
+.w.g2>div:has(>#cL)>:nth-child(n+4){grid-column:2}
+.w.g2>div:has(>#cL)>:nth-child(3){margin-bottom:26px}
+.w.g2>div:has(>#cL)>.sl:nth-child(4){margin-top:var(--gp)}
+#cK{margin-bottom:calc(var(--gp) - 6px)}
+
+/* sliders: the label, its value in mono at the right edge, the track under them */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;margin:14px 0 0;font-size:15px}
+.sl output{font:500 14px var(--mono);color:var(--mint);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{display:block;margin:2px 0 0}
+
+/* the hero: program editor, compile message, generated code, guards */
+#src{display:block;min-height:200px;font-size:14px;margin:0}
+.hg>div:first-child>label.lbl{margin-top:14px}
+.ok{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.err{margin:8px 0 0;padding:8px 12px;border:1px solid var(--r);border-radius:8px;background:color-mix(in srgb,var(--r) 10%,transparent);font-size:14.5px;color:var(--ink)}
+#hK{margin-top:16px}
+#hC{margin-top:12px}
 #hCode{max-height:470px;font-size:13px}
-mark.sym{background:var(--y);color:var(--ony);padding:0 2px}
-.sl{display:grid;grid-template-columns:minmax(0,1fr) 6em;gap:4px 12px;align-items:center;margin:6px 0}
-.sl output{font:600 15px var(--mono);text-align:right}
-.gl{margin:8px 0 0;padding-left:1.2em}.gl li{margin:4px 0}
+mark.sym{background:color-mix(in srgb,var(--y) 14%,transparent);color:var(--y);border-radius:4px;padding:0 2px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--y) 55%,transparent)}
+.hg>div:last-child>.lbl{margin-top:18px}
+.gl{margin:0;padding-left:1.2em;font-size:15px;line-height:1.55}.gl li{margin:6px 0 0;max-width:none}.gl li::marker{color:var(--mint)}
+
+/* key figures, smaller than the page default */
+.kv.sm{grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}
+.kv.sm b{font-size:clamp(20px,2.1vw,25px);white-space:normal;overflow-wrap:anywhere}
+
+/* specialise, pad or stay symbolic: one card, keys first, then the sliders, the stream, the table */
+.w.g2>div:has(>#gD){display:flex;flex-direction:column}
+.w.g2>div:has(>#gD)>h3{margin:0 0 6px;font:600 15px/1.4 var(--head)}
+.w.g2>div:has(>#gD)>p:not(.cap){font-size:15.5px;line-height:1.55;margin-bottom:16px}
+#gD{order:1}#gK{order:2;margin-top:12px}
+.w.g2>div:has(>#gD)>.sl,#gC,#gS{order:3}
+.w.g2>div:has(>#gD)>.panel{order:4;margin-top:16px}
+#gL{order:5}
+.w.g2>div:has(>#gD)>.scroll{order:6;margin-top:14px}
+.w.g2>div:has(>#gD)>.cap{order:7}
 #gF{min-height:200px}#mGF{min-height:340px}#cF{min-height:220px}
-tr.sel td{background:var(--off)}
-#mT tr[data-i]{cursor:pointer}
-.calls{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0 10px}.calls b{min-width:9.5em;font-weight:600;font-size:15px}.calls span{font:600 14px/1 var(--mono);padding:9px 6px;min-width:3em;text-align:center;border:var(--rule2) solid var(--ln);background:var(--b);color:var(--on)}.calls span.rc{background:var(--r)}.calls em{font-style:normal;color:var(--mut);font-size:14px;margin-left:6px}
+tr.sel td{background:color-mix(in srgb,var(--mint) 10%,transparent)}tr.sel td:first-child{color:var(--mint);box-shadow:inset 2px 0 var(--mint)}
+.legend2{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:10px}
+.legend2 i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+
+/* recorded recompilations: a row of calls per setting; a call that compiled is red */
+#rCalls{background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);margin:18px 0 16px;display:grid;grid-template-columns:max-content repeat(6,minmax(0,1fr)) max-content;gap:8px 6px;align-items:center}
+.calls{display:contents}
+.calls b{font:500 14px var(--mono);color:var(--ink);padding-right:8px}
+.calls span{font:500 13.5px/1 var(--mono);padding:8px 0;text-align:center;border:1px solid color-mix(in srgb,var(--b) 50%,transparent);border-radius:7px;color:var(--b)}
+.calls span.rc{border-color:var(--r);color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}
+.calls em{font:13px var(--mono);font-style:normal;color:var(--mut);margin-left:6px;white-space:nowrap}
+.w.g2>div:has(>.wrap)>.lbl{margin-top:20px}
 .wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
-.legend2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:8px}.legend2 i{display:inline-block;width:14px;height:14px;border:var(--rule2) solid var(--ln);margin-right:6px;vertical-align:-2px}
-.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.qgrid svg{width:100%;height:auto;display:block;border:var(--rule) solid var(--ln);background:var(--s2)}
-.bits{font:500 13px/1.6 var(--mono);word-break:break-all}.bits i{font-style:normal;padding:3px 2px;display:inline-block}.bits .sg{background:var(--r);color:var(--on)}.bits .ex{background:var(--y);color:var(--ony)}.bits .ma{background:var(--b);color:var(--on)}
-#mS{font-size:13px}
-.ord{margin:0 0 16px}.prof{display:flex;align-items:flex-end;gap:3px;height:90px;border-bottom:var(--rule) solid var(--ln)}
-.prof span{flex:1;background:var(--b);min-height:2px}.prof span.pk{background:var(--r)}
-.seq{font:500 13px/1.5 var(--mono);color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
-.strip{display:flex;flex-wrap:wrap;gap:3px;margin:10px 0}.strip i{width:12px;height:22px;border:var(--rule2) solid var(--ln);background:var(--s2)}.strip i.ck{background:var(--y)}
-.kv.sm{grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}.kv.sm b{font-size:clamp(20px,2.1vw,26px);white-space:normal;overflow-wrap:anywhere}
-@media(max-width:600px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+
+/* quantisation: the two heat maps side by side */
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.qgrid .lbl{min-height:2.8em}
+.qgrid svg{width:100%;height:auto;display:block}
+#qK{margin-top:16px}
+.w.g2>div:has(>.qgrid)>.scroll{margin-top:12px}
+
+/* the integer product */
+#mT tr[data-i]{cursor:pointer}
+#mT tr[data-i]:hover td{background:color-mix(in srgb,var(--mint) 6%,transparent)}
+#mS{font-size:13px;margin-top:14px;white-space:pre-wrap}
+
+/* float formats: the bits, sign red, exponent yellow, mantissa blue */
+.g2:has(>div>#fx){margin-top:22px}
+#fx{width:12em;font-family:var(--mono)}
+.bits{font:500 13px/1.7 var(--mono);word-break:break-all}
+.bits i{font-style:normal;padding:2px 3px;display:inline-block;border-radius:4px;margin-right:2px}
+.bits .sg{color:var(--r);background:color-mix(in srgb,var(--r) 16%,transparent)}
+.bits .ex{color:var(--y);background:color-mix(in srgb,var(--y) 14%,transparent)}
+.bits .ma{color:var(--b);background:color-mix(in srgb,var(--b) 14%,transparent)}
+
+/* memory planning */
+#mR{margin-top:6px}
+.w.g2>div:has(>#mP)>.row:nth-child(3){margin-top:6px}
+.w.g2>div:has(>#mP)>.panel{margin-top:14px}
+#mK2{margin-top:12px}
+
+/* the order of kernels: three live-memory profiles */
+#oG{display:grid;gap:20px}
+.ord{margin:0}
+.ord .lbl b{font-weight:500;color:var(--ink)}
+.prof{display:flex;align-items:flex-end;gap:3px;height:84px;border-bottom:1px solid var(--ln)}
+.prof span{flex:1;min-height:2px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--b) 28%,transparent);box-shadow:inset 0 2px var(--b)}
+.prof span.pk{background:color-mix(in srgb,var(--r) 30%,transparent);box-shadow:inset 0 2px var(--r)}
+.seq{font:13px/1.5 var(--mono);color:var(--mut);margin-top:8px;overflow-wrap:anywhere}
+
+/* checkpointing: the layers as ticks, the kept ones yellow */
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin:0 0 14px}
+.strip i{width:10px;height:20px;border-radius:3px;border:1px solid var(--ln)}
+.strip i.ck{background:var(--y);border-color:var(--y)}
+
+@media(max-width:600px){
+ .qgrid{grid-template-columns:minmax(0,1fr)}.qgrid .lbl{min-height:0}
+ #rCalls{grid-template-columns:repeat(6,minmax(0,1fr))}.calls b{grid-column:1/-1;margin-top:4px}.calls em{grid-column:1/-1;margin:0}
+}
 </style>
 
 <header class="band hero">
@@ -51,18 +172,18 @@ tr.sel td{background:var(--off)}
 <div>
 <h1>Формы, квантизация и память</h1>
 <p class="lead">До сих пор размер каждого тензора был известен, когда программу писали. Настоящие пакеты бывают разными, настоящие веса хранятся в восьми битах, а настоящая память кончается. Здесь игрушечный компилятор компилирует программу один раз для любого размера пакета: числа, зависящие от символьного размера, отмечены в сгенерированном коде.</p>
-<div class="row" id="hP" style="margin:16px 0 10px"></div>
+<div class="row" id="hP"></div>
 <label class="lbl" for="src">Программа с символьным измерением</label>
 <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
 <div id="msg" class="ok" aria-live="polite"></div>
-<div class="sl" style="margin-top:12px"><label for="hR" id="hRl">Запуск с B =</label><output id="hRv"></output></div>
+<div class="sl"><label for="hR" id="hRl">Запуск с B =</label><output id="hRv"></output></div>
 <input type="range" id="hR" min="2" max="64" step="1" value="12">
-<div class="kv sm" id="hK" style="margin-top:12px"></div>
+<div class="kv sm" id="hK"></div>
 <p class="cap" id="hC"></p>
 </div>
 <div>
 <div class="panel mark"><div class="lbl">Сгенерировано один раз; отмечены выражения от символа</div><pre id="hCode" aria-label="Сгенерированный JavaScript с символьными размерами"></pre></div>
-<div class="lbl" style="margin-top:14px">Охранные условия, которые нужны коду</div>
+<div class="lbl">Охранные условия, которые нужны коду</div>
 <ul class="gl" id="hG"></ul>
 </div>
 </div>
@@ -97,15 +218,15 @@ tr.sel td{background:var(--off)}
 <p>Некоторые решения символьно принять нельзя, и они становятся <b>охранными условиями</b> (guards): условиями, которые проверяются во время выполнения до того, как будет использован скомпилированный код. Размер 1 расширяется (broadcasting) иначе, чем любой другой, поэтому компиляторы рассматривают его отдельно (torch.compile специализирует размеры 0 и 1). Индекс должен помещаться в свой целый тип. Два символьных размера, которые программа складывает, должны быть равны или допускать расширение форм. Когда условие нарушено, компилятор компилирует заново.</p>
 </div>
 <div>
-<h3 style="margin-top:0">Специализировать, дополнять или оставаться символьным</h3>
+<h3>Специализировать, дополнять или оставаться символьным</h3>
 <p>Каждая стратегия ниже обслуживает один и тот же поток из 60 запросов. Специализация компилирует каждый новый размер один раз и выполняет его точно. Автоматически динамический режим, поведение torch.compile по умолчанию, компилирует первый размер статически и перекомпилирует с символьным измерением, когда приходит второй. Корзины и дополнение меняют компиляции на потерянные строки. Символьный код выполняет любой размер после одной компиляции, возможно, чуть медленнее: компилятор знает меньше и не может развернуть цикл или выбрать тайлы под точный размер.</p>
-<div class="row" id="gD" style="margin:10px 0"></div>
+<div class="row" id="gD"></div>
 <div class="sl"><label for="gC">Одна компиляция стоит</label><output id="gCv"></output></div>
 <input type="range" id="gC" min="0" max="3000" step="50" value="800">
 <div class="sl"><label for="gS">Символьный код медленнее на</label><output id="gSv"></output></div>
 <input type="range" id="gS" min="0" max="50" step="1" value="10">
-<div class="scroll" style="margin-top:8px"><table class="stack" id="gT"></table></div>
-<div class="row" id="gK" style="margin:12px 0 8px"></div>
+<div class="scroll"><table class="stack" id="gT"></table></div>
+<div class="row" id="gK"></div>
 <div class="panel"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="Поток запросов при выбранной стратегии"></svg></div></div>
 <div class="legend2" id="gL"></div>
 <p class="cap"><span class="tag mod">модель</span> 0,05 мс на вычисленную строку; компиляция стоит столько, сколько задаёт ползунок.</p>
@@ -174,10 +295,10 @@ V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__
 <h2 id="quant">Восьмибитные целые: масштаб и нулевая точка</h2>
 <p>Аффинная квантизация хранит вещественное число <i>x</i> как целое <i>q</i> с двумя параметрами: масштабом <i>s</i> и нулевой точкой <i>z</i>, так что <i>x</i> ≈ <i>s</i> · (<i>q</i> − <i>z</i>). Квантизация — это <i>q</i> = clamp(round(<i>x</i> / <i>s</i>) + <i>z</i>) с округлением половины к чётному, как предписывает оператор ONNX <code>QuantizeLinear</code>. Масштаб — шаг между соседними значениями; нулевая точка — целое, обозначающее 0, чтобы ноль, который постоянно дают дополнение и relu, представлялся точно.</p>
 <p><b>Симметричная</b> квантизация фиксирует <i>z</i> = 0 и использует −127…127; она подходит весам, разбросанным вокруг нуля. <b>Асимметричная</b> выбирает <i>z</i> под диапазон [min, max]; она подходит активациям после relu, почти всегда положительным. <b>На тензор</b> — один масштаб на всю матрицу; <b>на канал</b> — по одному на выходную строку. У матрицы справа строки очень разного масштаба, как часто бывает у обученных слоёв: с одним масштабом на всех маленьким строкам достаётся лишь несколько из 255 уровней. Добавьте выброс и посмотрите, как один большой вес портит весь тензор — или только свою строку.</p>
-<div class="row" id="qG" style="margin:10px 0 6px"></div>
-<div class="row" id="qS" style="margin:0 0 6px"></div>
+<div class="row" id="qG"></div>
+<div class="row" id="qS"></div>
 <div class="row"><button class="btn" id="qO" type="button" aria-pressed="false">Выброс</button></div>
-<div class="sl" style="margin-top:8px"><label for="qb">Бит</label><output id="qbv"></output></div>
+<div class="sl"><label for="qb">Бит</label><output id="qbv"></output></div>
 <input type="range" id="qb" min="2" max="8" step="1" value="8">
 </div>
 <div>
@@ -185,8 +306,8 @@ V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__
 <div><div class="lbl">Веса, 8 × 16 (синие положительные, красные отрицательные)</div><svg id="qW" role="img" aria-label="Матрица весов"></svg></div>
 <div><div class="lbl">Ошибка квантизации относительно наибольшей</div><svg id="qE" role="img" aria-label="Ошибка каждого веса"></svg></div>
 </div>
-<div class="kv sm" id="qK" style="margin-top:14px"></div>
-<div class="scroll" style="margin-top:12px"><table class="stack" id="qT"></table></div>
+<div class="kv sm" id="qK"></div>
+<div class="scroll"><table class="stack" id="qT"></table></div>
 <p class="cap"><span class="tag mod">модель</span> Всё вычислено на странице; SQNR — отношение энергии весов к энергии ошибки в децибелах.</p>
 </div>
 </div>
@@ -204,13 +325,13 @@ V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__
 <span class="c">// M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift</span>
 int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((<span class="t">int64_t</span>)acc * M0, shift) + zy);</code></pre></div>
 <p>Произведения складываются в 32 битах: каждое по модулю не больше 127 · 255, и тысячи их не должны переполниться. Вещественный множитель <i>M</i> применяется целочисленным умножением и сдвигом, так что аппаратура без плавающей точки или с быстрым целочисленным конвейером никогда не покидает целых чисел. Это схема статьи <i>Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference</i>, и её реализуют целочисленные библиотеки вывода. Выберите строку таблицы, чтобы увидеть её числа.</p>
-<div class="sl" style="margin-top:14px"><label for="mK">Длина скалярного произведения K</label><output id="mKv"></output></div>
+<div class="sl"><label for="mK">Длина скалярного произведения K</label><output id="mKv"></output></div>
 <input type="range" id="mK" min="4" max="20" step="1" value="12">
 <p class="cap" id="mO"></p>
 </div>
 <div>
 <div class="scroll"><table class="stack" id="mT"></table></div>
-<pre id="mS" style="margin-top:12px;white-space:pre-wrap"></pre>
+<pre id="mS" style="white-space:pre-wrap"></pre>
 <p class="cap"><span class="tag mod">модель</span> Веса — матрица выше, квантованная по каналам в 8 бит, что бы ни показывали её переключатели; активации — 16 фиксированных чисел.</p>
 </div>
 </div>
@@ -222,7 +343,7 @@ int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((
 <p>Форматы с плавающей точкой тратят биты на две вещи: порядок определяет диапазон, мантисса — точность. bf16 сохраняет восемь бит порядка fp32, поэтому всё, что помещается в fp32, помещается и в него, с точностью меньше трёх значащих цифр; у fp16 точность выше, а диапазон кончается на 65 504, поэтому обучение в fp16 масштабирует функцию потерь. Два формата fp8, из статьи <i>FP8 Formats for Deep Learning</i> и спецификации OCP, делят восемь бит по-разному: e4m3, точнее и без бесконечности, для весов и активаций; e5m2, с большим диапазоном, для градиентов. В отличие от int8, числу с плавающей точкой не нужна нулевая точка, а его шаг растёт вместе со значением; как и int8, fp8 всё равно нужен масштаб на тензор или на блок, чтобы привести значения в его диапазон.</p>
 <div class="scroll"><table class="stack" id="fT"></table></div>
 <p class="cap"><span class="tag mod">модель</span> Вычислено по числу бит порядка и мантиссы; e4m3 использует старший порядок для чисел и оставляет там только одну комбинацию мантиссы для NaN.</p>
-<div class="g2" style="margin-top:20px">
+<div class="g2">
 <div>
 <label class="lbl" for="fx">Введите число</label>
 <input type="text" id="fx" value="0.1" style="width:12em" autocomplete="off" spellcheck="false">
@@ -242,10 +363,10 @@ int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((
 <p><code>TC.plan</code>, собственный планировщик игрушечного компилятора, повторно использует целые буферы равного или большего размера, а не смещения в арене; его итог показан рядом с остальными.</p>
 </div>
 <div>
-<div class="row" id="mP" style="margin-bottom:8px"></div>
-<div class="row" id="mR" style="margin-bottom:8px"></div>
+<div class="row" id="mP"></div>
+<div class="row" id="mR"></div>
 <div class="row"><button class="btn" id="mF" type="button">слияние</button><button class="btn" id="mI" type="button">на месте</button></div>
-<div class="panel" style="margin-top:12px"><div class="fig" id="mGF"><svg id="mG" role="img" aria-label="План памяти: значения как блоки во времени и по смещению"></svg></div></div>
+<div class="panel"><div class="fig" id="mGF"><svg id="mG" role="img" aria-label="План памяти: значения как блоки во времени и по смещению"></svg></div></div>
 <p class="cap" id="mC"></p>
 <div class="kv sm" id="mK2"></div>
 </div>

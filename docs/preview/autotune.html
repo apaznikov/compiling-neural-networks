@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook">
+<html lang="en" data-style="notebook" data-page="autotune">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,26 +19,84 @@
 <main id="main">
 
 <style>
+/* Chapter 12, autotuning, in the notebook design.
+   A figure column is one card: its keys on top, the figure, its caption and key figures at the bottom.
+   The card takes the other green of its band (--fc); tiles inside it take the next one (--card). */
+.hero .hg>div:last-child,
+.g2>div:is(:has(>#knobs),:has(>#exN),:has(>.panel>#rF),:has(>.panel>#mF),:has(>#nF),:has(>#trT),:has(>.tw>#trT),:has(>#cK),:has(>#recB),:has(>.panel>#gpF),:has(>.panel>#gpH)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>#knobs),:has(>#exN),:has(>.panel>#rF),:has(>.panel>#mF),:has(>#nF),:has(>.tw>#trT),:has(>#cK),:has(>#recB),:has(>.panel>#gpF),:has(>.panel>#gpH)){--fc:var(--bg);--card:var(--pan)}
+:is(.hero .hg>div:last-child,.g2>div)>.panel{background:none;padding:0;margin-top:14px;--halo:var(--fc)}
+:is(.hero .hg>div:last-child,.g2>div)>.panel:first-child{margin-top:0}
+.g2>div>.cap,.g2>div>.prog{margin-top:12px}
+.g2>div>.prog:empty,.g2>div>.cap:empty{display:none}
+.g2>div>.kv{margin-top:16px!important}
+.g2>div>.tw{margin-top:14px!important}
+.g2>div>.run{margin:16px 0 0}
+
+/* the hero's controls: one card under the lead */
+.ctl{display:grid;gap:14px;margin:22px 0 0;background:var(--pan);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.ctl .row{gap:6px;margin:0}
+.ctl>.row:has(>div){gap:14px 28px}
+.ctl .lbl{display:block;margin:0 0 8px}
+.ctl label.lbl{margin-bottom:4px}
+.ctl label.lbl b{color:var(--ink);font-weight:500}
+.ctl input[type=range]{margin:0}
+.ctl>.row:last-child{margin-top:4px}
+.prog{font-size:15px;color:var(--mut);min-height:1.6em;margin-top:12px}
+/* the hero figure */
 #cF{min-height:330px}
-#hS,#gpH{display:block;width:100%}
-#gpK{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}#gpK b{font-size:clamp(20px,2.2vw,28px)}
-#gpT td code{font-size:13px;white-space:nowrap}
-#exK b{font-size:clamp(20px,2.2vw,28px)}
-#kv{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}#kv b{font-size:clamp(22px,2.4vw,30px)}
-.ctl{display:grid;gap:10px;margin:16px 0 12px}
-.ctl .row{gap:6px 10px}
-.ctl .lbl{margin:0}
-#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:12px}
+#hS,#gpH,#nS{display:block;width:100%}
+.panel.mark>.row{margin:16px 0 10px!important;gap:6px}
+.panel.mark>.row>.lbl,.panel>.row>.lbl{margin:0 6px 0 0!important}
+#kv{grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr))}#kv b{font-size:clamp(22px,2.4vw,30px)}
+.hero .hg>div:last-child>.kv{margin-top:16px!important}
+
+/* the schedule space: the knobs as a grid of labelled selects above the kernel */
+#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px 12px;margin-bottom:14px}
 #knobs select{width:100%}
-#code{max-height:430px}
-.prog{font-size:15px;color:var(--mut);min-height:1.6em;margin-top:8px}
+#code{max-height:430px;font-size:13px}
+.g2>div:has(>#knobs)>.row{margin-top:14px!important}
+
+/* the space's size: three sliders and the figures they give */
+.g2>div:has(>#exN)>.lbl{display:block;margin:16px 0 4px}
+.g2>div:has(>#exN)>.lbl:first-child{margin-top:0}
+.g2>div:has(>#exN)>.lbl b{color:var(--ink);font-weight:500}
+.g2>div:has(>#exN)>input[type=range]{margin:0}
+#exK b,#gpK b,#nK b,#cK b{font-size:clamp(20px,2.2vw,28px)}
+#gpK{grid-template-columns:repeat(auto-fit,minmax(6em,1fr))}
+.g2>div:has(>#swE)>.row{margin-top:18px}
+
+/* the race and the cost model */
+.g2>div>.row:first-child{gap:6px 10px;align-items:center}
+.g2>div>.row:first-child>.lbl{margin:0 4px 0 0!important}
 #rF,#mF{min-height:300px}
-#nS{display:block;width:100%}
-.loop{list-style:none;padding:0;margin:12px 0;display:grid;gap:0;border-top:var(--rule) solid var(--ln)}
-.loop li{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:var(--rule) solid var(--ln);max-width:none}
-.loop li b{font:800 22px/1 var(--sans);color:var(--b)}
-.loop li:nth-child(2) b{color:var(--r)}.loop li:nth-child(3) b{color:var(--yt)}
+.g2>div:has(>.panel>#mF)>.lbl{margin-top:18px!important;line-height:1.4}
+.g2>div:has(>.panel>#mF)>.bars{margin-top:8px}
+
+/* the tuner's loop: three numbered steps, the numbers as small mono keys */
+.loop{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px;max-width:none}
+.loop li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;align-items:start;padding:12px 16px;border-radius:var(--rad);background:var(--bg);max-width:none}
+.band:not(.alt):not(.blue) .loop li{background:var(--pan)}
+.loop li b{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--pan2);font:500 15px var(--mono);color:var(--mint)}
+.loop li span{padding-top:4px}
+
+/* tables scroll inside their card rather than the page */
 .tw{overflow-x:auto}
+#gpT td code{font-size:13px;white-space:nowrap}
+#gpC,#gpI{margin-top:16px}
+.g2+.g2{margin-top:clamp(20px,3vw,32px)!important}
+.g2>div>.panel>.row{margin:0 0 12px!important;gap:6px}
+#lgT,#trT,#rT,#gpT{font-size:14px}
+
+@media(max-width:600px){
+ .ctl>.row:has(>div){flex-direction:column;align-items:stretch;gap:14px}
+ .ctl>.row:last-child .btn{flex:1 1 auto}
+ #cF{min-height:300px}
+ .loop li{padding:12px;gap:12px}}
+.g2>div>.cap+.m,.g2>div>.cap+p{margin-top:12px}
+#nK,#exK{grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr))}
+#recB{margin-top:12px}
 </style>
 
 <header class="band hero">
@@ -60,11 +118,11 @@
 <div class="panel mark">
 <div class="lbl">Best GFLOP/s so far, against the number of measurements <span class="tag live">live, your browser</span></div>
 <div class="fig" id="cF"><svg id="cS" role="img" aria-label="Best-so-far curves of the search strategies: performance of the best kernel found against the number of measurements"></svg></div>
-<div class="row" style="margin:14px 0 8px"><span class="lbl" style="margin:0">Heat map</span><div class="row" id="ax"></div></div>
+<div class="row"><span class="lbl">Heat map</span><div class="row" id="ax"></div></div>
 <svg id="hS" role="img" aria-label="Heat map of the measured configurations over two knobs"></svg>
 <p class="cap" id="hC"></p>
 </div>
-<div class="kv" id="kv" style="margin-top:14px"></div>
+<div class="kv" id="kv"></div>
 </div>
 </div>
 </div>
@@ -101,7 +159,7 @@
 <div>
 <div id="knobs"></div>
 <pre data-hl="js" id="code" aria-label="The generated kernel"></pre>
-<div class="row" style="margin-top:12px"><button class="btn pri" id="one" type="button"></button></div>
+<div class="row"><button class="btn pri" id="one" type="button"></button></div>
 <p class="cap" id="oneR" aria-live="polite"></p>
 </div>
 </div>
@@ -124,7 +182,7 @@
 <input type="range" id="exL" min="2" max="5" value="4">
 <label class="lbl" for="exT">Time per measurement: <b id="exTV" class="num"></b></label>
 <input type="range" id="exT" min="-2" max="1" step="1" value="-1">
-<div class="kv" id="exK" style="margin-top:14px"></div>
+<div class="kv" id="exK"></div>
 <p class="cap" id="exF"></p>
 </div>
 </div>
@@ -141,10 +199,10 @@
 <p>The race runs every strategy on the same budget at the size and policy chosen above: each with several seeds, and the column "beats the grid" compares run k of a strategy with run k of the grid. Measurements are shared through the log, so a configuration two strategies both pick costs one measurement and carries the same noise for both. <span class="tag live">live, your browser</span></p>
 </div>
 <div>
-<div class="row"><span class="lbl" style="margin:0">Runs per strategy</span><div class="row" id="rs"></div><button class="btn pri" id="race" type="button"></button></div>
+<div class="row"><span class="lbl">Runs per strategy</span><div class="row" id="rs"></div><button class="btn pri" id="race" type="button"></button></div>
 <p class="prog" id="rP" aria-live="polite"></p>
 <div class="panel"><div class="fig" id="rF"><svg id="rS" role="img" aria-label="Mean best-so-far curve of each strategy over its runs"></svg></div></div>
-<div class="tw" style="margin-top:12px"><table id="rT"></table></div>
+<div class="tw"><table id="rT"></table></div>
 </div>
 </div>
 </section>
@@ -166,7 +224,7 @@
 <div class="row"><button class="btn pri" id="fit" type="button"></button></div>
 <p class="cap" id="fitR" aria-live="polite"></p>
 <div class="panel"><div class="fig" id="mF"><svg id="mS" role="img" aria-label="Predicted against measured performance; held-out points as blue squares"></svg></div></div>
-<div class="lbl" style="margin-top:14px">Largest weights of the fitted model: red raises the predicted time, blue lowers it</div>
+<div class="lbl">Largest weights of the fitted model: red raises the predicted time, blue lowers it</div>
 <div class="bars" id="mw"></div>
 </div>
 </div>
@@ -184,8 +242,8 @@
 <div>
 <div class="row"><button class="btn pri" id="noiseB" type="button"></button></div>
 <p class="cap" id="nP" aria-live="polite"></p>
-<div class="panel" id="nF"><svg id="nS" role="img" aria-label="Thirty timings of each of the two best configurations; black ticks mark the medians"></svg></div>
-<div class="kv" id="nK" style="margin-top:14px"></div>
+<div class="panel" id="nF"><svg id="nS" role="img" aria-label="Thirty timings of each of the two best configurations; long light ticks mark the medians"></svg></div>
+<div class="kv" id="nK"></div>
 </div>
 </div>
 </section>
@@ -196,7 +254,7 @@
 <h2 id="transfer">Does a tuned schedule transfer?</h2>
 <p>A tuned configuration is an answer for one problem on one machine. Change n and the tiles that fitted the cache may now be too small to amortise the loop overhead, or a whole matrix may fall out of L2. Change the machine and the cache sizes, the vector width and the number of registers all move. Even the same machine with another browser is another target here, because the JIT is part of the compiler.</p>
 <p>Take the five best configurations at the current size and time them at the other one. If the ranking survives, the tuning transfers; if it shuffles, a tuner must either retune per shape or learn a model that takes the shape as a feature. Real systems do both: Triton's autotuner keys its cache on argument values the kernel author names, TVM tunes each distinct operator shape as its own task, and cost models are trained across many shapes so that they generalise.</p>
-<div class="lbl" style="margin-top:16px">Your tuning log, kept in this browser (try another browser on the same machine)</div>
+<div class="lbl">Your tuning log, kept in this browser (try another browser on the same machine)</div>
 <div class="tw"><table id="lgT"></table></div>
 </div>
 <div>
@@ -281,14 +339,14 @@ EXTRA = [(<span class="n">256</span>, <span class="n">128</span>, <span class="n
 </div>
 <div>
 <div class="panel">
-<div class="row" style="margin-bottom:10px"><div class="row" id="gpN"></div></div>
+<div class="row"><div class="row" id="gpN"></div></div>
 <div class="fig" id="gpF"><svg id="gpS" role="img" aria-label="TFLOP/s of every working Triton configuration, sorted from fastest to slowest, with cuBLAS as a dashed line"></svg></div>
 <p class="cap" id="gpP"></p>
 </div>
-<div class="kv" id="gpK" style="margin-top:14px"></div>
+<div class="kv" id="gpK"></div>
 </div>
 </div>
-<div class="g2" style="margin-top:22px">
+<div class="g2">
 <div>
 <div class="tw"><table id="gpT"></table></div>
 <p id="gpC"></p>
@@ -297,7 +355,7 @@ EXTRA = [(<span class="n">256</span>, <span class="n">128</span>, <span class="n
 </div>
 <div>
 <div class="panel">
-<div class="row" style="margin-bottom:10px"><span class="lbl" style="margin:0">Heat map</span><div class="row" id="gpA"></div></div>
+<div class="row"><span class="lbl">Heat map</span><div class="row" id="gpA"></div></div>
 <svg id="gpH" role="img" aria-label="Heat map of the best TFLOP/s over two knobs of the Triton configurations"></svg>
 <p class="cap" id="gpHC"></p>
 </div>

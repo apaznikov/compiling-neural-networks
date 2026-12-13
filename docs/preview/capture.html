@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook">
+<html lang="en" data-style="notebook" data-page="capture">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,74 +19,158 @@
 <main id="main">
 
 <style>
-#src{min-height:230px}
+/* chapter 2, notebook design. The hero holds two cards: the tracer's controls (programs, regime,
+   source, arguments, what it printed) under the title, and what it captured beside them (the
+   graphs, the figure, its numbers and the annotated listing); the SSA text and the toy program
+   follow as two code cards. Every other figure is one card: keys on top, then the figure. */
+
+/* the controls card is drawn behind rows 3 to 12 of the reading column: the column becomes a
+   three-track grid and a pseudo-element spans those rows, so no wrapper is needed */
+.hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
+.hg>div:first-child>*{grid-column:2;margin:0}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/13;background:var(--pan);border-radius:var(--rad);margin-top:10px}
+.hg>div:first-child>h1{grid-column:1/-1;grid-row:1;margin-bottom:18px}
+.hg>div:first-child>.lead{grid-column:1/-1;grid-row:2}
+#pre{grid-row:3;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
+.hg>div:first-child>span.lbl{grid-row:4;margin:16px 0 8px}
+#mode{grid-row:5}
+.hg>div:first-child>label[for=src]{grid-row:6;margin:16px 0 8px}
+#src{grid-row:7;min-height:230px;width:100%;white-space:pre;overflow-x:auto}
+.hg>div:first-child>label[for=args]{grid-row:8;margin:14px 0 8px}
+#args{grid-row:9;width:100%;font-family:var(--mono);font-size:14px}
+#msg{grid-row:10;margin-top:10px}
+.hg>div:first-child>div.lbl{grid-row:11;margin:16px 0 8px}
+#out{grid-row:12;margin-bottom:clamp(14px,1.8vw,20px)}
+
+/* figure cards */
+.hg>div:last-child,
+.hero .g2>div,
+.g2>div:has(>#lpM),
+.g2>div:has(>#dyL),
+.g2>div:has(>#gsP),
+.g2>div:has(>#gsE),
+.g2>div:has(>#exP){background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);display:flex;flex-direction:column;gap:14px;--halo:var(--card)}
+.hg>div:last-child,.hero .g2>div{background:var(--pan);--halo:var(--pan)}
+.hg>div:last-child>*,.hero .g2>div>*,.g2>div:has(>#lpM)>*,.g2>div:has(>#dyL)>*,.g2>div:has(>#gsP)>*,.g2>div:has(>#gsE)>*,.g2>div:has(>#exP)>*{margin:0}
+.hg>div:last-child>.panel,.g2>div>.panel{background:none;padding:0;border-radius:0}
+.hero .g2{margin-top:22px}
+.hero .g2>div>.lbl,.g2>div:is(:has(>#dyL),:has(>#gsE))>.lbl{margin-bottom:-6px}
+.g2>div:has(>#gsE)>.cap{margin-bottom:-4px}
+.g2:has(>.scroll>#gsT){margin-top:22px}
+/* the captured graphs sit above the figure inside its card */
+.hg>div:last-child>.panel{display:flex;flex-direction:column;gap:12px}
 #gF{min-height:400px}
-#args{width:100%;font-family:var(--mono);font-size:14px}
-.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);overflow-wrap:anywhere}
-.ok{margin-top:8px;font-size:15px;color:var(--mut)}
-.stdout{font:500 14px/1.45 var(--mono);border:var(--rule2) solid var(--ln);background:var(--code);padding:6px 10px;min-height:44px;display:grid;gap:2px;overflow-x:auto}
-.stdout .w8{display:inline-block;min-width:9.5em;font-family:var(--sans);font-size:13px;color:var(--mut)}
-.stdout code{border:0;background:none;padding:0}
-.segs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 46px 10px 0;min-height:44px}
-.segs .sg{font:600 14px/1 var(--mono)}
-.segs .btn.sg{min-height:40px;padding:0 10px}
-.segs span.sg{padding:9px 8px;border:var(--rule2) dashed var(--ln);flex:none}
-.segs span.br{background:var(--y);color:var(--ony);border:var(--rule2) solid var(--ln)}
-.segs span.er{background:var(--r);color:var(--on);border:var(--rule2) solid var(--ln)}
-.segs span.none{color:var(--mut)}
-.lst{margin-top:14px;border:var(--rule) solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;max-height:520px;overflow-y:auto}
-.lst .ln,.dyl .ln{display:grid;grid-template-columns:2.2em 3.2em minmax(0,1fr);gap:4px;align-items:baseline;padding:1px 8px 1px 0}
-.lst .ln code,.dyl .ln code{border:0;background:none;padding:0;white-space:pre;font-size:13.5px;overflow-wrap:normal}
-.lst .no,.dyl .no{color:var(--mut);text-align:right;font-size:13px}
-.lst .ch,.dyl .ch{display:flex;gap:2px}
-.ch i{font:700 13px/18px var(--mono);font-style:normal;min-width:18px;text-align:center;border:1.5px solid var(--ln)}
-.ch i.c1{background:var(--b);color:var(--on)}.ch i.c2{background:var(--s2);color:var(--ink)}.ch i.py{background:var(--y);color:var(--ony);padding:0 2px}
-.ln.hot{background:color-mix(in srgb,var(--y) 22%,transparent)}
-/* line numbers of a highlighted line are set in ink: grey on the yellow tint falls under 4.5:1 at night */
-.ln.hot .no{color:var(--ink)}
-.lst .ev{margin:0 8px 3px 5.6em;padding:3px 8px;font:500 13px/1.4 var(--sans);border-left:5px solid var(--ln2);background:var(--s2);display:flex;gap:8px}
-.lst .ev b{font-family:var(--mono)}
-.ev.warn,.ev.bake{border-left-color:var(--y)}.ev.break{border-left-color:var(--r)}.ev.error,.ev.viol{border-left-color:var(--r);background:color-mix(in srgb,var(--r) 12%,var(--s2))}
-.ev.guard{border-left-color:var(--b)}.ev.side,.ev.unroll,.ev.info{border-left-color:var(--mut)}
-#ir,#toy{max-height:380px;font-size:13px}
-.kt td:first-child code{white-space:nowrap;overflow-wrap:normal}
-.kt td.k{font-size:13px;line-height:1.3}.kt td.k b{display:block;font-size:13px}.kt td.k small{display:block;font:500 13px var(--mono);color:var(--mut);overflow-wrap:anywhere}
-.kt td.er{box-shadow:inset 5px 0 0 var(--r)}.kt td.bk{box-shadow:inset 5px 0 0 var(--y)}.kt td.nd{box-shadow:inset 5px 0 0 var(--b)}.kt td.vl{box-shadow:inset 5px 0 0 var(--ln2)}.kt td.vl.wn{box-shadow:inset 5px 0 0 var(--y)}.kt td.sd{box-shadow:inset 5px 0 0 var(--mut)}
-/* stacked on a phone, a cell's row label sits at its left edge: move it clear of the 5px colour strip, which covered its first letters */
-@media(max-width:600px){.kt.stack td{padding-inline-start:calc(8em + 12px)}.kt.stack td::before{margin-inline-start:calc(-8em - 2px)}}
 #lpF{min-height:420px}
-#lpI{max-height:260px;font-size:13px}
-.sl{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:10px;align-items:center}
-.sl output{font:600 15px var(--mono);text-align:right}
-.dyl{border:var(--rule) solid var(--ln);background:var(--code);font:500 13.5px/1.5 var(--mono);overflow-x:auto;padding:4px 0}
+
+/* key figures inside a card: values in a row under a hairline */
+.hg .kv,#lpK{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px 16px;border-radius:0;overflow:visible;border-top:1px solid var(--ln2);padding-top:12px}
+.hg .kv div,#lpK div{background:none;padding:0;font-size:13px}
+.kv b{font-size:clamp(20px,2.2vw,26px)}
+
+/* messages */
+.ok{font-size:14.5px;color:var(--mut)}
+.err{padding:10px 14px;border:1px solid var(--r);border-radius:10px;font:500 13.5px/1.5 var(--mono);color:var(--r);background:color-mix(in srgb,var(--r) 8%,var(--card));overflow-wrap:anywhere}
+/* what the function printed: a dark well of lines */
+.stdout{font:500 13.5px/1.5 var(--mono);border-radius:10px;background:var(--code);padding:9px 14px;min-height:44px;display:grid;gap:2px;overflow-x:auto;color:var(--ink)}
+.stdout .w8{display:inline-block;min-width:9.5em;font:13px var(--sans);color:var(--mut)}
+.stdout code{border:0;background:none;padding:0}
+
+/* the captured graphs: keys for the graphs; a break is a yellow pill, an error a red one */
+.segs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0}
+.segs .sg{font:500 13.5px/1.2 var(--mono)}
+.segs span.sg{display:inline-block;padding:9px 12px;border:1px dashed var(--frame);border-radius:999px;flex:none;color:var(--mut)}
+.segs span.br{border:1px solid var(--y);color:var(--y);background:color-mix(in srgb,var(--y) 10%,transparent)}
+.segs span.er{border:1px solid var(--r);color:var(--r);background:color-mix(in srgb,var(--r) 10%,transparent)}
+.segs span.none{color:var(--mut)}
+
+/* the annotated listing: line number, the graphs the line went into, the line; events under it */
+.lst,.dyl{border-radius:10px;background:var(--code);font:500 13.5px/1.55 var(--mono);overflow-x:auto;padding:8px 0}
+.lst{max-height:520px;overflow-y:auto}
+.lst .ln,.dyl .ln{display:grid;grid-template-columns:2.4em 3.4em minmax(0,1fr);gap:6px;align-items:baseline;padding:1px 10px 1px 0}
+.lst .ln code,.dyl .ln code{border:0;background:none;padding:0;white-space:pre;font-size:13.5px;overflow-wrap:normal;color:var(--ink)}
+.lst .no,.dyl .no{color:var(--mut);text-align:right;font-size:12.5px}
+.lst .ch,.dyl .ch{display:flex;gap:3px}
+/* graph numbers alternate blue and mint so that neighbouring graphs differ; py is yellow */
+.ch i{font:500 12.5px/17px var(--mono);font-style:normal;min-width:19px;text-align:center;border:1px solid;border-radius:5px}
+.ch i.c1{border-color:var(--b);color:var(--b)}.ch i.c2{border-color:var(--mint);color:var(--mint)}.ch i.py{border-color:var(--y);color:var(--y);padding:0 3px}
+.ln.hot{background:color-mix(in srgb,var(--y) 13%,transparent)}
+.ln.hot .no{color:var(--ink)}
+.lst .ev{margin:2px 10px 4px 6.2em;padding:4px 10px;font:13px/1.45 var(--sans);border-left:2px solid var(--edge);border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--ink) 5%,transparent);display:flex;gap:8px;color:var(--ink)}
+.lst .ev b{font:500 13px var(--mono)}
+.ev.warn,.ev.bake{border-left-color:var(--y)}.ev.warn b,.ev.bake b{color:var(--y)}
+.ev.break{border-left-color:var(--r)}.ev.break b{color:var(--r)}
+.ev.error,.ev.viol{border-left-color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}.ev.error b,.ev.viol b{color:var(--r)}
+.ev.guard{border-left-color:var(--b)}.ev.guard b{color:var(--b)}
+.ev.side,.ev.unroll,.ev.info{border-left-color:var(--mut)}
+#ir,#toy{max-height:380px;font-size:13px}
 #dyP{font-size:13px}
+#lpI{max-height:260px;font-size:13px}
+
+/* what a stand-in knows: each answer has a thin left edge in the colour the caption names */
+.kt td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.kt td.k{font-size:13px;line-height:1.3}.kt td.k b{display:block;font-size:13px;font-weight:600}.kt td.k small{display:block;font:500 12.5px/1.4 var(--mono);color:var(--mut);overflow-wrap:anywhere}
+.kt td.k{box-shadow:inset 3px 0 0 var(--edge);padding-left:12px}
+.kt td.er{box-shadow:inset 3px 0 0 var(--r)}.kt td.bk{box-shadow:inset 3px 0 0 var(--y)}.kt td.nd{box-shadow:inset 3px 0 0 var(--b)}.kt td.vl{box-shadow:inset 3px 0 0 var(--edge)}.kt td.vl.wn{box-shadow:inset 3px 0 0 var(--y)}.kt td.sd{box-shadow:inset 3px 0 0 var(--mut)}
+@media(max-width:600px){.kt.stack td{padding-inline-start:calc(8em + 10px)}.kt.stack td::before{margin-inline-start:calc(-8em - 2px)}}
+
+/* tracing a loop: the slider for n */
+.sl{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:12px;align-items:center}
+.sl label{font:500 14px var(--mono);color:var(--mut)}
+.sl output{font:500 14px var(--mono);text-align:right}
+
+/* guards: the call controls in one row, aligned on their middles */
+.g2>div:has(>#gsP)>.row:has(#gsB){gap:8px 10px}
+#gsB{width:5.5em;font-family:var(--mono)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:40px;font:500 14px var(--mono);color:var(--mut)}.chk input{width:18px;height:18px;accent-color:var(--mint)}
 #gsT td,#gsT th{font-size:14px}#gsT small{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
-#gsT .hit{color:var(--b);font-weight:700}#gsT .cmp,#rcT .cmp{color:var(--r);font-weight:700}
+#gsT .hit{color:var(--b);font-weight:500}#gsT .cmp,#rcT .cmp{color:var(--r);font-weight:500}
 #rxT td,#rcT td{font-size:14px}#rxT code,#rcT code{white-space:nowrap}#rxT small{font-size:13px;overflow-wrap:anywhere}
-.ents{display:grid;gap:6px;margin-top:8px}
-.ent{border:var(--rule2) solid var(--ln);background:var(--s2);padding:6px 10px;font-size:14px}
-.ent b{display:inline-block;min-width:1.6em;padding:0 4px;margin-right:8px;background:var(--b);color:var(--on);text-align:center;font-family:var(--mono)}
-.ent ul{margin:4px 0 0;padding-left:18px;font:500 13px/1.45 var(--mono)}.ent li{overflow-wrap:anywhere;max-width:none}.ent li.dyn,.ent li.sym{color:var(--b)}
-.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--r)}
-#gsB{width:5.5em}
-.dms{display:grid;gap:6px;margin:10px 0}
-.dm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:4px 8px;border:var(--rule2) solid var(--ln);background:var(--s2);font-size:14px}
-.dm select{min-height:40px;font-size:14px}
-.verd{margin-top:10px;padding:10px 14px;border:var(--rule) solid var(--ln);font-weight:600}
-.verd.ok{background:var(--b);color:var(--on)}.verd.bad{background:var(--r);color:var(--on)}
-#exL{font-size:14px;padding-left:18px;margin:8px 0 0}#exL li{margin-bottom:4px}
+/* the cache: an entry per well, its number a blue pill, its guards a mono list */
+.ents{display:grid;gap:8px}
+.ent{border-radius:10px;background:var(--code);padding:10px 14px;font-size:14px}
+.ent b{display:inline-block;min-width:1.9em;padding:0 6px;margin-right:8px;border:1px solid var(--b);border-radius:999px;color:var(--b);text-align:center;font:500 13px/1.6 var(--mono)}
+.ent ul{margin:6px 0 0;padding-left:18px;font:500 13px/1.5 var(--mono)}.ent li{overflow-wrap:anywhere;max-width:none;margin:0}.ent li.dyn,.ent li.sym{color:var(--b)}
+
+/* export: one row per dimension, the ranges, the verdict */
+.dms{display:grid;gap:6px}
+.dm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:5px 6px 5px 12px;border:1px solid var(--frame);border-radius:10px;font-size:14px}
+.dm select{min-height:38px;font:500 13.5px var(--mono)}
+.rg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:15px}.rg span{min-width:8.5em}.rg label{color:var(--mut);font:500 13px var(--mono)}
+.rg input{width:5.5em;font-family:var(--mono)}.rg output{font:500 13.5px var(--mono);color:var(--mut)}
+.verd{padding:10px 14px;border:1px solid var(--frame);border-radius:10px;font-weight:500;line-height:1.5}
+.verd:empty{display:none}
+.verd.ok{border-color:var(--b);background:color-mix(in srgb,var(--b) 10%,transparent)}
+.verd.bad{border-color:var(--r);background:color-mix(in srgb,var(--r) 10%,transparent)}
+#exL{font-size:14px;padding-left:18px;margin:0}#exL:empty{display:none}#exL li{margin-bottom:4px}
 #exO{font-size:13px;max-height:360px}
-.rg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:15px}.rg span{min-width:8.5em}.rg input{width:5.5em}.rg output{font:500 14px var(--mono);color:var(--mut)}
+
+/* five mechanisms: each cell is an outlined key in the colour of its outcome (blue one graph,
+   yellow something baked in, red an error); a control-flow operation adds a blue left edge,
+   several graphs a dashed yellow outline with a yellow left edge. The key above uses the same marks. */
+.lg2{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:4px 0 14px}.lg2 span{display:inline-flex;gap:8px;align-items:center}
+.lg2 i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1px solid var(--frame);flex:none}
+.lg2 span:nth-child(1) i{border-color:var(--b);background:color-mix(in srgb,var(--b) 18%,transparent)!important;box-shadow:none!important}
+.lg2 span:nth-child(2) i{border-color:var(--b);background:none!important;box-shadow:inset 4px 0 0 var(--b)!important}
+.lg2 span:nth-child(3) i{border-color:var(--y);background:color-mix(in srgb,var(--y) 18%,transparent)!important;box-shadow:none!important}
+.lg2 span:nth-child(4) i{border:1px dashed var(--y)!important;background:none!important;box-shadow:inset 4px 0 0 var(--y)!important}
+.lg2 span:nth-child(5) i{border-color:var(--r);background:color-mix(in srgb,var(--r) 18%,transparent)!important;box-shadow:none!important}
 .cm{overflow-x:auto}
 .cm table{min-width:820px;font-size:13px}
-.cm th[scope=row]{font:600 13px var(--mono);color:var(--ink);white-space:nowrap}
-.cm td{padding:3px}
-.cm td button{width:100%;min-height:44px;font:600 13px/1.25 var(--sans);border:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer;padding:4px 6px;text-align:left}
-.cm td.gr button{background:var(--b);color:var(--on)}.cm td.op button{background:var(--s2);box-shadow:inset 12px 0 0 var(--b);padding-left:18px}
-.cm td.sp button{background:var(--y);color:var(--ony)}.cm td.bk button{background:var(--s2);border-style:dashed;box-shadow:inset 12px 0 0 var(--y);padding-left:18px}.cm td.er button{background:var(--r);color:var(--on)}
-.cm td button:hover{outline:3px solid var(--ink);outline-offset:-3px}
-.lg2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lg2 span{display:inline-flex;gap:6px;align-items:center}.lg2 i{width:16px;height:16px;border:var(--rule2) solid var(--ln);display:inline-block}
-@media(max-width:600px){.lst .ln,.dyl .ln{grid-template-columns:1.8em 2.6em minmax(0,1fr)}.lst .ev{margin-left:2em}#gF{min-height:340px}#lpF{min-height:340px}}
+.cm th[scope=row]{font:500 13px var(--mono);color:var(--ink);white-space:nowrap}
+.cm td{padding:3px;border-bottom:0}
+.cm td button{width:100%;min-height:44px;font:500 13px/1.3 var(--sans);border:1px solid var(--frame);border-radius:8px;background:none;color:var(--ink);cursor:pointer;padding:5px 8px;text-align:left;transition:border-color .15s}
+.cm td.gr button{border-color:var(--b);background:color-mix(in srgb,var(--b) 16%,transparent)}
+.cm td.op button{border-color:var(--b);box-shadow:inset 4px 0 0 var(--b);padding-left:12px}
+.cm td.sp button{border-color:var(--y);background:color-mix(in srgb,var(--y) 16%,transparent)}
+.cm td.bk button{border:1px dashed var(--y);box-shadow:inset 4px 0 0 var(--y);padding-left:12px}
+.cm td.er button{border-color:var(--r);background:color-mix(in srgb,var(--r) 16%,transparent)}
+.cm td button:hover{outline:1px solid var(--ink);outline-offset:-3px}
+
+@media(max-width:600px){.lst .ln,.dyl .ln{grid-template-columns:1.9em 2.9em minmax(0,1fr)}.lst .ev{margin-left:2.2em}#gF{min-height:340px}#lpF{min-height:340px}
+ /* the stacked call table: its longest row label is "torch.jit.trace", so the label column is wider */
+ #gsT.stack td{padding-inline-start:10em}#gsT.stack td::before{width:9.5em;margin-inline-start:-10em}
+ /* a range: its name on one line, then min and max with their fields */
+ .rg{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px 10px}.rg span,.rg output{grid-column:1/-1}.rg input{width:100%}}
 </style>
 
 <header class="band hero">
@@ -96,15 +180,15 @@
 <div>
 <h1>From model to graph</h1>
 <p class="lead">A compiler wants the model as a graph; the model is a Python function. Here a small Python function runs under six capture regimes, each with its own stand-in values that record what is done to them. Edit the function: put an <code>if</code> on a tensor's value, a loop, a <code>print</code>, and see what each regime records, where it stops, and what it must check before it reuses the result.</p>
-<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<div class="row" id="pre"></div>
 <span class="lbl">Capture with</span>
-<div id="mode" style="margin-bottom:12px"></div>
+<div id="mode"></div>
 <label class="lbl" for="src">The model, in a subset of Python</label>
 <textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-<label class="lbl" for="args" style="margin-top:10px">Called with</label>
+<label class="lbl" for="args">Called with</label>
 <input type="text" id="args" spellcheck="false" autocomplete="off" autocapitalize="off">
 <div id="msg" class="ok" aria-live="polite"></div>
-<div class="lbl" style="margin-top:12px">Printed</div>
+<div class="lbl">Printed</div>
 <div class="stdout" id="out"></div>
 </div>
 <div>
@@ -112,11 +196,11 @@
 <div class="segs" id="segs" aria-label="Graphs captured"></div>
 <div class="fig" id="gF"><svg id="gG" role="img" aria-label="The captured graph: inputs as grey pills, operations as coloured pills; dashed nodes are computed for Python, not for an output"></svg></div>
 </div>
-<div class="kv" id="kv" style="margin-top:14px"></div>
+<div class="kv" id="kv"></div>
 <div class="lst" id="lst" aria-label="The function, line by line, with what the capture did on each line"></div>
 </div>
 </div>
-<div class="g2" style="margin-top:22px">
+<div class="g2">
 <div><div class="lbl">The selected graph in the toy compiler's SSA text (<code>TC.toText</code>)</div><pre data-hl="mlir" id="ir"></pre></div>
 <div><div class="lbl">The same graph as a toy program</div><pre data-hl="toy" id="toy"></pre><p class="cap" id="toyC"></p></div>
 </div>
@@ -177,10 +261,10 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 </div>
 <div>
 <div class="row" id="lpM"></div>
-<div class="sl" style="margin-top:10px"><label for="lpN">n</label><input type="range" id="lpN" min="1" max="8" value="3"><output id="lpNv">3</output></div>
+<div class="sl"><label for="lpN">n</label><input type="range" id="lpN" min="1" max="8" value="3"><output id="lpNv">3</output></div>
 <pre data-hl="python" id="lpS"></pre>
-<div class="panel" style="margin-top:12px"><div class="fig" id="lpF"><svg id="lpG" role="img" aria-label="The jaxpr-like graph of the loop"></svg></div></div>
-<div class="kv" id="lpK" style="margin-top:12px"></div>
+<div class="panel"><div class="fig" id="lpF"><svg id="lpG" role="img" aria-label="The jaxpr-like graph of the loop"></svg></div></div>
+<div class="kv" id="lpK"></div>
 <p class="cap" id="lpC"></p>
 <pre data-hl="mlir" id="lpI"></pre>
 </div>
@@ -199,7 +283,7 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 <div>
 <div class="lbl">The program from the top, as Dynamo splits it (numbers: graph; py: runs in Python)</div>
 <div class="dyl" id="dyL"></div>
-<pre data-hl="python" id="dyP" style="margin-top:12px"></pre>
+<pre data-hl="python" id="dyP"></pre>
 </div>
 </div>
 </section>
@@ -215,9 +299,9 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 </div>
 <div>
 <div class="row" id="gsP"></div>
-<div class="row" id="gsS" style="margin-top:8px"></div>
-<pre data-hl="python" id="gsCode" style="margin-top:10px"></pre>
-<div class="row" style="margin-top:10px">
+<div class="row" id="gsS"></div>
+<pre data-hl="python" id="gsCode"></pre>
+<div class="row">
 <label for="gsB" class="chk">batch</label><input type="number" id="gsB" min="1" max="256" value="8">
 <span id="gsVw" class="chk"><input type="checkbox" id="gsV"><label for="gsV" id="gsVl"></label></span>
 <button class="btn pri" id="gsC" type="button">Call</button>
@@ -226,9 +310,9 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 </div>
 </div>
 </div>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div class="scroll"><table class="stack" id="gsT"></table></div>
-<div><div class="lbl">The cache: entries and their guards</div><p class="cap" id="gsK" style="margin-top:0"></p><div class="ents" id="gsE"></div></div>
+<div><div class="lbl">The cache: entries and their guards</div><p class="cap" id="gsK"></p><div class="ents" id="gsE"></div></div>
 </div>
 </div>
 </section>
@@ -243,13 +327,13 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 </div>
 <div>
 <div class="row" id="exP"></div>
-<pre data-hl="python" id="exCode" style="margin-top:10px"></pre>
+<pre data-hl="python" id="exCode"></pre>
 <div class="dms" id="exD"></div>
 <div class="rg"><span><code>Dim("batch")</code></span><label for="exB0">min</label><input type="number" id="exB0" min="0" max="512" value="2"><label for="exB1">max</label><input type="number" id="exB1" min="1" max="512" value="64"><output id="exBv"></output></div>
 <div class="rg"><span><code>Dim("seq")</code></span><label for="exS0">min</label><input type="number" id="exS0" min="0" max="512" value="2"><label for="exS1">max</label><input type="number" id="exS1" min="1" max="512" value="64"><output id="exSv"></output></div>
 <div class="verd" id="exV" aria-live="polite"></div>
 <ul id="exL"></ul>
-<pre data-hl="mlir" id="exO" style="margin-top:10px"></pre>
+<pre data-hl="mlir" id="exO"></pre>
 </div>
 </div>
 </section>
@@ -261,7 +345,7 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 <div class="lg2"><span><i style="background:var(--b)"></i>one graph</span><span><i style="background:var(--s2);box-shadow:inset 6px 0 0 var(--b)"></i>one graph with a control-flow operation</span><span><i style="background:var(--y)"></i>a graph, but something was baked in or dropped</span><span><i style="background:var(--s2);border-style:dashed;box-shadow:inset 6px 0 0 var(--y)"></i>several graphs, Python between them</span><span><i style="background:var(--r)"></i>error</span></div>
 <div class="cm"><table id="cmT"></table></div>
 <p class="cap">Pick a cell to open that case in the tracer at the top.</p>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div>
 <h3>Two mechanisms not modelled here</h3>
 <p><b>torch.jit.script</b> compiles the function's source text, not a run of it, into TorchScript, a statically typed subset of Python. Control flow survives as <code>prim::If</code> and <code>prim::Loop</code> nodes, at the price of rejecting Python outside the subset. The TorchScript documentation now directs new work to <code>torch.export</code>.</p>
@@ -346,7 +430,7 @@ ExportedProgram:
             <span class="k">return</span> (addmm_1,)</code></pre></div>
 </div>
 </div>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div>
 <h3>The data-dependent branch</h3>
 <p>On <code>branchy</code>, FX and export both stop at the <code>if</code>, with the errors below. The tracer on this page prints the same texts for the same situation; export's message points at <code>cond</code>, as the export widget above does.</p>
@@ -406,14 +490,14 @@ def forward(self, L_y_ : torch.Tensor):
     return (truediv,)</code></pre></div>
 </div>
 </div>
-<div style="margin-top:18px"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture.err">raw record: gpu_capture.err</a></div><pre><code>W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] Graph break from `Tensor.item()`, consider setting:
+<div><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture.err">raw record: gpu_capture.err</a></div><pre><code>W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] Graph break from `Tensor.item()`, consider setting:
 W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     torch._dynamo.config.capture_scalar_outputs = True
 W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] or:
 W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0]     env TORCHDYNAMO_CAPTURE_SCALAR_OUTPUTS=1
 W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0/0] to include these operations in the captured graph.</code></pre></div>
 <p class="cap">The warning names the switch that keeps <code>.item()</code> inside the graph: <code>capture_scalar_outputs</code>, which makes the value an unbacked symbol, as in export.</p>
 </div>
-<div class="g2" style="margin-top:18px">
+<div class="g2">
 <div>
 <h3>The same functions on this page's tracer</h3>
 <p>The toy has no <code>sin</code>, so <code>branchy</code> runs here with <code>tanh</code>; <code>with_item</code> runs as recorded. Compare the graph and break counts and the operations of each graph with the record beside. The toy's <code>sum</code> reduces one axis at a time, so a full sum shows twice. <span class="tag mod">model</span></p>
@@ -426,7 +510,7 @@ W1212 11:10:19.117000 38 site-packages/torch/_dynamo/variables/tensor.py:869] [0
 <p class="cap" id="rcC"></p>
 </div>
 </div>
-<div style="margin-top:18px"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_recompiles.txt">raw record: gpu_recompiles.txt</a></div><pre><code>V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+<div><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_recompiles.txt">raw record: gpu_recompiles.txt</a></div><pre><code>V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
 V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     triggered by the following guard failure(s):
 V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     - 0/0: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 4, actual 8
 V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: 2 &lt;= L[&#x27;x&#x27;].size()[0]  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn (user code shown is first use of this value--the guard itself is not due user code but due to 0/1 specialization in the framework; to avoid specialization try torch._dynamo.mark_unbacked(tensor, dim))

@@ -121,6 +121,8 @@ const U_ = ru ? ['Б', 'КиБ', 'МиБ', 'ГиБ'] : ['B', 'KiB', 'MiB', 'GiB'
 const fmtB = b => b >= 2 ** 30 ? nf(b / 2 ** 30, 1) + ' ' + U_[3] : b >= 2 ** 20 ? nf(b / 2 ** 20, 1) + ' ' + U_[2] : b >= 1024 ? nf(b / 1024, b % 1024 ? 1 : 0) + ' ' + U_[1] : nf(b) + ' ' + U_[0];
 const cdiv = (a, b) => Math.ceil(a / b);
 const svgW = el => Math.max(200, el.clientWidth);
+// the notebook design (docs/preview) draws these figures as rounded marks without heavy frames
+const NB = document.documentElement.dataset.style === 'notebook';
 
 /* ---------- the model of one configuration ---------- */
 // Warps split the tile so that each warp's part stays as square as possible (in units of the 16 x 8 instruction).
@@ -205,8 +207,8 @@ function hero() {
 function grid() {
   const svg = $('hG1'), m = model(H), W0 = svgW(svg.parentElement), pad = 22, S = W0 - pad - 4;
   const ext = Math.max(m.gm * H.BM, m.gn * H.BN), sc = S / ext, X = c => pad + c * sc, Y = r => pad + r * sc;
-  let o = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--ink)" stroke-width="2" opacity=".55"/></pattern></defs>`;
-  o += `<rect x="${X(0)}" y="${Y(0)}" width="${m.gn * H.BN * sc}" height="${m.gm * H.BM * sc}" fill="var(--s2)"/>`;
+  let o = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--${NB ? 'mut' : 'ink'})" stroke-width="${NB ? 1.5 : 2}" opacity=".55"/></pattern></defs>`;
+  o += `<rect x="${X(0)}" y="${Y(0)}" width="${m.gn * H.BN * sc}" height="${m.gm * H.BM * sc}" fill="var(--${NB ? 'card' : 's2'})"${NB ? ' rx="4"' : ''}/>`;
   if (m.bSm) {
     const per = m.per, last = Math.floor((m.P - 1) / per), partial = m.P % per !== 0;
     for (let pn = 0; pn < m.gn; pn++) {
@@ -222,16 +224,17 @@ function grid() {
   }
   const cellPx = Math.min(H.BM, H.BN) * sc;
   if (cellPx >= 4) {
-    for (let i = 1; i < m.gm; i++) o += `<line x1="${X(0)}" x2="${X(m.gn * H.BN)}" y1="${Y(i * H.BM)}" y2="${Y(i * H.BM)}" stroke="var(--s2)" stroke-width="1"/>`;
-    for (let j = 1; j < m.gn; j++) o += `<line y1="${Y(0)}" y2="${Y(m.gm * H.BM)}" x1="${X(j * H.BN)}" x2="${X(j * H.BN)}" stroke="var(--s2)" stroke-width="1"/>`;
+    for (let i = 1; i < m.gm; i++) o += `<line x1="${X(0)}" x2="${X(m.gn * H.BN)}" y1="${Y(i * H.BM)}" y2="${Y(i * H.BM)}" stroke="var(--${NB ? 'halo' : 's2'})" stroke-width="1"/>`;
+    for (let j = 1; j < m.gn; j++) o += `<line y1="${Y(0)}" y2="${Y(m.gm * H.BM)}" x1="${X(j * H.BN)}" x2="${X(j * H.BN)}" stroke="var(--${NB ? 'halo' : 's2'})" stroke-width="1"/>`;
   }
   if (H.n < ext) {
     o += `<rect x="${X(H.n)}" y="${Y(0)}" width="${(m.gn * H.BN - H.n) * sc}" height="${m.gm * H.BM * sc}" fill="url(#hatch)"/>`;
     o += `<rect x="${X(0)}" y="${Y(H.n)}" width="${H.n * sc}" height="${(m.gm * H.BM - H.n) * sc}" fill="url(#hatch)"/>`;
   }
   const [pm, pn] = pick;
-  o += `<rect x="${X(pn * H.BN)}" y="${Y(pm * H.BM)}" width="${Math.max(4, H.BN * sc)}" height="${Math.max(4, H.BM * sc)}" fill="var(--y)" stroke="var(--ink)" stroke-width="3"/>`;
-  o += `<rect x="${X(0)}" y="${Y(0)}" width="${H.n * sc}" height="${H.n * sc}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+  o += `<rect x="${X(pn * H.BN)}" y="${Y(pm * H.BM)}" width="${Math.max(4, H.BN * sc)}" height="${Math.max(4, H.BM * sc)}" fill="var(--y)" ${NB ? 'rx="2" stroke="var(--halo)" stroke-width="1.5"' : 'stroke="var(--ink)" stroke-width="3"'}/>`;
+  o += NB ? `<rect x="${X(0) - .5}" y="${Y(0) - .5}" width="${H.n * sc + 1}" height="${H.n * sc + 1}" rx="4" fill="none" stroke="var(--edge)" stroke-width="1"/>`
+    : `<rect x="${X(0)}" y="${Y(0)}" width="${H.n * sc}" height="${H.n * sc}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
   if (!m.bSm) o += `<text class="lb" x="${X(H.n / 2)}" y="${Y(H.n / 2) + 5}" text-anchor="middle" font-weight="700" fill="var(--r)">${L.none}</text>`;
   o += `<text class="ax" x="${X(0)}" y="14">pid_n → ${m.gn}</text><text class="ax" x="6" y="${Y(0)}" transform="rotate(90 6 ${Y(0)})">pid_m → ${m.gm}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W0} ${W0}`); svg.style.height = W0 + 'px'; svg.parentElement.style.minHeight = W0 + 'px';
@@ -252,13 +255,15 @@ function zoom() {
   let o = '';
   // K window: at most one chunk per 6 px
   const V = Math.max(4, Math.floor(Lk / 7)), k0 = m.nk <= V ? 0 : Math.max(0, Math.min(ks - 2, m.nk - V)), kn = Math.min(m.nk, V), cw = Lk / kn;
-  const kcol = c => c < ks ? 'var(--off)' : c === ks ? 'var(--y)' : 'var(--s2)';
+  const kcol = NB ? c => c < ks ? 'color-mix(in srgb,var(--mut) 40%,var(--card))' : c === ks ? 'var(--y)' : 'var(--card)'
+    : c => c < ks ? 'var(--off)' : c === ks ? 'var(--y)' : 'var(--s2)';
+  const sep = NB ? 'stroke="var(--halo)" stroke-width="1"' : 'stroke="var(--ln)" stroke-width="1"';
   for (let q = 0; q < kn; q++) {
     const c = k0 + q, f = kcol(c);
-    o += `<rect x="${q * cw}" y="${y0}" width="${cw}" height="${th}" fill="${f}" stroke="var(--ln)" stroke-width="1"/>`;
-    o += `<rect x="${x0}" y="${q * cw}" width="${tw}" height="${cw}" fill="${f}" stroke="var(--ln)" stroke-width="1"/>`;
+    o += `<rect x="${q * cw}" y="${y0}" width="${cw}" height="${th}" fill="${f}" ${sep}/>`;
+    o += `<rect x="${x0}" y="${q * cw}" width="${tw}" height="${cw}" fill="${f}" ${sep}/>`;
   }
-  o += `<rect x="0" y="${y0}" width="${Lk}" height="${th}" fill="none" stroke="var(--ln)" stroke-width="3"/><rect x="${x0}" y="0" width="${tw}" height="${Lk}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+  if (!NB) o += `<rect x="0" y="${y0}" width="${Lk}" height="${th}" fill="none" stroke="var(--ln)" stroke-width="3"/><rect x="${x0}" y="0" width="${tw}" height="${Lk}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
   o += `<text x="4" y="${y0 - 6}" class="ax">A ${H.BM} × K</text><text x="${x0 - 6}" y="${Math.round(Lk / 2)}" class="ax" text-anchor="end">B K × ${H.BN}</text>`;
   if (k0 > 0) o += `<text x="2" y="${y0 + th + 16}" class="ax">… k ${k0 * H.BK}</text>`;
   // the tile: mma instruction grid, warps
@@ -270,10 +275,11 @@ function zoom() {
   const ww = tw / m.wn, wh = th / m.wm;
   for (let a = 0; a < m.wm; a++) for (let b = 0; b < m.wn; b++) {
     const w = a * m.wn + b;
-    o += `<rect x="${x0 + b * ww}" y="${y0 + a * wh}" width="${ww}" height="${wh}" fill="var(--b)" opacity="${w === 0 ? .32 : .12}" stroke="var(--ln)" stroke-width="2.5"/>`;
+    o += `<rect x="${x0 + b * ww}" y="${y0 + a * wh}" width="${ww}" height="${wh}" fill="var(--b)" opacity="${w === 0 ? .32 : .12}" ${NB ? 'rx="4" stroke="var(--halo)" stroke-width="2"' : 'stroke="var(--ln)" stroke-width="2.5"'}/>`;
     if (ww > 26 && wh > 18) o += `<text x="${x0 + b * ww + ww / 2}" y="${y0 + a * wh + wh / 2 + 5}" text-anchor="middle" class="lb" font-weight="700">w${w}</text>`;
   }
-  o += `<rect x="${x0}" y="${y0}" width="${tw}" height="${th}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+  o += NB ? `<rect x="${x0 + .5}" y="${y0 + .5}" width="${tw - 1}" height="${th - 1}" rx="4" fill="none" stroke="var(--edge)" stroke-width="1"/>`
+    : `<rect x="${x0}" y="${y0}" width="${tw}" height="${th}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
   o += `<text x="${x0}" y="${y0 + th + 18}" class="ax">C ${H.BM}×${H.BN}${H.dt === 'fp16' && tw > 150 ? ', mma 16×8' : ''}</text>`;
   const Hh = y0 + th + 26;
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
@@ -328,7 +334,7 @@ function coal() {
   let o = '', x = 4;
   panels.forEach(([lab, R, C, on, sect]) => {
     o += `<text x="${x}" y="14" class="ax">${lab}</text>`;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on(r, c) ? 'var(--b)' : sect(r, c) ? 'var(--y)' : 'var(--off)'}"/>`;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on(r, c) ? 'var(--b)' : sect(r, c) ? 'var(--y)' : NB ? 'var(--card)' : 'var(--off)'}"${NB ? ' rx="1.5"' : ''}/>`;
     x += C * cs + gap;
   });
   const Hh = 22 + 32 * cs + 4;
@@ -434,11 +440,12 @@ function pipe() {
   let o = '';
   for (let q = 0; q < pS; q++) o += `<text x="0" y="${q * rh + 18}" class="ax">${L.pipeRows[0]} ${q}</text>`;
   o += `<text x="0" y="${pS * rh + 22}" class="ax">${L.pipeRows[1]}</text>`;
-  ld.forEach(([a, b], i) => { const y = (i % pS) * rh + 3; o += `<rect x="${lw + a * sc}" y="${y}" width="${Math.max(1, (b - a) * sc)}" height="${rh - 6}" fill="var(--y)" stroke="var(--ln)" stroke-width="1.5"/>`; if ((b - a) * sc > 16) o += `<text x="${lw + a * sc + 4}" y="${y + rh - 11}" font-size="13" fill="var(--ony)">${i}</text>`; });
-  mm.forEach(([a, b], i) => { const y = pS * rh + 6; o += `<rect x="${lw + a * sc}" y="${y}" width="${Math.max(1, (b - a) * sc)}" height="${rh - 4}" fill="var(--b)" stroke="var(--ln)" stroke-width="1.5"/>`; if ((b - a) * sc > 14) o += `<text x="${lw + a * sc + 3}" y="${y + rh - 9}" font-size="13" fill="var(--on)">${i}</text>`; });
+  ld.forEach(([a, b], i) => { const y = (i % pS) * rh + 3; o += `<rect x="${lw + a * sc}" y="${y}" width="${Math.max(1, (b - a) * sc)}" height="${rh - 6}" fill="var(--y)" ${NB ? 'rx="3" stroke="var(--halo)" stroke-width="1"' : 'stroke="var(--ln)" stroke-width="1.5"'}/>`; if ((b - a) * sc > 16) o += `<text x="${lw + a * sc + 4}" y="${y + rh - 11}" font-size="13" fill="var(--ony)">${i}</text>`; });
+  mm.forEach(([a, b], i) => { const y = pS * rh + 6; o += `<rect x="${lw + a * sc}" y="${y}" width="${Math.max(1, (b - a) * sc)}" height="${rh - 4}" fill="var(--b)" ${NB ? 'rx="3" stroke="var(--halo)" stroke-width="1"' : 'stroke="var(--ln)" stroke-width="1.5"'}/>`; if ((b - a) * sc > 14) o += `<text x="${lw + a * sc + 3}" y="${y + rh - 9}" font-size="13" fill="var(--on)">${i}</text>`; });
   // a time axis under the rows: 0 at the first load, the total at the end of the last mma
   const ya = rows * rh + 6, Hh = ya + 24;
-  o += `<line x1="${lw}" x2="${lw + T * sc}" y1="${ya}" y2="${ya}" stroke="var(--ln)" stroke-width="2"/><line x1="${lw}" x2="${lw}" y1="${ya}" y2="${ya + 5}" stroke="var(--ln)" stroke-width="2"/><line x1="${lw + T * sc}" x2="${lw + T * sc}" y1="${ya}" y2="${ya + 5}" stroke="var(--ln)" stroke-width="2"/>`;
+  const axs = NB ? 'stroke="var(--edge)" stroke-width="1"' : 'stroke="var(--ln)" stroke-width="2"';
+  o += `<line x1="${lw}" x2="${lw + T * sc}" y1="${ya}" y2="${ya}" ${axs}/><line x1="${lw}" x2="${lw}" y1="${ya}" y2="${ya + 5}" ${axs}/><line x1="${lw + T * sc}" x2="${lw + T * sc}" y1="${ya}" y2="${ya + 5}" ${axs}/>`;
   o += `<text class="ax" x="${lw}" y="${ya + 19}">0</text><text class="ax" x="${lw + T * sc}" y="${ya + 19}" text-anchor="end">${T} ${ru ? 'тактов' : 'cycles'}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
   svg.innerHTML = o;
@@ -464,7 +471,7 @@ function frag() {
     for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) {
       let lanes = 0; for (let l = 0; l < 32; l++) if (f(l).some(p => p[0] === r && p[1] === c)) lanes = l;
       const on = mine.includes(r + ',' + c);
-      o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on ? 'var(--y)' : (lanes >> 2) % 2 ? 'var(--off)' : 'var(--s1)'}" stroke="${on ? 'var(--ink)' : 'none'}" stroke-width="2" data-l="${lanes}"/>`;
+      o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on ? 'var(--y)' : NB ? ((lanes >> 2) % 2 ? 'color-mix(in srgb,var(--mut) 30%,var(--card))' : 'var(--card)') : (lanes >> 2) % 2 ? 'var(--off)' : 'var(--s1)'}" stroke="${on ? 'var(--ink)' : 'none'}" stroke-width="${NB ? 1.5 : 2}"${NB ? ' rx="2"' : ''} data-l="${lanes}"/>`;
     }
     x += Cn * cs + 16;
   });
