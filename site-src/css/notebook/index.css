@@ -1,0 +1,20 @@
+/* landing page, notebook design */
+.idx h1{font-size:clamp(38px,5vw,64px);max-width:11ch}
+html[lang=ru] .idx h1{font-size:clamp(32px,3.9vw,50px)}
+.idx .shapes{display:none}
+/* the hero figure is one card: the stage keys on top, the graph, the caption below */
+.idx .hg>div:last-child{background:var(--pan);--halo:var(--pan);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);display:flex;flex-direction:column}
+.idx .hg>div:last-child>.panel{background:none;padding:0;margin-top:14px}
+#hS{order:-1}
+#hF{min-height:0}
+#hC{margin-top:8px}
+/* the live run: keys, bars, the run button, the result */
+#kS{margin-bottom:16px}#kR{margin-top:16px}
+/* how the course works: a numbered listing */
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:3ch minmax(0,1fr);gap:12px;max-width:none;margin:0}
+.steps li::before{content:counter(s);font:600 15px/1.62 var(--head);color:var(--mint)}
+.steps li:nth-child(2)::before{color:var(--r)}.steps li:nth-child(3)::before{color:var(--v)}.steps li:nth-child(4)::before{color:var(--sky)}
+/* where numbers come from: tag, then what it means */
+.legend{display:grid;gap:16px}.legend div{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:600px){.legend div{grid-template-columns:minmax(0,1fr);gap:4px}}

@@ -1,0 +1,6 @@
+[
+["pages/en/toyc.html", "inputs as yellow circles, parameters as yellow squares, operations as blocks", "inputs and parameters as grey pills, operations as coloured pills named by their values"],
+["pages/ru/toyc.html", "входы — жёлтые круги, параметры — жёлтые квадраты, операции — блоки", "входы и параметры — серые овалы, операции — цветные овалы с именами своих значений"],
+["pages/en/toyc.html", "How many operations (blocks, not counting inputs)", "How many operations (nodes, not counting inputs)"],
+["pages/ru/toyc.html", "Сколько операций (блоков, не считая входов)", "Сколько операций (узлов, не считая входов)"]
+]

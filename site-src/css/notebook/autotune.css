@@ -1,0 +1,78 @@
+/* Chapter 12, autotuning, in the notebook design.
+   A figure column is one card: its keys on top, the figure, its caption and key figures at the bottom.
+   The card takes the other green of its band (--fc); tiles inside it take the next one (--card). */
+.hero .hg>div:last-child,
+.g2>div:is(:has(>#knobs),:has(>#exN),:has(>.panel>#rF),:has(>.panel>#mF),:has(>#nF),:has(>#trT),:has(>.tw>#trT),:has(>#cK),:has(>#recB),:has(>.panel>#gpF),:has(>.panel>#gpH)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>#knobs),:has(>#exN),:has(>.panel>#rF),:has(>.panel>#mF),:has(>#nF),:has(>.tw>#trT),:has(>#cK),:has(>#recB),:has(>.panel>#gpF),:has(>.panel>#gpH)){--fc:var(--bg);--card:var(--pan)}
+:is(.hero .hg>div:last-child,.g2>div)>.panel{background:none;padding:0;margin-top:14px;--halo:var(--fc)}
+:is(.hero .hg>div:last-child,.g2>div)>.panel:first-child{margin-top:0}
+.g2>div>.cap,.g2>div>.prog{margin-top:12px}
+.g2>div>.prog:empty,.g2>div>.cap:empty{display:none}
+.g2>div>.kv{margin-top:16px!important}
+.g2>div>.tw{margin-top:14px!important}
+.g2>div>.run{margin:16px 0 0}
+
+/* the hero's controls: one card under the lead */
+.ctl{display:grid;gap:14px;margin:22px 0 0;background:var(--pan);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.ctl .row{gap:6px;margin:0}
+.ctl>.row:has(>div){gap:14px 28px}
+.ctl .lbl{display:block;margin:0 0 8px}
+.ctl label.lbl{margin-bottom:4px}
+.ctl label.lbl b{color:var(--ink);font-weight:500}
+.ctl input[type=range]{margin:0}
+.ctl>.row:last-child{margin-top:4px}
+.prog{font-size:15px;color:var(--mut);min-height:1.6em;margin-top:12px}
+/* the hero figure */
+#cF{min-height:330px}
+#hS,#gpH,#nS{display:block;width:100%}
+.panel.mark>.row{margin:16px 0 10px!important;gap:6px}
+.panel.mark>.row>.lbl,.panel>.row>.lbl{margin:0 6px 0 0!important}
+#kv{grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr))}#kv b{font-size:clamp(22px,2.4vw,30px)}
+.hero .hg>div:last-child>.kv{margin-top:16px!important}
+
+/* the schedule space: the knobs as a grid of labelled selects above the kernel */
+#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px 12px;margin-bottom:14px}
+#knobs select{width:100%}
+#code{max-height:430px;font-size:13px}
+.g2>div:has(>#knobs)>.row{margin-top:14px!important}
+
+/* the space's size: three sliders and the figures they give */
+.g2>div:has(>#exN)>.lbl{display:block;margin:16px 0 4px}
+.g2>div:has(>#exN)>.lbl:first-child{margin-top:0}
+.g2>div:has(>#exN)>.lbl b{color:var(--ink);font-weight:500}
+.g2>div:has(>#exN)>input[type=range]{margin:0}
+#exK b,#gpK b,#nK b,#cK b{font-size:clamp(20px,2.2vw,28px)}
+#gpK{grid-template-columns:repeat(auto-fit,minmax(6em,1fr))}
+.g2>div:has(>#swE)>.row{margin-top:18px}
+
+/* the race and the cost model */
+.g2>div>.row:first-child{gap:6px 10px;align-items:center}
+.g2>div>.row:first-child>.lbl{margin:0 4px 0 0!important}
+#rF,#mF{min-height:300px}
+.g2>div:has(>.panel>#mF)>.lbl{margin-top:18px!important;line-height:1.4}
+.g2>div:has(>.panel>#mF)>.bars{margin-top:8px}
+
+/* the tuner's loop: three numbered steps, the numbers as small mono keys */
+.loop{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px;max-width:none}
+.loop li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;align-items:start;padding:12px 16px;border-radius:var(--rad);background:var(--bg);max-width:none}
+.band:not(.alt):not(.blue) .loop li{background:var(--pan)}
+.loop li b{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--pan2);font:500 15px var(--mono);color:var(--mint)}
+.loop li span{padding-top:4px}
+
+/* tables scroll inside their card rather than the page */
+.tw{overflow-x:auto}
+#gpT td code{font-size:13px;white-space:nowrap}
+#gpC,#gpI{margin-top:16px}
+.g2+.g2{margin-top:clamp(20px,3vw,32px)!important}
+.g2>div>.panel>.row{margin:0 0 12px!important;gap:6px}
+#lgT,#trT,#rT,#gpT{font-size:14px}
+
+@media(max-width:600px){
+ .ctl>.row:has(>div){flex-direction:column;align-items:stretch;gap:14px}
+ .ctl>.row:last-child .btn{flex:1 1 auto}
+ #cF{min-height:300px}
+ .loop li{padding:12px;gap:12px}}
+.g2>div>.cap+.m,.g2>div>.cap+p{margin-top:12px}
+#nK,#exK{grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr))}
+#recB{margin-top:12px}

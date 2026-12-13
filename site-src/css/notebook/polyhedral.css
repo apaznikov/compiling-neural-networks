@@ -1,0 +1,61 @@
+/* chapter 7, the polyhedral view: notebook design. A figure, its keys and its caption share one card;
+   the iteration spaces are drawn by polyhedral.js in its notebook branch (outlined points, thin arrows). */
+
+/* figure cards: the column that holds a figure becomes the card; a panel inside it goes flat */
+.hero .hg>div:last-child,
+:is(section:has(#domains),section:has(#dependences),section:has(#legality),section:has(#skewing),section:has(#parallel),section:has(#codegen)) .w.g2>div:last-child{background:var(--card);--halo:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.hg .panel{background:none;padding:0}
+#hF{min-height:420px}#dF{min-height:260px}#sF{min-height:380px}
+.fig>svg{height:auto}
+/* points are buttons for the pointer: the picked one is drawn by the script */
+#hG:focus-visible{outline:2px solid var(--y);outline-offset:4px;border-radius:6px}
+
+/* hero, left: kernel keys, its code, the matrix and N, preset keys */
+#kS{margin:20px 0 12px}
+#kc{font-size:13px}
+.hero .hg>div:first-child>.lbl{margin-top:18px}
+.row:has(>.mat){gap:12px 20px;align-items:center}
+/* the matrix T between round brackets: the inputs sit inside two thin curved strokes */
+.mat{display:inline-grid;grid-template-columns:repeat(2,4.2em);gap:6px;padding:6px 10px;border-inline:1.5px solid var(--edge);border-radius:14px}
+.mat input{width:100%;text-align:center;font-family:var(--mono);font-size:15px;padding:0 4px}
+#pS{margin-top:14px}#tS{margin-top:6px}
+
+/* hero, right: legend, playback keys, the picked point and the verdict, all on the card */
+.lgd{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:12px}
+.lgd span{display:inline-flex;gap:7px;align-items:center}
+.lgd i{display:inline-block;width:18px;height:0;border-top:1.5px solid var(--mut)}.lgd i.r{border-top:2px solid var(--r)}
+.lgd b{display:inline-block;width:12px;height:12px;border-radius:50%}
+.lgd+.row{margin-top:14px;padding-top:14px;border-top:1px solid var(--ln2)}
+#pk{font-size:14px;color:var(--mut);margin-top:10px;overflow-wrap:anywhere}
+/* the verdict: a ruled note; its first line names the outcome in blue (legal) or red (illegal) */
+.vd{margin-top:14px;padding-top:12px;border-top:1px solid var(--ln2);font-size:15px;line-height:1.55}
+.vd.good>b:first-child{color:var(--b)}.vd.bad>b:first-child{color:var(--r)}
+.vd.bad:not(:has(b)){color:var(--r)}
+#gR{margin-top:14px}
+
+/* tables of marks */
+.yok{color:var(--b);font-weight:600}.nok{color:var(--r);font-weight:600;font-family:var(--mono);font-size:14px;white-space:nowrap}
+.ineq{font:500 15px/1.8 var(--mono)}
+.scroll table{min-width:520px}
+@media(max-width:600px){.scroll table.stack{min-width:0}}
+#uT td.mono{white-space:nowrap}
+#uT .btn{white-space:nowrap;min-height:34px;padding:4px 10px;font-size:13px}
+
+/* domains */
+#dS+.g2{margin-top:16px;gap:16px}
+#dF{margin-top:14px}
+#dNL{margin-top:10px}
+
+/* dependences */
+#qC{margin-top:14px}
+#qC+.scroll{margin-top:12px}
+
+/* skewing */
+#sF{margin-top:14px}
+
+/* recorded */
+section:has(#recorded) .codebox{margin-top:28px}
+
+@media(max-width:600px){
+ .row:has(>.mat){gap:12px}
+}

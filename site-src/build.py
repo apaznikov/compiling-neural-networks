@@ -29,8 +29,9 @@ OUT = pathlib.Path(os.environ["OUT_DIR"]).resolve() if os.environ.get("OUT_DIR")
 REPO = "https://github.com/apaznikov/compiling-neural-networks"
 LANGS = ["en", "ru"]
 EXTRA = ["exercises", "instructors", "glossary"]
-# STYLE=notebook builds the "SSA notebook" design preview: css/notebook.css is appended to site.css
-# and each page carries a banner linking to the same page of the course. A default build of docs/
+# STYLE=notebook builds the "SSA notebook" design preview: css/notebook.css replaces site.css,
+# css/notebook/<page>.css replaces each page's own <style>, and each page carries a banner
+# linking to the same page of the course. A default build of docs/
 # also builds it into docs/preview/, so that both designs can be compared on the live site.
 STYLE = os.environ.get("STYLE", "site")
 FONTS = {"site": "https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
@@ -181,6 +182,8 @@ def build_lang(lang, chapters):
         m = re.match(r"\s*<!--(.*?)-->", raw, re.S)
         meta = json.loads(m.group(1)) if m else {}
         body = expand(raw[m.end():] if m else raw, T, f"{lang}/{slug}")
+        if STYLE != "site":
+            body = restyle_body(body, slug)
         strip = "".join(
             f'<a href="{c["slug"]}.html" title="{c["n"]}. {html.escape(c[lang][0])}" class="{"on" if c["slug"] == slug else ""}"></a>'
             for c in chapters)
@@ -201,7 +204,7 @@ def build_lang(lang, chapters):
                   f'<div class="pv">{T["previewNote"]} <a href="{pre}../{"ru/" if lang == "ru" else ""}{slug}.html">{T["previewLink"]}</a></div>\n')
         full_title = T["site"] if slug == "index" else f'{title} · {T["site"]}'
         doc = f"""<!DOCTYPE html>
-<html lang="{lang}"{"" if STYLE == "site" else f' data-style="{STYLE}"'}>
+<html lang="{lang}"{"" if STYLE == "site" else f' data-style="{STYLE}" data-page="{slug}"'}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -235,12 +238,27 @@ def build_lang(lang, chapters):
         (out / f"{slug}.html").write_text(doc)
 
 
+def restyle_body(body, slug):
+    """Another design brings its own page rules: the page's <style> is replaced by
+    css/<style>/<page>.css, and spacing written into style attributes (margins) is dropped, since
+    spacing is the design's business. Other inline declarations (a legend swatch's colour) stay."""
+    own = SRC / "css" / STYLE / f"{slug}.css"
+    if not own.exists():
+        fail(f"css/{STYLE}/{slug}.css is missing")
+        return body
+    body = re.sub(r"<style>.*?</style>", lambda _: "<style>\n" + own.read_text() + "</style>", body, count=1, flags=re.S)
+    def strip(m):
+        decl = [d for d in m.group(1).split(";") if d.strip() and not re.match(r"\s*margin(-\w+)?\s*:", d)]
+        return f' style="{";".join(decl)}"' if decl else ""
+    return re.sub(r' style="([^"]*)"', strip, body)
+
+
 def restyle_text():
     """A caption that names a colour or a shape of the print design is reworded for this design.
-    css/<style>-text.json lists [source file, text, replacement]; a text that is no longer in the
-    page refuses the build, so the list cannot fall silently out of date."""
-    table = SRC / "css" / f"{STYLE}-text.json"
-    for src, old, new in (json.loads(table.read_text()) if table.exists() else []):
+    css/<style>/<page>.text.json lists [source file, text, replacement]; a text that is no longer
+    in the page refuses the build, so the list cannot fall silently out of date."""
+    for table in sorted((SRC / "css" / STYLE).glob("*.text.json")):
+      for src, old, new in json.loads(table.read_text()):
         part = pathlib.Path(src).parts
         out = OUT / "js" / part[1] if part[0] == "js" else OUT / ("ru" if part[1] == "ru" else "") / part[2]
         text = out.read_text()
@@ -258,10 +276,8 @@ def main():
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
     OUT.mkdir(exist_ok=True)
     (OUT / ".nojekyll").write_text("")
-    css = (SRC / "css" / "site.css").read_text()
-    if STYLE != "site":
-        css += "\n" + (SRC / "css" / f"{STYLE}.css").read_text()
-    (OUT / "site.css").write_text(css)
+    # another design is a stylesheet of its own: site.css is not part of it
+    (OUT / "site.css").write_text((SRC / "css" / f"{STYLE}.css").read_text())
     shutil.copytree(SRC / "js", OUT / "js")
     (OUT / "data.js").write_text(data_js())
     for lang in LANGS:

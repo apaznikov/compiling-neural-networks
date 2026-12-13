@@ -1,0 +1,82 @@
+/* chapter 6, loops and schedules: notebook design. A figure, its keys and its caption share one card. */
+
+/* figure cards: the column that holds a figure becomes the card; a panel inside it goes flat */
+.hero .hg>div:last-child,
+:is(section:has(#what-how),section:has(#locality),section:has(#tiling),section:has(#compute-at),section:has(#live)) .w.g2>div:last-child{background:var(--card);--halo:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.hg .panel{background:none;padding:0}
+/* key figures inside the card: a ruled row of values */
+.hg .kv{gap:0;border-radius:0;border-top:1px solid var(--ln2);margin-top:16px}
+.hg .kv div{background:none;padding:12px 14px 2px 0}
+
+/* hero, left: algorithm and preset keys, the schedule, its verdict, the loops and the actions */
+#alg{margin:20px 0 6px}
+#pre{margin-bottom:18px}
+#sch{min-height:150px}
+.ok,.err{margin-top:8px;font-size:14.5px;line-height:1.5}
+.ok{color:var(--mut)}
+/* an error is a note on the darker green, marked by a red cross, not a red box */
+.err{padding:10px 14px;border-radius:9px;background:var(--code);color:var(--ink)}
+.err::before{content:"✗ ";font-family:var(--mono);color:var(--r)}
+#loopsL{margin-top:18px}
+/* loop chips: keys with their extent; a loop's tag (parallel, vectorize, unroll) is in its border and its note */
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.chip{font:500 14px/1 var(--mono);min-height:40px;padding:0 12px;border:1px solid var(--frame);border-radius:9px;background:transparent;color:var(--ink);cursor:pointer}
+.chip:hover{border-color:var(--edge)}
+.chip small{font-weight:400;color:var(--mut);font-size:12.5px;margin-left:2px}
+.chip.on{background:var(--mint);border-color:var(--mint);color:var(--on)}.chip.on small{color:var(--on)}
+.chip.t-parallel{border-style:double;border-width:3px}.chip.t-vectorize{border-style:dashed}.chip.t-unroll{border-style:dotted;border-width:2px}
+#acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#acts select{min-height:40px}
+#acts .btn{font-size:14px;padding:6px 12px}
+
+/* hero, right: the cache replay card */
+.cvw{position:relative}#cv{display:block;width:100%}
+.lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:12px}
+.lg span{display:inline-flex;gap:7px;align-items:center}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px}
+/* the swatches match the notebook canvas: an evicted cell is red at 70 % strength on the card */
+.sw.cur{background:var(--y)}.sw.in{background:var(--b)}.sw.ev{background:color-mix(in srgb,var(--r) 70%,var(--card))}.sw.no{background:var(--off)}
+.ctl{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:6px 6px;align-items:end;margin-top:16px;padding-top:14px;border-top:1px solid var(--ln2)}
+.ctl>div{margin-left:10px}
+.ctl .lbl{margin-bottom:2px}
+.cvw~.row{margin-top:10px;gap:8px 16px}
+#cs{min-height:36px;font-size:14px;margin-left:8px}
+/* the loop nest under the hero */
+.hero .hg+div{margin-top:clamp(28px,3vw,40px)}
+.hero .hg+div>.row{justify-content:space-between}
+#code{max-height:400px;margin-top:10px}
+
+/* what and how: two schedules, each key row tied to its listing by a number */
+#sa,#sb{margin-bottom:8px}
+#sb{margin-bottom:16px}
+#sa::before,#sb::before,#sL::before,#sR::before{font:500 12.5px/1.6 var(--mono);color:var(--mut);padding:0 6px;border:1px solid var(--frame);border-radius:5px}
+#sa::before,#sL::before{content:"1"}#sb::before,#sR::before{content:"2"}
+#sa::before,#sb::before{margin-right:4px}
+/* the listing's number sits in its own top strip, clear of the code */
+#sL,#sR{position:relative;padding-top:36px}
+#sL::before,#sR::before{position:absolute;top:10px;left:18px}
+.sbs{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.sbs pre{max-height:360px;font-size:13px}
+.prim td:first-child{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere;width:42%}
+
+/* locality: the histogram */
+#hF{min-height:300px;margin-top:14px}
+#hsL{margin-top:12px}
+
+/* tiling */
+#tB+.lbl{margin-top:18px}
+section:has(#tiling) input+.lbl{margin-top:14px}
+
+/* producer and consumer */
+#cT+.lbl{margin-top:18px}
+
+/* recorded */
+section:has(#recorded) .codebox{margin-top:28px}
+
+/* live */
+#la+.row{margin-top:14px}
+#lB:empty+.cap{margin-top:0}
+
+@media(max-width:600px){
+ .ctl{grid-template-columns:repeat(3,minmax(0,1fr))}.ctl>div{grid-column:1/-1;margin-left:0}
+ .hero .hg+div>.row{justify-content:flex-start}
+}

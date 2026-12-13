@@ -1,118 +1,188 @@
-/* The "SSA notebook" style, built into docs/preview/ as an alternative to the print style.
-   It is appended to site.css, so it only overrides: the tokens keep their names and meanings
-   (red for slow or eager, blue for fast or compiled, yellow for the current item; mint is
-   this design's own accent, for controls and the first kernel), and every
-   widget follows them unchanged. A warm-dark notebook in both colour schemes: deep green paper,
-   pastel value colours, thin frames and rounded panels; Martian Mono for headings, Onest for
-   text and JetBrains Mono for code, all three with Cyrillic. */
-:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
-  --bg:#0f1c1a;--s1:#152623;--s2:#1a2e2a;--code:#0b1614;--off:#22393a;
+/* Compiling neural networks: the "SSA notebook" design, built into docs/preview/.
+   A design of its own, not a variation of the print style: this file is the whole stylesheet
+   (site.css is not loaded), and each page's own rules come from css/notebook/<page>.css.
+   A warm-dark notebook in either colour scheme. Bands alternate two deep greens; content sits on
+   cards of the other green, rounded and without outlines. Martian Mono for headings and labels,
+   Onest for reading, JetBrains Mono for code and numbers (all three have Cyrillic).
+   The colour tokens keep the course's meanings, so captions stay true: red for slow or eager,
+   blue for fast or compiled, yellow for the current item or a model value, grey for reference.
+   Mint is this design's own accent, for controls and the first kernel; violet marks questions. */
+:root{color-scheme:dark;
+  --bg:#0f1c1a;--pan:#162724;--pan2:#1d332f;--code:#0b1614;--off:#22393a;
   --ink:#e4eee8;--mut:#9db3aa;--ln:#3b5a54;--edge:#8aa69d;--ln2:#2c4440;--frame:#2f4a45;
-  --r:#ff8a75;--b:#7cc3ff;--mint:#7fd6b0;--y:#efdc7a;--yt:#efdc7a;--v:#b9a3ff;--sky:#7cc3ff;--pink:#ff9fc6;
+  --r:#ff8a75;--b:#7cc3ff;--y:#efdc7a;--yt:#efdc7a;--mint:#7fd6b0;--v:#b9a3ff;--sky:#7cc3ff;--pink:#ff9fc6;
   --on:#0f1c1a;--ony:#0f1c1a;--sh:transparent;
   --hk:#b9a3ff;--ht:#ff9fc6;--hn:#efdc7a;--hs:#7fd6b0;--hc:#8ea89f;--hf:#7cc3ff;--hp:#ff9fc6;--hv:#7cc3ff;
   --sans:Onest,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--head:"Martian Mono",ui-monospace,monospace;
-  --rule:1px;--rule2:1px}
-body{font-family:var(--sans)}
-h1,h2{font-family:var(--head);font-weight:600;letter-spacing:-.03em}
-h1{line-height:1.08}h2{line-height:1.15}h3{font-weight:600}
-a{color:var(--sky)}
-code{color:var(--y);background:var(--s1);border:1px solid var(--ln2);border-radius:4px}
-pre{border:1px solid var(--frame);border-radius:10px}pre code{color:inherit}
-.copy{border:1px solid var(--frame);border-radius:8px;background:transparent;font-family:var(--mono);font-weight:500}
+  --rule:1px;--rule2:1px;--rad:12px;--card:var(--pan);--halo:var(--card);
+  /* the surfaces widgets name: --s2 is the surface a figure is drawn on, --s1 a quieter one */
+  --s1:var(--pan);--s2:var(--card)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:110px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.62 var(--sans);overflow-x:clip}
+
+/* type */
+h1,h2{font-family:var(--head);font-weight:600;letter-spacing:-.03em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,4.4vw,54px);line-height:1.06;margin-bottom:18px;max-width:16ch}
+h2{font-size:clamp(23px,2.6vw,32px);line-height:1.16;margin-bottom:16px;max-width:26ch}
+h3{font:600 19px/1.3 var(--sans);margin:26px 0 8px;text-wrap:balance}
+p,li{max-width:68ch}p{margin:0 0 14px}ul,ol{padding-left:1.3em}li{margin-bottom:4px}
+a{color:var(--sky);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:var(--y)}
+.eyebrow{font:500 14px/1.4 var(--mono);color:var(--r);margin-bottom:14px}.eyebrow::before{content:"// "}
+.lead{font-size:19px;line-height:1.58}
+.m{color:var(--mut)}.cap{color:var(--mut);font-size:14.5px;line-height:1.55;margin:10px 0 0}
+.lbl{display:block;font:500 13px/1.4 var(--mono);color:var(--mut);margin:0 0 8px}
+.num,pre,code,kbd,.mono{font-family:var(--mono)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+code{font-size:.9em;color:var(--y);overflow-wrap:anywhere}
+kbd{font-size:.85em;border:1px solid var(--frame);border-radius:5px;padding:0 5px}
+pre{margin:0;overflow-x:auto;background:var(--code);border-radius:10px;padding:16px 18px;font-size:13.5px;line-height:1.65;tab-size:4;color:var(--ink)}
+pre code{color:inherit;font-size:inherit;overflow-wrap:normal}
+pre .k{color:var(--hk)}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{color:var(--hs)}
+pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
 
 /* the preview banner */
-.pv{background:var(--s2);color:var(--mut);font:14px/1.5 var(--mono);padding:6px max(5vw,16px);border-bottom:1px solid var(--frame)}
+.pv{background:var(--pan2);color:var(--mut);font:13.5px/1.5 var(--sans);padding:7px max(5vw,16px)}
 .pv a{color:var(--y)}
 
-/* top bar: the brand is the function's first value */
-.top{background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--frame)}
-.top .brand{font:600 15px/1.4 var(--head);color:var(--mint)}.top .brand::before{content:"%0 = ";color:var(--mut)}
-.top .strip{gap:4px;border:0}
-.top .strip a{width:12px;height:12px;border:1px solid var(--frame);border-radius:50%;background:transparent}
-.top .strip a.on{border-color:transparent}
-.top .strip a:nth-child(3n+1).on{background:var(--r)}.top .strip a:nth-child(3n+2).on{background:var(--mint)}.top .strip a:nth-child(3n).on{background:var(--y)}
-.top .strip a:hover{background:var(--frame)}
-.top .lang a{color:var(--ink)}
-.toc{background:var(--bg);border-bottom:1px solid var(--ln2)}.toc a{font-family:var(--mono);font-size:13px}.toc a:hover{color:var(--y)}
+/* top bar: the brand is the function's first value; the page's sections follow as a second line */
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln2)}
+.top .w{display:flex;gap:6px 22px;align-items:center;padding:12px max(5vw,16px);max-width:none}
+.top .brand{font:600 15px/1.4 var(--head);color:var(--mint);text-decoration:none;margin-right:auto;white-space:nowrap}
+.top .brand::before{content:"%0 = ";color:var(--mut)}
+.top .strip{display:none}
+.top a.lang{font-size:15px;color:var(--ink);text-decoration:none;white-space:nowrap}.top a.lang:hover{color:var(--y)}
+.top span.lang{font:500 13px var(--mono);color:var(--mut);white-space:nowrap}.top span.lang a{color:var(--ink);text-decoration:none}
+.toc{background:var(--bg);border-bottom:1px solid var(--ln2)}
+@media(min-width:901px){.toc{position:sticky;top:49px;z-index:4;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px)}}
+.toc .w{display:flex;gap:4px 20px;overflow-x:auto;padding:9px max(5vw,16px);max-width:none;font-size:14.5px;white-space:nowrap;scrollbar-width:thin}
+.toc a{color:var(--mut);text-decoration:none;flex:none}.toc a:hover{color:var(--ink)}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:8px;z-index:9;background:var(--bg);padding:6px 10px}
+@media(max-width:640px){.top a.lang{display:none}.top .w{gap:6px 14px}.top .brand{font-size:13px;white-space:normal}}
 
-/* bands */
-.hero,.hero[class]{background:var(--bg)}
-@media(max-width:900px){.hero{background:var(--bg)}}
-.eyebrow{font:500 14px/1.4 var(--mono);color:var(--r)}.eyebrow::before{content:"// "}
-.blue{background:var(--s1);color:var(--ink);--halo:var(--s1)}.blue a{color:var(--sky)}
-.blue .codebox .bar,.blue .codebox .bar a{color:var(--mut)}.blue .co a,.blue .panel a{color:var(--sky)}
+/* bands: two greens in turn; a card takes the other one */
+.band{padding-block:clamp(40px,5.5vw,80px);padding-inline:max(5vw,16px);background:var(--bg);--card:var(--pan);--halo:var(--pan);--s2:var(--pan)}
+.alt,.blue{background:var(--pan);color:var(--ink);--card:var(--bg);--halo:var(--bg);--s2:var(--bg)}
+.hero{padding-top:clamp(36px,5vw,72px)}
+.w{max-width:1200px;margin:0 auto}
+.hg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,3.6vw,52px);align-items:start}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.4vw,28px)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.scroll{overflow-x:auto}
 
-/* panels and callouts */
-.panel{background:var(--s2);border:1px solid var(--frame);border-radius:12px}
-.panel.mark::before{right:14px;top:14px;width:10px;height:10px;border:0;border-radius:50%;background:var(--y)}
-.co{background:var(--s2);border:1px solid var(--frame);border-left:3px solid var(--v);border-radius:10px}
-.co.think{border-left-color:var(--y)}.co.check{border-left-color:var(--mint)}
-.co>h3:first-child,.co>.h{font-family:var(--head);font-weight:600;font-size:16px}
-.co .h::before{background:var(--v);border-radius:3px;width:10px;height:10px}
-.co.think .h::before{background:var(--y)}.co.check .h::before{background:var(--mint)}
-.ans{border:1px solid var(--frame);border-left:3px solid var(--mint);border-radius:8px;background:var(--s1)}
-.status{border:1px solid var(--frame);border-radius:8px}
-details.reveal summary{color:var(--sky)}
-
-/* controls */
-.btn{border:1px solid var(--frame);border-radius:8px;background:transparent;font:500 14px/1.3 var(--mono)}
-.btn:hover{background:var(--s2);border-color:var(--ln)}
-.btn.on{background:var(--mint);border-color:var(--mint);color:var(--on)}.btn.pri{background:var(--r);border-color:var(--r);color:var(--on)}
-.opts .btn{font-family:var(--sans);font-size:15px;background:var(--s1)}.opts .btn b{color:var(--v)}
-.opts .btn.right{box-shadow:inset 4px 0 0 var(--mint);border-color:var(--mint)}.opts .btn.wrong{box-shadow:inset 4px 0 0 var(--r);border-color:var(--r)}
-select,input[type=number],input[type=text],textarea{border:1px solid var(--frame);border-radius:8px;background:var(--code)}
-input[type=range]{accent-color:var(--mint)}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--y);outline-offset:3px;box-shadow:none}
-
-/* key figures */
-.kv{border:1px solid var(--frame);border-radius:10px;overflow:hidden}
-.kv div{border-right:1px solid var(--frame);background:var(--s2)}
-.kv div:first-child{background:var(--s2);color:var(--mut)}.kv div:first-child b{color:var(--y)}
-.kv b{font-family:var(--mono);font-weight:500}
-
-/* bars */
-.br .t{border:0;border-radius:4px;background:var(--off)}.br .t i{border-radius:4px}
-/* a bar is a row of ticks, as in a notebook's margin */
-.br .t i:not(.md){background-image:repeating-linear-gradient(90deg,transparent 0 9px,color-mix(in srgb,var(--bg) 55%,transparent) 9px 11px)}
-
-/* provenance and recorded runs */
-.tag{border:1px solid currentColor;border-radius:5px;background:transparent}
-.tag.rec{color:var(--sky);background:transparent;border-color:currentColor}
-.tag.mod{color:var(--y);background:transparent;border-color:currentColor}
-.tag.live{color:var(--r);background:transparent;border-color:currentColor}
-.run{border:1px solid var(--frame);border-radius:10px}.run .rh{border-bottom:1px solid var(--frame)}.run pre{border-radius:0}
-
-/* tables */
-thead th{border-bottom:1px solid var(--ln)}th{font-family:var(--mono);font-weight:500;font-size:13px}
-
-/* the chapter map: each chapter is a value, numbered like one */
-.map{border:0;gap:10px}
-.map li{border:1px solid var(--frame);border-radius:10px;background:var(--s2)}
-.map a{border-radius:10px}.map a:hover{background:var(--s1)}
-.map .n{font:600 30px/1 var(--head)}.map .n::before{content:"%";color:var(--mut);font-size:.7em}
-.map li:nth-child(6n+1) .n{color:var(--mint)}.map li:nth-child(6n+2) .n{color:var(--r)}.map li:nth-child(6n+3) .n{color:var(--v)}
-.map li:nth-child(6n+4) .n{color:var(--sky)}.map li:nth-child(6n+5) .n{color:var(--y)}.map li:nth-child(6n) .n{color:var(--pink)}
-.map li.now{background:var(--s1);border-color:var(--mint)}.map li.now a{color:var(--ink)}.map li.now .n{color:var(--mint)!important}.map li.now .d{color:var(--mut)!important}
-.map li.new .t::after{border-radius:4px}
-
-/* Martian Mono is wide: the landing title is set smaller so that it stays in its column */
-html .idx h1{font-size:clamp(36px,4.4vw,60px);line-height:1.05}html[lang=ru] .idx h1{font-size:clamp(32px,3.6vw,50px)}
-/* landing page shapes: three value dots */
-html .idx .shapes i:nth-child(n){width:16px;height:16px;border:0;border-radius:50%;clip-path:none}
-html .idx .shapes i:nth-child(1){background:var(--mint)}html .idx .shapes i:nth-child(2){background:var(--r)}html .idx .shapes i:nth-child(3){background:var(--v)}
-
-/* prev/next and footer */
-.pn a{border:1px solid var(--frame);border-radius:10px;background:var(--s2);font-weight:600}
-.pn a:hover{background:var(--s1);color:var(--ink);border-color:var(--mint)}.pn a:hover span{color:var(--mut)}
-.ft{background:var(--s1);color:var(--mut);border-top:1px solid var(--frame)}.ft a{color:var(--sky)}
-@media(max-width:600px){.kv div{border-right:0;border-bottom:1px solid var(--frame)}}
-@media print{.pv{display:none}}
-
-/* figures. --ln is the frame colour here, too faint for a line that carries meaning: lines and
-   outlines drawn in it take the edge colour; a coloured block loses its outline and is set off
-   by a hairline of the ground instead; heavy strokes are thinned and blocks rounded a little */
+/* cards: a figure, its controls and its caption live on one card */
+.panel{background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);position:relative;--halo:var(--card)}
+.fig{position:relative;min-height:300px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:var(--sans);font-size:14px}svg text:not([fill]){fill:var(--ink)}
+svg .ax{font-family:var(--mono);font-size:12.5px;fill:var(--mut)}
+svg .lb{paint-order:stroke;stroke:var(--halo);stroke-width:6px;stroke-linejoin:round}
+/* figures drawn for the print style: lines in --ln take the edge colour, coloured blocks lose their
+   outline and are set off by a hairline of the card, heavy strokes are thinned, blocks rounded */
 svg [stroke="var(--ln)"]{stroke:var(--edge)}
-svg rect[stroke="var(--ln)"]:is([fill="var(--mint)"],[fill="var(--r)"],[fill="var(--y)"],[fill="var(--ink)"],[fill="var(--mut)"],[fill="var(--yt)"]){stroke:var(--halo,var(--s2));stroke-width:1.5px}
+svg rect[stroke="var(--ln)"]:is([fill="var(--b)"],[fill="var(--r)"],[fill="var(--y)"],[fill="var(--ink)"],[fill="var(--mut)"],[fill="var(--yt)"]){stroke:var(--halo);stroke-width:1.5px}
 svg [stroke-width="2.5"],svg [stroke-width="3"]{stroke-width:2px}svg [stroke-width="4"],svg [stroke-width="5"]{stroke-width:2.5px}
 svg rect:not([rx]):is([stroke-width="2"],[stroke-width="2.5"],[stroke-width="3"],[stroke-width="4"]){rx:4px}
+
+/* controls: small mono keys; the chosen one is filled mint */
+.btn{font:500 14px/1.25 var(--mono);min-height:40px;padding:6px 14px;border:1px solid var(--frame);border-radius:9px;background:transparent;color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--edge)}
+.btn.on{background:var(--mint);border-color:var(--mint);color:var(--on)}
+.btn.pri{background:var(--r);border-color:var(--r);color:var(--on)}.btn.pri:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.copy{font:500 13px var(--mono);min-height:34px;padding:0 12px;border:1px solid var(--frame);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}.copy:hover{border-color:var(--edge)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.btn:focus:not(:focus-visible){outline:0}
+input[type=range]{width:100%;height:30px;accent-color:var(--mint)}
+select,input[type=number],input[type=text],textarea{font:15px var(--sans);min-height:40px;padding:0 10px;border:1px solid var(--frame);border-radius:9px;background:var(--code);color:var(--ink)}
+textarea{font:14px/1.6 var(--mono);padding:12px 14px;width:100%;resize:vertical}
+
+/* code blocks */
+.codebox{margin:16px 0;background:var(--card);border-radius:var(--rad);padding:4px 16px 16px}
+.codebox .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;font:13px var(--mono);color:var(--mut);padding:8px 0}
+.codebox .bar a{color:var(--mut)}.codebox .bar>:first-child{overflow-wrap:break-word}.codebox .bar .copy{flex:none}
+.codebox pre{background:var(--code)}
+
+/* key figures: values in mono, the first in yellow */
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:2px;border-radius:var(--rad);overflow:hidden;margin-top:14px}
+.kv div{padding:10px 14px;font-size:13.5px;line-height:1.4;color:var(--mut);background:var(--card);container-type:inline-size}
+.kv b{display:block;font:500 min(clamp(22px,2.6vw,30px),15cqi)/1.2 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;margin-bottom:2px}
+.kv div:first-child b{color:var(--y)}
+.kv:empty,.bars:empty{display:none}
+
+/* bars: a ticked row, as in a notebook's margin */
+.bars{display:grid;gap:10px}
+.br{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) minmax(0,7em);gap:12px;align-items:center;font:13.5px/1.35 var(--mono)}
+.br>span:first-child{overflow-wrap:anywhere;color:var(--ink)}
+.br .t{height:14px;position:relative;background:none}
+.br .t::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--ln2)}
+.br .t i{position:absolute;inset:0 auto 0 0;border-radius:3px;background-color:var(--r);background-image:repeating-linear-gradient(90deg,transparent 0 9px,var(--card) 9px 11px)}
+.br .t i.lo{background-color:var(--b)}
+.br .t i.md{background:repeating-linear-gradient(90deg,var(--y) 0 6px,transparent 6px 10px);border-radius:0}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+
+/* callouts: a question is violet, a thought yellow, a check mint */
+.co{background:var(--card);border:1px solid var(--v);border-radius:var(--rad);padding:clamp(16px,2vw,22px);margin:22px 0}
+.co.think{border-color:color-mix(in srgb,var(--y) 70%,transparent)}.co.check{border-color:color-mix(in srgb,var(--mint) 70%,transparent)}
+.co>h3:first-child,.co>.h{margin:0 0 8px;font:600 15px/1.4 var(--head);color:var(--v)}
+.co.think>.h,.co.think>h3:first-child{color:var(--y)}.co.check>.h,.co.check>h3:first-child{color:var(--mint)}
+.opts{display:grid;gap:8px;margin:14px 0 4px}
+.opts .btn{text-align:left;font:15px/1.45 var(--sans);padding:11px 14px;min-height:44px;background:var(--pan2);border-color:var(--frame)}
+.opts .btn b{font:600 14px var(--mono);margin-right:10px;color:var(--v)}
+.opts .btn.on{background:var(--pan2);color:var(--ink);border-color:var(--v)}.opts .btn.on b{color:var(--v)}
+.opts .btn.right{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 14%,var(--pan2))}.opts .btn.right b{color:var(--mint)}
+.opts .btn.wrong{border-color:var(--r);color:var(--mut)}.opts .btn.wrong b{color:var(--r)}
+.ans{margin-top:12px;padding:12px 16px;border-left:3px solid var(--mint);border-radius:0 8px 8px 0;background:var(--pan2)}
+details.reveal{margin-top:8px}details.reveal summary{cursor:pointer;color:var(--sky);font:500 14px var(--mono);min-height:30px}
+.status{font-size:15px;padding:12px 16px;background:var(--card);border-radius:10px;margin-bottom:14px}
+.noscript{padding:12px 14px;border:1px dashed var(--frame);border-radius:10px;color:var(--mut)}
+
+/* provenance */
+.tag{display:inline-block;font:500 12.5px/1.6 var(--mono);padding:0 7px;border:1px solid currentColor;border-radius:5px;vertical-align:1px;max-width:100%;background:none}
+.tag.rec{color:var(--sky)}.tag.mod{color:var(--y)}.tag.live{color:var(--r)}
+.run{margin:16px 0;border-radius:var(--rad);overflow:hidden;background:var(--code)}
+.run .rh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:9px 16px;background:var(--card);font-size:14px}
+.run .rh a{color:var(--mut)}.run pre{border-radius:0;max-height:420px}
+
+/* tables: mono heads, hairlines */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln2);vertical-align:top}
+th{font:500 12.5px/1.4 var(--mono);color:var(--mut)}thead th{border-bottom:1px solid var(--ln)}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* the chapter map: a listing of values, "%3 Title // what it is about" */
+.map{list-style:none;margin:20px 0 0;padding:20px 22px;background:var(--card);border-radius:var(--rad);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 40px;font:14.5px/1.6 var(--mono)}
+.map li{max-width:none;margin:0}
+.map a{display:grid;grid-template-columns:4ch minmax(0,1fr);column-gap:1ch;padding:5px 8px;margin:0 -8px;border-radius:8px;color:var(--ink);text-decoration:none}
+.map a:hover{background:var(--pan2)}
+.map .n{font:inherit;grid-row:span 2}.map .n::before{content:"%"}
+.map .t{font-weight:500}.map .d{color:var(--mut);font-size:13.5px}.map .d::before{content:"// "}
+.map li:nth-child(6n+1) .n{color:var(--mint)}.map li:nth-child(6n+2) .n{color:var(--r)}.map li:nth-child(6n+3) .n{color:var(--v)}
+.map li:nth-child(6n+4) .n{color:var(--sky)}.map li:nth-child(6n+5) .n{color:var(--y)}.map li:nth-child(6n) .n{color:var(--pink)}
+.map li.now a{background:var(--pan2)}.map li.now .t::after{content:"  ← here";color:var(--mut);font-weight:400}
+html[lang=ru] .map li.now .t::after{content:"  ← здесь"}
+.map li.new .t::after{content:"  new";color:var(--y);font-weight:400}html[lang=ru] .map li.new .t::after{content:"  новое"}
+
+/* prev and next, footer */
+.pn-wrap{background:var(--bg)}
+.pn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pn a{display:block;padding:16px 18px;border-radius:var(--rad);text-decoration:none;color:var(--ink);background:var(--pan);font-weight:500}
+.pn a span{display:block;font:500 13px var(--mono);color:var(--mut);margin-bottom:2px}
+.pn a span::before{content:"← "}.pn a.nx span::before{content:""}.pn a.nx span::after{content:" →"}
+.pn a.nx{text-align:right}.pn a:hover{background:var(--pan2)}
+.ft{background:var(--bg);color:var(--mut);font-size:14px;border-top:1px solid var(--ln2)}
+.ft .w{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between}.ft p{margin:0 0 6px}.ft a{color:var(--sky)}
+
+@media(max-width:900px){.hg,.g2,.g3{grid-template-columns:minmax(0,1fr)}.map{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){body{font-size:16px}.lead{font-size:17.5px}
+ .br{grid-template-columns:minmax(0,1fr) minmax(0,7em);row-gap:4px}.br>span:first-child{grid-column:1/-1}
+ .pn{grid-template-columns:minmax(0,1fr)}table{font-size:13.5px}.map{padding:14px 14px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln2)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font:12.5px/1.6 var(--mono)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.top,.toc,.pn-wrap,.pv,.btn,.copy,.skip{display:none}.opts .btn{display:block}
+ body,.band,.alt,.blue{background:#fff;color:#111}.panel,.co,.codebox,.kv div,.map,.run .rh{background:#fff}
+ pre,.run pre{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;color:#111}
+ .kv b,.kv div,.kv div:first-child b{color:#111}code{color:inherit}
+ .panel,.co,.kv,.codebox,.run,figure,tr{break-inside:avoid}h2,h3{break-after:avoid}}

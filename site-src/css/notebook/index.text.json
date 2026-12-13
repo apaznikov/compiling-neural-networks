@@ -1,0 +1,6 @@
+[
+["pages/en/index.html", "kernels framed in red", "each kernel in a dashed frame of its colour"],
+["pages/ru/index.html", "ядра обведены красным", "каждое ядро в пунктирной рамке своего цвета"],
+["js/index.js", "one colour per kernel, two colours taking turns, and a red frame round each kernel of several operations", "one colour per kernel, and a dashed frame round each kernel of several operations"],
+["js/index.js", "у каждого ядра свой цвет (два цвета чередуются), ядро из нескольких операций обведено красной рамкой", "у каждого ядра свой цвет, ядро из нескольких операций обведено пунктирной рамкой"]
+]

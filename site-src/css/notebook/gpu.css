@@ -1,0 +1,113 @@
+/* Chapter 11, GPU code generation, in the notebook design.
+   A figure column is one card: its keys and sliders on top, the figure, its caption at the bottom.
+   The card takes the other green of its band (--fc); tiles inside it take the next one (--card). */
+.hero .hg>div:last-child,.hero .g2>div:first-child,
+.g2>div:is(:has(>.panel>#coF),:has(>#nvC),:has(>.panel>#laF),:has(>.panel>#ppF),:has(>.panel>#frF),:has(>#rcBfp16),:has(>#lvC),:has(>#thC)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>.panel>#coF),:has(>#nvC),:has(>.panel>#laF),:has(>.panel>#ppF),:has(>.panel>#frF),:has(>#rcBfp16),:has(>#lvC),:has(>#thC)){--fc:var(--bg);--card:var(--pan)}
+:is(.hero .hg>div:last-child,.g2>div) .panel{background:none;padding:0;margin-top:16px!important;--halo:var(--fc)}
+.g2>div>.lbl:not(:first-child){margin-top:18px!important}
+.g2>div>.cap{margin-top:12px}
+.g2>div>.row+pre,.g2>div>.lbl+pre{margin-top:14px!important}
+.g2>div>.lbl+.row{margin-top:0}
+
+/* the hero's controls: one card of labelled key rows under the lead */
+.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 12px;align-items:center;margin-top:22px;background:var(--pan);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.ctl .lbl{margin:0}
+.ctl .seg{gap:6px}.ctl .seg .btn{min-width:44px;padding:0 10px;min-height:38px}
+/* the hero figure: two panels side by side, the legend under both */
+.hz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.hz .fig{min-height:240px}
+.hz .lbl{margin-bottom:10px}
+.hz .cap{margin-top:8px}
+.hz .row{margin-top:12px!important}
+#hKs{font-size:15px;margin-left:6px}
+.hero .hg>div:last-child>.panel{margin-top:0!important}
+.hero .hg>div:last-child>.kv{margin-top:16px!important}
+#hK{grid-template-columns:repeat(3,minmax(0,1fr))}
+#hK b{font-size:clamp(22px,2.4vw,30px)}
+#hK small,.kv small{display:block;font-size:13px;line-height:1.35;color:var(--mut)}
+.kv div{color:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;line-height:1.5;color:var(--mut);margin-top:14px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.leg i.hatch{background:repeating-linear-gradient(45deg,var(--mut) 0 1.5px,transparent 1.5px 4px)}
+/* "framed: the picked thread": an outline, as in the layout figure */
+.panel:has(>#laF)+.leg span:last-child i{background:none!important;box-shadow:inset 0 0 0 1.5px var(--ink)}
+/* "K slices done" as the figure draws them: grey over the card */
+.hero .panel.mark>.leg span:nth-child(4) i{background:color-mix(in srgb,var(--mut) 40%,var(--pan2))!important}
+/* the limits of one SM: meters with a hairline track; a limit passed turns the fill red */
+.hero .g2{margin-top:28px!important;gap:clamp(20px,3vw,40px)}
+.lev{display:grid;gap:14px}
+.lev .lr{display:grid;gap:6px;font-size:15px}
+.lev .lr .t{height:10px;border-radius:5px;background:var(--card);position:relative;overflow:hidden}
+.lev .lr .t i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--b)}
+.lev .lr .t i.over{background:var(--r)}
+.lev .lr .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lev .lr .h b{font:500 14px var(--mono);font-variant-numeric:tabular-nums}
+.hero .g2>div:last-child .lbl{margin-bottom:8px}
+#hCode{max-height:520px;font-size:13px}
+
+/* sliders: label and value on one line, the range under them */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:2px 12px;align-items:center;margin:14px 0 0}
+.sl label{font-size:15px}
+.sl output{font:500 14px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.sl+input[type=range]{margin:0}
+.sl:first-child{margin-top:0}
+
+#coF{min-height:200px}
+#nvK b,#coK b,#ppK b{font-size:clamp(20px,2.2vw,28px)}
+#nvK{grid-template-columns:repeat(2,minmax(0,1fr))}
+#laF{min-height:300px;overflow-x:auto}#ppF{min-height:100px}#frF{min-height:200px;overflow-x:auto}
+#laF>svg,#frF>svg{position:static;display:block}
+#laD{font-size:13px;color:var(--ink)}
+
+/* toyc's kernel: the size keys and the key figures follow the text; they form one card */
+#nvS,#nvK{background:var(--pan);margin:0;padding-inline:20px;--card:var(--pan2)}
+#nvS{border-radius:var(--rad) var(--rad) 0 0;padding-top:20px;padding-bottom:14px;margin-top:22px!important}
+#nvK{margin:0 20px 20px!important;padding:0;box-shadow:0 0 0 20px var(--pan)}
+.band.alt #nvS{background:var(--bg);--card:var(--pan)}.band.alt #nvK{box-shadow:0 0 0 20px var(--bg)}
+
+/* the Triton division of labour */
+.two{margin-top:22px}
+.two td:first-child{font-weight:600}
+
+/* the recorded pipeline: the stage keys, their counts and the note form one card in the text column */
+#stS,#stK,.stx{background:var(--bg);--card:var(--pan);padding-inline:20px}
+#stS{border-radius:var(--rad) var(--rad) 0 0;padding-top:20px;padding-bottom:14px;margin-top:22px}
+#stK{margin:0 20px!important;padding:0;box-shadow:0 0 0 20px var(--bg)}
+.stx{border-radius:0 0 var(--rad) var(--rad);padding-top:16px;padding-bottom:6px}
+.stx p{font-size:15.5px}
+.kv.sm b{font-size:clamp(18px,2vw,24px)}
+.stg pre,.stg .run pre{max-height:460px}
+.stg .run{margin:0}
+
+/* reference bars (cuBLAS, torch, Inductor) are grey, as the labels say */
+.br .t i.ref{background:var(--mut)}
+/* the recorded comparison: bars, a table, the tuning bars and the raw record in one card */
+#rcT{font-size:14px}
+@media(min-width:601px){#rcT th,#rcT td{padding:7px 8px}}
+#atK{margin-top:0}
+.g2>div:has(>#rcBfp16) .run{margin:18px 0 0}
+
+/* live: the size keys, the run key, the status and the results follow the text; one card */
+.lbl:has(+#lvS),.lbl:has(+#lvS)~*{background:var(--pan);margin:0;padding-inline:20px;--card:var(--pan2);max-width:none}
+.lbl:has(+#lvS){border-radius:var(--rad) var(--rad) 0 0;padding-top:20px;margin-top:22px}
+.lbl:has(+#lvS)~.row{padding-top:12px}
+#lvR{margin:0}
+#lvSt{margin:0!important;padding:14px 20px 0;border-radius:0;font-size:15px}
+#lvSt:empty{display:none}
+#lvBL{padding-top:16px;margin:0!important}#lvBL:empty{padding-top:0}
+#lvB{padding-top:8px}
+.lbl:has(+#lvS)~.scroll{padding-top:12px;margin:0!important}
+#lvCap{border-radius:0 0 var(--rad) var(--rad);padding-top:10px;padding-bottom:20px}
+#lvK{margin-bottom:0}
+
+#thC,#lvC,#nvC{max-height:460px;font-size:13px}
+
+@media(max-width:600px){
+ .hz{grid-template-columns:minmax(0,1fr)}
+ .ctl{grid-template-columns:minmax(0,1fr);gap:6px}.ctl .lbl{margin-top:8px}.ctl .lbl:first-child{margin-top:0}
+ .ctl .seg .btn{min-width:40px;padding:0 8px}
+ #hK{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #nvK{grid-template-columns:minmax(0,1fr)}}

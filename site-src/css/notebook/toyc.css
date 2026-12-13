@@ -1,0 +1,92 @@
+/* chapter 3, notebook design. The hero holds two cards: the editor (presets, program, parser
+   message) under the title, the graph and its numbers beside it. Every other figure is one card:
+   its keys, the figure, its caption, 14px apart. */
+
+/* the editor card is drawn behind the last four items of the reading column: the column becomes a
+   three-track grid and a pseudo-element spans the editor's rows, so no wrapper is needed */
+.hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
+.hg>div:first-child>*{grid-column:1/-1;margin:0}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/7;background:var(--pan);border-radius:var(--rad);margin-top:10px}
+.hg>div:first-child>h1{grid-row:1;margin-bottom:18px}
+.hg>div:first-child>.lead{grid-row:2}
+#pre{grid-column:2;grid-row:3;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
+.hg>div:first-child>label{grid-column:2;grid-row:4;margin:16px 0 8px}
+#src{grid-column:2;grid-row:5;min-height:230px;width:100%;white-space:pre;overflow-x:auto}
+#msg{grid-column:2;grid-row:6;margin:10px 0 clamp(14px,1.8vw,20px)}
+
+/* figure cards */
+.hg>div:last-child,
+.g2>div:has(>#eg),
+.g2>div:has(>#tt),
+.g2>div:has(>#ir),
+.g2>div:has(>#bo),
+.g2>div:has(>#rc){background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px);display:flex;flex-direction:column;gap:14px;--halo:var(--card)}
+.hg>div:last-child{background:var(--pan)}
+.hg>div:last-child>*,.g2>div:has(>#eg)>*,.g2>div:has(>#tt)>*,.g2>div:has(>#ir)>*,.g2>div:has(>#bo)>*,.g2>div:has(>#rc)>*{margin:0}
+.hg>div:last-child>.panel,.g2>div>.panel:has(.fig){background:none;padding:0;border-radius:0}
+/* a label sits 8px over what it names; a second label in a card opens a new block */
+.g2>div:is(:has(>#eg),:has(>#tt),:has(>#ir),:has(>#bo),:has(>#rc))>.lbl{margin-bottom:-6px}
+.g2>div:has(>#tt)>.lbl:not(:first-child){margin-top:8px}
+#gF{min-height:380px}
+
+/* key figures inside a card: values in a row under a hairline */
+.hg .kv,#rk{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px 16px;border-radius:0;overflow:visible;border-top:1px solid var(--ln2);padding-top:12px}
+.hg .kv div,#rk div{background:none;padding:0;font-size:13px}
+#rk{margin-top:16px}#rk:empty{display:none}
+.kv b{font-size:clamp(18px,2vw,24px)}
+
+/* parser messages */
+.ok{font-size:14px;color:var(--mut)}
+.err{padding:10px 14px;border:1px solid var(--r);border-radius:10px;font:500 13.5px/1.5 var(--mono);color:var(--r);background:color-mix(in srgb,var(--r) 8%,var(--card));overflow-wrap:anywhere}
+
+/* tokens: outlined pills; the colour says the kind (yellow name, blue number, violet keyword,
+   grey operator or bracket), as the key under them says */
+.toks{display:flex;flex-wrap:wrap;gap:6px}
+.toks span{font:500 14px/1 var(--mono);padding:7px 10px;border:1px solid var(--frame);border-radius:999px;color:var(--ink);background:none}
+.toks span.id{border-color:var(--y);color:var(--y)}.toks span.num{border-color:var(--b);color:var(--b)}.toks span.kw{border-color:var(--hk);color:var(--hk)}
+.toks span.op{color:var(--mut)}
+/* the tree: each node a pill over a hairline that joins its children */
+.ast{font:500 14px/1.3 var(--mono);overflow-x:auto;padding:2px 0 6px}
+.ast .nd{display:inline-flex;flex-direction:column;align-items:center;gap:10px;vertical-align:top;margin:0 4px}
+.ast .lb{padding:6px 12px;border:1px solid var(--frame);border-radius:999px;white-space:nowrap;color:var(--ink)}
+.ast .lb.bin{border-color:var(--b);color:var(--b)}.ast .lb.call{border-color:var(--pink);color:var(--pink)}.ast .lb.leaf{border-color:var(--y);color:var(--y)}
+.ast .ch{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--edge)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut)}.key span{display:inline-flex;gap:7px;align-items:center}
+.key i{width:12px;height:12px;border-radius:4px;border:1.5px solid var(--frame);flex:none}
+.key .k-id,.key .k-leaf{border-color:var(--y);background:color-mix(in srgb,var(--y) 25%,transparent)}
+.key .k-num,.key .k-bin{border-color:var(--b);background:color-mix(in srgb,var(--b) 25%,transparent)}
+.key .k-kw{border-color:var(--hk);background:color-mix(in srgb,var(--hk) 25%,transparent)}
+.key .k-call{border-color:var(--pink);background:color-mix(in srgb,var(--pink) 25%,transparent)}
+.key .k-op{border-color:var(--edge)}
+#tl{width:100%;font-family:var(--mono);font-size:14.5px}
+
+/* the node inspector: a card of its own beside the text */
+.insp{font-size:15px;line-height:1.6}.insp b{font:500 14.5px var(--mono);color:var(--y)}
+
+/* broadcasting: dimensions right-aligned in mono cells; a stretched 1 is yellow, a clash red,
+   the result blue; a missing dimension is a dashed empty cell */
+.g2>div:has(>#bo)>.row{align-items:flex-end;gap:12px 14px}
+.g2>div:has(>#bo)>.row .lbl{margin-bottom:8px}
+#ba,#bb{width:9em;font-family:var(--mono)}
+.bcg{display:grid;gap:6px;font:500 14px/1 var(--mono);overflow-x:auto}
+.bcg .r{display:grid;grid-template-columns:6.5em repeat(4,minmax(3.2em,1fr));gap:6px;align-items:center}
+.bcg .r>span:first-child{color:var(--mut);font-size:13px}
+.bcg .c{padding:9px 6px;text-align:center;border:1px solid var(--frame);border-radius:8px;color:var(--ink)}
+.bcg .c.one{border-color:var(--y);color:var(--y);background:color-mix(in srgb,var(--y) 10%,transparent)}
+.bcg .c.bad{border-color:var(--r);color:var(--r);background:color-mix(in srgb,var(--r) 10%,transparent)}
+.bcg .c.res{border-color:var(--b);color:var(--b);background:color-mix(in srgb,var(--b) 10%,transparent)}
+.bcg .c.e{border-style:dashed;color:var(--mut)}
+
+/* eager calls: a listing; the call running now is red (eager is slow here), calls to come are dashed */
+.eager{display:grid;gap:6px;font:500 14px/1.35 var(--mono)}
+.eager div{padding:8px 12px;border:1px solid var(--frame);border-radius:9px;display:flex;gap:10px;justify-content:space-between;color:var(--ink)}
+.eager div span:last-child{color:var(--mut)}
+.eager div.now{border-color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}.eager div.now span:first-child{color:var(--r)}
+.eager div.fut{border-style:dashed;color:var(--mut)}
+.g2>div:has(>#eg)>.row{margin-top:0}
+
+#rc{max-height:440px}
+#parT td:first-child code{white-space:nowrap}
+
+@media(max-width:600px){.bcg .r{grid-template-columns:4.5em repeat(4,minmax(2.6em,1fr))}
+ #parT th,#parT td{padding:7px 4px;font-size:12.5px}#parT td:first-child code{white-space:normal;overflow-wrap:anywhere}}

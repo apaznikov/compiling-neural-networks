@@ -1,0 +1,76 @@
+/* chapter 8, matmul on a CPU: notebook design. A figure, its keys and its caption share one card;
+   the figures are drawn by matmul.js in its notebook branch (mono labels, rounded bars and registers). */
+
+/* figure cards: the column that holds a figure becomes the card; a panel inside it goes flat */
+.hero .hg>div:last-child,
+:is(section:has(#order),section:has(#ukernel),section:has(#roofline),section:has(#threads),section:has(#recorded)) .w.g2>div:last-child{background:var(--card);--halo:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.hg .panel,.g2>div:last-child .panel{background:none;padding:0}
+/* key figures inside a card: a ruled row of values */
+.g2>div:last-child .kv{gap:0;border-radius:0;border-top:1px solid var(--ln2);margin-top:16px}
+.g2>div:last-child .kv div{background:none;padding:12px 14px 2px 0}
+
+/* sliders: the name on the left, its value in mono on the right, the track below */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:4px 12px;align-items:baseline;margin:10px 0 0;font-size:15px}
+.sl output{font:500 14px var(--mono);text-align:right;color:var(--mint);font-variant-numeric:tabular-nums}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:12px}
+.leg>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 0}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px}
+.leg .tag{margin-left:6px}
+
+/* hero: size keys and the run key on the left, the ladder card on the right */
+.hero .hg>div:first-child>.lbl{margin-top:20px}
+#hN+.row{margin-top:14px}
+#hK{margin-top:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#hF{min-height:560px}
+#hF+.leg{margin-top:8px}
+.hero .scroll{margin-top:16px;padding-top:4px;border-top:1px solid var(--ln2)}
+#hT td,#hT th{white-space:nowrap}
+
+/* loop order: keys, three matrices, the walk of each, playback, the cache-line bars */
+#oO{margin-bottom:14px}
+.mm3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.mm3 .lbl{text-align:center;margin:8px 0 0}
+.mm3 svg{display:block;width:100%;height:auto}
+/* how each matrix is walked: three ruled columns, the verdict in mono in its hue */
+.walk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ln2)}
+.walk div{font-size:14px;line-height:1.45;color:var(--mut)}
+.walk b{display:block;font:500 14px/1.4 var(--mono);margin-bottom:2px}
+.walk .row1 b{color:var(--b)}.walk .col b{color:var(--r)}.walk .fix b{color:var(--ink)}
+.walk+.row{margin-top:14px}
+#oCap+.lbl{margin-top:16px;padding-top:16px;border-top:1px solid var(--ln2)}
+
+/* blocking: the footprint calculator is a card of its own */
+section:has(#blocking) .g2>div:last-child>.panel{background:var(--card);padding:clamp(14px,1.8vw,20px)}
+section:has(#blocking) .g2>div:last-child>.codebox{margin-top:20px}
+.sl:first-child{margin-top:0}
+/* each cache level: its name and footprint over a thin rounded track; over capacity turns red */
+.lev{display:grid;gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid var(--ln2)}
+.lev .lr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:14px}
+.lev .lr .h{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.lev .lr .h b{font:500 13.5px var(--mono);white-space:nowrap}
+.lev .lr .t{height:8px;border-radius:4px;background:var(--off);position:relative;overflow:hidden}
+.lev .lr .t i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--b)}
+.lev .lr .t i.over{background:var(--r)}
+.lev .lr .t s{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--edge)}
+
+/* the micro-kernel */
+#uI{margin-bottom:6px}
+#uF{min-height:330px;margin-top:14px}
+#uF+.row{margin-top:12px}
+
+/* roofline, threads, recorded */
+#rfN{margin-bottom:6px}
+#rfF{min-height:420px;margin-top:14px}
+#thB{margin-top:4px}
+#rcF{min-height:380px}
+#rcL{gap:6px 16px}
+
+@media(max-width:600px){
+ #hF{min-height:600px}
+ .mm3{gap:8px}
+ .walk{grid-template-columns:minmax(0,1fr);gap:10px}
+ .walk div{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px}
+ .walk b{margin:0}
+}
+/* the ladder table sits inside the card: tighter cells, and the step names may wrap */
+@media(min-width:601px){#hT{font-size:14px}#hT th,#hT td{padding:7px 8px}#hT td:first-child{white-space:normal}}

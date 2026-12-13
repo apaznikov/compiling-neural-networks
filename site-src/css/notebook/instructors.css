@@ -1,0 +1,96 @@
+/* for instructors, notebook design: the plans and the misconception list are tables on cards, the
+   three formats and the labs are cards, and the handout is one card that prints light on its own */
+
+/* hero figures: no cell backgrounds, so the four values sit on the card like a listing */
+.hero .kv{margin-top:0}
+.hero .kv div{background:none;padding:4px 0 0}
+
+/* tables become cards: hairlines between rows, none under the last */
+table.stack{background:var(--card);border-radius:var(--rad);border-collapse:separate;border-spacing:0;margin-top:18px}
+table.stack th,table.stack td{padding:10px 14px}
+table.stack thead th{padding-top:14px}
+table.stack tbody tr:last-child td{border-bottom:0}
+table.stack th:first-child,table.stack td:first-child{padding-left:clamp(14px,1.8vw,20px)}
+table.stack th:last-child,table.stack td:last-child{padding-right:clamp(14px,1.8vw,20px)}
+
+/* objectives: the number hangs in a margin of its own, in mono, so the text keeps one left edge */
+@media(min-width:601px){.obj td:first-child{width:15em}.mis td:first-child{width:12em}.plan td:first-child{width:7em}.plan td:last-child{width:14em}}
+.obj ol{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.obj li{position:relative;margin:0;padding-left:3.6em;max-width:none}
+.obj .on{position:absolute;left:0;top:.2em;font:500 13px/1.6 var(--mono);color:var(--mint)}
+.obj td:first-child a,.mis td:first-child a{text-decoration:none}.obj td:first-child a:hover,.mis td:first-child a:hover{text-decoration:underline}
+
+/* session plans: the day, week or time in mono, the objectives as quiet mono references */
+.plan td:first-child{white-space:nowrap;font:500 14px/1.62 var(--mono);color:var(--mint)}
+.plan td:last-child{font:13px/1.7 var(--mono);color:var(--mut)}
+
+/* the three formats: cards of equal height, the heading in the label face, the plan link at the foot */
+.fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin:20px 0 0}
+.fmt>div{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);display:flex;flex-direction:column}
+.fmt h3{margin:0 0 8px;font:600 15px/1.4 var(--head);color:var(--mint)}
+.fmt>div:nth-child(2) h3{color:var(--sky)}.fmt>div:nth-child(3) h3{color:var(--y)}
+.fmt p{margin:0 0 8px;font-size:15.5px}
+.fmt p:last-child{margin:auto 0 0;padding-top:10px}
+.fmt p:last-child a{font:500 14px var(--mono);text-decoration:none}
+.fmt p:last-child a::after{content:" →"}
+.fmt p:last-child a:hover{text-decoration:underline}
+
+/* labs: two columns of cards, the number of the lab part of its heading, the tools in mono */
+.labs{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:16px}
+.labs>li{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);margin:0;max-width:none}
+.labs h3{margin:0 0 6px;font:600 15px/1.45 var(--head)}
+.labs .meta{font:12.5px/1.6 var(--mono);color:var(--mut);margin:0 0 10px}
+.labs p:last-child{margin-bottom:0}
+
+/* rebuilding the records: code blocks on cards, the questions as a quiet column */
+#rerun~h3,.g2 h3{font:600 15px/1.4 var(--head);margin:26px 0 10px}
+.g2>div>h3:first-child{margin-top:0}
+.g2 p b{color:var(--ink)}
+
+/* misconceptions: the belief in bold, what the chapter shows in the reading colour */
+.mis td:nth-child(2){color:var(--mut)}
+.mis td:nth-child(2) b{color:var(--ink);font-weight:600}
+
+/* the handout: one card of two columns, section titles as mono labels */
+#printHo{margin-bottom:16px}
+.ho{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);font-size:14px;line-height:1.5}
+.ho h3{margin:0 0 4px;font:600 17px/1.35 var(--head)}
+.ho .sub{color:var(--mut);font-size:13.5px;margin:0 0 14px}
+.ho h4{margin:14px 0 4px;font:600 13px/1.4 var(--mono);color:var(--mint)}
+.ho .cols>div:nth-child(6n+2) h4{color:var(--r)}.ho .cols>div:nth-child(6n+3) h4{color:var(--v)}
+.ho .cols>div:nth-child(6n+4) h4{color:var(--sky)}.ho .cols>div:nth-child(6n+5) h4{color:var(--y)}.ho .cols>div:nth-child(6n) h4{color:var(--pink)}
+.ho .cols>div:first-child h4{margin-top:0}
+.ho p,.ho li{margin:0 0 3px;max-width:none}.ho ul{margin:0;padding-left:1.1em}
+.ho li::marker{color:var(--mut)}
+.ho .cols{columns:2 300px;column-gap:36px}.ho .cols>div{break-inside:avoid;padding-bottom:2px}
+
+@media(max-width:600px){
+ /* stacked rows: the cell's label goes above its text, so the text keeps the card's whole width */
+ table.stack{padding:2px 14px}
+ table.stack td,table.stack td:first-child,table.stack td:last-child{padding:2px 0}
+ .stack td::before{float:none;display:block;width:auto;margin:0}
+ .stack tr{padding-block:12px}
+ .stack tbody tr:last-child{border-bottom:0}
+ /* the chapter is the row's heading; day, week, time and objectives read as "label value" */
+ .obj td::before,.mis td:first-child::before,.plan td:nth-child(2)::before{display:none}
+ .obj td:first-child,.mis td:first-child{font-weight:600;padding-bottom:6px}
+ .plan td:first-child::before,.plan td:last-child::before{display:inline;margin-right:.7em}
+ .obj li{padding-left:3.2em}
+ .labs{grid-template-columns:minmax(0,1fr)}
+}
+/* printing: the page prints light; with body.print-ho (the Print key) only the handout, on one sheet */
+@media print{
+  table.stack,.fmt>div,.labs>li{background:#fff;color:#000}
+  .kv div,.kv b{color:#000!important}
+  code,.obj .on,.plan td:first-child,.fmt h3,.ho h4{color:#000!important}
+  body.print-ho main>:not(#handout),body.print-ho .ft,body.print-ho .pn-wrap,body.print-ho .pn{display:none}
+  body.print-ho #handout>.w>:not(.ho){display:none}
+  body.print-ho #handout{padding:0;background:#fff}
+  .ho{background:#fff;color:#000;border-radius:0}
+  body.print-ho .ho{padding:0;font-size:11px;line-height:1.4}
+  .ho .sub,.ho li::marker{color:#000}
+  .ho h3{font-size:15px}
+  .ho h4{margin-top:8px;border-bottom:1px solid #000}
+  .ho .cols{columns:2}
+  @page{margin:12mm}
+}

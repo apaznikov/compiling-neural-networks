@@ -1,0 +1,85 @@
+/* Chapter 10, code generation, in the notebook design.
+   A figure column is one card: its keys and sliders on top, the figure, its caption at the bottom.
+   The card takes the other green of its band (--fc); tiles inside it take the next one (--card). */
+.hero .hg>div:last-child,
+.g2>div:is(:has(>.panel>#dF),:has(>.panel>#lF),.ex,:has(>.panel>#sF),:has(>.panel>#gF),:has(>#zB)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>.panel>#dF),:has(>.panel>#lF),.ex,:has(>.panel>#sF),:has(>.panel>#gF),:has(>#zB)){--fc:var(--bg);--card:var(--pan)}
+:is(.hero .hg>div:last-child,.g2>div) .panel{background:none;padding:0;margin-top:16px!important;--halo:var(--fc)}
+:is(.hero .hg>div:last-child,.g2>div)>.cap{margin-top:12px}
+.g2>div>.lbl:not(:first-child){margin-top:16px}
+
+/* the hero's controls follow the lead in the text column; they sit on one card of their own.
+   The column is a grid; its ::before, positioned in the grid from the presets' row to the end, is
+   the card, so it grows with whatever the controls need without wrapping them in an element. */
+.hero .hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start;position:relative;isolation:isolate}
+.hero .hg>div:first-child>*{grid-column:1/-1}
+.hero .hg>div:first-child>:nth-child(n+3){grid-column:2}
+.hero .hg>div:first-child::before{content:"";position:absolute;inset:0;z-index:-1;grid-column:1/-1;grid-row:3/auto;background:var(--pan);border-radius:var(--rad)}
+#vPre{margin:clamp(14px,1.8vw,20px) 0 16px!important}
+#vR{margin-bottom:clamp(14px,1.8vw,20px)}
+.hero .hg>div:first-child>.lbl{margin:14px 0 8px}
+#src{min-height:150px;margin:0}
+#vN{margin:0}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:14px 0 0}
+.sl label{font-size:15px}
+.sl output{font:500 14px var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl+input[type=range]{margin:0}
+.err{margin-top:10px;padding:10px 14px;border:1px solid var(--r);border-radius:10px;font-size:15px;color:var(--ink);background:color-mix(in srgb,var(--r) 10%,transparent)}
+#vMsg .cap{margin:8px 0 0}
+
+/* the hero figure: the play keys above the lanes, the legend below */
+.hero .panel.mark{display:flex;flex-direction:column;margin-top:0!important}
+.hero .panel.mark>.row{order:-1;margin:0 0 14px!important}
+#vSt{font-size:15px;margin-left:6px}
+#vF{min-height:240px}
+.hero .hg>div:last-child>.kv{margin-top:16px!important}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;line-height:1.5;color:var(--mut);margin-top:12px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+/* swatches that are outlines in the figures: a masked lane, an unused lane, one register */
+#vF+.leg span:nth-child(4) i,#gF+.leg span:nth-child(2) i{background:none!important;border:1px dashed var(--mut)}
+#gF+.leg span:nth-child(2) i{border-style:solid}
+#gF+.leg span:nth-child(3) i{background:none!important;border:1px solid var(--edge);width:24px;border-radius:5px}
+
+/* the two loops and the C under the hero */
+.asm2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px;margin-top:32px}
+.asm2 pre{font-size:13px;max-height:420px;line-height:1.55}
+.asm2 pre .hot{background:color-mix(in srgb,var(--y) 18%,transparent);box-shadow:inset 2px 0 var(--y);display:inline-block;width:100%}
+.asm2+.lbl{margin-top:26px!important}
+#vC{font-size:13px}
+
+/* legality, latency, packing, legalisation */
+#dF{min-height:230px}
+#lF{min-height:240px}
+#sF{min-height:220px}
+#gF{min-height:120px}
+.g2>div>pre[data-lang]{margin:0}
+.g2>div .codebox{margin:0}
+
+/* the recorded assembly: keys, the note on the picked line, the listing */
+.ex .row{margin-bottom:0}
+#exN{min-height:7.5em;background:var(--card);border-radius:10px;padding:14px 16px!important;margin-top:14px!important;font-size:15.5px}
+#exN p{margin:0 0 6px}#exN p:last-child{margin:0}
+#exL .run{margin:14px 0 0}
+.ex .run pre{max-height:none}
+.ex .run code>span{display:block;cursor:pointer;padding-inline:4px;margin-inline:-4px;border-radius:4px}
+.ex .run code>span:hover{background:var(--pan2)}
+.ex .run code>span.on{background:color-mix(in srgb,var(--y) 18%,transparent);box-shadow:inset 0 0 0 1px var(--y)}
+.ex .run code>span.grp{box-shadow:inset 2px 0 var(--b)}
+/* the recorded times sit in the text column, under its paragraphs: a card of their own */
+#bB{background:var(--pan);border-radius:var(--rad) var(--rad) 0 0;padding:4px 20px 0}
+#bB:empty{display:none}
+#bCap{background:var(--pan);border-radius:0 0 var(--rad) var(--rad);margin:0;padding:10px 20px 18px;max-width:none}
+.lbl:has(+#bB){background:var(--pan);border-radius:var(--rad) var(--rad) 0 0;margin:22px 0 0;padding:18px 20px 6px}
+.lbl:has(+#bB)+#bB{border-radius:0}
+#bB .lbl{margin:12px 0 6px}
+
+/* the instruction sets */
+.zoo td:first-child{font-weight:600}
+@media(min-width:601px){.zoo td:first-child{min-width:7.5em}.zoo td:last-child{min-width:8.5em}}
+#zB{margin-top:4px}
+
+@media(max-width:900px){.asm2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.sl{grid-template-columns:minmax(0,1fr) 7em}}
+#vPre+.lbl{margin-top:0!important}

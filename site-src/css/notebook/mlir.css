@@ -1,0 +1,151 @@
+/* Chapter 9, MLIR, in the notebook design.
+   A figure column is one card: its keys on top, the figure, its caption at the bottom. The card
+   takes the other green of its band (--fc); tiles inside it take the next green again (--card). */
+.g2>div:is(:has(>.kgrid),:has(>.anat),:has(>#ixO),:has(>#tcP),:has(>#bzT),:has(>.panel>#tlF)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>.kgrid),:has(>.anat),:has(>#ixO),:has(>#tcP),:has(>#bzT),:has(>.panel>#tlF)){--fc:var(--bg);--card:var(--pan)}
+.g2>div:has(>.panel>#tlF)>.panel{background:none;padding:0;--halo:var(--fc)}
+/* a tile inside a card: the selected fact, the picked part of an operation */
+#kD,#anD{background:var(--card);border-radius:10px;padding:14px 16px;margin-top:14px;font-size:15.5px}
+#kD b,#anD b{font:600 14px/1.4 var(--head)}
+#kD p,#anD p{margin:6px 0 0}
+
+/* hero: the ladder of stages is a listing card; the picked stage is outlined in mint */
+.lad{display:grid;gap:2px;margin-top:22px;padding:8px;background:var(--pan);border-radius:var(--rad)}
+.lad button{display:grid;grid-template-columns:10px 2ch minmax(0,9em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;min-height:38px;padding:4px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:500 14px/1.2 var(--mono);text-align:left;cursor:pointer}
+.lad button:hover{background:var(--pan2)}
+.lad button.on{background:var(--pan2);box-shadow:inset 0 0 0 1px var(--mint)}
+.lad .n{color:var(--mut);font-size:13px}.lad button.on .n{color:var(--mint)}
+.lad .o{text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}.lad button.on .o{color:var(--ink)}
+.lad+.cap{margin-top:12px}
+/* the path a stage belongs to: a dot of its colour; the side view is a hollow ring */
+.pth{display:inline-block;width:10px;height:10px;border-radius:50%}
+.pth.naive{background:var(--r)}.pth.scheduled{background:var(--b)}.pth.both{background:var(--y)}.pth.view{border:1.5px dashed var(--mut)}
+.cap .pth{margin-right:4px}
+/* operations by dialect: one hue per dialect, the segments set apart by a gap */
+.mb{display:flex;height:8px;min-width:2px;border-radius:4px;overflow:hidden}
+.db{display:flex;height:14px;border-radius:5px;overflow:hidden;margin:0 0 10px}
+.mb i,.db i,.sw{display:block;height:100%}
+.mb i+i,.db i+i{border-left:2px solid transparent;background-clip:padding-box}
+.d-linalg{background-color:var(--r)}.d-tensor{background-color:var(--y)}.d-memref{background-color:var(--b)}.d-scf{background-color:var(--mint)}
+.d-affine{background-color:var(--v)}.d-vector{background-color:var(--pink)}.d-arith{background-color:var(--mut)}
+.d-math{background-image:repeating-linear-gradient(90deg,var(--y) 0 3px,transparent 3px 6px)}
+.d-bufferization{background-image:repeating-linear-gradient(90deg,var(--r) 0 3px,transparent 3px 6px)}
+.d-llvm{background-image:repeating-linear-gradient(90deg,var(--b) 0 3px,transparent 3px 6px)}
+.d-other{background-image:radial-gradient(var(--mut) 1.1px,transparent 1.5px);background-size:4px 4px}
+.d-ins{background-image:repeating-linear-gradient(90deg,var(--mut) 0 2px,transparent 2px 5px)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font:500 13px/1.5 var(--mono);color:var(--ink);margin-bottom:14px}
+.lg span{display:inline-flex;gap:6px;align-items:center}.lg .sw{width:10px;height:10px;border-radius:3px}
+/* the stage card: name, where it came from, the passes as outlined pills */
+.sh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.sh h3{margin:0;font:600 18px/1.3 var(--head)}
+.sh .m{font-size:15px}
+.sd{font-size:15.5px;margin:8px 0 16px}
+.passes{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.passes li{font:500 13px/1.4 var(--mono);padding:3px 8px;border:1px solid var(--frame);border-radius:6px;max-width:100%;overflow-wrap:anywhere;margin:0}
+.passes li.tool{color:var(--mint);border-color:var(--mint)}
+#hV{margin-right:14px}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:40px}
+.chk input{width:18px;height:18px;accent-color:var(--mint)}
+#hC{margin:10px 0 0}
+#hIR .run{margin:14px 0 0}#hIR .run pre,#hD pre{max-height:440px;font-size:13px}
+#hIR .sch .codebox{margin:0 0 14px;background:var(--pan2)}#hIR .sch pre{max-height:240px;font-size:13px}
+/* the diff: lines that appeared are blue, lines that went away red */
+.dl{display:block;padding-left:1.6em;text-indent:-1.6em;white-space:pre}
+.dl.add{background:color-mix(in srgb,var(--b) 14%,transparent);box-shadow:inset 2px 0 var(--b)}
+.dl.del{background:color-mix(in srgb,var(--r) 12%,transparent);box-shadow:inset 2px 0 var(--r);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--r) 60%,transparent)}
+.dl.gap{color:var(--mut);font-style:italic}
+
+/* which facts each level shows: a filled dot, a half dot, a dashed ring */
+.kgrid{overflow-x:auto}
+.kgrid table{font-size:14.5px;min-width:500px}.kgrid th,.kgrid td{text-align:center;padding:8px 3px;vertical-align:middle}
+.kgrid th{font-size:12.5px;line-height:1.35;overflow-wrap:normal}
+.kgrid th:first-child,.kgrid td:first-child{text-align:left;padding-left:12px}
+.kgrid tbody tr{cursor:pointer}.kgrid tbody tr:hover td{background:color-mix(in srgb,var(--card) 60%,transparent)}
+.kgrid tbody tr.on td{background:var(--card)}
+.kgrid tbody tr.on td:first-child{box-shadow:inset 2px 0 var(--mint)}
+.kc{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1.5px solid var(--b)}
+.kc.yes{background:var(--b)}
+.kc.part{border-color:var(--y);background:linear-gradient(90deg,var(--y) 50%,transparent 50%)}
+.kc.no{border:1.5px dashed var(--mut)}
+.kgrid+.cap .kc{margin:0 4px 0 0;vertical-align:-2px}
+
+/* dialects at every stage: a rounded square per count, in the dialect's hue. The table and its
+   caption are two siblings; they share one card, the table its top and the caption its bottom. */
+.life{overflow-x:auto;background:var(--pan);border-radius:var(--rad) var(--rad) 0 0;padding:14px 20px 6px;margin-top:16px}
+#lfC{background:var(--pan);border-radius:0 0 var(--rad) var(--rad);padding:8px 20px 18px;margin:0;max-width:none}.life table{font:500 13px var(--mono);min-width:640px}
+.life th{font:500 12.5px var(--mono);color:var(--mut);writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;text-align:left;padding:6px 2px;vertical-align:bottom;border-bottom:0}
+.life td{padding:4px 2px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--ln2)}.life td:first-child{text-align:left;padding-right:10px;color:var(--ink)}
+.life .cell{display:flex;align-items:center;justify-content:center;gap:4px;min-width:2.8em}
+.life .cell i{display:inline-block;border-radius:3px;flex:none}
+.life .z{color:var(--mut)}
+.life tr.pth-row td{border-bottom:0;padding:6px 2px}
+
+/* anatomy: the parts of the operation are underlined; the picked one outlined in yellow */
+.anat{font:500 13px/1.75 var(--mono);white-space:pre;overflow-x:auto;padding:14px 16px}
+.anat .pt{cursor:pointer;border-bottom:1px dashed var(--mut);padding:1px 0;border-radius:3px}
+.anat .pt:hover{background:var(--pan2)}
+.anat .pt:focus-visible{outline:2px solid var(--y);outline-offset:1px}
+.anat .pt.on{background:color-mix(in srgb,var(--y) 16%,transparent);box-shadow:0 0 0 1px var(--y);border-bottom-color:transparent}
+
+/* structured operations: the iteration space, read cells yellow, the written one blue */
+#ixO{margin-bottom:14px}
+#ixS{margin-top:14px}
+#ixS+.row{margin-top:10px}
+.ix{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:flex-start;margin:16px 0 0}
+.ix .opd{display:grid;gap:6px}.ix .opd .lbl{margin:0;font:500 13px/1.4 var(--mono);color:var(--ink)}
+.ix .opd .lbl small{font:inherit;color:var(--mut);display:block}
+.ix .gr{display:grid;gap:3px}.ix .gr span{width:24px;height:24px;border-radius:5px;background:var(--card)}
+.ix .gr span.rd{background:var(--y)}.ix .gr span.wr{background:var(--b)}.ix .gr span.done{background:color-mix(in srgb,var(--b) 35%,var(--card))}
+.sl{display:grid;grid-template-columns:4.2em minmax(0,1fr) 2.6em;gap:4px 12px;align-items:center;margin:0}
+.sl output{font:500 14px var(--mono);text-align:right;font-variant-numeric:tabular-nums}.sl label{font:500 14px var(--mono)}
+.it{font:500 13px var(--mono)}
+.it .r,.it .p{border:1px solid;border-radius:5px;padding:0 6px}
+.it .r{color:var(--r)}.it .p{color:var(--b)}
+#ixC{margin-top:14px}
+
+/* the toy compiler's graph in linalg */
+.note{font-size:14.5px;line-height:1.55;color:var(--mut);border:1px dashed var(--frame);border-radius:var(--rad);padding:14px 18px;margin:16px 0 0;max-width:68ch}
+#tcP{margin-bottom:16px}
+#tcS{min-height:200px;margin-top:0}
+#tcF{margin-top:12px!important}
+#tcK{margin-top:28px!important}
+#tcO{max-height:560px;font-size:13px;margin-top:14px}
+
+/* bufferisation: which buffer each result lives in */
+#bzT{margin-bottom:16px}
+.bz{display:grid;gap:8px;margin:0 0 16px}
+.bz .r{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;align-items:center;font:500 14px var(--mono)}
+.bz .bf{display:flex;gap:6px;flex-wrap:wrap}
+.bz .bf span{padding:3px 9px;border:1px solid;border-radius:6px;font-size:13.5px}
+.bz .bf span.arg{color:var(--y);background:color-mix(in srgb,var(--y) 12%,transparent)}
+.bz .bf span.al{color:var(--b);background:color-mix(in srgb,var(--b) 12%,transparent)}
+.bz .bf span.cp{color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}
+#bzO{max-height:360px;font-size:13px}
+
+/* the transform schedule's tile */
+#tlF{min-height:480px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;line-height:1.5;color:var(--mut);margin-top:12px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.panel+.sl{margin-top:16px}
+#tlV{grid-template-columns:repeat(auto-fit,minmax(7em,1fr))}
+
+/* recorded timings: the label, the bars, their caption, the key figures and the note are siblings
+   in the text column; together they form one card, each sibling a slice of it */
+.lbl:has(+#rcB),#rcB,#rcC,#rcK,#rcM{background:var(--pan);margin:0;max-width:none;padding-inline:20px;--card:var(--pan2);--halo:var(--pan)}
+.lbl:has(+#rcB){border-radius:var(--rad) var(--rad) 0 0;padding-top:18px;padding-bottom:10px;margin-top:22px}
+#rcC{padding-top:10px;padding-bottom:14px}
+#rcK{margin-inline:20px;padding-inline:0;box-shadow:0 0 0 20px var(--pan)}
+#rcM{border-radius:0 0 var(--rad) var(--rad);padding-top:12px;padding-bottom:18px}
+#rcB .br{grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,5em)}
+.mm{font:500 14px var(--mono)}
+
+@media(max-width:600px){
+ .lad{padding:6px}.lad button{grid-template-columns:10px 2ch minmax(0,7.5em) minmax(0,1fr) 2.8em;gap:8px;padding:4px 8px;font-size:13.5px}
+ #tlF{min-height:330px}#tlV{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #rcB .br{grid-template-columns:minmax(0,1fr) minmax(0,5em)}
+ .bz .r{grid-template-columns:6em minmax(0,1fr)}
+ .ix{gap:14px 18px}.ix .gr span{width:20px;height:20px}}
+/* the panels' swatch in the tile legend matches the figure: a faint yellow with a yellow edge */
+.panel:has(>#tlF) .leg span:nth-child(2) i{background:color-mix(in srgb,var(--y) 16%,transparent)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--y) 55%,transparent)}

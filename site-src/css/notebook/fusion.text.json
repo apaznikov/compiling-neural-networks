@@ -1,0 +1,8 @@
+[
+["pages/en/fusion.html", "the red frames are the kernels it would launch", "the dashed frames are the kernels it would launch"],
+["pages/ru/fusion.html", "красные рамки — ядра, которые он запустил бы", "пунктирные рамки — ядра, которые он запустил бы"],
+["pages/en/fusion.html", "each red frame is one kernel", "each dashed frame is one kernel"],
+["pages/ru/fusion.html", "каждая красная рамка — одно ядро", "каждая пунктирная рамка — одно ядро"],
+["js/fusion.js", "A red frame is one kernel; thick edges inside a frame", "A dashed frame is one kernel; thicker edges inside a frame"],
+["js/fusion.js", "Красная рамка — одно ядро; толстые рёбра внутри рамки", "Пунктирная рамка — одно ядро; более толстые рёбра внутри рамки"]
+]

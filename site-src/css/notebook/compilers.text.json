@@ -1,0 +1,4 @@
+[
+["pages/en/compilers.html", "Yellow: inputs and parameters. From stage 4 on, blocks alternate blue and black (white in the dark theme) from one kernel to the next, numbered k1, k2…, and a red frame holds the operations fused into one kernel.", "Grey: inputs and parameters. Before stage 4 each value has a colour of its own; from stage 4 on, each kernel has one colour and a number, k1, k2…, and a dashed frame holds the operations fused into one kernel."],
+["pages/ru/compilers.html", "Жёлтым — входы и параметры. Начиная со стадии 4 блоки чередуются синий — чёрный (в тёмной теме белый) от ядра к ядру, с номерами k1, k2…, а красная рамка обводит операции, слитые в одно ядро.", "Серым — входы и параметры. До стадии 4 у каждого значения свой цвет; начиная со стадии 4 у каждого ядра один цвет и номер, k1, k2…, а пунктирная рамка обводит операции, слитые в одно ядро."]
+]

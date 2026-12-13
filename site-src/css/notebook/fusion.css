@@ -1,0 +1,86 @@
+/* chapter 5, fusion: notebook design. A figure, its keys and its caption share one card; the toy
+   compiler's graphs are drawn by TC.draw in its own notebook look. */
+
+/* figure cards: the column that holds a figure becomes the card, and a panel inside it goes flat */
+.hero .hg>div:last-child,
+:is(section:has(#why),section:has(#kinds),section:has(#live),section:has(#when),section:has(#decide),section:has(#softmax),section:has(#reduce)) .w.g2>div:last-child{background:var(--card);--halo:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.hg .panel,.g2 .panel{background:none;padding:0}
+/* key figures inside a card are a ruled row of values rather than cards of their own */
+.g2>div:last-child .kv{gap:0;border-radius:0;border-top:1px solid var(--ln2);margin-top:16px}
+.g2>div:last-child .kv div{background:none;padding:12px 14px 2px 0}
+
+/* hero: program and rule keys on the left, the graph card on the right */
+.hero .lbl{margin:20px 0 8px}
+#hT .btn{font-weight:500}
+#hK{margin-top:20px}
+#hF{min-height:470px}
+#hC{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--ln2)}
+#hK b small{font-size:.6em;color:inherit}
+/* the kernel names in the caption: outlined tags in their kernel's hue, in the order TC.draw gives them */
+.kn{display:inline-block;font:500 12.5px/1.5 var(--mono);padding:0 6px;border:1px solid currentColor;border-radius:5px;margin:3px 4px 3px 0;color:var(--mint)}
+#hC .kn:nth-of-type(6n+2){color:var(--r)}#hC .kn:nth-of-type(6n+3){color:var(--v)}#hC .kn:nth-of-type(6n+4){color:var(--b)}
+#hC .kn:nth-of-type(6n+5){color:var(--y)}#hC .kn:nth-of-type(6n){color:var(--pink)}
+.kv.sm{grid-template-columns:repeat(auto-fit,minmax(10em,1fr))}
+.kv.sm b{font-size:clamp(19px,1.9vw,24px);white-space:normal;overflow-wrap:anywhere}.kv.sm b small{font-size:.7em}
+
+/* sliders: the name on the left, its value in mono on the right, the track below */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:4px 12px;align-items:baseline;margin:10px 0 0;font-size:15px}
+.sl:first-child{margin-top:0}
+.sl output{font:500 14px var(--mono);text-align:right;color:var(--mint);font-variant-numeric:tabular-nums}
+#cB{margin-top:14px}
+#cF{min-height:250px}
+section:has(#why) .panel{margin-top:16px}
+
+/* five kinds: keys, then the chosen kind's description; the graph and its kernel code on the card */
+#kS{margin-top:18px}
+#kT{margin-top:16px}
+.kinds-d{display:none}
+#kK{margin-top:14px}
+#kF,#dF{min-height:400px}
+#kL{margin:16px 0 8px}
+
+/* the same program, unfused and fused: each listing is a card with its label */
+#sP{margin:16px 0 18px}
+.code2>div{background:var(--card);border-radius:var(--rad);padding:12px 16px 16px}
+.code2 pre{max-height:520px;font-size:13px}
+
+/* recorded */
+section:has(#recorded) .g2+.g2{margin-top:28px}
+section:has(#recorded) .run+.lbl,section:has(#recorded) .run+.run{margin-top:16px}
+#rBars{margin-top:2px}
+.wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* measured in the browser */
+#lR{margin-top:4px}
+#lT{font-size:14px}#lT th{white-space:normal}#lT td b{font-size:15px}
+.scroll+.lbl{margin-top:18px}
+
+/* when fusion does not pay: a numbered listing, the number in the heading face, hairlines between */
+.cases{list-style:none;margin:0;padding:0;display:grid;counter-reset:c}
+.cases li{counter-increment:c;max-width:none;margin:0;padding:14px 0;border-top:1px solid var(--ln2);display:grid;grid-template-columns:3ch minmax(0,1fr);gap:12px}
+.cases li:first-child{border-top:0;padding-top:4px}
+.cases li::before{content:counter(c);font:600 15px/1.62 var(--head);color:var(--mint)}
+.cases li:nth-child(2)::before{color:var(--r)}.cases li:nth-child(3)::before{color:var(--v)}.cases li:nth-child(4)::before{color:var(--sky)}
+
+/* legal and profitable: program keys and machine sliders on the left; the strategies' card on the right */
+#dP{margin:20px 0 14px}
+section:has(#decide) .g2>div:first-child .scroll{margin-top:16px}
+#dS{margin:16px 0 14px;padding-top:16px;border-top:1px solid var(--ln2)}
+#dK{margin-top:14px}#dK b{font-size:clamp(17px,1.6vw,20px)}
+/* the layer-norm bars carry "kernels · bytes": a wider value column keeps it inside the card */
+@media(min-width:601px){#rB .br{grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,8.2em)}}
+
+/* online softmax: the row as mono cells; read cells fade, the current one is yellow, outputs blue */
+.orow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.orow span{font:500 13.5px/1 var(--mono);font-variant-numeric:tabular-nums;padding:9px 6px;min-width:4.6em;text-align:center;border:1px solid var(--frame);border-radius:7px;color:var(--ink)}
+.orow span.rd{color:var(--mut);border-color:var(--ln2)}
+.orow span.now{color:var(--y);border-color:var(--y)}
+.orow span.out{color:var(--b);border-color:color-mix(in srgb,var(--b) 60%,transparent)}
+#oC{min-height:2.9em}
+#oC+.lbl,#rB+.cap+.lbl{margin-top:18px;padding-top:16px;border-top:1px solid var(--ln2)}
+
+@media(max-width:600px){
+ #hF{min-height:420px}#kF,#dF{min-height:360px}
+ .orow span{min-width:4.2em;font-size:13px}
+ .code2>div{padding:10px 12px 12px}
+}
