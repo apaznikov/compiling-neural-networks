@@ -116,7 +116,12 @@ function traffic(S, Bq) {
 function onChip(Bq, Bk) { return {smem: (Bq * D + 2 * Bk * D) * E, regs: (Bq * Bk + Bq * D + 2 * Bq) * 4}; }
 
 /* ---------- hero ---------- */
+// the notebook design preview draws the tile matrix and the block mask as tinted, outlined cells
+const NB = document.documentElement.dataset.style === 'notebook';
 const HATCH = 'repeating-linear-gradient(45deg,color-mix(in srgb,var(--mut) 55%,var(--off)) 0 2px,var(--off) 2px 7px)', PALE_R = 'color-mix(in srgb,var(--r) 45%,var(--s2))';
+// notebook swatches: the same tints the matrix uses, over the matrix's own ground
+const NB_B = 'color-mix(in srgb,var(--b) 35%,var(--code))', NB_HATCH = 'repeating-linear-gradient(45deg,color-mix(in srgb,var(--mut) 50%,var(--code)) 0 1.5px,var(--code) 1.5px 7px)',
+  NB_R1 = 'color-mix(in srgb,var(--r) 20%,var(--code))', NB_R2 = 'color-mix(in srgb,var(--r) 40%,var(--code))';
 const HS = [256, 1024, 4096, 16384], HB = [16, 32, 64, 128];
 const H = {S: 1024, Bq: 64, Bk: 64, mode: 0};
 let st = 0, timer = 0, pickR = 377, rowData = null;
@@ -177,31 +182,42 @@ function draw() {
   let o = `<defs><pattern id="hHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--off)"/><line x1="1" y1="0" x2="1" y2="7" stroke="var(--mut)" stroke-width="2" opacity=".55"/></pattern></defs>`;
   // Q blocks on the left, K/V blocks on top (inputs: yellow)
   const qStep = Math.max(1, Math.ceil(nQ / 64)), kStep = Math.max(1, Math.ceil(nK / 64));
+  if (NB) {
+    o = `<defs><pattern id="hHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="1" y1="0" x2="1" y2="7" stroke="var(--mut)" stroke-width="1.5" opacity=".5"/></pattern></defs>`;
+    const blk = (x, y, w, h) => { const big = Math.min(w, h) > 6; return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${big ? 2 : 0}" fill="var(--y)" fill-opacity="${big ? .18 : .7}" stroke="var(--y)" stroke-width="${big ? 1 : 0}"/>`; };
+    for (let i = 0; i < nQ; i += qStep) o += blk(5, y0 + i * sy + 1, 14, Math.max(1, sy * qStep - 2));
+    for (let j = 0; j < nK; j += kStep) o += blk(x0 + j * sx + 1, 5, Math.max(1, sx * kStep - 2), 14);
+    o += `<rect x="${x0}" y="${y0}" width="${M}" height="${M}" fill="var(--code)"/>`;
+  } else {
   for (let i = 0; i < nQ; i += qStep) o += `<rect x="4" y="${y0 + i * sy}" width="16" height="${Math.max(1, sy * qStep - 1)}" fill="var(--y)" stroke="var(--ln)" stroke-width="${sy * qStep > 6 ? 1.5 : 0}"/>`;
   for (let j = 0; j < nK; j += kStep) o += `<rect x="${x0 + j * sx}" y="4" width="${Math.max(1, sx * kStep - 1)}" height="16" fill="var(--y)" stroke="var(--ln)" stroke-width="${sx * kStep > 6 ? 1.5 : 0}"/>`;
   o += `<rect x="${x0}" y="${y0}" width="${M}" height="${M}" fill="var(--s2)"/>`;
+  }
   const leg = $('hLeg');
   if (!H.mode) {
     const j = Math.min(st, nK);   // columns done
     if (j > 0) o += `<rect x="${x0}" y="${y0}" width="${(j - (st <= nK && st > 0 ? 1 : 0)) * sx}" height="${M}" fill="url(#hHatch)"/>`;
-    if (st > 0 && st <= nK) o += `<rect x="${x0 + (st - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="var(--b)"/>`;
+    if (st > 0 && st <= nK) o += NB ? `<rect x="${x0 + (st - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="var(--b)" fill-opacity=".35" stroke="var(--b)" stroke-width="1.5"/>` : `<rect x="${x0 + (st - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="var(--b)"/>`;
     $('hSt').textContent = st === 0 ? L.start : L.fstep(Math.min(st, nK), nK);
-    leg.innerHTML = [['var(--b)', L.legF[0]], [HATCH, L.legF[1]], ['var(--s2)', L.legF[2]]].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+    leg.innerHTML = (NB ? [[NB_B, L.legF[0]], [NB_HATCH, L.legF[1]], ['var(--code)', L.legF[2]]] : [['var(--b)', L.legF[0]], [HATCH, L.legF[1]], ['var(--s2)', L.legF[2]]]).map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
   } else {
     const p = Math.min(3, Math.floor(Math.max(0, st - 1) / nK)), j = st === 0 ? 0 : (st - 1) % nK + 1;
     // written to memory: pale red; read back by the current kernel: full red; the current column of tiles: an ink frame
     const written = st === 0 ? 0 : p > 0 ? nK : j;
-    if (written) o += `<rect x="${x0}" y="${y0}" width="${written * sx}" height="${M}" fill="var(--r)" opacity=".45"/>`;
-    if (p > 0) o += `<rect x="${x0}" y="${y0}" width="${j * sx}" height="${M}" fill="var(--r)"/>`;
-    if (st > 0) o += `<rect x="${x0 + (j - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+    if (written) o += `<rect x="${x0}" y="${y0}" width="${written * sx}" height="${M}" fill="var(--r)" opacity="${NB ? .2 : .45}"/>`;
+    if (p > 0) o += `<rect x="${x0}" y="${y0}" width="${j * sx}" height="${M}" fill="var(--r)"${NB ? ' opacity=".4"' : ''}/>`;
+    if (st > 0) o += `<rect x="${x0 + (j - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="none" stroke="var(--ink)" stroke-width="${NB ? 1.5 : 3}"/>`;
     $('hSt').textContent = st === 0 ? L.start : L.nstep(p, j, nK) + ' · ' + L.phase[p];
-    leg.innerHTML = [[PALE_R, L.legN[0]], ['var(--r)', L.legN[1]], ['var(--s2)', L.legN[2]]].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+    leg.innerHTML = (NB ? [[NB_R1, L.legN[0]], [NB_R2, L.legN[1]], ['var(--code)', L.legN[2]]] : [[PALE_R, L.legN[0]], ['var(--r)', L.legN[1]], ['var(--s2)', L.legN[2]]]).map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
   }
   if (sx >= 4) for (let j = 1; j < nK; j++) o += `<line x1="${x0 + j * sx}" x2="${x0 + j * sx}" y1="${y0}" y2="${y0 + M}" stroke="var(--ln2)" stroke-width="1"/>`;
   if (sy >= 4) for (let i = 1; i < nQ; i++) o += `<line y1="${y0 + i * sy}" y2="${y0 + i * sy}" x1="${x0}" x2="${x0 + M}" stroke="var(--ln2)" stroke-width="1"/>`;
   const ry = y0 + (pickR + 0.5) * M / H.S;
+  if (NB) o += `<line x1="${x0}" x2="${x0 + M}" y1="${ry}" y2="${ry}" stroke="var(--y)" stroke-width="2"/><rect x="${x0}" y="${y0}" width="${M}" height="${M}" fill="none" stroke="var(--ln)" stroke-width="1"/>`;
+  else {
   o += `<line x1="${x0}" x2="${x0 + M}" y1="${ry}" y2="${ry}" stroke="var(--y)" stroke-width="4"/><line x1="${x0}" x2="${x0 + M}" y1="${ry}" y2="${ry}" stroke="var(--ink)" stroke-width="1.5"/>`;
   o += `<rect x="${x0}" y="${y0}" width="${M}" height="${M}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+  }
   o += `<text class="ax" x="${x0}" y="${y0 + M + 18}">Q ↓ ${nQ} · K, V → ${nK}</text>`;
   const Hh = y0 + M + 24;
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
@@ -552,8 +568,12 @@ function flex() {
   }
   const svg = $('fG'), W0 = Math.min(svgW(svg.parentElement), 420), cs = (W0 - 4) / n;
   let o = '';
+  if (NB) cls.forEach((c, k) => { const bi = Math.floor(k / n), bj = k % n, h = c === 2 ? 'var(--b)' : c === 1 ? 'var(--y)' : 0;
+    o += `<rect x="${2.5 + bj * cs}" y="${2.5 + bi * cs}" width="${cs - 3}" height="${cs - 3}" rx="3" fill="${h || 'none'}" fill-opacity=".28" stroke="${h || 'var(--ln2)'}" stroke-width="1"/>`; });
+  else {
   cls.forEach((c, k) => { const bi = Math.floor(k / n), bj = k % n; o += `<rect x="${2 + bj * cs}" y="${2 + bi * cs}" width="${cs - 1.5}" height="${cs - 1.5}" fill="${c === 2 ? 'var(--b)' : c === 1 ? 'var(--y)' : 'var(--off)'}"/>`; });
   o += `<rect x="1" y="1" width="${n * cs + 1}" height="${n * cs + 1}" fill="none" stroke="var(--ln)" stroke-width="2"/>`;
+  }
   // which way the blocks run, under the grid
   o += `<text class="ax" x="2" y="${W0 + 18}">${ru ? `Q ↓ ${n} · K, V → ${n}, блоки ${FB} × ${FB}` : `Q ↓ ${n} · K, V → ${n}, blocks of ${FB} × ${FB}`}</text>`;
   const Hf = W0 + 24;

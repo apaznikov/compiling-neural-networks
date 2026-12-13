@@ -8,6 +8,8 @@
      and a search for the kernel order with the lowest peak. */
 {
 const {$, esc, nf, seg, safe, lang, hl} = window.G, TC = window.TC;
+// the notebook design preview draws some figures in its own language (outlined, mono labels)
+const NB = document.documentElement.dataset.style === 'notebook';
 const ru = lang === 'ru', TM = ru ? 'модель' : 'model', TL = ru ? 'вживую, ваш браузер' : 'live, your browser';
 const L = ru ? {
   presets: ['Полносвязный слой', 'MLP', 'Голова внимания', 'Нормализация слоя'],
@@ -402,6 +404,14 @@ function planDraw() {
   if (hov >= 0) s += `<rect x="${X(hov)}" y="${pt}" width="${cw}" height="${H - pt - pb}" fill="var(--off)"/>`;
   P.vals.forEach(v => {
     const x = X(v.def) + 2, w = X(v.last + 1) - X(v.def) - 4, y = Y(v.off + v.size), h = Y(v.off) - Y(v.off + v.size);
+    // notebook: a value is a tinted, outlined block in its hue, labelled in that hue in mono
+    if (NB) {
+      const c = v.out ? 'var(--y)' : 'var(--b)';
+      s += `<g><title>${esc(v.label)}: ${MB(v.size)}, ${L.step} ${v.def + 1}–${v.last + 1}</title><rect x="${x}" y="${y + 1.5}" width="${Math.max(2, w)}" height="${Math.max(1, h - 3)}" rx="${h > 10 && w > 10 ? 4 : 0}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="${h > 6 ? 1.25 : 0}"/>`;
+      if (h > 22 && w > v.label.length * 8 + 12) s += `<text x="${x + 6}" y="${y + 18}" font-size="13" font-weight="500" fill="${c}" style="font-family:var(--mono)">${esc(v.label)}</text>`;
+      s += '</g>';
+      return;
+    }
     s += `<g><title>${esc(v.label)}: ${MB(v.size)}, ${L.step} ${v.def + 1}–${v.last + 1}</title><rect x="${x}" y="${y + 1}" width="${Math.max(2, w)}" height="${Math.max(1, h - 2)}" fill="${v.out ? 'var(--y)' : 'var(--b)'}" stroke="var(--ln)" stroke-width="${h > 6 ? 2 : 0}"/>`;
     if (h > 18 && w > 34) s += `<text x="${x + 5}" y="${y + 17}" font-size="13" font-weight="700" fill="${v.out ? 'var(--ony)' : 'var(--on)'}">${esc(v.label)}</text>`;
     s += '</g>';

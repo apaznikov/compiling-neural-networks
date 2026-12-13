@@ -1037,7 +1037,11 @@ function draw() {
     const words = L.eagerFig(n).split(' '), per = Math.max(16, Math.floor((W - 24) / 7.9)), lines = [''];
     for (const w of words) { const c = lines[lines.length - 1]; if (c && (c + ' ' + w).length > per) lines.push(w); else lines[lines.length - 1] = c ? c + ' ' + w : w; }
     const bh = Math.min(30, (H - 40 - lines.length * 17) / Math.max(rows, 1) - 6);
-    let s = r.launched.slice(0, 12).map((o, i) => `<rect x="${W * 0.18}" y="${20 + i * (bh + 6)}" width="${W * 0.64}" height="${bh}" fill="var(--s2)" stroke="var(--ln)" stroke-width="2"/><text x="${W / 2}" y="${20 + i * (bh + 6) + bh / 2 + 5}" text-anchor="middle" font-family="var(--mono)" font-size="13">${i + 1}. ${esc(o.op)} → [${o.shape}]</text>`).join('');
+    // the notebook design preview draws each launch as an outlined, rounded row; the print design keeps its blocks
+    const nb = document.documentElement.dataset.style === 'notebook';
+    let s = r.launched.slice(0, 12).map((o, i) => (nb
+      ? `<rect x="${W * 0.18}" y="${20 + i * (bh + 6)}" width="${W * 0.64}" height="${bh}" rx="8" fill="none" stroke="var(--frame)" stroke-width="1"/>`
+      : `<rect x="${W * 0.18}" y="${20 + i * (bh + 6)}" width="${W * 0.64}" height="${bh}" fill="var(--s2)" stroke="var(--ln)" stroke-width="2"/>`) + `<text x="${W / 2}" y="${20 + i * (bh + 6) + bh / 2 + 5}" text-anchor="middle" font-family="var(--mono)" font-size="13">${i + 1}. ${esc(o.op)} → [${o.shape}]</text>`).join('');
     if (n > 12) s += `<text x="${W / 2}" y="${20 + 12 * (bh + 6) + 14}" text-anchor="middle" class="ax">+ ${n - 12}</text>`;
     s += lines.map((t, i) => `<text x="${W / 2}" y="${H - 14 - (lines.length - 1 - i) * 17}" text-anchor="middle" class="ax">${esc(t)}</text>`).join('');
     svg.innerHTML = s; return;

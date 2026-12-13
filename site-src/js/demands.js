@@ -5,6 +5,8 @@
 {
 const {$, esc, nf, seg, safe, lang, timeCPU} = window.G, TC = window.TC;
 const ru = lang === 'ru';
+// the notebook design preview draws markers as outlined pills with mono numbers; the print design keeps its blocks
+const NB = document.documentElement.dataset.style === 'notebook';
 
 /* ---------- units ---------- */
 const U = ru ? {fl: 'ФЛОП', b: 'Б', s: 'с', rate: 'ФЛОП/с', bw: 'Б/с'} : {fl: 'FLOP', b: 'B', s: 's', rate: 'FLOP/s', bw: 'B/s'};
@@ -155,7 +157,7 @@ function roof(svg, o) {
   /* Markers. Operations that land on the same spot share one marker that names all of them
      ("2 · 9 · 11"), so a pile-up never runs off the chart; a marker that still collides with
      another is moved down, with a leader line to a dot at its true position. */
-  const sz = o.big ? 24 : 20, cw = 8;
+  const sz = o.big ? 24 : 20, cw = NB ? 7.8 : 8;
   const raw = (o.pts || []).map(p => ({...p, px: X(cl(p.I, x0, x1)), ry: Y(cl(p.perf, y0, y1))})).sort((a, b) => a.px - b.px || a.ry - b.ry);
   const pts = [];
   for (const p of raw) {
@@ -163,7 +165,7 @@ function roof(svg, o) {
     if (q) { q.ns.push(p.n); q.titles.push(p.title || p.txt); continue; }
     pts.push({...p, px0: p.px, ns: p.n !== undefined ? [p.n] : [], titles: [p.title || p.txt]});
   }
-  pts.forEach(p => { p.n = p.ns.length ? p.ns.sort((a, b) => a - b).join('·') : undefined; p.w = p.n !== undefined ? Math.max(sz, String(p.n).length * cw + 10) : sz; });
+  pts.forEach(p => { p.n = p.ns.length ? p.ns.sort((a, b) => a - b).join('·') : undefined; p.w = p.n !== undefined ? Math.max(NB ? sz + 8 : sz, String(p.n).length * cw + (NB ? 18 : 10)) : sz; });
   const placed = [];
   for (const p of pts) {
     let py = p.ry; const lo = H - m.b - p.w / 2;
@@ -173,14 +175,21 @@ function roof(svg, o) {
     while (hit(py) && py < lo) py += sz + 3;
     if (hit(py)) { py = p.ry; while (hit(py)) py -= sz + 3; }
     placed.push({px: p.px, py, w: p.w}); p.py = py;
-    if (py !== p.ry || p.px !== p.px0) s += `<line x1="${p.px0}" y1="${p.ry}" x2="${p.px}" y2="${py}" stroke="var(--ln)" stroke-width="1.5"/><circle cx="${p.px0}" cy="${p.ry}" r="4" fill="var(--ln)"/>`;
+    if (py !== p.ry || p.px !== p.px0) s += NB ? `<line x1="${p.px0}" y1="${p.ry}" x2="${p.px}" y2="${py}" stroke="var(--edge)" stroke-width="1"/><circle cx="${p.px0}" cy="${p.ry}" r="3.5" fill="var(--edge)"/>`
+      : `<line x1="${p.px0}" y1="${p.ry}" x2="${p.px}" y2="${py}" stroke="var(--ln)" stroke-width="1.5"/><circle cx="${p.px0}" cy="${p.ry}" r="4" fill="var(--ln)"/>`;
   }
   const labs = [];
   for (const p of pts) {
     const py = p.py;
     const f = p.cls === 'b' ? 'var(--b)' : p.cls === 'y' ? 'var(--y)' : 'var(--r)', t = p.cls === 'y' ? 'var(--ony)' : 'var(--on)';
-    s += `<g><title>${esc(p.titles.join('\n'))}</title><rect x="${p.px - p.w / 2}" y="${py - sz / 2}" width="${p.w}" height="${sz}" fill="${f}" stroke="var(--ln)" stroke-width="2.5"/>`;
-    if (p.n !== undefined) s += `<text x="${p.px}" y="${py + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${t}">${p.n}</text>`;
+    if (NB) {
+      // a pill on the card's colour, outlined and numbered in the marker's colour
+      s += `<g><title>${esc(p.titles.join('\n'))}</title><rect x="${p.px - p.w / 2}" y="${py - sz / 2}" width="${p.w}" height="${sz}" rx="${sz / 2}" fill="var(--halo)" stroke="${f}" stroke-width="1.5"/>`;
+      if (p.n !== undefined) s += `<text x="${p.px}" y="${py + 4.5}" text-anchor="middle" font-family="var(--mono)" font-size="13" font-weight="500" fill="${f}">${p.n}</text>`;
+    } else {
+      s += `<g><title>${esc(p.titles.join('\n'))}</title><rect x="${p.px - p.w / 2}" y="${py - sz / 2}" width="${p.w}" height="${sz}" fill="${f}" stroke="var(--ln)" stroke-width="2.5"/>`;
+      if (p.n !== undefined) s += `<text x="${p.px}" y="${py + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${t}">${p.n}</text>`;
+    }
     if (p.txt) {
       // the label goes below and to the right of its marker, where a roof (rising or flat) never runs;
       // near the right edge it goes to the left, and a label that would sit on another one moves down
@@ -396,7 +405,8 @@ function batch() {
   });
   // decode attention: a yellow line edged in ink, so that it stands out on the light paper too
   const ya = Y(2 / 2);
-  s += `<line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--ln)" stroke-width="7"/><line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--y)" stroke-width="4"/>`;
+  s += NB ? `<line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--y)" stroke-width="2.5"/>`
+    : `<line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--ln)" stroke-width="7"/><line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--y)" stroke-width="4"/>`;
   legend += `<span><i style="background:var(--y)"></i>${L.btAttn}, bf16</span><span><i class="dash"></i>${L.ridge}</span>`;
   svg.innerHTML = s + labs;
   $('btK').innerHTML = legend;

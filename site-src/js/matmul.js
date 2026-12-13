@@ -5,6 +5,9 @@
 {
 const {$, esc, nf, seg, safe, lang, timeCPU, RM, bars} = window.G;
 const ru = lang === 'ru';
+// the notebook design (the preview's <html data-style="notebook">): mono labels, rounded bars and cells,
+// registers as outlined boxes tinted by their role, markers on a halo of the card
+const NB = document.documentElement.dataset.style === 'notebook';
 const RECN = '08-matmul_matmul';
 const MM = window.G.rec(RECN, 'matmul') || [], PK = window.G.rec(RECN, 'peak_model') || [], META = window.G.recMeta(RECN) || {};
 const recGF = (v, n) => { const r = MM.find(r => r.version === v && r.n === n); return r && typeof r.gflops === 'number' ? r.gflops : null; };
@@ -340,15 +343,17 @@ function hero() {
   for (let s = 0; s < 7; s++) {
     const y = top + s * rh, rec = recGF(CV[s], hn), lv = live[s];
     // the step name sits on a halo of the panel colour, so the grid and peak lines stop short of its letters
-    o += `<text x="${x0}" y="${y + 15}" class="lb" font-weight="600">${s + 1} ${esc(L.steps[s])}</text>`;
+    o += NB ? `<text x="${x0}" y="${y + 15}" class="lb" style="font:500 13px var(--mono)">${s + 1} ${esc(L.steps[s])}</text>`
+      : `<text x="${x0}" y="${y + 15}" class="lb" font-weight="600">${s + 1} ${esc(L.steps[s])}</text>`;
     const bh = Math.min(13, (rh - 22) / 2 - 1), yb = y + 21, yl = yb + bh + 3;
     // values sit on a plate of the panel colour: the dashed peak lines would otherwise show between their digits
-    const plate = (x, y, t) => `<rect x="${x - 2}" y="${y - 11}" width="${String(t).length * 7.9 + 4}" height="14" fill="var(--s2)"/>`;
-    if (rec !== null) o += `<rect x="${x0}" y="${yb}" width="${Math.max(2, X(rec) - x0)}" height="${bh}" fill="var(--b)"/>${plate(X(rec) + 5, yb + bh - 2, fmtGF(rec))}<text class="ax lb" x="${X(rec) + 5}" y="${yb + bh - 2}" style="fill:var(--b)">${fmtGF(rec)}</text>`;
+    const plate = (x, y, t) => `<rect x="${x - 2}" y="${y - 11}" width="${String(t).length * 7.9 + 4}" height="14" fill="${NB ? 'var(--halo)' : 'var(--s2)'}"/>`;
+    const rx = NB ? ' rx="3"' : '';
+    if (rec !== null) o += `<rect x="${x0}" y="${yb}" width="${Math.max(2, X(rec) - x0)}" height="${bh}" fill="var(--b)"${rx}/>${plate(X(rec) + 5, yb + bh - 2, fmtGF(rec))}<text class="ax lb" x="${X(rec) + 5}" y="${yb + bh - 2}" style="fill:var(--b)">${fmtGF(rec)}</text>`;
     else o += `<text class="ax" x="${x0}" y="${yb + bh - 2}">C: ${esc(L.skipped)}</text>`;
-    if (lv && lv.gf) o += `<rect x="${x0}" y="${yl}" width="${Math.max(2, X(lv.gf) - x0)}" height="${bh}" fill="var(--r)"/>${plate(X(lv.gf) + 5, yl + bh - 2, fmtGF(lv.gf))}<text class="ax lb" x="${X(lv.gf) + 5}" y="${yl + bh - 2}" style="fill:var(--r)">${fmtGF(lv.gf)}</text>`;
+    if (lv && lv.gf) o += `<rect x="${x0}" y="${yl}" width="${Math.max(2, X(lv.gf) - x0)}" height="${bh}" fill="var(--r)"${rx}/>${plate(X(lv.gf) + 5, yl + bh - 2, fmtGF(lv.gf))}<text class="ax lb" x="${X(lv.gf) + 5}" y="${yl + bh - 2}" style="fill:var(--r)">${fmtGF(lv.gf)}</text>`;
     else if (lv && lv.fail) o += `<text class="ax" x="${x0}" y="${yl + bh - 2}">${esc(s === 6 ? L.noWorkers : L.notYet)}</text>`;
-    else o += `<rect x="${x0}" y="${yl}" width="${(x1 - x0) * 0.22}" height="${bh}" fill="none" stroke="var(--yt)" stroke-width="2" stroke-dasharray="6 4"/>`;
+    else o += `<rect x="${x0}" y="${yl}" width="${(x1 - x0) * 0.22}" height="${bh}" fill="none" stroke="var(--yt)" stroke-width="${NB ? 1.5 : 2}" stroke-dasharray="6 4"${rx}/>`;
   }
   svg.innerHTML = o;
 }
@@ -402,9 +407,11 @@ function drawOrder() {
     const cell = 120 / N8; let s = '';
     for (let a = 0; a < N8; a++) for (let b = 0; b < N8; b++) {
       const cur = v[r] === a && v[c] === b, sw = sweep.some(u => u[r] === a && u[c] === b);
-      s += `<rect x="${b * cell + .5}" y="${a * cell + .5}" width="${cell - 1}" height="${cell - 1}" fill="${cur ? 'var(--r)' : sw ? 'var(--y)' : 'var(--s2)'}" stroke="var(--ln2)" stroke-width="1"/>`;
+      // notebook: cells are rounded tiles with a gap of the card between them, and the matrix has no frame
+      s += NB ? `<rect x="${b * cell + 1}" y="${a * cell + 1}" width="${cell - 2}" height="${cell - 2}" rx="2" fill="${cur ? 'var(--r)' : sw ? 'var(--y)' : 'var(--off)'}"/>`
+        : `<rect x="${b * cell + .5}" y="${a * cell + .5}" width="${cell - 1}" height="${cell - 1}" fill="${cur ? 'var(--r)' : sw ? 'var(--y)' : 'var(--s2)'}" stroke="var(--ln2)" stroke-width="1"/>`;
     }
-    s += `<rect x="0.5" y="0.5" width="119" height="119" fill="none" stroke="var(--ln)" stroke-width="2"/>`;
+    if (!NB) s += `<rect x="0.5" y="0.5" width="119" height="119" fill="none" stroke="var(--ln)" stroke-width="2"/>`;
     $(id).innerHTML = s;
   };
   grid('oA', 'i', 'k'); grid('oB', 'k', 'j'); grid('oC', 'i', 'j');
@@ -465,6 +472,7 @@ function ukDraw() {
   if (W) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const lx = 46, top = 34, cw = Math.min(110, (W - lx - 8) / NV), ch = Math.min(30, (H - top - 30) / MR);
+    if (NB) { svg.innerHTML = ukNB(W, H, MR, NV, I, lx, top, cw, ch); return ukStats(MR, NV, I, used, over); }
     let o = `<text x="${lx}" y="16" font-weight="600">${esc(L.bvec)} (${NV} × ${I.lanes})</text>`;
     const ph = uPhase;   // -1 idle; 0 load B; 1..MR row i-1
     for (let j = 0; j < NV; j++) o += `<rect x="${lx + j * cw + 2}" y="20" width="${cw - 4}" height="${ch * .8}" fill="${ph === 0 ? 'var(--y)' : 'var(--s2)'}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${lx + j * cw + cw / 2}" y="${20 + ch * .55}" text-anchor="middle" ${ph === 0 ? 'style="fill:var(--ony)"' : ''}>b${j}</text>`;
@@ -483,10 +491,35 @@ function ukDraw() {
     o += `<text class="ax" x="${lx}" y="${H - 8}">${esc(L.acc)}: ${MR} × ${NV}</text>`;
     svg.innerHTML = o;
   }
+  ukStats(MR, NV, I, used, over);
+}
+function ukStats(MR, NV, I, used, over) {
+  const NR = NV * I.lanes;
   const fmas = MR * NV, lds = NV + MR, lat = 4, cyc = Math.max(fmas / 2, lds / 2, lat), eff = fmas / 2 / cyc;
   const fpb = 2 * MR * NR / (4 * (MR + NR));
   $('uK').innerHTML = [[`${used} / ${I.regs}`, L.regs], [fmas, L.fmas], [lds, L.lds], [nf(fpb, 2), L.fpb], [over ? '—' : pct(eff), L.eff]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   $('uCap').textContent = over ? L.spill(used) : L.uCap(nf(cyc, 1), lat);
+}
+/* the register diagram in the notebook design: every register an outlined rounded box tinted by its role
+   (B vectors and the broadcast in the edge colour, accumulators blue, the step's registers yellow, spilled red
+   and dashed), its name in mono in the same hue */
+function ukNB(W, H, MR, NV, I, lx, top, cw, ch) {
+  const ph = uPhase, box = (x, y, w, h, c, dash, r = 6) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="1.5"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+  const lab = (x, y, t, c) => `<text x="${x}" y="${y}" text-anchor="middle" style="font:500 13px var(--mono);fill:${c}">${t}</text>`;
+  let o = `<text x="${lx}" y="16" style="font:500 13px var(--mono);fill:var(--mut)">${esc(L.bvec)} (${NV} × ${I.lanes})</text>`;
+  for (let j = 0; j < NV; j++) { const c = ph === 0 ? 'var(--y)' : 'var(--edge)'; o += box(lx + j * cw + 2, 22, cw - 4, ch * .78, c) + lab(lx + j * cw + cw / 2, 22 + ch * .39 + 4.5, 'b' + j, ph === 0 ? 'var(--y)' : 'var(--ink)'); }
+  let n = 0;
+  for (let i = 0; i < MR; i++) {
+    const y = top + 8 + i * ch, act = ph === i + 1, ca = act ? 'var(--y)' : 'var(--edge)';
+    o += box(lx / 2 - 19, y + ch / 2 - 11, 38, 22, ca, false, 11) + lab(lx / 2, y + ch / 2 + 4.5, 'a' + i, act ? 'var(--y)' : 'var(--ink)');
+    for (let j = 0; j < NV; j++) {
+      n++;
+      const sp = NV + 1 + n > I.regs, c = sp ? 'var(--r)' : act ? 'var(--y)' : 'var(--b)';
+      o += box(lx + j * cw + 2, y + 2, cw - 4, ch - 4, c, sp, 5);
+      if (ch >= 16) o += lab(lx + j * cw + cw / 2, y + ch / 2 + 4.5, 'c' + (MR > 9 ? i + ',' + j : '' + i + j), c);
+    }
+  }
+  return o + `<text class="ax" x="${lx}" y="${H - 8}">${esc(L.acc)}: ${MR} × ${NV}</text>`;
 }
 ['uM', 'uN'].forEach(id => $(id).addEventListener('input', () => { uPhase = -1; safe(ukDraw); }));
 $('uP').textContent = L.uPlay;
@@ -521,7 +554,7 @@ function roof() {
   [[1, 'var(--ink)'], [THR, 'var(--mut)']].forEach(([c, col]) => {
     const B = gbs * c, top = Math.max(...ceils.filter(x => x[2] === c).map(x => x[0]));
     const xr = top / B;
-    o += `<line x1="${X(xlo)}" y1="${Y(Math.max(ylo, B * xlo))}" x2="${X(Math.min(xhi, xr))}" y2="${Y(Math.min(top, B * Math.min(xhi, xr)))}" stroke="${col}" stroke-width="3"/>`;
+    o += `<line x1="${X(xlo)}" y1="${Y(Math.max(ylo, B * xlo))}" x2="${X(Math.min(xhi, xr))}" y2="${Y(Math.min(top, B * Math.min(xhi, xr)))}" stroke="${col}" stroke-width="${NB ? 2 : 3}"/>`;
   });
   // boxes already taken by text and points: each point label below takes the first free place around its point
   const taken = [], hit = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
@@ -536,7 +569,7 @@ function roof() {
   const jit = {ikj: 0.9, blocked: 1, packed: 1.1, ukr_c: 0.94, ukr_avx2: 1.06};
   const pts = CV.map(v => ({v, x: ai[v] * (jit[v] || 1), y: recGF(v, rn)})).filter(p => p.y);
   pts.forEach(p => { taken.push({x0: X(p.x) - 8, x1: X(p.x) + 8, y0: Y(p.y) - 8, y1: Y(p.y) + 8}); });
-  pts.forEach(p => { const red = ['naive', 'ikj', 'blocked', 'packed'].includes(p.v); o += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${red ? 'var(--r)' : 'var(--b)'}" stroke="var(--ln)" stroke-width="2"/>`; });
+  pts.forEach(p => { const red = ['naive', 'ikj', 'blocked', 'packed'].includes(p.v); o += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${red ? 'var(--r)' : 'var(--b)'}" stroke="${NB ? 'var(--halo)' : 'var(--ln)'}" stroke-width="2"/>`; });
   const lab = (x, y, s, an = 'start', dy = -10) => {
     const tw = s.length * 7.4, other = an === 'start' ? 'end' : 'start', cand = [];
     [dy, -10, 20, -24, 34, -38, 48].forEach(d => cand.push([an, d], [other, d]));
@@ -569,9 +602,9 @@ const SER = [
   {v: 'naive', c: 'var(--r)', d: '6 4', m: 'c'}, {v: 'ikj', c: 'var(--r)', d: '0', m: 's'}, {v: 'blocked', c: 'var(--r)', d: '2 3', m: 't'}, {v: 'packed', c: 'var(--r)', d: '10 3', m: 'd'},
   {v: 'ukr_c', c: 'var(--b)', d: '6 4', m: 'c'}, {v: 'ukr_avx2', c: 'var(--b)', d: '0', m: 's'}, {v: 'ukr_avx2_omp', c: 'var(--ink)', d: '0', m: 'd'}];
 const mark = (m, x, y, c, hollow) => {
-  const f = hollow ? 'var(--s2)' : c, st = `fill="${f}" stroke="${c}" stroke-width="2"`;
-  if (m === 'c') return `<circle cx="${x}" cy="${y}" r="5" ${st}/>`;
-  if (m === 's') return `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" ${st}/>`;
+  const f = hollow ? (NB ? 'var(--halo)' : 'var(--s2)') : c, st = `fill="${f}" stroke="${c}" stroke-width="${NB ? 1.5 : 2}"`;
+  if (m === 'c') return `<circle cx="${x}" cy="${y}" r="${NB ? 4.5 : 5}" ${st}/>`;
+  if (m === 's') return `<rect x="${x - 5}" y="${y - 5}" width="10" height="10"${NB ? ' rx="2"' : ''} ${st}/>`;
   if (m === 't') return `<polygon points="${x},${y - 6} ${x + 6},${y + 5} ${x - 6},${y + 5}" ${st}/>`;
   return `<polygon points="${x},${y - 6} ${x + 6},${y} ${x},${y + 6} ${x - 6},${y}" ${st}/>`;
 };
