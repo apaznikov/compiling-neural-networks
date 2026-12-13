@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loops and schedules · Compiling neural networks</title>
+<meta name="description" content="Algorithm versus schedule: split, reorder, tile, fuse, unroll, vectorise, parallelise and compute_at rewrite a loop nest on the page, a cache model counts the misses, and the browser times the result.">
+<link rel="alternate" hreflang="ru" href="ru/schedules.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="pv">Design preview: the “SSA notebook” style. <a href="../schedules.html">The course in its current design</a></div>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class="on"></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/schedules.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: three orders of one matmul</a><a href="#what-how">What and how, written apart</a><a href="#locality">Locality, counted as reuse distance</a><a href="#tiling">Tiling: a block that fits, and the price of small blocks</a><a href="#compute-at">Producer and consumer: where to compute bx</a><a href="#recorded">Recorded: the blur in C, 4096 × 2048</a><a href="#live">Live: every schedule, timed in your browser</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
+<main id="main">
+
+<style>
+#sch{min-height:150px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+.chip{font:600 14px/1 var(--mono);min-height:40px;padding:0 10px;border:3px solid var(--ln);background:var(--s2);color:var(--ink);cursor:pointer}
+.chip small{font-weight:500;color:var(--mut);font-size:13px}
+.chip.on{background:var(--b);color:var(--on)}.chip.on small{color:var(--on)}
+.chip.t-parallel{border-style:double;border-width:5px}.chip.t-vectorize{border-style:dashed}.chip.t-unroll{border-style:dotted}
+#acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#acts select{min-height:44px}
+#acts .btn{font-size:14px;padding:0 11px}
+#code{max-height:400px}
+.cvw{position:relative}#cv{display:block;width:100%}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
+.lg span{display:inline-flex;gap:6px;align-items:center}.sw{display:inline-block;width:14px;height:14px;border:2px solid var(--ln)}
+.sw.cur{background:var(--y)}.sw.in{background:var(--b)}.sw.ev{background:var(--r)}.sw.no{background:var(--off)}
+.ctl{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:8px;align-items:end;margin-top:12px}
+@media(max-width:600px){.ctl{grid-template-columns:repeat(3,minmax(0,1fr))}.ctl>div{grid-column:1/-1}}
+#hF,#rF{min-height:300px}
+/* the two lowered schedules sit one above the other: side by side in a half-width column each pane showed about 30 characters of a line */
+.sbs{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.sbs pre{max-height:360px;font-size:13px}
+.prim td:first-child{font-family:var(--mono);overflow-wrap:anywhere;width:42%}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 6</div>
+<div class="hg">
+<div>
+<h1>Loops and schedules</h1>
+<p class="lead">An algorithm says what each output is. A schedule says in which order, in which pieces and where it is computed. Edit the schedule, written in Halide's notation, or pick a loop and press an action: the loop nest is rewritten, checked against the toy compiler's interpreter, and replayed access by access through a cache model.</p>
+<div class="row" id="alg" style="margin:16px 0 8px"></div>
+<div class="row" id="pre" style="margin-bottom:10px"></div>
+<label class="lbl" for="sch">Schedule</label>
+<textarea id="sch" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="lbl" id="loopsL" style="margin-top:12px"></div>
+<div class="chips" id="loops"></div>
+<div id="acts"></div>
+</div>
+<div>
+<div class="panel mark">
+<div class="cvw"><canvas id="cv" role="img" aria-label="Three matrices as grids of cells; each cell coloured by whether it is being accessed, is in the model cache, was evicted, or was never touched"></canvas></div>
+<div class="lg" id="lg"></div>
+<div class="ctl">
+<button class="btn pri" id="pl" type="button">Play</button>
+<button class="btn" id="st" type="button">Step</button>
+<button class="btn" id="rs" type="button">Reset</button>
+<div><label class="lbl" for="sp">Speed: accesses per frame, 1 to 3000</label><input type="range" id="sp" min="0" max="3.5" step="0.1" value="2.6"></div>
+</div>
+<div class="row" style="margin-top:10px;justify-content:space-between"><span class="m num" id="ap" style="font-size:14px"></span><span><label class="lbl" for="cs" style="display:inline;margin-right:8px">Cache (model)</label><select id="cs"></select></span></div>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+<p class="cap">Model <span class="tag mod">model</span>: matrices of 32 × 32 floats, a fully associative LRU cache with 64-byte lines. The counts come from running the scheduled loops with every load and store recorded.</p>
+</div>
+</div>
+<div style="margin-top:22px">
+<div class="row" style="justify-content:space-between"><span class="lbl" style="margin:0">The loop nest the schedule produces</span><div class="row" id="cl"></div></div>
+<pre data-hl="js" id="code" style="margin-top:8px"></pre>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: three orders of one matmul</h2>
+<p>The toy program <code>C = A @ B</code> becomes one statement inside three loops. Any order of the three loops computes the same numbers, in the same order of additions for every element of C. They differ only in the order they walk through memory. All matrices are row-major: <code>B[k][j]</code> and <code>B[k][j+1]</code> are neighbours.</p>
+<div class="codebox"><div class="bar"><span>the statement, in each of three orders</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="k">for</span> i: <span class="k">for</span> j: <span class="k">for</span> k:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// i j k</span>
+<span class="k">for</span> i: <span class="k">for</span> k: <span class="k">for</span> j:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// i k j</span>
+<span class="k">for</span> j: <span class="k">for</span> k: <span class="k">for</span> i:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// j k i</span></code></pre></div>
+</div>
+<div class="co predict" id="p-order" data-right="b">
+  <div class="h">Predict</div>
+  <p>At 256 × 256, in your browser, which order is fastest?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>i j k: the textbook order, one dot product per element of C</button>
+    <button class="btn" data-o="b"><b>B</b>i k j: the inner loop walks along rows of B and C</button>
+    <button class="btn" data-o="c"><b>C</b>j k i: the inner loop walks down columns of A and C</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> In i k j the innermost loop moves along <code>j</code>: <code>B[k][j]</code> and <code>C[i][j]</code> are consecutive floats, so one 64-byte line serves 16 iterations, and <code>A[i][k]</code> does not change at all. In i j k the inner loop walks down a column of B, a new line at every step; in j k i it walks down columns of both A and C. The cache model at 32 × 32 with 1 KiB counts <span id="pM" class="num"></span> misses (i j k / i k j / j k i). The <a href="#live">live section</a> times all three; chapter 8 starts from i k j.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="what-how">What and how, written apart</h2>
+<p>Halide, a language for image pipelines, made the split explicit (its paper is titled <i>Halide: a language and compiler for optimizing parallelism, locality, and recomputation in image processing pipelines</i>). The algorithm is a set of pure definitions, <code>C(i, j) += A(i, k) * B(k, j)</code>. The schedule is a separate list of directives that decide the loops. A schedule cannot change what is computed: every primitive either renames the iteration space (split, fuse), permutes it (reorder), or decides where an intermediate lives (compute_at). The meaning stays in the algorithm, so one can try schedules without fear of breaking it.</p>
+<p>This chapter's script adds that layer to the toy compiler. It takes the <code>matmul</code> node of <code>TC.compile</code> and lowers it to a nest over (i, j, k) with one statement; the blur is a pair of stages. The primitives are Halide's, with Halide's argument order (in <code>reorder</code> the first name becomes the innermost loop). One simplification: Halide schedules the reduction as a separate update stage with its own reduction variable; here k is simply the third loop.</p>
+<table class="prim">
+<thead><tr><th>primitive</th><th>what it does to the nest</th></tr></thead>
+<tbody>
+<tr><td>split(x, xo, xi, 8)</td><td>one loop becomes two: x = 8·xo + xi. The order is unchanged.</td></tr>
+<tr><td>reorder(xi, y, …)</td><td>permutes loops; the first name becomes innermost.</td></tr>
+<tr><td>tile(x, y, xo, yo, xi, yi, 8, 8)</td><td>split both, then reorder to yo, xo, yi, xi: blocks.</td></tr>
+<tr><td>fuse(xi, xo, f)</td><td>two adjacent loops become one of their product.</td></tr>
+<tr><td>unroll(x)</td><td>replaces the loop by copies of its body: no counter, no branch.</td></tr>
+<tr><td>vectorize(x)</td><td>marks the loop for SIMD lanes (a marker here: <code>#pragma omp simd</code> in the C).</td></tr>
+<tr><td>parallel(x)</td><td>marks the loop for threads (a marker here: <code>#pragma omp parallel for</code>).</td></tr>
+<tr><td>bx.compute_at(out, xo)</td><td>computes the producer inside a consumer loop, only the part that iteration needs.</td></tr>
+</tbody>
+</table>
+</div>
+<div>
+<div class="lbl">Two schedules of one algorithm, lowered to C at 16 × 16</div>
+<div class="row" id="sa" style="margin-bottom:6px"></div>
+<div class="row" id="sb" style="margin-bottom:12px"></div>
+<div class="sbs"><pre data-hl="c" id="sL"></pre><pre data-hl="c" id="sR"></pre></div>
+<p class="cap" id="sC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="locality">Locality, counted as reuse distance</h2>
+<p>A cache keeps recently used lines of 64 bytes. Two kinds of locality make it pay: spatial (the next access is in a line already loaded: 16 floats share one) and temporal (the same line is used again soon). Both can be measured with one number per access, the <b>reuse distance</b>: how many distinct lines were touched since the last access to this line.</p>
+<p>For a fully associative cache with least-recently-used replacement, the rule is exact: an access hits if and only if its reuse distance is smaller than the capacity in lines. So one histogram gives the misses for every cache size at once; this is the stack algorithm from <i>Evaluation techniques for storage hierarchies</i>, and the model in the hero uses it. Real caches are set-associative and prefetch, so they behave somewhat better on regular strides and worse on unlucky addresses; the model ignores both.</p>
+<p>A schedule moves the histogram left. In i k j most accesses have distance 0 or 1; in i j k every access to B has to come back after a whole column, 32 lines later.</p>
+</div>
+<div>
+<div class="row" id="ho"></div>
+<div class="fig" id="hF" style="margin-top:12px"><svg id="hG" role="img" aria-label="Histogram of reuse distances; bars left of the capacity line are hits, right of it misses"></svg></div>
+<label class="lbl" for="hs" id="hsL" style="margin-top:8px"></label>
+<input type="range" id="hs" min="2" max="8" step="1" value="4">
+<p class="cap" id="hC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="tiling">Tiling: a block that fits, and the price of small blocks</h2>
+<p>Tiling all three loops of a matmul by T makes the innermost three loops work on three T × T blocks, 3·T²·4 bytes. While that working set fits in the cache, every element of a block is loaded once per tile and reused T times. Too large, and the blocks evict each other; with 1 KiB of cache, T = 8 (768 bytes) is the largest that fits.</p>
+<p>Too small costs as well. Each loop iteration is a counter update, a compare and a branch, and the innermost loop is too short to vectorise or to hide latency. The second chart counts the loop iterations: tiles of 2 nearly double them. The <a href="#live">live run</a> shows what that costs in time.</p>
+<p>A real processor has several levels: registers, L1 (tens of KiB), L2 (one or two MiB), a shared L3. One tile per level means splitting the same loops again: a register tile inside an L1 tile inside an L2 tile. That nest of splits is exactly the structure of a packed matmul (chapter 8), and choosing the sizes is the search problem of chapter 12.</p>
+</div>
+<div>
+<label class="lbl" for="ts" id="tsL"></label>
+<input type="range" id="ts" min="8" max="13" step="1" value="10">
+<div class="lbl" style="margin-top:12px">Cache misses <span class="tag mod">model</span></div>
+<div id="tB"></div>
+<div class="lbl" style="margin-top:16px">Loop iterations <span class="tag mod">model</span></div>
+<div id="tL"></div>
+<p class="cap" id="tC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="compute-at">Producer and consumer: where to compute bx</h2>
+<p>The two-stage blur is the Halide paper's own example: <code>bx(y, x)</code> averages three neighbours along a row, <code>out(y, x)</code> averages three values of <code>bx</code> along a column. In the toy language it is two matrix products with banded matrices, which is how the interpreter gives a reference; the loop nest touches only the three neighbours.</p>
+<p>Where <code>bx</code> is computed is a schedule decision with three costs pulling apart:</p>
+<ul>
+<li><b>compute_root</b>: all of <code>bx</code> first, into a full buffer. No work is repeated, but the whole intermediate image goes through memory between the stages.</li>
+<li><b>compute_inline</b> (Halide's default): no buffer; <code>out</code> recomputes each <code>bx</code> value it reads, three times each.</li>
+<li><b>compute_at(out, xo)</b>: for each tile of <code>out</code>, the compiler infers the region of <code>bx</code> the tile reads (its rows plus one above and one below) and computes just that, into a small buffer that stays in cache. The halo rows are computed twice, by two neighbouring tiles.</li>
+</ul>
+<p>Larger tiles repeat less work and need larger buffers. Halide also separates where a value is stored from where it is computed (<code>store_at</code>), which lets a sliding window reuse rows between iterations instead of recomputing them.</p>
+</div>
+<div>
+<div class="lbl">Five placements of bx <span class="tag mod">model</span></div>
+<table class="stack" id="cT"></table>
+<div class="lbl" style="margin-top:16px">Work, relative to computing each bx value once</div>
+<div id="cB"></div>
+<p class="cap" id="cC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="recorded">Recorded: the blur in C, 4096 × 2048</h2>
+<div class="g2">
+<div>
+<p>The same algorithm, written in C as five schedules and built with clang at <code>-O3 -march=native -ffp-contract=off</code>, so every schedule adds in the same order and all results are bit-identical. The image is 32 MiB, far larger than any cache, so the order of memory traffic matters. <span class="tag rec">recorded</span></p>
+<p>What the record shows: walking the image by columns (<code>root_cols</code>) is <span id="rC1" class="num"></span> times slower than by rows. Inlining, which does three times the arithmetic of the producer, is the fastest of the untiled versions, <span id="rC2" class="num"></span> times faster than <code>root_rows</code>: on this machine memory traffic costs more than the extra additions. Tiles of 8 are slower than tiles of 32 by a factor of <span id="rC3" class="num"></span>. The record does not say why. The halo (two extra rows of bx for every eight) is not enough: tiles of 16, with half that halo, are still <span id="rC5" class="num"></span> times slower than tiles of 32. Short inner loops (8 or 16 iterations, against the vector code clang emits) and a tile's many rows 16 KiB apart, which compete for the same cache sets, are candidates this record cannot tell apart. The best tile here is <span id="rC4" class="num"></span>.</p>
+<p class="m">The machine, clang version and pinning are in the run's README; one record, median of five runs.</p>
+</div>
+<div>
+<div class="lbl">Time per image, ms, logarithmic scale; blue: the fastest <span class="tag rec">recorded</span></div>
+<div id="rB"></div>
+</div>
+</div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/06-schedules/blur.c#L29">programs/06-schedules/blur.c · 29-76</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="p">#define BX(in, x, y) (((in)[(y) * W + (x) - 1] + (in)[(y) * W + (x)] + (in)[(y) * W + (x) + 1]) * third)</span>
+
+<span class="k">static</span> <span class="t">float</span> *bx_full;
+
+<span class="k">static</span> <span class="t">void</span> <span class="f">root_rows</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
+  <span class="k">for</span> (<span class="t">int</span> y = <span class="n">0</span>; y &lt; H; y++)
+    <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++) bx_full[y * W + x] = <span class="f">BX</span>(in, x, y);
+  <span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
+    <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+      out[y * W + x] = (bx_full[(y - <span class="n">1</span>) * W + x] + bx_full[y * W + x] + bx_full[(y + <span class="n">1</span>) * W + x]) * third;
+}
+
+<span class="k">static</span> <span class="t">void</span> <span class="f">root_cols</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
+  <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+    <span class="k">for</span> (<span class="t">int</span> y = <span class="n">0</span>; y &lt; H; y++) bx_full[y * W + x] = <span class="f">BX</span>(in, x, y);
+  <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+    <span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
+      out[y * W + x] = (bx_full[(y - <span class="n">1</span>) * W + x] + bx_full[y * W + x] + bx_full[(y + <span class="n">1</span>) * W + x]) * third;
+}
+
+<span class="k">static</span> <span class="t">void</span> <span class="f">inline_all</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
+  <span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
+    <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+      out[y * W + x] = (<span class="f">BX</span>(in, x, y - <span class="n">1</span>) + <span class="f">BX</span>(in, x, y) + <span class="f">BX</span>(in, x, y + <span class="n">1</span>)) * third;
+}
+
+<span class="c">/* tiles of T rows × T columns; buf holds bx for rows y0-1 .. y0+T of the tile&#x27;s columns */</span>
+<span class="p">#define TILED(NAME, PRAGMA)                                                                   \</span>
+  <span class="k">static</span> <span class="t">void</span> <span class="f">NAME</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out, <span class="t">int</span> T) {                                      \
+    <span class="t">float</span> *buf = <span class="f">malloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (T + <span class="n">2</span>) * T);                                         \
+    <span class="k">for</span> (<span class="t">int</span> y0 = <span class="n">1</span>; y0 &lt; H - <span class="n">1</span>; y0 += T)                                                     \
+      <span class="k">for</span> (<span class="t">int</span> x0 = <span class="n">1</span>; x0 &lt; W - <span class="n">1</span>; x0 += T) {                                                 \
+        <span class="t">int</span> th = H - <span class="n">1</span> - y0 &lt; T ? H - <span class="n">1</span> - y0 : T, tw = W - <span class="n">1</span> - x0 &lt; T ? W - <span class="n">1</span> - x0 : T;       \
+        <span class="k">for</span> (<span class="t">int</span> r = <span class="n">0</span>; r &lt; th + <span class="n">2</span>; r++) {                                                    \
+          <span class="k">const</span> <span class="t">int</span> y = y0 - <span class="n">1</span> + r;                                                           \
+          <span class="t">float</span> *b = buf + r * T;                                                             \
+          PRAGMA                                                                              \
+          <span class="k">for</span> (<span class="t">int</span> c = <span class="n">0</span>; c &lt; tw; c++) b[c] = <span class="f">BX</span>(in, x0 + c, y);                              \
+        }                                                                                     \
+        <span class="k">for</span> (<span class="t">int</span> r = <span class="n">0</span>; r &lt; th; r++) {                                                        \
+          <span class="t">float</span> *o = out + (y0 + r) * W + x0;                                                 \
+          <span class="k">const</span> <span class="t">float</span> *b0 = buf + r * T, *b1 = b0 + T, *b2 = b1 + T;                          \
+          PRAGMA                                                                              \
+          <span class="k">for</span> (<span class="t">int</span> c = <span class="n">0</span>; c &lt; tw; c++) o[c] = (b0[c] + b1[c] + b2[c]) * third;                \
+        }                                                                                     \
+      }                                                                                       \
+    <span class="f">free</span>(buf);                                                                                \
+  }</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/06-schedules_blur.tsv">raw record: 06-schedules_blur.tsv</a></div><pre><code># image	4096 x 2048 float32 (32 MiB in, 32 MiB out)
+# compiler	Ubuntu Clang 18.1.3 (1ubuntu1)
+# timing	median of 5 runs; gpix_per_s counts the (W-2)(H-2) output pixels
+# check	against root_rows: max |difference| and the fraction of bit-identical pixels
+table	schedules
+schedule	param	ms	gpix_per_s	max_abs_diff	bit_identical
+root_rows	-	6.037	1.388	0.00e+00	1.000000
+root_cols	-	184.962	0.045	0.00e+00	1.000000
+inline	-	2.998	2.794	0.00e+00	1.000000
+tiled	T=8	11.143	0.752	0.00e+00	1.000000
+tiled	T=16	10.386	0.807	0.00e+00	1.000000
+tiled	T=32	3.105	2.698	0.00e+00	1.000000
+tiled	T=64	5.359	1.563	0.00e+00	1.000000
+tiled	T=128	5.020	1.668	0.00e+00	1.000000
+tiled	T=256	4.309	1.944	0.00e+00	1.000000
+tiled	T=512	4.644	1.804	0.00e+00	1.000000
+tiled64_vec	W=1	8.274	1.012	0.00e+00	1.000000
+tiled64_vec	W=4	5.923	1.414	0.00e+00	1.000000
+tiled64_vec	W=8	5.897	1.420	0.00e+00	1.000000
+tiled64_vec	W=16	7.520	1.114	0.00e+00	1.000000</code></pre></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="live">Live: every schedule, timed in your browser</h2>
+<p>Each schedule is lowered to JavaScript at 256 × 256, compiled with <code>new Function</code>, run, compared with <code>TC.run</code> on the toy program, and timed. The dashed bars are the model (cache misses at 32 × 32 plus a tenth of the accesses and loop iterations), the solid bars your measurement. If you edited the schedule in the hero, it is the last row. <span class="tag live">live, your browser</span></p>
+<p>The JavaScript engine compiles these loops to machine code, but it does not vectorise them, and <code>Math.fround</code> keeps every addition in float32 so the results can match the interpreter bit for bit. Expect the order effects to show clearly and the tile effects less so: at 256 × 256 a matrix is 256 KiB, which fits in the L2 cache of most current processors.</p>
+<div class="row" id="la"></div>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="lr" type="button">Measure in this browser</button></div>
+</div>
+<div>
+<div id="lB"></div>
+<p class="cap" id="lC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>Type <code>C.parallel(k)</code> into the hero. The page still gives the right answer, because it runs the loop on one thread. What would happen on eight threads, and why does a parallel <code>i</code> not have the same problem?</p>
+<details class="reveal"><summary>Answer</summary><p>Every iteration of k reads and writes the same <code>C[i][j]</code>. On eight threads they would race: two threads load the same old value, each adds its product, and one store overwrites the other. Iterations of <code>i</code> write disjoint rows of C, so they are independent. Halide refuses to parallelise a reduction variable that may race unless the update is declared atomic (<code>atomic()</code>, accepted when Halide can prove the operator associative and commutative) or races are explicitly allowed (<code>allow_race_conditions()</code>); with <code>atomic()</code> the additions become atomic updates, and their order changes from run to run. Deciding which loops may run in parallel, or be reordered at all, is a question about dependences between iterations: the subject of <a href="polyhedral.html">chapter 7</a>.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p><b>Halide</b> exposes exactly these primitives; a schedule is written by hand or produced by one of its autoschedulers. <b>TVM</b> took the idea over: its tensor-expression language had <code>s[C].split</code>, <code>reorder</code>, <code>tile</code>, <code>fuse</code>, <code>vectorize</code>, <code>parallel</code> and <code>compute_at</code>; its newer TensorIR schedules (<code>tvm.tir.Schedule</code>: <code>get_loops</code>, <code>split</code>, <code>reorder</code>, <code>compute_at</code>, <code>cache_read</code>, <code>tensorize</code>) apply the same moves to an IR that can be printed and checked after each step (the TVM documentation and the paper <i>TensorIR: An Abstraction for Automatic Tensorized Program Optimization</i>).</p>
+<p><b>MLIR</b> writes schedules as IR of their own: the transform dialect. A script matches operations and tiles, fuses and vectorises them; chapter 9 runs the one below and records every stage. <b>Triton</b> fixes most of the schedule by construction: the programmer writes code for one block of the output (<code>BLOCK_M × BLOCK_N</code>), and the compiler decides the layout of a block across threads, vectorisation and shared memory; tile sizes, <code>num_warps</code> and <code>num_stages</code> stay as parameters that <code>triton.autotune</code> searches (<i>Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations</i>). On a GPU the tile maps to a thread block and its shared memory: see <a href="https://apaznikov.github.io/gpu-from-the-inside/shared.html">shared memory</a> and <a href="https://apaznikov.github.io/gpu-from-the-inside/matmul.html">matmul</a> in the GPU course.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir#L4">programs/09-mlir/schedule_tile.mlir · 4-16</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-mlir">module attributes {<span class="k">transform.with_named_sequence</span>} {
+  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+    <span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+    <span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
+      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+    <span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+    <span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
+      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+    <span class="k">transform.yield</span>
+  }
+}</code></pre></div>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="fusion.html"><span>Previous</span>Fusion</a><a class="nx" href="polyhedral.html"><span>Next</span>The polyhedral view</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Design preview: the “SSA notebook” style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/toyc.js"></script><script src="js/schedules.js"></script>
+</body>
+</html>

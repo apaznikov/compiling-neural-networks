@@ -478,7 +478,7 @@ function fitView() {
   window.G.bars($('mw'), w.map(x => ({label: FNAMES[x.i], value: Math.abs(x.v), text: (x.v > 0 ? '+' : '−') + nf(Math.abs(x.v), 2), cls: x.v > 0 ? '' : 'lo'})), wm);
 }
 // an empty chart says what fills it, as the race chart does
-function fitEmpty() { const v = $('mS'); v.innerHTML = `<text class="ph" x="50%" y="50%" text-anchor="middle" fill="var(--mut)">${L.costNeed}</text>`; }
+function fitEmpty() { const v = $('mS'); v.innerHTML = `<text class="ph" x="50%" y="50%" text-anchor="middle" fill="var(--mut)">${L.costNeed}</text>`; window.G.wrapText(v.firstChild, (v.clientWidth || 500) - 24, true); }
 safe(fitEmpty);
 new ResizeObserver(() => { if ($('mS').querySelector('circle')) safe(fitView); }).observe($('mF'));
 
@@ -496,7 +496,10 @@ $('noiseB').onclick = async () => {
   safe(drawNoise);
 };
 let NOISE = null;
-safe(() => { const v = $('nS'); v.setAttribute('height', 60); v.innerHTML = `<text x="12" y="36" fill="var(--mut)">${ru ? 'Здесь появятся замеры после нажатия кнопки.' : 'The timings appear here after you press the button.'}</text>`; });
+function noiseEmpty() { const v = $('nS'); v.innerHTML = `<text x="12" y="36" fill="var(--mut)">${ru ? 'Здесь появятся замеры после нажатия кнопки.' : 'The timings appear here after you press the button.'}</text>`; v.setAttribute('height', 42 + 18 * window.G.wrapText(v.firstChild, (v.clientWidth || 500) - 24)); }
+safe(noiseEmpty);
+// the placeholders are wrapped again once the web fonts have replaced the fallback
+document.fonts.ready.then(() => { if (!$('mS').querySelector('circle')) safe(fitEmpty); if (!NOISE) safe(noiseEmpty); });
 function drawNoise() {
   if (!NOISE) return;
   const {A, B} = NOISE, svg = $('nS'), W = svg.clientWidth || 500, H = 180, m = {l: 30, r: 16};

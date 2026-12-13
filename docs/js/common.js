@@ -171,6 +171,24 @@ function bars(el, items, max) {
 
 function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem('cnn.' + key)); localStorage.setItem('cnn.' + key, JSON.stringify(val)); } catch (e) { return null; } }
 
-window.G = {$, esc, nf, safe, RM, t, lang, seg, rec, recMeta, gpu, timeIt, timeCPU, pass, bars, store, hl};
+/* A one-line SVG <text> that does not fit `room` pixels is broken into lines at spaces (centred on its y when
+   `center` is set), so a
+   message in a figure is never cut off by the figure's edge whatever the font's width. */
+function wrapText(t, room, center = false, lh = 18) {
+  const words = t.textContent.split(' '), x = t.getAttribute('x');
+  if (t.getComputedTextLength() <= room || words.length < 2) return 1;
+  t.textContent = '';
+  let line = [], tsp = null, n = 0;
+  const start = () => { tsp = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); tsp.setAttribute('x', x); if (n++) tsp.setAttribute('dy', lh); t.appendChild(tsp); };
+  start();
+  for (const w of words) {
+    tsp.textContent = [...line, w].join(' ');
+    if (line.length && tsp.getComputedTextLength() > room) { tsp.textContent = line.join(' '); line = [w]; start(); tsp.textContent = w; }
+    else line.push(w);
+  }
+  if (center) t.firstChild.setAttribute('dy', -(n - 1) * lh / 2);
+  return n;
+}
+window.G = {$, esc, nf, safe, RM, t, lang, seg, rec, recMeta, gpu, timeIt, timeCPU, pass, bars, store, hl, wrapText};
 document.addEventListener('DOMContentLoaded', () => { safe(predicts); safe(copies); safe(autoHL); });
 }

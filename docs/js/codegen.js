@@ -358,7 +358,10 @@ function lat() {
   if (!W) return;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const items = [{l: L.model, v: ns, m: true}, ...BUILDS.map(b => ({l: L.recB(b), v: rec(b, 'dot') ? rec(b, 'dot').ns_per_call : 0, b}))];
-  const mx = Math.max(...items.map(i => i.v)) * 1.05, lx = Math.min(150, W * 0.38), rh = (H - 10) / items.length, x1 = W - 64;
+  // the label column is as wide as the longest label, so a wider font never pushes one past the edge
+  svg.innerHTML = items.map(i => `<text font-size="14">${esc(i.l)}</text>`).join('');
+  const lw0 = Math.max(...[...svg.children].map(t => t.getComputedTextLength()));
+  const mx = Math.max(...items.map(i => i.v)) * 1.05, lx = Math.min(lw0 + 16, W * 0.45), rh = (H - 10) / items.length, x1 = W - 64;
   let o = '';
   items.forEach((it, i) => {
     const y = 5 + i * rh, bw = Math.max(2, it.v / mx * (x1 - lx)), bh = Math.min(24, rh - 8);
@@ -369,6 +372,7 @@ function lat() {
   svg.innerHTML = o;
 }
 new ResizeObserver(() => safe(lat)).observe($('lF'));
+document.fonts.ready.then(() => safe(lat));
 safe(lat);
 safe(() => {
   const f = Math.fround, n = 4096, x = new Float32Array(n), y = new Float32Array(n);

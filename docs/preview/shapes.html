@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shapes, quantisation and memory · Compiling neural networks</title>
+<meta name="description" content="Dynamic shapes and guards, int8 and fp8 arithmetic, and memory planning with buffer reuse and checkpointing: what a compiler does when the model does not fit the clean picture.">
+<link rel="alternate" hreflang="ru" href="ru/shapes.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="pv">Design preview: the “SSA notebook” style. <a href="../shapes.html">The course in its current design</a></div>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class="on"></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/shapes.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: the price of buckets</a><a href="#symbolic">What the code depends on</a><a href="#recorded">Recorded: torch.compile meets new batch sizes</a><a href="#quant">Eight-bit integers: scale and zero point</a><a href="#intmm">The integer product</a><a href="#formats">Floating formats below 32 bits</a><a href="#plan">Memory planning</a><a href="#order">The order of kernels changes the peak</a><a href="#train">Training: activations and checkpointing</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
+<main id="main">
+
+<style>
+#src{min-height:200px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+#hCode{max-height:470px;font-size:13px}
+mark.sym{background:var(--y);color:var(--ony);padding:0 2px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6em;gap:4px 12px;align-items:center;margin:6px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.gl{margin:8px 0 0;padding-left:1.2em}.gl li{margin:4px 0}
+#gF{min-height:200px}#mGF{min-height:340px}#cF{min-height:220px}
+tr.sel td{background:var(--off)}
+#mT tr[data-i]{cursor:pointer}
+.calls{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0 10px}.calls b{min-width:9.5em;font-weight:600;font-size:15px}.calls span{font:600 14px/1 var(--mono);padding:9px 6px;min-width:3em;text-align:center;border:2px solid var(--ln);background:var(--b);color:var(--on)}.calls span.rc{background:var(--r)}.calls em{font-style:normal;color:var(--mut);font-size:14px;margin-left:6px}
+.wrap .run pre,.wrap .run pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+.legend2{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:8px}.legend2 i{display:inline-block;width:14px;height:14px;border:2px solid var(--ln);margin-right:6px;vertical-align:-2px}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.qgrid svg{width:100%;height:auto;display:block;border:3px solid var(--ln);background:var(--s2)}
+.bits{font:500 13px/1.6 var(--mono);word-break:break-all}.bits i{font-style:normal;padding:3px 2px;display:inline-block}.bits .sg{background:var(--r);color:var(--on)}.bits .ex{background:var(--y);color:var(--ony)}.bits .ma{background:var(--b);color:var(--on)}
+#mS{font-size:13px}
+.ord{margin:0 0 16px}.prof{display:flex;align-items:flex-end;gap:3px;height:90px;border-bottom:3px solid var(--ln)}
+.prof span{flex:1;background:var(--b);min-height:2px}.prof span.pk{background:var(--r)}
+.seq{font:500 13px/1.5 var(--mono);color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin:10px 0}.strip i{width:12px;height:22px;border:2px solid var(--ln);background:var(--s2)}.strip i.ck{background:var(--y)}
+.kv.sm{grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}.kv.sm b{font-size:clamp(20px,2.1vw,26px);white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 13</div>
+<div class="hg">
+<div>
+<h1>Shapes, quantisation and memory</h1>
+<p class="lead">So far every tensor had a size known when the program was written. Real batches vary, real weights are stored in eight bits, and real memory runs out. Here the toy compiler compiles a program once for every batch size: the numbers that depend on the symbolic size are marked in the code it generates.</p>
+<div class="row" id="hP" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program, with a symbolic dimension</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="sl" style="margin-top:12px"><label for="hR" id="hRl">Run with B =</label><output id="hRv"></output></div>
+<input type="range" id="hR" min="2" max="64" step="1" value="12">
+<div class="kv sm" id="hK" style="margin-top:12px"></div>
+<p class="cap" id="hC"></p>
+</div>
+<div>
+<div class="panel mark"><div class="lbl">Generated once; marked: expressions in the symbol</div><pre id="hCode" aria-label="Generated JavaScript with symbolic sizes"></pre></div>
+<div class="lbl" style="margin-top:14px">Guards the code needs</div>
+<ul class="gl" id="hG"></ul>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: the price of buckets</h2>
+<p>A server receives batches of every size from 1 to 64, equally often. Rather than compile 64 versions, it compiles one per power of two, 1, 2, 4, …, 64, and pads each batch up to the next one: a batch of 33 runs as 64 rows, 31 of them zeros.</p>
+</div>
+<div class="co predict" id="p-buckets" data-right="c">
+  <div class="h">Predict</div>
+  <p>Over all requests, what fraction of the rows the server computes is padding?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>about half: on average a batch sits halfway up its bucket</button>
+    <button class="btn" data-o="b"><b>B</b>under 5 %: most batches are close to a power of two</button>
+    <button class="btn" data-o="c"><b>C</b>about a quarter</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The useful rows sum to <span id="pA"></span>, the computed rows to <span id="pB"></span>: <span id="pP"></span> is padding. Half of all batches fall in the top bucket (33 to 64), where on average a quarter of 64 is wasted; the small buckets waste more per batch but hold few batches. Seven compilations instead of 64, for a quarter of the work: whether that is a good trade depends on what a compilation costs, which the next section lets you change.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="symbolic">What the code depends on</h2>
+<p>A shape is symbolic when the compiler knows its name but not its value. Shape inference still works: <code>x[B, 128] @ W[128, 64]</code> is <code>[B, 64]</code>, and a reduction over the rows of <code>[B, 256]</code> is <code>[B, 1]</code>. What changes is the generated code. Loop bounds, buffer sizes and the strides of every index become expressions in <code>B</code> instead of numbers. The marked expressions in the hero are those: <span id="symL"></span>.</p>
+<p>The toy compiler has no symbolic shapes, so this page finds them from outside. It compiles the program at four sizes, 1009, 2003, 3001 and 4001, lines up the four generated codes token by token, and fits every number that differs as a polynomial in the symbol (attention's <code>S × S</code> scores need a square term). A fourth sample checks the fit. The result is one function that takes <code>B</code> as an argument, and the slider runs it against the code specialised for that size and the interpreter.</p>
+<p>Some decisions cannot be made symbolically, and become <b>guards</b>: conditions checked at run time before the compiled code is used. A size of 1 broadcasts differently from any other, so compilers treat it apart (torch.compile specialises sizes 0 and 1). An index must fit its integer type. Two symbolic sizes that the program adds together must be equal, or broadcastable. When a guard fails, the compiler compiles again.</p>
+</div>
+<div>
+<h3 style="margin-top:0">Specialise, pad, or stay symbolic</h3>
+<p>Each strategy below serves the same stream of 60 requests. Specialising compiles each new size once and runs it exactly. Automatic dynamic, torch.compile's default, compiles the first size statically and recompiles with a symbolic dimension when a second size arrives. Buckets and padding trade compilations for wasted rows. Symbolic code runs every size from one compilation, possibly a little slower: the compiler knows less, so it cannot unroll or pick tiles for an exact size.</p>
+<div class="row" id="gD" style="margin:10px 0"></div>
+<div class="sl"><label for="gC">One compilation costs</label><output id="gCv"></output></div>
+<input type="range" id="gC" min="0" max="3000" step="50" value="800">
+<div class="sl"><label for="gS">Symbolic code is slower by</label><output id="gSv"></output></div>
+<input type="range" id="gS" min="0" max="50" step="1" value="10">
+<div class="scroll" style="margin-top:8px"><table class="stack" id="gT"></table></div>
+<div class="row" id="gK" style="margin:12px 0 8px"></div>
+<div class="panel"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="The request stream under the chosen strategy"></svg></div></div>
+<div class="legend2" id="gL"></div>
+<p class="cap"><span class="tag mod">model</span> 0.05 ms per computed row; a compilation costs what the slider says.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="recorded">Recorded: torch.compile meets new batch sizes</h2>
+<p>One small function, <code>gelu(x @ w + b)</code> with <code>x</code> of shape [batch, 256], called with batch sizes <span id="rSeq"></span> on an <span id="rDev"></span>, under three settings: the default, <code>dynamic=False</code>, and <code>mark_dynamic</code> on the batch dimension. Red cells are calls that compiled a new graph.</p>
+<div id="rCalls"></div>
+<p id="rSum"></p>
+<p>The log shows why. The default's first graph guards the exact size of <code>x</code>; the second call fails that guard, and Dynamo recompiles with the batch dimension symbolic. The new graph carries two guards of its own, and they are the two this page's toy derived for its hero: the size is at least 2 (sizes 0 and 1 are specialised), and it is small enough for 32-bit indexing in the generated kernels. For the same function written in the toy language, the page's fitter puts that bound at <span id="rLim"></span>, the number in the log.</p>
+</div>
+<div>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> recorded on NVIDIA GeForce RTX 2080 Ti, 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_recompiles.tsv">raw record: gpu_recompiles.tsv</a></div><pre><code># device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# function	gelu(x @ w + b), x [batch, 256], w [256, 512], fp32
+# call_ms	wall time of one call after torch.cuda.synchronize, including compilation
+table	calls
+setting	call	batch	recompiled	graphs_so_far	call_ms
+default	0	4	1	1	2338.339
+default	1	8	1	2	1551.413
+default	2	16	0	2	0.4132
+default	3	7	0	2	0.2167
+default	4	33	0	2	0.2854
+default	5	8	0	2	0.1933
+static	0	4	1	1	1166.6974
+static	1	8	1	2	1507.2443
+static	2	16	1	3	1468.133
+static	3	7	1	4	1653.7598
+static	4	33	1	5	1721.4871
+static	5	8	0	5	0.2315
+mark_dynamic	0	4	1	1	1293.6143
+mark_dynamic	1	8	0	1	0.2707
+mark_dynamic	2	16	0	1	0.1671
+mark_dynamic	3	7	0	1	0.149
+mark_dynamic	4	33	0	1	0.1419
+mark_dynamic	5	8	0	1	0.1444</code></pre></div>
+<div class="lbl">Default mode: the guard that fails, and the guards of the symbolic graph</div>
+<div class="wrap"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_recompiles.txt">raw record: gpu_recompiles.txt</a></div><pre><code>V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:19.538000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/1] [__recompiles]     - 0/0: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 4, actual 8
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: 2 &lt;= L[&#x27;x&#x27;].size()[0]  # return F.gelu(x @ w + b)  # /programs/gpu/recompiles.py:29 in fn (user code shown is first use of this value--the guard itself is not due user code but due to 0/1 specialization in the framework; to avoid specialization try torch._dynamo.mark_unbacked(tensor, dim))
+V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__guards] +- LAMBDA_GUARD: L[&#x27;x&#x27;].size()[0] &lt;= 4194303  # (_inductor/codegen/simd.py:1245 in can_use_32bit_indexing)</code></pre></div></div>
+<div class="lbl"><code>dynamic=False</code>: the fifth graph, after four failed guards</div>
+<div class="wrap"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_recompiles.txt">raw record: gpu_recompiles.txt</a></div><pre><code>V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles] Recompiling function fn in /w/programs/gpu/recompiles.py:28
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     triggered by the following guard failure(s):
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/3: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 7, actual 33
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/2: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 16, actual 33
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/1: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 8, actual 33
+V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__recompiles]     - 0/0: tensor &#x27;L[&#x27;x&#x27;]&#x27; size mismatch at index 0. expected 4, actual 33</code></pre></div></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="quant">Eight-bit integers: scale and zero point</h2>
+<p>Affine quantisation stores a real number <i>x</i> as an integer <i>q</i> with two parameters: a scale <i>s</i> and a zero point <i>z</i>, so that <i>x</i> ≈ <i>s</i> · (<i>q</i> − <i>z</i>). Quantising is <i>q</i> = clamp(round(<i>x</i> / <i>s</i>) + <i>z</i>), with rounding half to even, as the ONNX operator <code>QuantizeLinear</code> specifies. The scale is the step between neighbouring values; the zero point is the integer that stands for 0, so that 0, which padding and relu produce constantly, is represented exactly.</p>
+<p><b>Symmetric</b> quantisation fixes <i>z</i> = 0 and uses −127…127; it suits weights, which are spread around zero. <b>Asymmetric</b> chooses <i>z</i> to fit the range [min, max]; it suits activations after a relu, which are mostly positive. <b>Per tensor</b> uses one scale for the whole matrix; <b>per channel</b> one per output row. The matrix on the right has rows of very different magnitudes, as trained layers often do: with one scale for all, the small rows get only a few of the 255 levels. Add the outlier and watch one large weight spoil its whole tensor, or only its own row.</p>
+<div class="row" id="qG" style="margin:10px 0 6px"></div>
+<div class="row" id="qS" style="margin:0 0 6px"></div>
+<div class="row"><button class="btn" id="qO" type="button" aria-pressed="false">An outlier</button></div>
+<div class="sl" style="margin-top:8px"><label for="qb">Bits</label><output id="qbv"></output></div>
+<input type="range" id="qb" min="2" max="8" step="1" value="8">
+</div>
+<div>
+<div class="qgrid">
+<div><div class="lbl">Weights, 8 × 16 (blue positive, red negative)</div><svg id="qW" role="img" aria-label="The weight matrix"></svg></div>
+<div><div class="lbl">Quantisation error, relative to its largest</div><svg id="qE" role="img" aria-label="The error of each weight"></svg></div>
+</div>
+<div class="kv sm" id="qK" style="margin-top:14px"></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="qT"></table></div>
+<p class="cap"><span class="tag mod">model</span> Everything here is computed on the page; SQNR is the ratio of the weights' energy to the error's, in decibels.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="intmm">The integer product</h2>
+<p>A quantised layer does its arithmetic in integers. For one output, with int8 weights <i>q<sub>w</sub></i> (symmetric, one scale per row) and int8 activations <i>q<sub>x</sub></i> (asymmetric, zero point <i>z<sub>x</sub></i>):</p>
+<div class="codebox"><div class="bar"><span>one output of an int8 layer</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-c">int32_t acc = <span class="n">0</span>;
+<span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; K; j++)
+    acc += (int32_t)qw[i][j] * (qx[j] - zx);          <span class="c">// 8 x 8 bits, summed in 32</span>
+<span class="c">// y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:</span>
+<span class="c">// M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift</span>
+int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((<span class="t">int64_t</span>)acc * M0, shift) + zy);</code></pre></div>
+<p>The products are added in 32 bits: each is at most 127 · 255 in magnitude, and thousands of them must not overflow. The real factor <i>M</i> is applied with an integer multiply and a shift, so that hardware without floating point, or with a fast integer pipeline, never leaves integers. This is the scheme of the paper <i>Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference</i>, and the one integer inference libraries implement. Pick a row of the table to see its numbers.</p>
+<div class="sl" style="margin-top:14px"><label for="mK">Length of the dot product K</label><output id="mKv"></output></div>
+<input type="range" id="mK" min="4" max="20" step="1" value="12">
+<p class="cap" id="mO"></p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="mT"></table></div>
+<pre id="mS" style="margin-top:12px;white-space:pre-wrap"></pre>
+<p class="cap"><span class="tag mod">model</span> The weights are the matrix above quantised per channel at 8 bits, whatever its controls say; the activations are 16 fixed numbers.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="formats">Floating formats below 32 bits</h2>
+<p>Floating-point formats spend their bits on two things: the exponent decides the range, the mantissa the precision. bf16 keeps fp32's eight exponent bits, so anything fp32 can hold it can too, at less than three significant digits; fp16 has more precision and a range that ends at 65 504, which is why fp16 training scales the loss. The two fp8 formats, from the paper <i>FP8 Formats for Deep Learning</i> and the OCP specification, split eight bits two ways: e4m3, with more precision and no infinity, for weights and activations; e5m2, with more range, for gradients. Unlike int8, a float needs no zero point and its step grows with the value; like int8, fp8 still needs a scale per tensor or per block to bring values into its range.</p>
+<div class="scroll"><table class="stack" id="fT"></table></div>
+<p class="cap"><span class="tag mod">model</span> Computed from the number of exponent and mantissa bits; e4m3 uses its top exponent for numbers and keeps only one mantissa pattern there for NaN.</p>
+<div class="g2" style="margin-top:20px">
+<div>
+<label class="lbl" for="fx">Type a number</label>
+<input type="text" id="fx" value="0.1" style="width:12em" autocomplete="off" spellcheck="false">
+<p class="cap">Try 0.1, 300, 70000, 1e-6, 3.14159. The bits are coloured: sign red, exponent yellow, mantissa blue.</p>
+</div>
+<div class="scroll"><table class="stack" id="fC"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="plan">Memory planning</h2>
+<p>Every value a kernel writes needs a buffer from the moment it is written to the last time it is read: its <b>lifetime</b>. Two values whose lifetimes do not overlap can share memory. A memory planner knows all lifetimes before the program runs, so it can lay every buffer at an offset in one arena, and the arena can be far smaller than the sum of the buffers.</p>
+<p>The picture is that plan: time runs left to right, kernel by kernel; each block is a value, as long as its lifetime and as tall as its size, placed at its offset. Yellow blocks are outputs. The dashed line is the peak of live data, a lower bound no plan can beat. <b>In order</b> places values as they are created at the lowest free offset; <b>largest first</b> places big values first, the greedy-by-size strategy of the paper <i>Efficient Memory Management for Deep Neural Net Inference</i>. <b>In place</b> lets an elementwise kernel write over an input that dies in it. Switch fusion on: values that never leave a kernel need no memory at all.</p>
+<p><code>TC.plan</code>, the toy compiler's own planner, reuses whole buffers of equal or larger size rather than offsets in an arena; its total is shown beside the others.</p>
+</div>
+<div>
+<div class="row" id="mP" style="margin-bottom:8px"></div>
+<div class="row" id="mR" style="margin-bottom:8px"></div>
+<div class="row"><button class="btn" id="mF" type="button">fusion</button><button class="btn" id="mI" type="button">in place</button></div>
+<div class="panel" style="margin-top:12px"><div class="fig" id="mGF"><svg id="mG" role="img" aria-label="Memory plan: values as blocks over time and offset"></svg></div></div>
+<p class="cap" id="mC"></p>
+<div class="kv sm" id="mK2"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="order">The order of kernels changes the peak</h2>
+<p>A graph fixes which kernel must run before which, not the whole order. The program below has three independent branches, each producing a full-size tensor that is then reduced to one number per row. Written branch by branch it runs all three elementwise kernels first, so three full-size tensors are alive at once. Run depth first, each branch is reduced before the next begins, and only one branch is alive at a time.</p>
+<div class="codebox"><div class="bar"><span>three branches</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">1024</span>]
+a = <span class="f">exp</span>(x) * <span class="n">2</span>
+b = <span class="f">tanh</span>(x) * <span class="n">3</span>
+c = <span class="f">relu</span>(x) - <span class="n">1</span>
+sa = <span class="f">sum</span>(a, axis=<span class="n">1</span>)
+sb = <span class="f">sum</span>(b, axis=<span class="n">1</span>)
+sc = <span class="f">sum</span>(c, axis=<span class="n">1</span>)
+y = sa + sb + sc
+<span class="k">output</span> y</code></pre></div>
+<p>The best order can be found by search: the page runs a dynamic program over the sets of kernels already executed (a table of 2<sup>11</sup> entries for the 11 kernels here, of which only the sets closed under dependences are reachable), keeping for each the lowest peak that reaches it. Real schedulers cannot afford that on thousands of nodes and use heuristics; XLA's memory scheduler, for one, tries several orderings (list scheduling, depth first, post order) and keeps the one with the smallest peak.</p>
+</div>
+<div id="oG"></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="train">Training: activations and checkpointing</h2>
+<p>Inference frees an activation once the next layer has read it. Training cannot: the backward pass needs each layer's input again, in reverse order, so the forward pass keeps all of them. For a deep network, activations, not weights, fill the memory.</p>
+<p>Checkpointing, or rematerialisation, keeps only every <i>k</i>-th layer's activation. During the backward pass it reruns the forward pass from the nearest checkpoint to rebuild the activations of one segment, uses them and frees them. Memory falls from <i>L</i> activations to about <i>L</i>/<i>k</i> + <i>k</i>, smallest near <i>k</i> = √<i>L</i>, as in the paper <i>Training Deep Nets with Sublinear Memory Cost</i>; the price is one extra forward pass over most layers, about a third more compute when a backward pass costs twice a forward one. Compilers make the choice per tensor rather than per layer: recompute what is cheap (an elementwise op), keep what is expensive (a matmul).</p>
+<div class="sl"><label for="cL">Layers L</label><output id="cLv"></output></div>
+<input type="range" id="cL" min="8" max="96" step="1" value="48">
+<div class="sl"><label for="cK">Checkpoint every k layers</label><output id="cKv"></output></div>
+<input type="range" id="cK" min="1" max="48" step="1" value="7">
+</div>
+<div>
+<div class="lbl">Layers; yellow: activation kept</div>
+<div class="strip" id="cS"></div>
+<div class="panel"><div class="fig" id="cF"><svg id="cG" role="img" aria-label="Memory and recomputation against the checkpoint interval"></svg></div></div>
+<div class="legend2"><span><i style="background:var(--b)"></i>memory, in layer activations</span><span><i style="background:var(--r)"></i>recomputation, % of a training step (dashed, right scale)</span></div>
+<p class="cap" id="cC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>Weights are routinely quantised with one scale per output channel. Activations are almost always quantised with one scale per tensor, never one per input channel. Why the difference, when per-channel scales are clearly more accurate?</p>
+<details class="reveal"><summary>Answer</summary><p>Look at where a scale sits in the dot product. Output <i>i</i> is Σ<sub>j</sub> <i>w<sub>ij</sub> x<sub>j</sub></i>. A weight scale per output row, <i>s<sub>i</sub></i>, is the same for every term of the sum, so it comes out of the sum: the integer loop runs unchanged and <i>s<sub>i</sub></i> joins the single requantisation multiply at the end. An activation scale per input channel, <i>t<sub>j</sub></i>, changes from term to term along the reduction axis, so it cannot come out: every product would need its own rescaling, inside the inner loop, and the integer pipeline is lost. (It can be folded into the weights instead, multiplying column <i>j</i> of the weights by <i>t<sub>j</sub></i> offline; schemes that smooth activation outliers into the weights do exactly that.)</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p><b>torch.compile</b> guards every compiled graph on the shapes it saw. Its documentation on dynamic shapes describes the default: compile the first shapes statically; when a guard fails on a size, recompile with that dimension symbolic, as a <code>SymInt</code>; specialise sizes 0 and 1; and stop recompiling after a fixed number of tries. <code>torch._dynamo.mark_dynamic</code> and <code>dynamic=True</code> ask for symbolic sizes from the start. <b>XLA</b> compiles for static shapes, and JAX's <code>jit</code> traces and compiles again for each new combination of input shapes; padding to buckets is the usual remedy. <b>TVM's Relax</b> makes symbolic shapes first-class in its IR, as in <code>R.Tensor(("n", 4), "float32")</code>, and keeps the relations between them through its passes (the paper <i>Relax: Composable Abstractions for End-to-End Dynamic Machine Learning</i>).</p>
+<p><b>Quantisation</b>: ONNX represents it with <code>QuantizeLinear</code> and <code>DequantizeLinear</code> nodes around ordinary operators (the QDQ format); ONNX Runtime's guide to quantising models covers dynamic quantisation, where activation scales are computed at run time, static quantisation from calibration data, and per-channel weights. TensorRT's guide to quantized types describes explicit quantisation from Q/DQ nodes, with symmetric int8 (zero point 0), and fp8 among its types. A compiler's job is to fuse each dequantise–operate–quantise triple into one integer or fp8 kernel.</p>
+<p><b>Memory</b>: XLA assigns buffers from the liveness of every value (its buffer assignment, with a heap simulator choosing offsets) and lets an elementwise operation share a buffer with its operand; TensorFlow Lite's arena planner places all tensors in one arena by lifetime. For training, PyTorch's AOTAutograd partitions the forward and backward graphs with a min-cut that decides which activations to save and which to recompute, and JAX offers <code>jax.checkpoint</code> with policies for what to save.</p>
+<p>The companion course shows the memory and the low-precision tensor cores these choices target: <a href="https://apaznikov.github.io/gpu-from-the-inside/memory.html">GPU from the inside, How a warp reads memory</a> and <a href="https://apaznikov.github.io/gpu-from-the-inside/tensor.html">Tensor cores and precision</a>. Chapter 14 puts fusion, online softmax and memory together in attention.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="autotune.html"><span>Previous</span>Autotuning and search</a><a class="nx" href="attention.html"><span>Next</span>Attention as a compiler problem</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Design preview: the “SSA notebook” style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/toyc.js"></script><script src="js/shapes.js"></script>
+</body>
+</html>

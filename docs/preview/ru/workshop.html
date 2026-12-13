@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Соберите свой · Компиляция нейросетей</title>
+<meta name="description" content="Весь игрушечный компилятор в одной мастерской: напишите модель, включайте и выключайте проходы, читайте SSA, стоимость, план памяти и сгенерированные JS, C и WGSL и запускайте их против интерпретатора.">
+<link rel="alternate" hreflang="en" href="../workshop.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="pv">Предпросмотр дизайна: стиль «SSA notebook». <a href="../../ru/workshop.html">Курс в текущем дизайне</a></div>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class="on"></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../workshop.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Перед началом: как далеко заходит слияние?</a><a href="#exercises">Упражнения на верстаке</a><a href="#arch">Как устроен toyc</a><a href="#verify">Договор между проходами</a><a href="#host">Запуск WGSL: сторона хоста</a><a href="#extend">Как расширить toyc</a><a href="#twin">Близнец на Python записано</a><a href="#think">Подумайте</a><a href="#real">В настоящих компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:2px solid var(--ln);background:var(--s2)}
+.ed textarea{border:0;min-height:300px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+#gut{margin:0;padding:10px 8px 10px 10px;border:0;border-right:2px solid var(--ln2);background:var(--s1);color:var(--mut);font:14px/1.6 var(--mono);text-align:right;overflow:hidden;user-select:none;max-height:100%}
+#gut .e{background:var(--r);color:var(--on);display:inline-block;min-width:2ch}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ok{margin-top:8px;font-size:14px;color:var(--mut)}
+.tg{font-size:14px;min-height:40px;padding:0 11px}
+.tg:not(.on){text-decoration:line-through;text-decoration-thickness:2px;color:var(--mut)}
+#gF{min-height:420px}#gF.stale{opacity:.35}
+#node{font-size:14px;margin-top:10px;min-height:3em;overflow-wrap:anywhere}
+#kv .was{font-size:13px;color:inherit;opacity:.8}
+#kv b{font-size:clamp(22px,2.4vw,30px)}
+.bench{margin-top:26px;border-top:3px solid var(--ln);padding-top:18px}
+#out{margin-top:14px;min-height:200px}
+#out pre{max-height:520px}
+.plog{margin-bottom:12px}.plog ul{margin:4px 0 0;padding-left:20px;font-size:14px}
+.note{margin-top:12px;padding:10px 12px;border:2px solid var(--ln);border-left:10px solid var(--y);background:var(--s2);font-size:15px}
+.ex{border:var(--rule) solid var(--ln);background:var(--s2);padding:16px 18px;position:relative}
+.ex h3{margin-top:0;font-size:19px}
+.ex .st{font:500 14px/1.4 var(--mono);color:var(--mut)}
+.ex.done{border-left:12px solid var(--b)}.ex.done .st{color:var(--b);font-weight:600}
+.ex pre{margin:8px 0}
+.arch{display:grid;gap:10px}
+.lane{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:2px solid var(--ln2)}
+.lane>span.k{flex:0 0 100%;font-size:13px;color:var(--mut);font-weight:600}
+.lane .d{font:500 13px/1 var(--mono);padding:7px 10px;background:var(--y);color:var(--ony);border-radius:999px;border:2px solid var(--ln)}
+.lane .a{font:700 18px/1 var(--mono);color:var(--mut)}
+.lane button{font:700 14px/1 var(--mono);min-height:40px;padding:0 11px;border:3px solid var(--ln);background:var(--b);color:var(--on);cursor:pointer;box-shadow:4px 4px 0 var(--sh)}
+.lane button.on{background:var(--y);color:var(--ony)}
+.lane button.ref{background:var(--r)}
+#fnS{max-height:460px}
+.tw{overflow-x:auto}
+.bad{color:var(--r)}
+#pk{list-style:none;padding:0;margin:10px 0;display:grid;gap:4px;font-size:15px}
+#pk li.y{color:var(--b);font-weight:600}#pk li.n{color:var(--r);font-weight:600}
+#pc{min-height:330px;white-space:pre;overflow-x:auto}
+#pt{min-height:140px}
+.twb .br .t i+i{z-index:1}
+</style>
+
+<header class="band hero" id="workshop">
+<div class="w">
+<div class="eyebrow">Глава 16</div>
+<div class="hg">
+<div>
+<h1>Соберите свой</h1>
+<p class="lead">Все части компилятора курса на одном верстаке. Напишите программу, включайте и выключайте проходы и правила слияния, смотрите на граф после каждой стадии, читайте сгенерированный код и запускайте его против интерпретатора. Состояние сохраняется в этом браузере и в адресе страницы, так что ссылка воспроизводит ровно то, что вы видите.</p>
+<div class="row" id="pre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Программа</label>
+<div class="ed"><pre id="gut" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></div>
+<div id="msg" class="ok" aria-live="polite"></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="undo" type="button"></button><button class="btn" id="redo" type="button"></button><button class="btn" id="share" type="button"></button><button class="btn" id="reset" type="button"></button></div>
+<p class="cap" id="shareR" aria-live="polite"></p>
+<span class="lbl" style="margin-top:14px">Проходы, в порядке конвейера</span>
+<div class="row" id="passes"></div>
+<span class="lbl" style="margin-top:10px">Правила слияния</span>
+<div class="row" id="fopts"></div>
+</div>
+<div>
+<div class="panel mark">
+<div class="row" style="margin-bottom:8px"><span class="lbl" style="margin:0">Стадия</span><div class="row" id="stg"></div></div>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="Граф программы после выбранной стадии: входы — жёлтые круги, параметры — жёлтые квадраты, операции — блоки, синие и чёрные поочерёдно от ядра к ядру, с номерами k1, k2 и так далее, слитые ядра обведены красным"></svg></div>
+<p class="cap">Жёлтые круги — входы, жёлтые квадраты — параметры. Когда у графа есть ядра, блоки чередуются синий — чёрный (в тёмной теме белый) от ядра к ядру, с номерами k1, k2…, а красная рамка обводит операции, слитые в одно ядро. Щёлкните по блоку, чтобы увидеть его узел.</p>
+<p class="cap" id="gcap"></p>
+<div id="node"></div>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+</div>
+</div>
+<div class="bench">
+<div class="row" id="tabs"></div>
+<div id="out"></div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="row"><button class="btn pri" id="run" type="button"></button><button class="btn" id="gpu" type="button"></button></div>
+<p class="cap" id="rC" aria-live="polite"></p>
+<p class="cap" id="gst" aria-live="polite"></p>
+</div>
+<div>
+<div class="bars" id="rb"></div>
+<div class="kv" id="rk" style="margin-top:12px"></div>
+<p class="m" style="font-size:14px;margin-top:8px">Время <span class="tag live">вживую, ваш браузер</span>, каждое — лучшее из трёх серий примерно по 120 мс.</p>
+</div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Перед началом: как далеко заходит слияние?</h2>
+<p>Загрузите пример с нормализацией слоя. После разложения в нём <span id="pLu"></span> операций, и без слияния каждая — отдельное ядро. Все они работают построчно: два средних, вычитание, корень, масштаб и сдвиг. Ядро, написанное вручную, прочитало бы строку один раз, держало бы её в регистрах и записало бы нормализованную строку.</p>
+</div>
+<div class="co predict" id="p-ln" data-right="a">
+  <div class="h">Предскажите</div>
+  <p>Сколько ядер выдаст toyc для нормализации слоя со всеми тремя правилами слияния?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>6: слияние убирает около половины</button>
+    <button class="btn" data-o="b"><b>B</b>1: всё построчно, значит, всё сливается</button>
+    <button class="btn" data-o="c"><b>C</b>2: по ядру на каждое среднее вместе с поэлементной работой вокруг</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Ядер: <span id="pLn"></span>. Правила toyc локальны и осторожны. После редукции к её ядру ничего не присоединяется, потому что её значение известно только в конце строки; а значение с двумя читателями (здесь <code>d</code>, его читают квадрат и деление) записывается в память, а не вычисляется заново. Одно ядро на строку возможно, но для этого нужен механизм слияния, который понимает, что строка целиком помещается в ядро и её можно прочитать дважды: так поступают слияние с несколькими выходами в XLA и «постоянные» (persistent) редукции в Inductor. Правила показаны в главе 5; журнал проходов показывает, какие из них сработали.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="exercises">Упражнения на верстаке</h2>
+<p class="m">Каждое проверяется при каждом нажатии клавиши на программе из мастерской, со всеми проходами. Решённое упражнение остаётся отмеченным в этом браузере. Попробуйте сами, прежде чем открывать решение.</p>
+<div class="g2">
+<div class="ex"><h3>1. Длинная цепочка, мало ядер</h3><p>Напишите программу хотя бы из 8 операций (после разложения и DCE), которую toyc компилирует не больше чем в 2 ядра.</p><p class="st"></p><details class="reveal"><summary>Одно из решений</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+<div class="ex"><h3>2. Программа, где CSE важна</h3><p>Напишите программу, которая с CSE делает меньше арифметики, чем без неё (остальной конвейер тот же).</p><p class="st"></p><details class="reveal"><summary>Одно из решений</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+<div class="ex"><h3>3. Половина памяти</h3><p>Напишите программу, план памяти которой требует не больше половины байт по сравнению с отдельным буфером для каждого записанного значения.</p><p class="st"></p><details class="reveal"><summary>Одно из решений</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+<div class="ex"><h3>4. Работа во время компиляции</h3><p>Напишите программу, в которой свёртка констант превращает в константы хотя бы 3 операции.</p><p class="st"></p><details class="reveal"><summary>Одно из решений</summary><pre data-hl="toy"></pre><button class="btn ld" type="button"></button></details></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="arch">Как устроен toyc</h2>
+<p>toyc — один файл, <code>site-src/js/toyc.js</code>, около 580 строк, доступный страницам как <code>window.TC</code>. Данные текут в одну сторону. Входная часть превращает текст в токены, токены в дерево, дерево в граф. Проходы принимают граф и возвращают новый граф и журнал; свой вход они никогда не меняют, и поэтому страница может держать все стадии рядом. Анализы читают граф с назначенными ядрами и возвращают числа. Бэкенды читают тот же граф и печатают код. Интерпретатор выполняет любой граф напрямую и служит эталоном, с которым сверяется всё остальное.</p>
+<p>Нажмите на блок, чтобы прочитать исходный текст функции, взятый из работающей страницы. Вся мастерская наверху — это вызовы этих функций в этом порядке; страница добавляет только редактор, переключатели и код хоста для GPU.</p>
+<p class="m">Большую часть работы бэкендов делают две внутренние функции, которые не экспортируются: <code>emitKernel</code> пишет одно ядро как гнездо циклов на любом из трёх языков, а <code>scalar</code> — выражение одного узла внутри ядра.</p>
+</div>
+<div>
+<div class="arch" id="arch">
+<div class="lane"><span class="k">Входная часть</span><span class="d">текст</span><span class="a">→</span><button type="button" data-f="lex">lex</button><span class="a">→</span><span class="d">токены</span><span class="a">→</span><button type="button" data-f="parse">parse</button><span class="a">→</span><span class="d">дерево</span><span class="a">→</span><button type="button" data-f="lower">lower</button><span class="a">→</span><span class="d">граф</span></div>
+<div class="lane"><span class="k">Проходы: граф → {g, log}</span><button type="button" data-f="fold">fold</button><span class="a">→</span><button type="button" data-f="simplify">simplify</button><span class="a">→</span><button type="button" data-f="cse">cse</button><span class="a">→</span><button type="button" data-f="dce">dce</button><span class="a">→</span><button type="button" data-f="decompose">decompose</button><span class="a">→</span><button type="button" data-f="fuse">fuse</button><span class="a">·</span><button type="button" data-f="pipeline">pipeline</button></div>
+<div class="lane"><span class="k">Анализы: граф с ядрами → числа</span><button type="button" data-f="kernels">kernels</button><button type="button" data-f="cost">cost</button><button type="button" data-f="plan">plan</button></div>
+<div class="lane"><span class="k">Бэкенды: граф → код</span><button type="button" data-f="codegenJS">codegenJS</button><button type="button" data-f="codegenC">codegenC</button><button type="button" data-f="codegenWGSL">codegenWGSL</button><button type="button" data-f="draw">draw</button></div>
+<div class="lane"><span class="k">Эталон</span><button type="button" class="ref" data-f="run">run</button><span class="d">выходы</span></div>
+</div>
+<p class="cap" id="fnD"></p>
+<pre data-hl="js" id="fnS"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="verify">Договор между проходами</h2>
+<p>Проход может рассчитывать на то, что гарантируют предыдущие, и сам обязан гарантировать то же. В toyc договор короткий: номер узла равен его позиции в списке; каждый аргумент ссылается на более ранний узел, так что список топологически упорядочен и один проход с начала посещает производителей раньше потребителей; выходы ссылаются на существующие узлы; каждая форма — список положительных целых. После слияния у каждой операции ещё и есть ядро.</p>
+<p>Таблица проверяет его для каждой стадии программы из мастерской, вживую. Она же считает мёртвые узлы: fold, simplify и CSE оставляют их для DCE, и это законно; если DCE не запустить вовсе, ничего не сломается. Выключите DCE на примере «Мусор и константы»: генератор кода всё равно выдаст ядро для каждого мёртвого значения и запишет его в память, запуск по-прежнему совпадёт с интерпретатором, а вкладка стоимости покажет, во что обходится мёртвая работа. Договор хорош настолько, насколько хороши его проверки, и настоящие компиляторы запускают верификатор между проходами: MLIR по умолчанию проверяет каждую операцию после каждого прохода, а <code>opt</code> из LLVM может проверять модуль после каждого прохода с ключом <code>-verify-each</code>.</p>
+</div>
+<div>
+<div class="tw"><table id="vT"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="host">Запуск WGSL: сторона хоста</h2>
+<p>Бэкенд WGSL пишет по вычислительному шейдеру на ядро, по потоку на выходной элемент (для редукции — на сохраняемый элемент), рабочими группами по 64. Кто-то ещё должен их запустить, и это код хоста ниже — функция, которую вызывает кнопка запуска на GPU. Она создаёт по буферу хранения на каждое значение, которое ядро читает или пишет, и загружает входы; для каждого ядра компилирует шейдер, сообщает об ошибке компиляции с номером строки, создаёт конвейер и привязывает буферы ядра в том порядке, в каком их объявляет шейдер; записывает по вычислительному проходу на ядро с ⌈потоков / 64⌉ рабочими группами, чтобы каждое ядро видело записи предыдущего; копирует выходы в буферы, которые процессор может отобразить, читает их и сравнивает с интерпретатором.</p>
+<p>Таблица — план запусков для программы из мастерской <span class="tag mod">модель</span>. Без WebGPU страница так и скажет и выполнит всё остальное. Во что превращаются эти рабочие группы на железе, объясняет курс о GPU: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/workers.html">исполнители</a>, <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/memory.html">память</a> и, о том, почему важно меньше ядер, <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/fusion.html">слияние</a>.</p>
+<div class="tw"><table id="dT"></table></div>
+</div>
+<div>
+<pre data-hl="js" id="hostS" style="max-height:620px"></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="extend">Как расширить toyc</h2>
+<div class="row" id="xs" style="margin-bottom:16px"></div>
+<div id="x0" class="g2">
+<div>
+<p>Новая поэлементная операция, скажем <code>abs</code>, затрагивает все слои, поэтому список ниже длиннее, чем интересна сама операция. В <code>toyc.js</code>: добавить её в <code>ELT1</code> (тогда разбор и правила форм примут <code>abs(x)</code>, а слияние будет считать её поэлементной); задать её смысл интерпретатору в <code>UN</code>; дать свёртке констант ту же функцию в таблице <code>fold</code>; и задать в <code>scalar</code> её написание на каждом языке: <code>Math.abs</code>, <code>fabsf</code>, <code>abs</code>. Если она дороже одного флопа, добавить её в таблицу в <code>cost</code>.</p>
+<p>Затем то же в питоновском близнеце, <code>programs/toyc/toyc.py</code>, и пример в <code>programs/toyc/examples/</code>, который её использует, чтобы её покрыла проверка совпадения ниже. Редукция или операция со своей структурой циклов (например, свёртка) — работа побольше: ей нужен свой вид ядра в <code>kernels</code> и своё гнездо циклов в <code>emitKernel</code>.</p>
+</div>
+<div>
+<div class="codebox"><div class="bar"><span>что меняется в toyc.js ради abs</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-js"><span class="k">const</span> ELT1 = [&#x27;neg&#x27;, &#x27;relu&#x27;, &#x27;exp&#x27;, &#x27;log&#x27;, &#x27;tanh&#x27;, &#x27;sigmoid&#x27;, &#x27;sqrt&#x27;, &#x27;gelu&#x27;, &#x27;abs&#x27;];
+<span class="c">// interpreter</span>
+<span class="k">const</span> UN = {..., abs: Math.abs};
+<span class="c">// constant folding, in fold()</span>
+<span class="k">const</span> F = {..., abs: Math.abs};
+<span class="c">// code generation, in scalar(): the function name per language</span>
+<span class="k">const</span> fn = {js: {..., abs: &#x27;Math.abs&#x27;}, c: {..., abs: &#x27;fabsf&#x27;}, wgsl: {..., abs: &#x27;abs&#x27;}}[lang];</code></pre></div>
+</div>
+</div>
+<div id="x1" class="g2">
+<div>
+<p>Проход — функция из графа в <code>{g, log}</code>, которая не меняет свой аргумент. Напишите свой здесь; он выполнится в вашем браузере, вставленный в конвейер в выбранном месте, на маленькой программе под ним. Затем страница проверит договор: у результата правильная форма, вход не тронут, верификатор принимает граф, а скомпилированная программа по-прежнему совпадает с интерпретатором.</p>
+<p>Пример — понижение силы операции: <code>x * 2</code> в <code>x + x</code>, что точно в плавающей точке. Попробуйте его сломать: меняйте <code>g0</code> вместо копии или направьте аргумент на более поздний узел — и посмотрите, какая проверка это поймает. Посмотрите на ядра после прохода: <code>x + x</code> читает <code>x</code> дважды, слияние toyc считает это двумя читателями, и значение теперь пишется в память между двумя ядрами. Локально более дешёвое переписывание стоило ядра: проходы влияют друг на друга. Расхождение с интерпретатором не равно нулю даже для точного прохода, потому что сгенерированные циклы и интерпретатор округляют по-разному; ошибочный проход даёт расхождение намного больше этого.</p>
+<label class="lbl" for="pt">Тестовая программа</label>
+<textarea id="pt" spellcheck="false" autocomplete="off"></textarea>
+</div>
+<div>
+<label class="lbl" for="pc">Ваш проход</label>
+<textarea id="pc" spellcheck="false" autocomplete="off"></textarea>
+<div class="row" style="margin-top:10px"><span class="lbl" style="margin:0">Вставить</span><div class="row" id="pa"></div></div>
+<div class="row" style="margin-top:10px"><button class="btn pri" id="pr" type="button"></button><button class="btn" id="prs" type="button"></button></div>
+<ul id="pk"></ul>
+<div class="lbl">Журнал вашего прохода</div>
+<pre id="pl"></pre>
+<div class="lbl" style="margin-top:10px">Программа после всего конвейера</div>
+<pre data-hl="mlir" id="ps"></pre>
+</div>
+</div>
+<div id="x2" class="g2">
+<div>
+<p>Бэкенд обходит граф и печатает. Три бэкенда toyc обходят ядра: каждое ядро становится одним гнездом циклов, а выражения слитых узлов пишутся внутри цикла. Бэкенд для цели со своей средой выполнения может обходить узлы. Этот, около двадцати строк скрипта главы, печатает NumPy: одно выражение над массивами на узел, без циклов и вообще без ядер, потому что NumPy выполняет каждое выражение отдельным библиотечным вызовом. Он показывает, что решает бэкенд: что такое единица сгенерированного кода, как пишется каждая операция и какими решениями компилятора цель может воспользоваться (для NumPy слияние ничего не значит).</p>
+<pre data-hl="js" id="npS"></pre>
+</div>
+<div>
+<div class="lbl">Программа из мастерской после последней стадии, на NumPy</div>
+<pre data-hl="python" id="np"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="twin">Близнец на Python <span class="tag rec">записано</span></h2>
+<p><code>programs/toyc/toyc.py</code> — тот же компилятор на Python, функция в функцию: тот же язык, нумерация узлов, журналы проходов, модель стоимости, план буферов, интерпретатор и генерируемый C. Он нужен, чтобы компилятор можно было читать без браузера, и чтобы его можно было проверить: <code>programs/toyc/parity.py</code> запускает оба на каждом примере и сравнивает текст и журнал каждой стадии, число ядер, стоимость, план и C; затем компилирует C с помощью clang, запускает и сравнивает с интерпретатором. Вот CSE на Python рядом с CSE на JavaScript, который можно открыть выше.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/toyc.py#L529">programs/toyc/toyc.py · 529-549</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">        <span class="k">elif</span> op == <span class="s">&#x27;neg&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;neg&#x27;</span>:
+            to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;−(−x) = x&#x27;</span>
+        <span class="k">elif</span> op == <span class="s">&#x27;transpose&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;transpose&#x27;</span>:
+            to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;(xᵀ)ᵀ = x&#x27;</span>
+        <span class="k">if</span> to <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+            log.<span class="f">append</span>(f<span class="s">&quot;%{n[&#x27;id&#x27;]}: {why}&quot;</span>)
+            <span class="k">if</span> n.<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>) <span class="k">and</span> <span class="k">not</span> N[to].<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>):
+                N[to][<span class="s">&#x27;name&#x27;</span>] = n[<span class="s">&#x27;name&#x27;</span>]
+            <span class="f">redirect</span>(g, n[<span class="s">&#x27;id&#x27;</span>], to)
+    <span class="k">return</span> g, log
+
+
+<span class="k">def</span> <span class="f">cse</span>(g0):
+    <span class="s">&quot;&quot;</span><span class="s">&quot;Two nodes with the same operation on the same arguments compute the same value.&quot;</span><span class="s">&quot;&quot;</span>
+    g, log, seen = <span class="f">clone</span>(g0), [], {}
+    N = g[<span class="s">&#x27;nodes&#x27;</span>]
+    <span class="k">for</span> n <span class="k">in</span> N:
+        <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;input&#x27;</span>, <span class="s">&#x27;param&#x27;</span>):
+            <span class="k">continue</span>
+        args = <span class="f">sorted</span>(n[<span class="s">&#x27;args&#x27;</span>]) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;add&#x27;</span>, <span class="s">&#x27;mul&#x27;</span>) <span class="k">else</span> n[<span class="s">&#x27;args&#x27;</span>]
+        mid = (<span class="f">js_str</span>(n[<span class="s">&#x27;value&#x27;</span>]) + <span class="s">&#x27;|&#x27;</span> + <span class="f">jarr</span>(n[<span class="s">&#x27;shape&#x27;</span>])) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;const&#x27;</span> <span class="k">else</span> <span class="s">&#x27;,&#x27;</span>.<span class="f">join</span>(<span class="f">map</span>(str, args))</code></pre></div>
+<p>Расширяя toyc, меняйте обе версии и запускайте <code>python3 programs/toyc/parity.py</code>: проход, который ведёт себя в них по-разному, проявится строкой, где не 1.</p>
+</div>
+<div>
+<div class="bars twb" id="twB"></div>
+<p class="cap" id="twC"></p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/toyc_parity.tsv">исходная запись: toyc_parity.tsv</a></div><pre><code>table	compile
+example	kernels_unfused	kernels_fused	kernels_equal	flops	bytes_unfused	bytes_fused	intermediate_unfused	intermediate_fused	plan_naive	plan_planned	cost_equal	plan_equal	c_equal
+attention	9	7	1	561152	246784	181248	90624	57856	66048	40960	1	1	1
+dense	3	1	1	4227072	492544	230400	131072	0	65536	65536	1	1	1
+dense_dup	5	2	1	4259840	754688	361472	262144	65536	131072	131072	1	1	1
+layernorm	11	6	1	115008	791552	397312	263680	66560	132096	131584	1	1	1
+mlp	10	6	1	654144	159528	88872	54528	19200	20480	18944	1	1	1
+simplify	3	2	1	3072	12288	8192	4096	2048	4096	4096	1	1	1</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>toyc запускает проходы один раз в фиксированном порядке: fold, simplify, CSE, DCE, decompose, fuse. Найдите программу, для которой ещё один запуск simplify в конце конвейера нашёл бы работу. Что это говорит о порядке проходов в настоящем компиляторе?</p>
+<details class="reveal"><summary>Ответ</summary><p>Разложение идёт после simplify и создаёт операции, которых simplify не видел. <code>input x[64, 1]</code>, <code>y = mean(x, axis=1)</code>: среднее по оси длины 1 становится суммой и делением на константу 1, а <code>x ÷ 1 = x</code> — как раз правило simplify, но он уже отработал; во вкладке SSA деление остаётся. Вообще каждый проход может создавать работу для других, поэтому настоящие компиляторы либо повторяют группы проходов (пока что-то меняется или фиксированное число раз), либо собирают переписывания в один механизм, который применяет все шаблоны, пока ни один не подходит: канонизатор MLIR жадно применяет все зарегистрированные свёртки и шаблоны канонизации до неподвижной точки, а стандартные конвейеры LLVM ставят чистящие проходы вроде instcombine по нескольку раз. Какие проходы и в каком порядке запускать — проектное решение без общего наилучшего ответа; это называют задачей упорядочения фаз (phase ordering).</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p>У каждого промышленного компилятора есть такой верстак, сделанный из ключей командной строки. <code>mlir-opt</code> из MLIR запускает любой список проходов (<code>--canonicalize --cse</code>) и печатает IR после каждого с ключом <code>--mlir-print-ir-after-all</code>; <code>opt</code> из LLVM делает то же для LLVM IR с <code>-passes=…</code> и <code>-print-after-all</code>. XLA выгружает HLO до и после оптимизации с <code>XLA_FLAGS=--xla_dump_to=DIR</code>, а по проходам — с <code>--xla_dump_hlo_pass_re</code>. Компилятор PyTorch печатает сгенерированный код с <code>TORCH_LOGS="output_code"</code> и пишет графы и ядра каждой стадии в каталог с <code>TORCH_COMPILE_DEBUG=1</code>. Инфраструктура проходов TVM позволяет инструменту проходов (pass instrument) печатать или проверять модуль вокруг каждого прохода (документация TVM, «Pass Infrastructure»). А Compiler Explorer прячет многое из этого за веб-страницей, очень похожей на эту.</p>
+<p>Всё, что они добавляют к игрушке, — масштаб, а не суть: сотни операций, несколько уровней IR (глава 9), модели стоимости, замеренные на железе (глава 12), и верификаторы между проходами. <a href="compilers.html">Предыдущая глава</a> ставит настоящие компиляторы рядом; <a href="exercises.html">страница упражнений</a> собирает предсказания курса.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="compilers.html"><span>Назад</span>Настоящие компиляторы рядом</a><a class="nx" href="exercises.html"><span>Дальше</span>Упражнения</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Предпросмотр дизайна: стиль «SSA notebook».", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/toyc.js"></script><script src="../js/workshop.js"></script>
+</body>
+</html>

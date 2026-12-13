@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real compilers side by side · Compiling neural networks</title>
+<meta name="description" content="XLA, TVM, torch.compile, IREE, Triton, ONNX Runtime, TensorRT, Halide, MLIR and Mojo/MAX placed on one pipeline: what each one owns, the names of its IRs, where it hands work to libraries, and how to choose.">
+<link rel="alternate" hreflang="ru" href="ru/compilers.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="pv">Design preview: the “SSA notebook” style. <a href="../compilers.html">The course in its current design</a></div>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class="on"></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/compilers.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: who computes the matmul?</a><a href="#stages">The eight stages, on the toy compiler</a><a href="#irs">One graph, six spellings</a><a href="#partition">Partitioning: who runs which operation</a><a href="#compare">Side by side</a><a href="#choose">Which would you choose?</a><a href="#recorded">Recorded: torch.compile on a GPU</a><a href="#dumps">How to look inside each one</a><a href="#think">Think it through</a><a href="#real">Where the toy compiler stands</a></div></nav>
+<main id="main">
+
+<style>
+.pl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-top:14px}
+.st{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:178px;padding:12px 12px 14px;border:3px solid var(--ln);background:var(--s2);color:var(--ink);font:inherit;cursor:pointer}
+.st:not(:last-child)::after{content:"";position:absolute;right:-12px;top:50%;width:0;height:0;border:7px solid transparent;border-left:9px solid var(--ln);transform:translate(50%,-50%);z-index:1}
+.st .sn{font:600 13px/1.25 var(--sans);color:inherit;opacity:.85}
+.st b{font:600 13px/1.3 var(--mono);overflow-wrap:anywhere;letter-spacing:-.02em;max-width:100%}
+.st .tc{margin-top:auto;font:500 13px var(--mono);opacity:.8}
+.st .lb{display:flex;flex-wrap:wrap;gap:3px}.st .lb i{font:600 13px/1 var(--mono);font-style:normal;padding:4px 5px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
+.st.own{background:var(--b);color:var(--on)}
+.st.part{background:var(--y);color:var(--ony)}
+.st.ext{border-style:dashed;background:var(--s2)}
+.st.none{background:var(--off);color:var(--mut);border-color:var(--ln2)}.st.none .sn,.st.none .tc{opacity:1}
+.st.lib{background:var(--s2);box-shadow:inset 0 -12px 0 var(--y)}
+.st.on{box-shadow:inset 0 0 0 3px var(--s2),inset 0 0 0 7px var(--ink)}.st.lib.on{box-shadow:inset 0 -12px 0 var(--y),inset 0 0 0 3px var(--s2),inset 0 0 0 7px var(--ink)}
+.st:focus-visible{outline:4px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--y)}
+.pd{margin-top:16px;min-height:150px}
+.pd .dh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pd h3{margin:0;font-size:19px}
+.badge{font:600 13px/1 var(--mono);padding:6px 8px;border:2px solid var(--ln)}
+.badge.own{background:var(--b);color:var(--on)}.badge.part{background:var(--y);color:var(--ony)}.badge.ext{border-style:dashed}.badge.none{background:var(--off)}.badge.lib{background:var(--y);color:var(--ony)}
+.lbx{font:600 13px var(--mono);padding:2px 6px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lgd span{display:inline-flex;gap:6px;align-items:center}.lgd i{width:18px;height:18px;border:2px solid var(--ln);display:inline-block}
+.ov{overflow-x:auto}
+.ov table{font-size:13px;min-width:520px;width:auto}
+.ov th,.ov td{padding:3px 4px;border:0}
+.ov thead th{text-align:center;font:600 13px var(--mono)}
+.ov th[scope=row]{font:600 13px var(--sans);color:var(--ink);white-space:nowrap;padding-right:12px;cursor:pointer}
+.ov td{width:44px;height:26px;border:2px solid var(--ln);cursor:pointer}
+.ov td.own{background:var(--b)}.ov td.part{background:var(--y)}.ov td.ext{background:var(--s2);border-style:dashed}.ov td.none{background:var(--off);border-color:var(--ln2)}.ov td.lib{background:var(--s2);box-shadow:inset 0 -8px 0 var(--y)}
+.ov td.hl{box-shadow:inset 0 -8px 0 var(--y)}
+.ov tr.on th{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}.ov tr.on td{box-shadow:inset 0 0 0 2px var(--s2),inset 0 0 0 5px var(--ink)}.ov tr.on td.lib,.ov tr.on td.hl{box-shadow:inset 0 -8px 0 var(--y),inset 0 0 0 2px var(--s2),inset 0 0 0 5px var(--ink)}
+.ov td.cs{border-width:3px}
+#tsF{min-height:380px}#paF{min-height:440px}
+#tsO,#spO{max-height:460px;font-size:13px}
+.opsx{display:flex;flex-wrap:wrap;gap:4px 10px;margin:10px 0}
+.opsx .op{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px}.opsx input{width:18px;height:18px;accent-color:var(--b)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px;margin-right:14px}.chk input{width:20px;height:20px;accent-color:var(--r)}.chk select{min-height:40px;font-size:15px}
+.cft{overflow-x:auto}
+.cft table{font-size:14px;min-width:900px}
+.cft th[scope=row]{font:700 14px var(--sans);color:var(--ink);white-space:nowrap}
+.cft td b{font-family:var(--mono);margin-right:4px}
+.cft td.yes b{color:var(--b)}.cft td.part b{color:var(--yt)}.cft td.no b{color:var(--r)}.cft td.unk b{color:var(--mut)}
+.cft td.fail{box-shadow:inset 0 0 0 3px var(--r)}
+.cft tr.out th,.cft tr.out td{opacity:.42}.cft tr.out td.fail{opacity:1}
+.tg{display:inline-block;font:500 13px/1.2 var(--mono);padding:2px 5px;border:1.5px solid var(--ln2);margin:1px 0}.tg.hi{background:var(--y);color:var(--ony);border-color:var(--ln)}
+.scn .btn{text-align:left;font-weight:500;line-height:1.3;padding:8px 12px}
+.pk{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.pk span{font:700 16px var(--sans);padding:8px 12px;border:3px solid var(--ln);background:var(--s2)}
+.pk span.first{background:var(--b);color:var(--on)}
+.rcg{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}#rcS{margin-top:14px}
+.rc .br{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(0,6em)}
+.dumps td{font-size:14px}.dumps td code{font-size:13px}
+@media(max-width:1100px){.pl{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{display:none}}
+@media(max-width:600px){.pl{grid-template-columns:minmax(0,1fr);gap:12px}.st{min-height:0}.st::after{right:50%!important;top:auto!important;bottom:-12px;transform:translate(50%,50%) rotate(90deg)!important;display:block!important}.st:last-child::after{display:none!important}.rcg{grid-template-columns:minmax(0,1fr)}.rc .br{grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,5em)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 15</div>
+<h1>Real compilers side by side</h1>
+<p class="lead" style="max-width:78ch">Every compiler for neural networks does some of the same eight jobs, calls them by its own names, and hands some of them to someone else. Pick a compiler: its stages light up on the common pipeline, with the name of the IR it uses there, the libraries it calls, and the chapter where this course builds that stage for the toy compiler. Pick a stage for details.</p>
+<div class="row" id="pk" style="margin-top:16px" aria-label="Compilers"></div>
+<p class="cap" id="plS" style="margin-top:6px"></p>
+<div class="panel mark" style="margin-top:12px">
+<div class="pl" id="pl" role="group" aria-label="The common pipeline"></div>
+<div class="lgd"><span><i style="background:var(--b)"></i>does it itself</span><span><i style="background:var(--y)"></i>partly, or on request</span><span><i style="border-style:dashed"></i>another tool does it</span><span><i style="background:var(--off);border-color:var(--ln2)"></i>not part of it</span><span><i style="background:var(--s2);box-shadow:inset 0 -6px 0 var(--y)"></i>yellow tags: libraries it hands work to</span></div>
+<div class="pd" id="plD" aria-live="polite"></div>
+</div>
+<div class="g2" style="margin-top:18px;align-items:center">
+<div class="ov"><table id="ov" aria-label="Every compiler against every stage"></table></div>
+<p class="cap">All of them at once: rows are compilers, columns the eight stages. Pick a row. The shape of a row says what kind of tool it is: a whole compiler (XLA, TVM, IREE, torch.compile) is blue from stage 2 to 8, with tuning (stage 6) often only partial; a kernel language (Triton) only in the lower half; a runtime with a kernel library (ONNX Runtime, TensorRT) has no loop-level stage; MLIR is blue where it provides the building blocks.</p>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: who computes the matmul?</h2>
+<p><code>torch.compile</code> in its default mode compiles <code>gelu(x @ W + b)</code> for an NVIDIA GPU, with fp16 matrices of 4096 × 1024 and 1024 × 4096. Inductor generates Triton kernels, and Triton can express a matmul with a fused epilogue.</p>
+</div>
+<div class="co predict" id="p-mm" data-right="a">
+  <div class="h">Predict</div>
+  <p>Which code computes the matrix product?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>cuBLAS, called as an "extern kernel"; a generated Triton kernel does what follows the product</button>
+    <button class="btn" data-o="b"><b>B</b>One Triton kernel that Inductor generates for the whole expression</button>
+    <button class="btn" data-o="c"><b>C</b>cuDNN, which fuses the matmul, bias and GELU in one call</button>
+    <button class="btn" data-o="d"><b>D</b>PyTorch's eager kernels: torch.compile leaves matmuls alone</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> By default Inductor treats matmuls and convolutions as "extern kernels": it calls ATen, which calls cuBLAS, and fuses the cheap elementwise work around it into a generated Triton kernel. A library GEMM tuned by the vendor is hard to beat, and a generated one has to win a measurement to replace it: that is what <code>mode="max-autotune"</code> does: it benchmarks Triton matmul templates against the library call, and where a template wins, Inductor can fuse the elementwise epilogue into it (its <code>epilogue_fusion</code> setting, on by default in the inductor configuration). The trade, library versus generated, appears in every compiler on this page. <a href="#recorded">The Recorded section</a> shows Inductor's output for exactly this case.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="stages">The eight stages, on the toy compiler</h2>
+<div class="g2">
+<div>
+<p>The pipeline in the map is the toy compiler's own, which is why its chapters line up with it. <b>Capture</b> turns a program into a graph (chapter 2). The <b>graph IR</b> holds operations on whole tensors with their shapes (chapter 3). <b>Graph passes</b> rewrite it without changing what it computes (chapter 4). <b>Fusion and partitioning</b> decide which operations share a kernel and which device or library runs each part (chapter 5). The <b>loop and kernel IR</b> spells each kernel as loops over indices (chapters 6, 7, 9). <b>Scheduling and tuning</b> choose the order, tiles and vector widths of those loops, by rule or by search (chapters 8, 12). <b>Code generation</b> turns them into instructions, or into calls to a library (chapters 10, 11). The <b>runtime</b> allocates memory, launches kernels and checks inputs (chapters 13, 16).</p>
+<p>Real compilers differ in where they put the line between stages, and in which stages they do not do at all. Step through the toy's stages on one of three programs: everything shown is produced by <code>window.TC</code> in your browser.</p>
+<div class="row" id="tsP"></div>
+<div class="row" id="tsS" style="margin-top:8px" aria-label="Stage"></div>
+<p class="cap" id="tsC"></p>
+</div>
+<div>
+<div class="panel"><div class="fig" id="tsF"><svg id="tsG" role="img" aria-label="The toy graph at this stage"></svg></div>
+<p class="cap" style="margin-bottom:0">Yellow: inputs and parameters. From stage 4 on, blocks alternate blue and black (white in the dark theme) from one kernel to the next, numbered k1, k2…, and a red frame holds the operations fused into one kernel.</p></div>
+<pre data-hl="mlir" id="tsO" style="margin-top:12px"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="irs">One graph, six spellings</h2>
+<p>At the graph level the IRs say nearly the same thing: values defined once, operations with typed operands, shapes on every value. They differ in what they make explicit. <b>StableHLO</b> has no implicit broadcasting, so adding a bias is a <code>broadcast_in_dim</code> and then an <code>add</code>; a reduction is an operation with a body that names the combining function; and its operation set has no softmax or GELU, so the framework decomposes them before XLA sees the graph (StableHLO Specification). A <b>jaxpr</b> is close to it, since JAX's primitives map nearly one to one onto StableHLO operations. <b>FX</b> keeps PyTorch's own vocabulary and Python's calling convention. <b>Relax</b> keeps high-level operators and adds shape annotations that may hold symbols. <b>ONNX</b> fixes an operator set per version (an opset) so a file can outlive the tool that wrote it.</p>
+<p>The texts beside this paragraph are written by this page from the toy graph, after each IR's documented syntax. They show the structure; they are not the tools' output, which differs in details from version to version. Chapter 9 quotes real MLIR.</p>
+</div>
+<div>
+<div class="row" id="spP"></div>
+<div class="row" id="spS" style="margin-top:8px"></div>
+<pre data-hl="mlir" id="spO" style="margin-top:12px"></pre>
+<p class="cap" id="spC"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="partition">Partitioning: who runs which operation</h2>
+<p>A compiler that does not generate every kernel itself has to split the graph: subgraphs go to whatever can run them (a library, another compiler, an accelerator) and the rest stays on a fallback path. ONNX Runtime asks each execution provider which nodes it can take ("Execution Providers"); TVM's BYOC annotates operations an external codegen supports, merges neighbouring ones into regions and hands each region over as a function ("Bring Your Own Codegen To TVM"); Torch-TensorRT does the same for the parts of a PyTorch graph TensorRT supports; XLA and Inductor make the smaller version of this choice per operation, library call or generated code.</p>
+<p>The rule that matters is that merging must not create a cycle: two supported operations with an unsupported one between them cannot share a subgraph, because the subgraph would need its own output before it starts. Every boundary is a hand-over, and on a discrete accelerator a copy. Choose what the accelerator supports and watch the partitions. <span class="tag mod">model</span></p>
+<div class="row" id="paP"></div>
+<div class="row" id="paD" style="margin-top:8px"></div>
+<div class="opsx" id="paO"></div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="paF"><svg id="paG" role="img" aria-label="The graph partitioned: framed and coloured subgraphs go to the accelerator, dashed operations stay on the fallback"></svg></div></div>
+<div class="kv" id="paK" style="margin-top:12px"></div>
+<p class="cap" id="paC"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="compare">Side by side</h2>
+<p>The same compilers against the questions that usually decide between them. ● yes, ◐ partly or with conditions, ○ no, ? not covered here. Switch on the requirements you have: rows that fail one are dimmed, and the failing cell is framed.</p>
+<div class="row" id="cfF" style="margin:10px 0"></div>
+<div class="cft"><table id="cfT2"></table></div>
+<p class="cap" id="cfC"></p>
+<p class="cap">Sources: each project's documentation as named in the map above. "Dynamic shapes" means one compiled artefact serving many sizes; "No Python at run time" means a documented deployment path without a Python interpreter.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="choose">Which would you choose?</h2>
+<p>Seven situations, with the choice this course would make and why. Each also sets the filters of the table above, so you can see which tools meet its constraints and which would have to be stretched. The reasons are about what each tool owns, not about speed: which of two candidates is faster for a given model is decided by measuring it, and the only measurement on this page is the recorded one below.</p>
+<div class="scn opts" id="scP"></div>
+</div>
+<div>
+<div class="panel" id="scO" aria-live="polite"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w">
+<h2 id="recorded">Recorded: torch.compile on a GPU</h2>
+<div class="g2">
+<div>
+<h3>The matmul from the prediction</h3>
+<p>Inductor's output for <code>gelu(x @ W + b)</code>, 4096 × 1024 by 1024 × 4096 in fp16, compiled in the default mode: the wrapper that runs it. The product is <code>extern_kernels.mm</code>, a call into ATen and so into cuBLAS; the bias and the GELU are one generated Triton kernel, <code>triton_poi_fused_add_gelu_0</code>, which works in place on the product's buffer (<code>buf1 = buf0</code>: the buffer plan of chapter 13, in a real compiler). <span class="tag rec">recorded</span></p>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_mm_bias_gelu.py">raw record: gpu_inductor_mm_bias_gelu.py</a></div><pre><code><span class="k">def</span> <span class="f">call</span>(args):
+    arg0_1, arg1_1, arg2_1 = args
+    args.<span class="f">clear</span>()
+    <span class="f">assert_size_stride</span>(arg0_1, (<span class="n">4096</span>, <span class="n">1024</span>), (<span class="n">1024</span>, <span class="n">1</span>))
+    <span class="f">assert_size_stride</span>(arg1_1, (<span class="n">1024</span>, <span class="n">4096</span>), (<span class="n">4096</span>, <span class="n">1</span>))
+    <span class="f">assert_size_stride</span>(arg2_1, (<span class="n">4096</span>, ), (<span class="n">1</span>, ))
+    <span class="k">with</span> torch.cuda.<span class="f">_DeviceGuard</span>(<span class="n">0</span>):
+        torch.cuda.<span class="f">set_device</span>(<span class="n">0</span>)
+        buf0 = <span class="f">empty_strided_cuda</span>((<span class="n">4096</span>, <span class="n">4096</span>), (<span class="n">4096</span>, <span class="n">1</span>), torch.float16)
+        <span class="c"># Topologically Sorted Source Nodes: [matmul], Original ATen: [aten.mm]</span>
+        extern_kernels.<span class="f">mm</span>(arg0_1, arg1_1, out=buf0)
+        del arg0_1
+        del arg1_1
+        buf1 = buf0; del buf0  <span class="c"># reuse</span>
+        <span class="c"># Topologically Sorted Source Nodes: [add, gelu], Original ATen: [aten.add, aten.gelu]</span>
+        stream0 = <span class="f">get_raw_stream</span>(<span class="n">0</span>)
+        triton_poi_fused_add_gelu_0.<span class="f">run</span>(buf1, arg2_1, <span class="n">16777216</span>, grid=<span class="f">grid</span>(<span class="n">16777216</span>), stream=stream0)</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_inductor_mm_bias_gelu.py">raw record: gpu_inductor_mm_bias_gelu.py</a></div><pre><code><span class="v">@triton.jit</span>
+<span class="k">def</span> <span class="f">triton_poi_fused_add_gelu_0</span>(in_out_ptr0, in_ptr0, xnumel, XBLOCK : tl.constexpr):
+    xnumel = <span class="n">16777216</span>
+    xoffset = tl.<span class="f">program_id</span>(<span class="n">0</span>) * XBLOCK
+    xindex = xoffset + tl.<span class="f">arange</span>(<span class="n">0</span>, XBLOCK)[:]
+    xmask = tl.<span class="f">full</span>([XBLOCK], <span class="k">True</span>, tl.int1)
+    x2 = xindex
+    x0 = (xindex % <span class="n">4096</span>)
+    tmp0 = tl.<span class="f">load</span>(in_out_ptr0 + (x2), <span class="k">None</span>).<span class="f">to</span>(tl.float32)
+    tmp1 = tl.<span class="f">load</span>(in_ptr0 + (x0), <span class="k">None</span>, eviction_policy=<span class="s">&#x27;evict_last&#x27;</span>).<span class="f">to</span>(tl.float32)
+    tmp2 = tmp0 + tmp1
+    tmp3 = tmp2.<span class="f">to</span>(tl.float32)
+    tmp4 = <span class="n">0.5</span>
+    tmp5 = tmp3 * tmp4
+    tmp6 = <span class="n">0.7071067811865476</span>
+    tmp7 = tmp3 * tmp6
+    tmp8 = libdevice.<span class="f">erf</span>(tmp7)
+    tmp9 = <span class="n">1.0</span>
+    tmp10 = tmp8 + tmp9
+    tmp11 = tmp5 * tmp10
+    tmp12 = tmp11.<span class="f">to</span>(tl.float32)
+    tl.<span class="f">store</span>(in_out_ptr0 + (x2), tmp12, <span class="k">None</span>)
+<span class="s">&#x27;&#x27;</span><span class="s">&#x27;, device_str=&#x27;</span>cuda&#x27;)</code></pre></div>
+</div>
+<div>
+<h3>Modes on a transformer block</h3>
+<p>A pre-norm transformer block (model width 512, 8 heads, feed-forward 2048, fp16, inference) in eager mode and under <code>torch.compile</code> with each mode, at one small shape and one larger. Each compiled mode ran in a fresh process with an empty Inductor cache, so the compile time is the cold cost. <span class="tag rec">recorded</span></p>
+<div class="rcg" id="rcB"></div>
+<p id="rcS"></p>
+</div>
+</div>
+<div class="g2" style="margin-top:18px">
+<div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/compilers.py#L30">programs/gpu/compilers.py · 30-66</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-python"><span class="k">class</span> <span class="f">Block</span>(nn.Module):
+    <span class="s">&quot;&quot;</span><span class="s">&quot;Pre-norm transformer encoder block: attention and an MLP, each with a residual.&quot;</span><span class="s">&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="f">__init__</span>(self, d=D_MODEL, h=HEADS, f=D_FF):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.h = h
+        self.ln1 = nn.<span class="f">LayerNorm</span>(d)
+        self.qkv = nn.<span class="f">Linear</span>(d, <span class="n">3</span> * d)
+        self.proj = nn.<span class="f">Linear</span>(d, d)
+        self.ln2 = nn.<span class="f">LayerNorm</span>(d)
+        self.fc1 = nn.<span class="f">Linear</span>(d, f)
+        self.fc2 = nn.<span class="f">Linear</span>(f, d)
+
+    <span class="k">def</span> <span class="f">forward</span>(self, x):
+        b, n, d = x.shape
+        q, k, v = self.<span class="f">qkv</span>(self.<span class="f">ln1</span>(x)).<span class="f">split</span>(d, dim=-<span class="n">1</span>)
+        q, k, v = (t.<span class="f">view</span>(b, n, self.h, d // self.h).<span class="f">transpose</span>(<span class="n">1</span>, <span class="n">2</span>) <span class="k">for</span> t <span class="k">in</span> (q, k, v))
+        a = F.<span class="f">scaled_dot_product_attention</span>(q, k, v)
+        x = x + self.<span class="f">proj</span>(a.<span class="f">transpose</span>(<span class="n">1</span>, <span class="n">2</span>).<span class="f">reshape</span>(b, n, d))
+        <span class="k">return</span> x + self.<span class="f">fc2</span>(F.<span class="f">gelu</span>(self.<span class="f">fc1</span>(self.<span class="f">ln2</span>(x))))
+
+
+<span class="k">def</span> <span class="f">one</span>(mode, batch, seq):
+    <span class="f">seed</span>(<span class="n">0</span>)
+    m = <span class="f">Block</span>().<span class="f">cuda</span>().<span class="f">half</span>().<span class="f">eval</span>()
+    x = torch.<span class="f">randn</span>(batch, seq, D_MODEL, device=<span class="s">&quot;cuda&quot;</span>, dtype=torch.float16)
+    <span class="k">with</span> torch.<span class="f">no_grad</span>():
+        ref = <span class="f">m</span>(x).<span class="f">float</span>()
+        f = m <span class="k">if</span> mode == <span class="s">&quot;eager&quot;</span> <span class="k">else</span> torch.<span class="f">compile</span>(m, mode=mode, dynamic=<span class="k">False</span>)
+        torch.cuda.<span class="f">synchronize</span>()
+        t0 = time.<span class="f">time</span>()
+        y = <span class="f">f</span>(x)
+        torch.cuda.<span class="f">synchronize</span>()
+        cs = time.<span class="f">time</span>() - t0 <span class="k">if</span> mode != <span class="s">&quot;eager&quot;</span> <span class="k">else</span> <span class="n">0.0</span>
+        diff = (y.<span class="f">float</span>() - ref).<span class="f">abs</span>().<span class="f">max</span>().<span class="f">item</span>()
+        t = <span class="f">bench_us</span>(<span class="k">lambda</span>: <span class="f">f</span>(x), warmup=<span class="n">20</span>, reps=<span class="n">30</span>)
+    <span class="f">row</span>(mode, batch, seq, cs, t, diff)</code></pre></div>
+</div>
+<div>
+<p>Where the time goes in <code>max-autotune</code>: for every matmul shape, Inductor benchmarks Triton templates with different tilings against the library call (<code>mm</code>, <code>addmm</code>) and keeps the fastest. The first two of its tables from this run; which side wins changes with the shape. <span class="tag rec">recorded</span></p>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_compilers.err">raw record: gpu_compilers.err</a></div><pre><code>AUTOTUNE mm(64x512, 512x2048)
+  triton_mm_35 0.0158 ms 100.0% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_mm_38 0.0164 ms 96.3% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=4
+  triton_mm_42 0.0176 ms 89.8% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=4
+  triton_mm_44 0.0199 ms 79.1% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_mm_40 0.0200 ms 78.8% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_mm_37 0.0201 ms 78.5% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=8
+  triton_mm_48 0.0204 ms 77.5% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_mm_36 0.0205 ms 77.0% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=8
+  triton_mm_41 0.0205 ms 77.0% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=8
+  mm 0.0223 ms 70.6% 
+SingleProcess AUTOTUNE benchmarking takes 4.7619 seconds and 0.0077 seconds precompiling for 18 choices
+AUTOTUNE mm(64x2048, 2048x512)
+  mm 0.0225 ms 100.0% 
+  triton_mm_52 0.0228 ms 98.9% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=32, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_mm_55 0.0276 ms 81.5% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=4
+  triton_mm_59 0.0405 ms 55.7% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=4
+  triton_mm_54 0.0415 ms 54.3% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=8
+  triton_mm_58 0.0429 ms 52.5% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=8
+  triton_mm_53 0.0443 ms 50.9% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=32, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=8
+  triton_mm_51 0.0476 ms 47.3% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=16, BLOCK_M=32, BLOCK_N=32, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=1, num_warps=2
+  triton_mm_65 0.0488 ms 46.2% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_mm_56 0.0610 ms 36.9% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+SingleProcess AUTOTUNE benchmarking takes 2.0700 seconds and 0.0023 seconds precompiling for 18 choices</code></pre></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="dumps">How to look inside each one</h2>
+<p>Every compiler here can show its intermediate stages, and reading them is the fastest way to learn what it did to a model. The switches below are documented by each project; the recorded runs of this course were made with several of them.</p>
+<div class="scroll"><table class="dumps stack">
+<thead><tr><th>Compiler</th><th>What to run</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td data-l="Compiler"><b>torch.compile</b></td><td data-l="What to run"><code>TORCH_LOGS="graph_code,output_code"</code>; <code>torch._dynamo.explain(f)(x)</code></td><td data-l="What it shows">Dynamo's FX graphs, Inductor's generated wrapper and Triton or C++ kernels; graph breaks and their reasons ("torch._logging", "torch.compile Troubleshooting")</td></tr>
+<tr><td data-l="Compiler"><b>JAX / XLA</b></td><td data-l="What to run"><code>jax.jit(f).lower(x).as_text()</code>; <code>.compile().as_text()</code>; <code>XLA_FLAGS=--xla_dump_to=DIR</code></td><td data-l="What it shows">StableHLO before XLA, optimised HLO after its passes, and HLO dumps per pass ("Ahead-of-time lowering and compilation", XLA "Flags")</td></tr>
+<tr><td data-l="Compiler"><b>TVM</b></td><td data-l="What to run"><code>mod.show()</code> after each transformation</td><td data-l="What it shows">The IRModule as TVMScript: Relax functions and TensorIR functions</td></tr>
+<tr><td data-l="Compiler"><b>IREE</b></td><td data-l="What to run"><code>iree-compile --compile-to=flow</code> (or another phase); <code>--mlir-print-ir-after-all</code></td><td data-l="What it shows">The program stopped at a phase (input, flow, stream, hal, …), or after every pass</td></tr>
+<tr><td data-l="Compiler"><b>Triton</b></td><td data-l="What to run"><code>kernel.asm["ttir" | "ttgir" | "llir" | "ptx"]</code>; <code>MLIR_ENABLE_DUMP=1</code></td><td data-l="What it shows">Every stage of one kernel (chapter 11 records them all), or the IR before every pass</td></tr>
+<tr><td data-l="Compiler"><b>ONNX Runtime</b></td><td data-l="What to run"><code>SessionOptions.optimized_model_filepath</code></td><td data-l="What it shows">The graph after optimisation, as an ONNX file</td></tr>
+<tr><td data-l="Compiler"><b>TensorRT</b></td><td data-l="What to run"><code>trtexec --onnx=m.onnx --verbose --dumpLayerInfo --profilingVerbosity=detailed</code></td><td data-l="What it shows">The fused layers of the engine and the kernel chosen for each</td></tr>
+<tr><td data-l="Compiler"><b>Halide</b></td><td data-l="What to run"><code>f.compile_to_lowered_stmt("f.stmt", args)</code></td><td data-l="What it shows">The loop nest the schedule produced</td></tr>
+<tr><td data-l="Compiler"><b>MLIR</b></td><td data-l="What to run"><code>mlir-opt … --mlir-print-ir-after-all</code></td><td data-l="What it shows">The module after every pass (chapter 9 records a whole pipeline)</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<div class="h">Think it through</div>
+<p>A team ships a model with TensorRT on one GPU type and with ONNX Runtime's CPU provider as the fallback. A new operation appears in the next version of the model, an activation neither TensorRT nor ONNX Runtime has a kernel for. They can write a plugin kernel for TensorRT, or a custom operator for ONNX Runtime, or move to a compiler that generates code. What does each choice cost them, now and at the next new operation?</p>
+<details class="reveal"><summary>Answer</summary><p>A library-based runtime runs what someone has written a kernel for. A plugin or custom operator solves today's problem with a hand-written kernel per target (one for TensorRT on the GPU, one for the CPU fallback), and it does not fuse: the new activation becomes a kernel of its own, with its input and output going through memory, in the middle of what used to be a fused chain, and the partition around it may split. The next new operation costs the same again. A compiler that generates code from a description of the operation (Inductor, XLA, TVM, IREE) covers a new elementwise operation for free and fuses it with its neighbours, because it only needs the operation's definition; what it may lose is the last bit of speed on the large matmuls and convolutions, where a vendor library or TensorRT's tuned tactics are strong. That is why the tools converge on the hybrid this chapter keeps showing: generated code for the long tail, library calls for the few heavy operations, and a measurement to decide at the boundary.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">Where the toy compiler stands</h2>
+<p>The toy compiler owns all eight stages, at the smallest size that shows each idea: a text language instead of capture, one graph IR, five passes, one fusion rule set, loops emitted per kernel, tuning only in chapter 12, code for three targets, and a buffer plan. Every compiler on this page started from that skeleton and grew in the direction its users pushed it: XLA towards many devices and sharding, TVM towards many targets and search, Inductor towards staying inside PyTorch, IREE towards a small runtime and MLIR all the way down, TensorRT towards one vendor's GPUs. Chapter 16 puts the whole toy compiler on one bench.</p>
+<p>For a GPU backend built from scratch, from an IR to PTX and SASS, see <a href="https://apaznikov.github.io/gpu-from-the-inside/backend.html">GPU from the inside, A GPU backend for your compiler</a>; for why fused kernels win on a GPU, <a href="https://apaznikov.github.io/gpu-from-the-inside/fusion.html">its chapter on fusion</a>.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="attention.html"><span>Previous</span>Attention as a compiler problem</a><a class="nx" href="workshop.html"><span>Next</span>Build your own</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Design preview: the “SSA notebook” style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/toyc.js"></script><script src="js/compilers.js"></script>
+</body>
+</html>

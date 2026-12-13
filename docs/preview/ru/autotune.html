@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Автотюнинг и поиск · Компиляция нейросетей</title>
+<meta name="description" content="Пространства расписаний, стратегии поиска и обучаемые модели стоимости: живой автотюнер генерирует, компилирует и замеряет ядра умножения матриц в вашем браузере.">
+<link rel="alternate" hreflang="en" href="../autotune.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="pv">Предпросмотр дизайна: стиль «SSA notebook». <a href="../../ru/autotune.html">Курс в текущем дизайне</a></div>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class="on"></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../autotune.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Перед настройкой: сетка или кости?</a><a href="#space">Пространство расписаний тайлового умножения</a><a href="#exhaust">Почему не перебрать всё</a><a href="#search">Четыре способа потратить бюджет</a><a href="#model">Модель стоимости, обученная на странице</a><a href="#noise">Замеры шумят</a><a href="#transfer">Переносится ли настроенное расписание?</a><a href="#cost">Сколько стоит настройка</a><a href="#recorded">Против C из главы 8 записано</a><a href="#gpu">Тот же поиск на GPU записано</a><a href="#think">Подумайте</a><a href="#real">В настоящих компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+#cF{min-height:330px}
+#hS,#gpH{display:block;width:100%}
+#gpK{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}#gpK b{font-size:clamp(20px,2.2vw,28px)}
+#gpT td code{font-size:13px;white-space:nowrap}
+#exK b{font-size:clamp(20px,2.2vw,28px)}
+#kv{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}#kv b{font-size:clamp(22px,2.4vw,30px)}
+.ctl{display:grid;gap:10px;margin:16px 0 12px}
+.ctl .row{gap:6px 10px}
+.ctl .lbl{margin:0}
+#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:12px}
+#knobs select{width:100%}
+#code{max-height:430px}
+.prog{font-size:15px;color:var(--mut);min-height:1.6em;margin-top:8px}
+#rF,#mF{min-height:300px}
+#nS{display:block;width:100%}
+.loop{list-style:none;padding:0;margin:12px 0;display:grid;gap:0;border-top:3px solid var(--ln)}
+.loop li{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:3px solid var(--ln);max-width:none}
+.loop li b{font:800 22px/1 var(--sans);color:var(--b)}
+.loop li:nth-child(2) b{color:var(--r)}.loop li:nth-child(3) b{color:var(--yt)}
+.tw{overflow-x:auto}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 12</div>
+<div class="hg">
+<div>
+<h1>Автотюнинг и поиск</h1>
+<p class="lead">Расписание — это горстка чисел: размеры тайлов, порядок циклов, коэффициент развёртки. Какие числа лучше, зависит от машины, размера задачи и компилятора под ними, поэтому автотюнер не гадает: он генерирует ядро для каждого кандидата, запускает его и оставляет самое быстрое. Этот работает в вашем браузере: каждая точка — ядро умножения матриц, сгенерированное на JavaScript для одной конфигурации, скомпилированное, сверенное с эталоном и замеренное.</p>
+<div class="ctl">
+<div><span class="lbl">Стратегия поиска</span><div class="row" id="st"></div></div>
+<div class="row"><div><span class="lbl">Размер</span><div class="row" id="sz"></div></div><div><span class="lbl">Замер</span><div class="row" id="pol"></div></div></div>
+<div><label class="lbl" for="bud">Бюджет: <b id="budV" class="num"></b> замеров</label><input type="range" id="bud" min="16" max="128" step="8" value="32"></div>
+<div class="row"><button class="btn pri" id="go" type="button"></button><button class="btn" id="all" type="button"></button><button class="btn" id="stop" type="button"></button><button class="btn" id="clr" type="button"></button></div>
+</div>
+<p class="prog" id="cap" aria-live="polite"></p>
+</div>
+<div>
+<div class="panel mark">
+<div class="lbl">Лучшие GFLOP/s к данному моменту в зависимости от числа замеров <span class="tag live">вживую, ваш браузер</span></div>
+<div class="fig" id="cF"><svg id="cS" role="img" aria-label="Кривые лучшего результата для стратегий поиска: производительность лучшего найденного ядра в зависимости от числа замеров"></svg></div>
+<div class="row" style="margin:14px 0 8px"><span class="lbl" style="margin:0">Тепловая карта</span><div class="row" id="ax"></div></div>
+<svg id="hS" role="img" aria-label="Тепловая карта измеренных конфигураций по двум параметрам"></svg>
+<p class="cap" id="hC"></p>
+</div>
+<div class="kv" id="kv" style="margin-top:14px"></div>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Перед настройкой: сетка или кости?</h2>
+<p>В пространстве пять параметров. Бюджет в 32 замера можно потратить на сетку — по два равномерно расставленных значения каждого параметра (2<sup>5</sup> = 32 точки) — или на 32 случайные конфигурации. Сетка выглядит систематичнее: она равномерно покрывает каждый параметр и никогда не повторяется. (Порядок циклов — категория без естественного порядка, поэтому сетка берёт два порядка наугад; два значения остальных параметров расставлены равномерно от случайного сдвига.)</p>
+<p>Обе стратегии слепы: ни одна не смотрит на замер, прежде чем выбрать следующую точку.</p>
+</div>
+<div class="co predict" id="p-grid" data-right="b">
+  <div class="h">Предскажите</div>
+  <p>Какая из них при бюджете в 32 замера обычно находит более быстрое ядро?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Сетка: она покрывает пространство равномерно, а случайные точки скучиваются и оставляют дыры</button>
+    <button class="btn" data-o="b"><b>B</b>Случайный поиск: он пробует больше разных значений тех параметров, которые важны</button>
+    <button class="btn" data-o="c"><b>C</b>Ни одна: два слепых поиска с одинаковым бюджетом в среднем равны</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> В большинстве пространств расписаний сильно влияют лишь немногие параметры; здесь основную разницу обычно дают развёртка и порядок циклов, а размеры тайлов — гораздо меньшую (тепловая карта показывает это для вашей машины). Сетка 2<sup>5</sup> тратит 32 замера всего на 2 значения каждого параметра, так что по важным параметрам она видит 2 × 2 = 4 разных сочетания, повторённых 8 раз с малозначащими вариациями. 32 случайные точки пробуют почти все значения всех параметров. Это довод статьи «Random Search for Hyper-Parameter Optimization», и для пространств расписаний он верен по той же причине. Отдельный прогон всё равно может закончиться как угодно, особенно если в решётку сетки случайно попала хорошая точка. Гонка ниже прогоняет обе стратегии несколько раз на вашей машине и считает.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="space">Пространство расписаний тайлового умножения</h2>
+<p>Алгоритм фиксирован: C = A·B для матриц n × n типа float32. У расписания (глава 6) пять параметров. Три размера тайлов TI, TJ и TK режут циклы по i, j и k на тайлы, чтобы блоки A, B и C, которых касается один тайл, оставались в кэше, пока используются повторно. Порядок циклов говорит, какой из трёх внутренних циклов самый внутренний, а это решает, по чему он проходит: <code>ikj</code> идёт по строке B и строке C с шагом 1, <code>ijk</code> — по столбцу B с шагом n. Коэффициент развёртки U разворачивает средний цикл и вкладывает копии во внутренний (unroll-and-jam), так что одна загрузка A, B или C обслуживает U умножений-сложений: регистровая блокировка, микроядро главы 8 в миниатюре.</p>
+<p>Генератор страницы пишет по функции на JavaScript на каждую конфигурацию, с n и тайлами в виде констант, как специализирует код JIT. Всего <span class="num" id="spN"></span> конфигураций <span class="tag mod">модель</span>: по 6 значений каждого тайла, 6 порядков, 4 коэффициента развёртки. Выберите одну и замерьте.</p>
+<p class="m">Тайлы — степени двойки, а n равно 128 или 256, поэтому каждый тайл делит n и краевых циклов нет; настоящие генераторы обрабатывают остатки (Triton маскирует загрузки, TVM добавляет проверки или дополняет данные).</p>
+</div>
+<div>
+<div id="knobs"></div>
+<pre data-hl="js" id="code" aria-label="Сгенерированное ядро"></pre>
+<div class="row" style="margin-top:12px"><button class="btn pri" id="one" type="button"></button></div>
+<p class="cap" id="oneR" aria-live="polite"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="exhaust">Почему не перебрать всё</h2>
+<p>Пространство этой страницы намеренно маленькое: при n = 128 полный перебор занимает несколько минут, и его можно запустить (тогда у гонки ниже будет настоящий оптимум для сравнения). Настоящие пространства не маленькие. Компилятор, который тайлит каждый цикл на нескольких уровнях — для регистров, L1, L2 и потоков, — выбирает для каждого цикла упорядоченное разбиение его длины на множители, и числа вариантов перемножаются: по циклам, по уровням, по порядкам циклов и по аннотациям вроде развёртки и векторизации.</p>
+<p>Калькулятор считает одну распространённую форму такого пространства для квадратного умножения <span class="tag mod">модель</span>. Замер тоже не бесплатен: каждого кандидата нужно скомпилировать, подготовить входы, запустить ядро несколько раз, часто на удалённом устройстве. При десятой доле секунды на замер четырёхуровневое пространство для n = 1024 перебиралось бы много дольше человеческой жизни. Поэтому тюнер видит крошечную выборку пространства, и всё дальнейшее — о том, как выбрать её хорошо.</p>
+<p id="swE" class="m"></p>
+<div class="row"><button class="btn" id="sweep" type="button"></button></div>
+<p class="prog" id="swP" aria-live="polite"></p>
+</div>
+<div>
+<label class="lbl" for="exN">Размер матрицы n = <b id="exNV" class="num"></b></label>
+<input type="range" id="exN" min="6" max="13" value="10">
+<label class="lbl" for="exL">Уровней тайлинга на цикл: <b id="exLV" class="num"></b></label>
+<input type="range" id="exL" min="2" max="5" value="4">
+<label class="lbl" for="exT">Время одного замера: <b id="exTV" class="num"></b></label>
+<input type="range" id="exT" min="-2" max="1" step="1" value="-1">
+<div class="kv" id="exK" style="margin-top:14px"></div>
+<p class="cap" id="exF"></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="search">Четыре способа потратить бюджет</h2>
+<p><b>Поиск по сетке</b> заранее фиксирует несколько значений каждого параметра и замеряет их произведение; здесь они расставлены равномерно от случайного сдвига, так что каждый прогон сетки — другая решётка. О сетке легко рассуждать, но она расточительна, когда параметры влияют неодинаково, и не умеет тратить бюджет, не равный произведению: при 40 замерах она всё равно остановится на 32.</p>
+<p><b>Случайный поиск</b> вытягивает конфигурации независимо. Ему не нужна никакая структура, он тривиально распараллеливается и служит базой, которую обязан превзойти любой более умный тюнер.</p>
+<p><b>Имитация отжига</b> шагает: из текущей конфигурации сдвигает один параметр на одно значение, принимает шаг, если стало быстрее, а иногда принимает и более медленный — с вероятностью, которая убывает по мере падения «температуры»; поэтому вначале он может уйти из локального оптимума, а позже успокаивается. Эволюционный поиск — то же для популяции: оставить несколько самых быстрых, мутировать и скрещивать их. Оба пользуются тем, что соседние расписания обычно работают похоже.</p>
+<p><b>Обучаемая модель стоимости</b> предсказывает время конфигурации по её признакам, не запуская её. Тюнер замеряет несколько случайных точек, обучает модель, за миллисекунду оценивает сотни кандидатов, замеряет только самые многообещающие, переобучает модель и повторяет. Следующий раздел открывает эту модель.</p>
+<p>Гонка запускает каждую стратегию с одним и тем же бюджетом при размере и способе замера, выбранных наверху, — каждую с несколькими зёрнами случайности; столбец «лучше сетки» сравнивает k-й прогон стратегии с k-м прогоном сетки. Замеры общие, через журнал: конфигурация, которую выбрали две стратегии, стоит одного замера и несёт для обеих одинаковый шум. <span class="tag live">вживую, ваш браузер</span></p>
+</div>
+<div>
+<div class="row"><span class="lbl" style="margin:0">Прогонов на стратегию</span><div class="row" id="rs"></div><button class="btn pri" id="race" type="button"></button></div>
+<p class="prog" id="rP" aria-live="polite"></p>
+<div class="panel"><div class="fig" id="rF"><svg id="rS" role="img" aria-label="Средняя по прогонам кривая лучшего результата для каждой стратегии"></svg></div></div>
+<div class="tw" style="margin-top:12px"><table id="rT"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="model">Модель стоимости, обученная на странице</h2>
+<p>Модель здесь — гребневая регрессия логарифма времени на двадцать признаков конфигурации, придуманных вручную: логарифмы тайлов и U и их квадраты, объём одного тайла A, B и C в байтах и насколько, в логарифмической шкале, он превышает 32 КиБ и 256 КиБ (размер L1 и небольшой размер L2), какой цикл самый внутренний и какой средний, взаимодействие U с внутренним циклом. Обучается она решением нормальных уравнений: около тридцати строк скрипта главы.</p>
+<p>Важна не абсолютная ошибка, а правильный порядок кандидатов: тюнер спрашивает модель только о том, что замерить следующим. Поэтому проверка — ранговая корреляция на конфигурациях, отложенных при обучении. ρ около 1 значит, что модель упорядочивает их так же, как машина; около 0 — что она гадает.</p>
+<ol class="loop">
+<li><b>1</b><span>Замерить пачку: скомпилировать каждого кандидата, запустить на устройстве, записать время.</span></li>
+<li><b>2</b><span>Обучить модель на всех замерах до этого момента.</span></li>
+<li><b>3</b><span>Искать по модели: оценить много незамеренных кандидатов (случайных и соседей лучших) и выбрать предсказанно самых быстрых, плюс одну случайную точку, чтобы поиск продолжал разведку. Вернуться к шагу 1.</span></li>
+</ol>
+<p class="m">Настоящие тюнеры крутят тот же цикл с более сильными моделями — градиентным бустингом деревьев в тюнерах TVM, небольшими нейросетями в автопланировщике Halide — и с более богатыми признаками, которые читаются из программы после спуска, а не из параметров.</p>
+</div>
+<div>
+<div class="row"><button class="btn pri" id="fit" type="button"></button></div>
+<p class="cap" id="fitR" aria-live="polite"></p>
+<div class="panel"><div class="fig" id="mF"><svg id="mS" role="img" aria-label="Предсказанная производительность против измеренной; отложенные точки — синие квадраты"></svg></div></div>
+<div class="lbl" style="margin-top:14px">Самые большие веса обученной модели: красные увеличивают предсказанное время, синие уменьшают</div>
+<div class="bars" id="mw"></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="noise">Замеры шумят</h2>
+<p>Время — выборка, а не свойство. Другие вкладки, сборщик мусора, JIT, компилирующий функцию на первых вызовах, частота, плавающая с температурой, — всё это добавляется к одному запуску и не добавляется к следующему. Кроме того, браузеры огрубляют <code>performance.now()</code> до 100 мкс и больше, если страница не изолирована (cross-origin isolated), поэтому страница замеряет пачку вызовов длиной около 4 мс и делит.</p>
+<p>Тюнеры защищаются четырьмя способами. <b>Прогрев</b>: один запуск до замера, чтобы не мерить компиляцию и холодные кэши. <b>Повторы</b>: замерить несколько запусков и свести их; медиана не замечает нескольких медленных выбросов, минимум оценивает невозмущённое время. <b>Запас</b>: когда два кандидата различаются меньше разброса, их порядок — бросок монеты, и тюнер, который ему верит, гоняется за шумом. <b>Раннее отсечение</b>: кандидата, чей первый же запуск намного медленнее лучшего, можно больше не замерять; это экономит большую часть бюджета, потраченного на плохие точки, и изредка выбрасывает хорошую.</p>
+<p>Замерьте две лучшие найденные конфигурации поочерёдно, по 30 раз каждую <span class="tag live">вживую, ваш браузер</span>. Если их точки перекрываются, выбор тюнера между ними был удачей — и не имел значения.</p>
+<p class="m" id="es"></p>
+</div>
+<div>
+<div class="row"><button class="btn pri" id="noiseB" type="button"></button></div>
+<p class="cap" id="nP" aria-live="polite"></p>
+<div class="panel" id="nF"><svg id="nS" role="img" aria-label="Тридцать замеров каждой из двух лучших конфигураций; чёрные штрихи — медианы"></svg></div>
+<div class="kv" id="nK" style="margin-top:14px"></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="transfer">Переносится ли настроенное расписание?</h2>
+<p>Настроенная конфигурация — ответ для одной задачи на одной машине. Поменяйте n — и тайлы, которые помещались в кэш, могут оказаться слишком маленькими, чтобы окупить накладные расходы циклов, или целая матрица может выпасть из L2. Поменяйте машину — и сдвинутся размеры кэшей, ширина векторов, число регистров. Даже та же машина с другим браузером здесь другая цель: JIT — часть компилятора.</p>
+<p>Возьмите пять лучших конфигураций при текущем размере и замерьте их при другом. Если порядок сохранится, настройка переносится; если перемешается, тюнер должен либо перенастраивать каждую форму, либо обучить модель, для которой форма — признак. Настоящие системы делают и то и другое: автотюнер Triton строит ключ кэша из значений аргументов, которые назвал автор ядра, TVM настраивает каждую отдельную форму оператора как отдельную задачу, а модели стоимости обучают на многих формах, чтобы они обобщались.</p>
+<div class="lbl" style="margin-top:16px">Ваш журнал настройки, хранится в этом браузере (попробуйте другой браузер на той же машине)</div>
+<div class="tw"><table id="lgT"></table></div>
+</div>
+<div>
+<div class="row"><button class="btn pri" id="trB" type="button"></button></div>
+<p class="cap" id="trR" aria-live="polite"></p>
+<div class="tw"><table id="trT"></table></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="cost">Сколько стоит настройка</h2>
+<p>Время настройки платится один раз, ускорение получается на каждом вызове. Точка окупаемости — время настройки, делённое на выигрыш одного вызова относительно ненастроенного варианта (здесь: самые большие тайлы, порядок <code>ijk</code>, без развёртки). Для ядра внутри модели, которую вызывают миллионы раз в день, часы настройки окупаются; для формы, встреченной один раз в исследовательском скрипте, — никогда.</p>
+<p>Поэтому тюнеры ведут журналы и используют их повторно. AutoTVM и автопланировщик пишут каждый замер в файл журнала и при компиляции применяют лучшую запись; Triton кэширует выбранную конфигурацию по ключу; компилятор PyTorch настраивает только по просьбе (<code>mode="max-autotune"</code>). Журнал замеров на этой странице — та же идея: повторный прогон по уже замеренным точкам ничего не стоит.</p>
+</div>
+<div>
+<div class="kv" id="cK"></div>
+<p class="cap" id="cR"></p>
+<p class="m">Цифры берутся из последнего прогона в начале страницы <span class="tag live">вживую, ваш браузер</span>; время замеров включает компиляцию каждого ядра, прогрев, проверку правильности и замеряемые запуски.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="recorded">Против C из главы 8 <span class="tag rec">записано</span></h2>
+<p>Глава 8 пишет то же умножение на C — от трёх циклов до упакованного микроядра на многих ядрах — и записывает его на сервере. У её блочной версии размеры тайлов выбраны вручную и заданы константами: ровно такие числа и выбирает тюнер. Столбцы ставят записанные версии на C при n = 256 рядом с лучшим ядром, которое эта страница нашла при n = 256 в вашем браузере.</p>
+<p>Две оговорки. Машины разные: запись сделана на серверном процессоре, столбец JavaScript — на вашем. И языки различаются тем, что делает с теми же циклами компилятор под ними: clang векторизует внутренний цикл <code>ikj</code> с шагом 1 SIMD-инструкциями, по несколько float за раз (256-битные векторы в ассемблере, который тот же clang с теми же флагами выдал в записи главы 10), а движок JavaScript выполняет эти циклы по одному скаляру. Никакой выбор тайлов этот разрыв не закроет: его закрывает генерация кода (глава 10), а не поиск. Поиск выбирает лучшую точку того пространства, которое умеет выразить генератор.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L76">programs/08-matmul/matmul.c · 76-90</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- 3. blocked: ikj on BI × BK × BJ tiles ---- */</span>
+<span class="p">#define BI 64</span>
+<span class="p">#define BK 128</span>
+<span class="p">#define BJ 256</span>
+<span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">min</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &lt; b ? a : b; }
+<span class="k">static</span> <span class="t">void</span> <span class="f">mm_blocked</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+  <span class="k">for</span> (<span class="t">int</span> i0 = <span class="n">0</span>; i0 &lt; n; i0 += BI)
+    <span class="k">for</span> (<span class="t">int</span> k0 = <span class="n">0</span>; k0 &lt; n; k0 += BK)
+      <span class="k">for</span> (<span class="t">int</span> j0 = <span class="n">0</span>; j0 &lt; n; j0 += BJ)
+        <span class="k">for</span> (<span class="t">int</span> i = i0; i &lt; <span class="f">min</span>(i0 + BI, n); i++)
+          <span class="k">for</span> (<span class="t">int</span> k = k0; k &lt; <span class="f">min</span>(k0 + BK, n); k++) {
+            <span class="t">float</span> a = A[i * n + k];
+            <span class="k">for</span> (<span class="t">int</span> j = j0; j &lt; <span class="f">min</span>(j0 + BJ, n); j++) C[i * n + j] += a * B[k * n + j];
+          }</code></pre></div>
+</div>
+<div>
+<p class="cap" id="recP"></p>
+<div class="bars" id="recB"></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/08-matmul_matmul.tsv">исходная запись: 08-matmul_matmul.tsv</a></div><pre><code># Model name	Intel(R) Xeon(R) w9-3495X
+# max_clock_ghz	4.60 (cpufreq cpuinfo_max_freq of CPU 32, where the program started)
+table	matmul
+version	threads	n	ms	gflops	max_abs_err	runs	status
+naive	1	256	11.423	2.94	1.24e-05	7	ok
+ikj	1	256	0.745	45.05	1.24e-05	7	ok
+blocked	1	256	0.769	43.64	1.24e-05	7	ok
+packed	1	256	0.696	48.20	1.24e-05	7	ok
+ukr_c	1	256	0.352	95.21	1.24e-05	7	ok
+ukr_avx2	1	256	0.338	99.37	1.24e-05	7	ok
+ukr_avx2_omp	8	256	0.282	119.11	1.24e-05	7	ok</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w">
+<h2 id="gpu">Тот же поиск на GPU <span class="tag rec">записано</span></h2>
+<div class="g2">
+<div>
+<p>У ядра умножения на Triton параметры того же рода, что у ядра выше: тайл результата, который считает одна программа (<code>BLOCK_M</code> × <code>BLOCK_N</code>), шаг по общему измерению (<code>BLOCK_K</code>), и ещё два, которых у ядра в браузере нет: сколько варпов исполняют одну программу (<code>num_warps</code>) и сколько загрузок следующих тайлов держится в полёте, пока умножается текущий (<code>num_stages</code>; на этой видеокарте Triton 3.2 не конвейеризует, так что этот параметр ничего не меняет: <a href="gpu.html#pipelining">глава 11</a>). Запись прошла всю сетку, по три значения каждого параметра, на умножении fp16 размера 2048 и 4096 на GeForce RTX 2080 Ti, добавила четыре тайла крупнее сетки и замерила cuBLAS на тех же матрицах.</p>
+<p>Полный перебор здесь по карману, потому что пространство маленькое, а график показывает, зачем он всё-таки нужен. У разброса между лучшей и худшей конфигурацией есть причина, которой нет в пространстве браузера: когда тайлу нужно больше регистров, чем положено потоку, компилятор сбрасывает их в локальную память, и ядро падает с обрыва. Часть крупных тайлов (<span id="gpOOR">несколько</span>) не запускается вовсе: им нужно больше разделяемой памяти, чем блок может занять на этой видеокарте, и Triton бросает <code>OutOfResources</code> при загрузке скомпилированного ядра. Тюнер должен пережить такие точки и идти дальше.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/autotune.py#L24">programs/gpu/autotune.py · 24-32</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">
+BLOCKS = (<span class="n">32</span>, <span class="n">64</span>, <span class="n">128</span>)
+WARPS = (<span class="n">2</span>, <span class="n">4</span>, <span class="n">8</span>)
+STAGES = (<span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>)
+SIZES = (<span class="n">2048</span>, <span class="n">4096</span>)
+<span class="c"># Every configuration of the grid fits the 64 KiB of shared memory a block may use on sm_75</span>
+<span class="c"># (128x128x128 needs exactly 64 KiB), so a few larger tiles are added past the grid to show</span>
+<span class="c"># what an invalid configuration looks like.</span>
+EXTRA = [(<span class="n">256</span>, <span class="n">128</span>, <span class="n">64</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">128</span>, <span class="n">256</span>, <span class="n">128</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">256</span>, <span class="n">256</span>, <span class="n">64</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">256</span>, <span class="n">128</span>, <span class="n">128</span>, <span class="n">8</span>, <span class="n">2</span>)]</code></pre></div>
+</div>
+<div>
+<div class="panel">
+<div class="row" style="margin-bottom:10px"><div class="row" id="gpN"></div></div>
+<div class="fig" id="gpF"><svg id="gpS" role="img" aria-label="TFLOP/s каждой работающей конфигурации Triton, от быстрой к медленной, cuBLAS пунктиром"></svg></div>
+<p class="cap" id="gpP"></p>
+</div>
+<div class="kv" id="gpK" style="margin-top:14px"></div>
+</div>
+</div>
+<div class="g2" style="margin-top:22px">
+<div>
+<div class="tw"><table id="gpT"></table></div>
+<p id="gpC"></p>
+<p>Inductor, компилятор внутри <code>torch.compile</code>, с <code>mode="max-autotune"</code> (записан вариант <code>max-autotune-no-cudagraphs</code>: тот же поиск без CUDA-графов) ведёт тот же поиск: замеряет список своих шаблонов на Triton против библиотечного вызова и оставляет самый быстрый. Его журнал ниже: время каждого кандидата и его доля от самого быстрого, среди них и библиотечный вызов <code>mm</code>. Когда кандидаты близки, победитель зависит от способа замера — урок раздела о шуме в большем масштабе.</p>
+<p id="gpI"></p>
+</div>
+<div>
+<div class="panel">
+<div class="row" style="margin-bottom:10px"><span class="lbl" style="margin:0">Тепловая карта</span><div class="row" id="gpA"></div></div>
+<svg id="gpH" role="img" aria-label="Тепловая карта лучших TFLOP/s по двум параметрам конфигураций Triton"></svg>
+<p class="cap" id="gpHC"></p>
+</div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> записано на NVIDIA GeForce RTX 2080 Ti, 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_autotune.tsv">исходная запись: gpu_autotune.tsv</a></div><pre><code># device	NVIDIA GeForce RTX 2080 Ti
+n	block_m	block_n	block_k	num_warps	num_stages	status	smem_bytes	n_regs	n_spills	compile_s	time_us	tflops
+2048	32	32	32	2	2	ok	4096	64	0	1.1385	808.624	21.2458
+4096	256	128	64	8	2	ok	49152	240	0	0.8675	3290.0641	41.7739
+4096	128	256	128	8	2	OutOfResources: out of resource: shared memory, Required: 98304, Hardware limit: 65536. Reducing block sizes or `num_stages` may help.	NA	NA	NA	1.1483	NA	NA
+4096	256	256	64	8	2	ok	65536	64	1432	3.2676	179781.8604	0.7645
+4096	256	128	128	8	2	OutOfResources: out of resource: shared memory, Required: 98304, Hardware limit: 65536. Reducing block sizes or `num_stages` may help.	NA	NA	NA	1.1348	NA	NA
+table	cublas
+n	time_us	tflops
+2048	313.328	54.8303
+4096	2647.424	51.9142</code></pre></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_autotune_inductor.err">исходная запись: gpu_autotune_inductor.err</a></div><pre><code>AUTOTUNE mm(4096x4096, 4096x4096)
+  triton_mm_16 2.6092 ms 100.0% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_mm_9 2.8850 ms 90.4% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_mm_17 2.9089 ms 89.7% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_mm_10 2.9471 ms 88.5% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_mm_14 2.9668 ms 87.9% ACC_TYPE=&#x27;tl.float32&#x27;, ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, B_PROLOGUE_CAST_TYPE=None, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  mm 3.2695 ms 79.8% 
+SingleProcess AUTOTUNE benchmarking takes 3.1800 seconds and 5.1252 seconds precompiling for 20 choices</code></pre></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<div class="h">Подумайте</div>
+<p>На горизонтальной оси графика лучшего результата — число замеров. На этой оси поиск с моделью часто выигрывает. Почему такая ось ему льстит и когда сравнение изменится?</p>
+<details class="reveal"><summary>Ответ</summary><p>Каждый шаг поиска с моделью ещё и обучает модель и оценивает сотни кандидатов, а это время на оси не видно. Здесь это миллисекунда против десятков миллисекунд на замер, так что ось почти честная. Она перестаёт быть честной, когда замер дёшев по сравнению с моделью: большая модель, крошечное ядро или много кандидатов на шаг. Честная ось — время по часам, и настоящие тюнеры совмещают одно с другим: компилируют и замеряют пачку на устройстве, пока на хосте переобучается модель и выбирается следующая пачка. И наоборот, когда один замер дорог (удалённый телефон, большое ядро на GPU), каждый сэкономленный моделью замер стоит много, и модель выигрывает сильнее.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих компиляторах</h2>
+<p>В <b>TVM</b> сменилось три поколения настройки, и каждое описано в документации. AutoTVM («Optimizing Operators with Schedule Templates and AutoTVM») настраивает параметры, которые человек объявил в шаблоне расписания, тюнерами случайного поиска, сетки, генетического алгоритма и градиентного бустинга деревьев (XGBoost). Автопланировщику из статьи «Ansor: Generating High-Performance Tensor Programs for Deep Learning» шаблон не нужен: он порождает по правилам наброски расписаний, заполняет их случайными аннотациями и улучшает эволюционным поиском под управлением обучаемой модели стоимости. MetaSchedule («Tensor Program Optimization with Probabilistic Programs») записывает само пространство как расписание с инструкциями выборки, например выбора совершенного тайлинга, и ищет по нему так же.</p>
+<p><b>Halide</b> разделяет алгоритм и расписание (глава 6) и поставляется с несколькими автопланировщиками; планировщик из статьи «Learning to Optimize Halide with Tree Search and Random Programs» ведёт лучевой поиск по решениям расписания с моделью стоимости, обученной на случайно порождённых программах. <b>Triton</b> оставляет пространство автору ядра: <code>@triton.autotune(configs=[triton.Config({...}, num_warps=…, num_stages=…), …], key=[…])</code> замеряет каждую перечисленную конфигурацию, когда впервые видит новые значения ключевых аргументов, и кэширует победителя (документация Triton, <code>triton.autotune</code>). <b>cuBLAS</b> по умолчанию не настраивается во время работы: он выбирает алгоритм встроенными эвристиками по форме задачи, а cuBLASLt открывает их наружу: <code>cublasLtMatmulAlgoGetHeuristic</code> возвращает кандидатов, которых приложение может замерить само (документация cuBLAS). <b>XLA</b> на GPU при компиляции замеряет альтернативные библиотечные алгоритмы свёрток и умножений, а компилятор PyTorch с <code>mode="max-autotune"</code> сравнивает свои шаблоны умножения на Triton с библиотечным вызовом.</p>
+<p><a href="https://apaznikov.github.io/gpu-from-the-inside/ru/matmul.html">Глава об умножении матриц</a> курса о GPU показывает, как сильно на видеокарте влияет форма тайла, а <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/profiling.html">глава о профилировании</a> — как честно замерить ядро. Дальше <a href="shapes.html">глава 13</a> спрашивает, что станет со всем этим, когда формы неизвестны до запуска.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="gpu.html"><span>Назад</span>Генерация кода для GPU</a><a class="nx" href="shapes.html"><span>Дальше</span>Формы, квантизация и память</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Предпросмотр дизайна: стиль «SSA notebook».", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/autotune.js"></script>
+</body>
+</html>
