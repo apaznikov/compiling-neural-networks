@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook" data-page="compilers">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,170 +7,71 @@
 <meta name="description" content="XLA, TVM, torch.compile, IREE, Triton, ONNX Runtime, TensorRT, Halide, MLIR and Mojo/MAX placed on one pipeline: what each one owns, the names of its IRs, where it hands work to libraries, and how to choose.">
 <link rel="alternate" hreflang="ru" href="ru/compilers.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
 </head>
 <body>
-<div class="pv">Design preview: the “SSA notebook” style. <a href="../compilers.html">The course in its current design</a></div>
+<div class="pv">Earlier design of the course: the print style. <a href="../compilers.html">The course in its current design</a></div>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class="on"></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/compilers.html" hreflang="ru">RU</a></span></div></header>
 <nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: who computes the matmul?</a><a href="#stages">The eight stages, on the toy compiler</a><a href="#irs">One graph, six spellings</a><a href="#partition">Partitioning: who runs which operation</a><a href="#compare">Side by side</a><a href="#choose">Which would you choose?</a><a href="#recorded">Recorded: torch.compile on a GPU</a><a href="#dumps">How to look inside each one</a><a href="#think">Think it through</a><a href="#real">Where the toy compiler stands</a></div></nav>
 <main id="main">
 
 <style>
-/* Real compilers side by side: notebook design.
-   The pipeline and the overview keep the print design's meanings with outlines instead of solid
-   blocks: blue does it itself, yellow partly, dashed another tool, grey not part of it, and yellow
-   tags name the libraries a stage hands work to. Figures are cards: keys on top, the figure, the
-   caption at the bottom; inside a card --card is the band's green again, for the shared rules. */
-
-/* hero: the compiler keys, the pipeline and the stage's details form one card (children 4 to 6
-   of the hero's column, painted by its ::before); the overview of all compilers is a second card */
-.hero>.w{--gp:clamp(16px,1.8vw,20px);display:grid;grid-template-columns:var(--gp) minmax(0,1fr) var(--gp);isolation:isolate}
-.hero>.w>*{grid-column:1/-1}
-.hero>.w::before{content:"";grid-column:1/-1;grid-row:4/7;border-radius:var(--rad);background:var(--pan);z-index:-1}
-.hero>.w>:nth-child(1){grid-row:1}.hero>.w>:nth-child(2){grid-row:2}.hero>.w>:nth-child(3){grid-row:3}
-.hero>.w>:nth-child(4){grid-row:4}.hero>.w>:nth-child(5){grid-row:5}.hero>.w>:nth-child(6){grid-row:6}.hero>.w>:nth-child(7){grid-row:7}
-.hero>.w>:nth-child(n+4):nth-child(-n+6){grid-column:2;--card:var(--bg);--halo:var(--pan)}
-.hero .lead{margin-bottom:26px}
-#pk{margin-top:var(--gp)}
-#plS{margin:10px 0 0}
-.hero .panel.mark{background:none;padding:0;margin:14px 0 var(--gp)}
-.hero .g2{margin-top:22px;background:var(--pan);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);align-items:center}
-
-/* the pipeline: eight stages in a row, each a key of its own */
-.pl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}
-.st{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:172px;padding:12px 11px;border:1px solid var(--ln);border-radius:10px;background:none;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
-.st:not(:last-child)::after{content:"";position:absolute;right:-12px;top:50%;width:12px;border-top:1px solid var(--ln)}
-.st .sn{font:500 12.5px/1.3 var(--mono);color:var(--mut)}
-.st b{font:500 13px/1.35 var(--mono);overflow-wrap:anywhere;max-width:100%}
-.st .tc{margin-top:auto;font:12.5px/1.3 var(--mono);color:var(--mut)}
-.st .lb{display:flex;flex-wrap:wrap;gap:4px}
-.st .lb i,.lbx{font:500 12.5px/1.4 var(--mono);font-style:normal;padding:1px 6px;border:1px solid var(--y);border-radius:5px;color:var(--y)}
-.st.own{border-color:color-mix(in srgb,var(--b) 70%,transparent);background:color-mix(in srgb,var(--b) 9%,transparent)}.st.own b{color:var(--b)}
-.st.part{border-color:color-mix(in srgb,var(--y) 70%,transparent);background:color-mix(in srgb,var(--y) 9%,transparent)}.st.part b{color:var(--y)}
-.st.ext{border-style:dashed;border-color:var(--edge)}
-.st.lib{border-color:var(--edge)}
-.st.none{border-color:var(--ln2);color:var(--mut)}.st.none b{color:var(--mut)}
-.st:hover{border-color:var(--ink)}
-.st.on{box-shadow:0 0 0 2px var(--mint)}.st.on .sn{color:var(--mint)}
-.st:focus-visible{outline:2px solid var(--y);outline-offset:3px}
-
-/* the legend: swatches drawn like the stages */
-.lgd{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mut);margin:14px 0 0}
-.lgd span{display:inline-flex;gap:8px;align-items:center}
-.lgd i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1px solid var(--ln);background:none!important;box-shadow:none!important}
-.lgd span:nth-child(1) i{border-color:var(--b);background:color-mix(in srgb,var(--b) 18%,transparent)!important}
-.lgd span:nth-child(2) i{border-color:var(--y);background:color-mix(in srgb,var(--y) 18%,transparent)!important}
-.lgd span:nth-child(3) i{border-style:dashed;border-color:var(--edge)}
-.lgd span:nth-child(4) i{border-color:var(--ln2)}
-.lgd span:nth-child(5) i{width:22px;height:12px;border-color:var(--y);border-radius:3px}
-
-/* the chosen stage */
-.pd{margin-top:16px;padding-top:16px;border-top:1px solid var(--ln2);min-height:150px}
+.pl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-top:14px}
+.st{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:178px;padding:12px 12px 14px;border:var(--rule) solid var(--ln);background:var(--s2);color:var(--ink);font:inherit;cursor:pointer}
+.st:not(:last-child)::after{content:"";position:absolute;right:-12px;top:50%;width:0;height:0;border:7px solid transparent;border-left:9px solid var(--ln);transform:translate(50%,-50%);z-index:1}
+.st .sn{font:600 13px/1.25 var(--sans);color:inherit;opacity:.85}
+.st b{font:600 13px/1.3 var(--mono);overflow-wrap:anywhere;letter-spacing:-.02em;max-width:100%}
+.st .tc{margin-top:auto;font:500 13px var(--mono);opacity:.8}
+.st .lb{display:flex;flex-wrap:wrap;gap:3px}.st .lb i{font:600 13px/1 var(--mono);font-style:normal;padding:4px 5px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
+.st.own{background:var(--b);color:var(--on)}
+.st.part{background:var(--y);color:var(--ony)}
+.st.ext{border-style:dashed;background:var(--s2)}
+.st.none{background:var(--off);color:var(--mut);border-color:var(--ln2)}.st.none .sn,.st.none .tc{opacity:1}
+.st.lib{background:var(--s2);box-shadow:inset 0 -12px 0 var(--y)}
+.st.on{box-shadow:inset 0 0 0 3px var(--s2),inset 0 0 0 7px var(--ink)}.st.lib.on{box-shadow:inset 0 -12px 0 var(--y),inset 0 0 0 3px var(--s2),inset 0 0 0 7px var(--ink)}
+.st:focus-visible{outline:4px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--y)}
+.pd{margin-top:16px;min-height:150px}
 .pd .dh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.pd h3{margin:0;font:600 17px/1.4 var(--sans)}
-.pd p{margin:10px 0 0}
-.badge{font:500 12.5px/1.4 var(--mono);padding:2px 8px;border:1px solid var(--ln);border-radius:6px;color:var(--ink)}
-.badge.own{border-color:var(--b);color:var(--b)}.badge.part,.badge.lib{border-color:var(--y);color:var(--y)}
-.badge.ext{border-style:dashed;border-color:var(--edge)}.badge.none{border-color:var(--ln2);color:var(--mut)}
-
-/* the overview: compilers by stages, cells drawn like the stages */
+.pd h3{margin:0;font-size:19px}
+.badge{font:600 13px/1 var(--mono);padding:6px 8px;border:var(--rule2) solid var(--ln)}
+.badge.own{background:var(--b);color:var(--on)}.badge.part{background:var(--y);color:var(--ony)}.badge.ext{border-style:dashed}.badge.none{background:var(--off)}.badge.lib{background:var(--y);color:var(--ony)}
+.lbx{font:600 13px var(--mono);padding:2px 6px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:10px 0}.lgd span{display:inline-flex;gap:6px;align-items:center}.lgd i{width:18px;height:18px;border:var(--rule2) solid var(--ln);display:inline-block}
 .ov{overflow-x:auto}
-.ov table{font-size:13px;min-width:500px;width:auto;border-collapse:separate;border-spacing:4px}
-.ov th,.ov td{padding:0;border:0}
-.ov thead th{text-align:center;font:500 12.5px var(--mono);color:var(--mut);padding-bottom:2px}
-.ov th[scope=row]{font:500 13.5px var(--sans);color:var(--ink);white-space:nowrap;padding-right:12px;cursor:pointer}
-.ov td{width:40px;height:22px;border:1px solid var(--ln);border-radius:5px;cursor:pointer}
-.ov td.own{border-color:color-mix(in srgb,var(--b) 70%,transparent);background:color-mix(in srgb,var(--b) 22%,transparent)}
-.ov td.part{border-color:color-mix(in srgb,var(--y) 70%,transparent);background:color-mix(in srgb,var(--y) 22%,transparent)}
-.ov td.ext{border-style:dashed;border-color:var(--edge)}
-.ov td.lib{border-color:var(--edge)}
-.ov td.none{border-color:var(--ln2)}
-.ov td.hl,.ov td.lib{box-shadow:inset 0 -4px var(--y)}
-.ov td.cs{border-width:2px}
-.ov tr.on th{color:var(--mint)}
-.ov tr.on td{outline:1.5px solid var(--mint);outline-offset:1px}
-
-/* the toy's stages: keys and their caption below the text, the graph and its SSA in a card */
-.g2>div:has(>#tsP),.w.g2>div:has(>#paP){--gp:clamp(16px,1.8vw,20px);display:grid;grid-template-columns:var(--gp) minmax(0,1fr) var(--gp);align-content:start;isolation:isolate}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>*{grid-column:1/-1}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))::before{content:"";grid-column:1/-1;border-radius:var(--rad);background:var(--card);z-index:-1}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>:nth-child(1){grid-row:1}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>:nth-child(2){grid-row:2}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>:nth-child(3){grid-row:3}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>:nth-child(4){grid-row:4}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>:nth-child(5){grid-row:5}
-:where(.g2>div:has(>#tsP),.w.g2>div:has(>#paP))>:nth-child(6){grid-row:6}
-.g2>div:has(>#tsP)::before{grid-row:3/6}
-.g2>div:has(>#tsP)>:nth-child(n+3){grid-column:2}
-.g2>div:has(>#tsP)>:nth-child(2){margin-bottom:26px}
-#tsP{margin-top:var(--gp)}#tsS{margin-top:8px}
-#tsC{margin:12px 0 var(--gp)}
-/* partitioning: children 4 to 6 */
-.w.g2>div:has(>#paP)::before{grid-row:4/7}
-.w.g2>div:has(>#paP)>:nth-child(n+4){grid-column:2}
-.w.g2>div:has(>#paP)>:nth-child(3){margin-bottom:26px}
-#paP{margin-top:var(--gp)}#paD{margin-top:8px}
-
-/* figure cards: the whole column is the card */
-.g2>div:has(>.panel>#tsF),.w.g2>div:has(>#spP),.w.g2>div:has(>.panel>#paF){border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);background:var(--pan);--card:var(--bg);--halo:var(--pan);align-self:start}
-.alt .w.g2>div:has(>#spP){background:var(--bg);--card:var(--pan);--halo:var(--bg)}
-.g2 .panel:not(#scO){background:none;padding:0;border-radius:0}
-.g2 .cap:last-child{margin-bottom:0}
+.ov table{font-size:13px;min-width:520px;width:auto}
+.ov th,.ov td{padding:3px 4px;border:0}
+.ov thead th{text-align:center;font:600 13px var(--mono)}
+.ov th[scope=row]{font:600 13px var(--sans);color:var(--ink);white-space:nowrap;padding-right:12px;cursor:pointer}
+.ov td{width:44px;height:26px;border:var(--rule2) solid var(--ln);cursor:pointer}
+.ov td.own{background:var(--b)}.ov td.part{background:var(--y)}.ov td.ext{background:var(--s2);border-style:dashed}.ov td.none{background:var(--off);border-color:var(--ln2)}.ov td.lib{background:var(--s2);box-shadow:inset 0 -8px 0 var(--y)}
+.ov td.hl{box-shadow:inset 0 -8px 0 var(--y)}
+.ov tr.on th{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}.ov tr.on td{box-shadow:inset 0 0 0 2px var(--s2),inset 0 0 0 5px var(--ink)}.ov tr.on td.lib,.ov tr.on td.hl{box-shadow:inset 0 -8px 0 var(--y),inset 0 0 0 2px var(--s2),inset 0 0 0 5px var(--ink)}
+.ov td.cs{border-width:3px}
 #tsF{min-height:380px}#paF{min-height:440px}
 #tsO,#spO{max-height:460px;font-size:13px}
-#tsO{margin-top:14px}
-#spS{margin-top:8px}#spO{margin-top:14px}
-#paK{margin-top:14px}
-
-/* the accelerator's operations, as check boxes */
-.opsx{display:flex;flex-wrap:wrap;gap:2px 16px;margin:12px 0 var(--gp)}
-.opsx .op{display:inline-flex;gap:7px;align-items:center;min-height:36px;font-size:14px}
-.opsx input{width:17px;height:17px;margin:0;accent-color:var(--mint)}
-
-/* side by side: the filters as a bar, then the table */
-#cfF{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;background:var(--card);border-radius:var(--rad);padding:10px clamp(14px,1.8vw,20px);margin:18px 0 14px}
-.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
-.chk input{width:18px;height:18px;margin:0;accent-color:var(--mint)}
-.chk select{min-height:38px;font-size:15px;margin-left:4px}
+.opsx{display:flex;flex-wrap:wrap;gap:4px 10px;margin:10px 0}
+.opsx .op{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px}.opsx input{width:18px;height:18px;accent-color:var(--b)}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px;margin-right:14px}.chk input{width:20px;height:20px;accent-color:var(--r)}.chk select{min-height:40px;font-size:15px}
 .cft{overflow-x:auto}
 .cft table{font-size:14px;min-width:900px}
-.cft th[scope=row]{font:600 14.5px var(--sans);color:var(--ink);white-space:nowrap}
+.cft th[scope=row]{font:700 14px var(--sans);color:var(--ink);white-space:nowrap}
 .cft td b{font-family:var(--mono);margin-right:4px}
 .cft td.yes b{color:var(--b)}.cft td.part b{color:var(--yt)}.cft td.no b{color:var(--r)}.cft td.unk b{color:var(--mut)}
-.cft td.fail{outline:1px dashed var(--r);outline-offset:-4px;background:color-mix(in srgb,var(--r) 7%,transparent)}
-.cft tr.out th,.cft tr.out td{opacity:.45}.cft tr.out td.fail{opacity:1}
-.tg{display:inline-block;font:500 12.5px/1.4 var(--mono);padding:1px 6px;border:1px solid var(--ln);border-radius:5px;margin:2px 0;color:var(--ink)}
-.tg.hi{border-color:var(--y);color:var(--y);background:color-mix(in srgb,var(--y) 12%,transparent)}
-
-/* which would you choose: scenarios as keys, the answer as a card */
-.scn{margin-top:18px}
-.scn .btn{text-align:left;font:500 15px/1.4 var(--sans);padding:10px 14px}
-#scO{padding:clamp(16px,1.8vw,22px)}
-.pk{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.pk span{font:500 14px/1.4 var(--mono);padding:4px 10px;border:1px solid var(--ln);border-radius:7px;color:var(--ink)}
-.pk span.first{border-color:var(--b);color:var(--b);background:color-mix(in srgb,var(--b) 12%,transparent)}
-#scO p:last-child{margin-bottom:0}
-
-/* recorded: the modes as bars; compile times dashed yellow, as model values elsewhere */
-.rcg{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;background:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
-.rc .lbl{margin-bottom:8px}
-.rc .br{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(0,5.5em);gap:10px}
-.rc .br .t i[style*="--y"]{background:repeating-linear-gradient(90deg,var(--y) 0 9px,transparent 9px 11px)!important;border-radius:3px}
-#rcS{margin-top:16px}
-.alt .w>.g2+.g2{margin-top:22px}
-.dumps td{font-size:14.5px}.dumps td code{font-size:13px}
-
+.cft td.fail{box-shadow:inset 0 0 0 3px var(--r)}
+.cft tr.out th,.cft tr.out td{opacity:.42}.cft tr.out td.fail{opacity:1}
+.tg{display:inline-block;font:500 13px/1.2 var(--mono);padding:2px 5px;border:1.5px solid var(--ln2);margin:1px 0}.tg.hi{background:var(--y);color:var(--ony);border-color:var(--ln)}
+.scn .btn{text-align:left;font-weight:500;line-height:1.3;padding:8px 12px}
+.pk{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.pk span{font:700 16px var(--sans);padding:8px 12px;border:var(--rule) solid var(--ln);background:var(--s2)}
+.pk span.first{background:var(--b);color:var(--on)}
+.rcg{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}#rcS{margin-top:14px}
+.rc .br{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(0,6em)}
+.dumps td{font-size:14px}.dumps td code{font-size:13px}
 @media(max-width:1100px){.pl{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{display:none}}
-@media(max-width:600px){
- .pl{grid-template-columns:minmax(0,1fr);gap:10px}
- .st{min-height:0}
- .st::after{display:none!important}
- .st:not(:last-child)::before{content:"";position:absolute;left:50%;bottom:-11px;height:10px;border-left:1px solid var(--ln)}
- .rc .br{grid-template-columns:minmax(0,1fr) minmax(0,5em)}
-}
+@media(max-width:600px){.pl{grid-template-columns:minmax(0,1fr);gap:12px}.st{min-height:0}.st::after{right:50%!important;top:auto!important;bottom:-12px;transform:translate(50%,50%) rotate(90deg)!important;display:block!important}.st:last-child::after{display:none!important}.rcg{grid-template-columns:minmax(0,1fr)}.rc .br{grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,5em)}}
 </style>
 
 <header class="band hero">
@@ -178,14 +79,14 @@
 <div class="eyebrow">Chapter 15</div>
 <h1>Real compilers side by side</h1>
 <p class="lead" style="max-width:78ch">Every compiler for neural networks does some of the same eight jobs, calls them by its own names, and hands some of them to someone else. Pick a compiler: its stages light up on the common pipeline, with the name of the IR it uses there, the libraries it calls, and the chapter where this course builds that stage for the toy compiler. Pick a stage for details.</p>
-<div class="row" id="pk" aria-label="Compilers"></div>
-<p class="cap" id="plS"></p>
-<div class="panel mark">
+<div class="row" id="pk" style="margin-top:16px" aria-label="Compilers"></div>
+<p class="cap" id="plS" style="margin-top:6px"></p>
+<div class="panel mark" style="margin-top:12px">
 <div class="pl" id="pl" role="group" aria-label="The common pipeline"></div>
 <div class="lgd"><span><i style="background:var(--b)"></i>does it itself</span><span><i style="background:var(--y)"></i>partly, or on request</span><span><i style="border-style:dashed"></i>another tool does it</span><span><i style="background:var(--off);border-color:var(--ln2)"></i>not part of it</span><span><i style="background:var(--s2);box-shadow:inset 0 -6px 0 var(--y)"></i>yellow tags: libraries it hands work to</span></div>
 <div class="pd" id="plD" aria-live="polite"></div>
 </div>
-<div class="g2" style="align-items:center">
+<div class="g2" style="margin-top:18px;align-items:center">
 <div class="ov"><table id="ov" aria-label="Every compiler against every stage"></table></div>
 <p class="cap">All of them at once: rows are compilers, columns the eight stages. Pick a row. The shape of a row says what kind of tool it is: a whole compiler (XLA, TVM, IREE, torch.compile) is blue from stage 2 to 8, with tuning (stage 6) often only partial; a kernel language (Triton) only in the lower half; a runtime with a kernel library (ONNX Runtime, TensorRT) has no loop-level stage; MLIR is blue where it provides the building blocks.</p>
 </div>
@@ -220,13 +121,13 @@
 <p>The pipeline in the map is the toy compiler's own, which is why its chapters line up with it. <b>Capture</b> turns a program into a graph (chapter 2). The <b>graph IR</b> holds operations on whole tensors with their shapes (chapter 3). <b>Graph passes</b> rewrite it without changing what it computes (chapter 4). <b>Fusion and partitioning</b> decide which operations share a kernel and which device or library runs each part (chapter 5). The <b>loop and kernel IR</b> spells each kernel as loops over indices (chapters 6, 7, 9). <b>Scheduling and tuning</b> choose the order, tiles and vector widths of those loops, by rule or by search (chapters 8, 12). <b>Code generation</b> turns them into instructions, or into calls to a library (chapters 10, 11). The <b>runtime</b> allocates memory, launches kernels and checks inputs (chapters 13, 16).</p>
 <p>Real compilers differ in where they put the line between stages, and in which stages they do not do at all. Step through the toy's stages on one of three programs: everything shown is produced by <code>window.TC</code> in your browser.</p>
 <div class="row" id="tsP"></div>
-<div class="row" id="tsS" aria-label="Stage"></div>
+<div class="row" id="tsS" style="margin-top:8px" aria-label="Stage"></div>
 <p class="cap" id="tsC"></p>
 </div>
 <div>
 <div class="panel"><div class="fig" id="tsF"><svg id="tsG" role="img" aria-label="The toy graph at this stage"></svg></div>
-<p class="cap">Grey: inputs and parameters. Before stage 4 each value has a colour of its own; from stage 4 on, each kernel has one colour and a number, k1, k2…, and a dashed frame holds the operations fused into one kernel.</p></div>
-<pre data-hl="mlir" id="tsO"></pre>
+<p class="cap" style="margin-bottom:0">Yellow: inputs and parameters. From stage 4 on, blocks alternate blue and black (white in the dark theme) from one kernel to the next, numbered k1, k2…, and a red frame holds the operations fused into one kernel.</p></div>
+<pre data-hl="mlir" id="tsO" style="margin-top:12px"></pre>
 </div>
 </div>
 </div>
@@ -241,8 +142,8 @@
 </div>
 <div>
 <div class="row" id="spP"></div>
-<div class="row" id="spS"></div>
-<pre data-hl="mlir" id="spO"></pre>
+<div class="row" id="spS" style="margin-top:8px"></div>
+<pre data-hl="mlir" id="spO" style="margin-top:12px"></pre>
 <p class="cap" id="spC"></p>
 </div>
 </div>
@@ -255,12 +156,12 @@
 <p>A compiler that does not generate every kernel itself has to split the graph: subgraphs go to whatever can run them (a library, another compiler, an accelerator) and the rest stays on a fallback path. ONNX Runtime asks each execution provider which nodes it can take ("Execution Providers"); TVM's BYOC annotates operations an external codegen supports, merges neighbouring ones into regions and hands each region over as a function ("Bring Your Own Codegen To TVM"); Torch-TensorRT does the same for the parts of a PyTorch graph TensorRT supports; XLA and Inductor make the smaller version of this choice per operation, library call or generated code.</p>
 <p>The rule that matters is that merging must not create a cycle: two supported operations with an unsupported one between them cannot share a subgraph, because the subgraph would need its own output before it starts. Every boundary is a hand-over, and on a discrete accelerator a copy. Choose what the accelerator supports and watch the partitions. <span class="tag mod">model</span></p>
 <div class="row" id="paP"></div>
-<div class="row" id="paD"></div>
+<div class="row" id="paD" style="margin-top:8px"></div>
 <div class="opsx" id="paO"></div>
 </div>
 <div>
 <div class="panel"><div class="fig" id="paF"><svg id="paG" role="img" aria-label="The graph partitioned: framed and coloured subgraphs go to the accelerator, dashed operations stay on the fallback"></svg></div></div>
-<div class="kv" id="paK"></div>
+<div class="kv" id="paK" style="margin-top:12px"></div>
 <p class="cap" id="paC"></p>
 </div>
 </div>
@@ -270,7 +171,7 @@
 <div class="w">
 <h2 id="compare">Side by side</h2>
 <p>The same compilers against the questions that usually decide between them. ● yes, ◐ partly or with conditions, ○ no, ? not covered here. Switch on the requirements you have: rows that fail one are dimmed, and the failing cell is framed.</p>
-<div class="row" id="cfF"></div>
+<div class="row" id="cfF" style="margin:10px 0"></div>
 <div class="cft"><table id="cfT2"></table></div>
 <p class="cap" id="cfC"></p>
 <p class="cap">Sources: each project's documentation as named in the map above. "Dynamic shapes" means one compiled artefact serving many sizes; "No Python at run time" means a documented deployment path without a Python interpreter.</p>
@@ -345,7 +246,7 @@
 <p id="rcS"></p>
 </div>
 </div>
-<div class="g2">
+<div class="g2" style="margin-top:18px">
 <div>
 <div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/compilers.py#L30">programs/gpu/compilers.py · 30-66</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-python"><span class="k">class</span> <span class="f">Block</span>(nn.Module):
     <span class="s">&quot;&quot;</span><span class="s">&quot;Pre-norm transformer encoder block: attention and an MLP, each with a residual.&quot;</span><span class="s">&quot;&quot;</span>
@@ -457,7 +358,7 @@ SingleProcess AUTOTUNE benchmarking takes 2.0700 seconds and 0.0023 seconds prec
 </main>
 <nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="attention.html"><span>Previous</span>Attention as a compiler problem</a><a class="nx" href="workshop.html"><span>Next</span>Build your own</a></div></nav>
 <footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
-<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Design preview: the “SSA notebook” style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="data.js"></script>
 <script src="js/common.js"></script>
 <script src="js/toyc.js"></script><script src="js/compilers.js"></script>

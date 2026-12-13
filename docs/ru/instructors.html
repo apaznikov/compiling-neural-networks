@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook" data-page="instructors">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
 <meta name="description" content="Цели обучения для всех шестнадцати глав, три формата курса с планами занятий, лабораторные работы на игрушечном компиляторе и записанных программах, как пересобрать записи, идеи для оценивания, частые заблуждения и памятка на одну страницу.">
 <link rel="alternate" hreflang="en" href="../instructors.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../site.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
 </head>
@@ -18,30 +18,99 @@
 <main id="main">
 
 <style>
-@media(min-width:601px){.obj td:first-child{width:15em}.mis td:first-child{width:12em}.plan td:first-child{width:8em}}.obj ol{margin:0;padding-left:0;list-style:none}.obj li{margin-bottom:4px;padding-left:3.2em;text-indent:-3.2em}
-.on{font:600 13px var(--mono);color:var(--r);display:inline-block;min-width:3em;text-indent:0}
-.plan td:first-child{white-space:nowrap;font-family:var(--mono);font-size:14px}
-.plan td:last-child{font-size:14px;color:var(--mut)}
-.fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin:16px 0 0}
-.fmt>div{border:3px solid var(--ink);padding:14px 16px}
-.fmt>div:nth-child(1){border-top:12px solid var(--r)}.fmt>div:nth-child(2){border-top:12px solid var(--b)}.fmt>div:nth-child(3){border-top:12px solid var(--y)}
-.fmt h3{margin:0 0 6px}.fmt p{margin:0 0 6px;font-size:15px}
-.labs{counter-reset:lab;list-style:none;padding:0;margin:16px 0 0}
-.labs>li{border-left:3px solid var(--ink);padding:2px 0 2px 16px;margin:0 0 20px}
-.labs h3{margin:0 0 6px}.labs .meta{font-size:14px;color:var(--mut);margin:0 0 6px}
+/* for instructors, notebook design: the plans and the misconception list are tables on cards, the
+   three formats and the labs are cards, and the handout is one card that prints light on its own */
+
+/* hero figures: no cell backgrounds, so the four values sit on the card like a listing */
+.hero .kv{margin-top:0}
+.hero .kv div{background:none;padding:4px 0 0}
+
+/* tables become cards: hairlines between rows, none under the last */
+table.stack{background:var(--card);border-radius:var(--rad);border-collapse:separate;border-spacing:0;margin-top:18px}
+table.stack th,table.stack td{padding:10px 14px}
+table.stack thead th{padding-top:14px}
+table.stack tbody tr:last-child td{border-bottom:0}
+table.stack th:first-child,table.stack td:first-child{padding-left:clamp(14px,1.8vw,20px)}
+table.stack th:last-child,table.stack td:last-child{padding-right:clamp(14px,1.8vw,20px)}
+
+/* objectives: the number hangs in a margin of its own, in mono, so the text keeps one left edge */
+@media(min-width:601px){.obj td:first-child{width:15em}.mis td:first-child{width:12em}.plan td:first-child{width:7em}.plan td:last-child{width:14em}}
+.obj ol{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.obj li{position:relative;margin:0;padding-left:3.6em;max-width:none}
+.obj .on{position:absolute;left:0;top:.2em;font:500 13px/1.6 var(--mono);color:var(--mint)}
+.obj td:first-child a,.mis td:first-child a{text-decoration:none}.obj td:first-child a:hover,.mis td:first-child a:hover{text-decoration:underline}
+
+/* session plans: the day, week or time in mono, the objectives as quiet mono references */
+.plan td:first-child{white-space:nowrap;font:500 14px/1.62 var(--mono);color:var(--mint)}
+.plan td:last-child{font:13px/1.7 var(--mono);color:var(--mut)}
+
+/* the three formats: cards of equal height, the heading in the label face, the plan link at the foot */
+.fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin:20px 0 0}
+.fmt>div{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);display:flex;flex-direction:column}
+.fmt h3{margin:0 0 8px;font:600 15px/1.4 var(--head);color:var(--mint)}
+.fmt>div:nth-child(2) h3{color:var(--sky)}.fmt>div:nth-child(3) h3{color:var(--y)}
+.fmt p{margin:0 0 8px;font-size:15.5px}
+.fmt p:last-child{margin:auto 0 0;padding-top:10px}
+.fmt p:last-child a{font:500 14px var(--mono);text-decoration:none}
+.fmt p:last-child a::after{content:" →"}
+.fmt p:last-child a:hover{text-decoration:underline}
+
+/* labs: two columns of cards, the number of the lab part of its heading, the tools in mono */
+.labs{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:16px}
+.labs>li{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);margin:0;max-width:none}
+.labs h3{margin:0 0 6px;font:600 15px/1.45 var(--head)}
+.labs .meta{font:12.5px/1.6 var(--mono);color:var(--mut);margin:0 0 10px}
+.labs p:last-child{margin-bottom:0}
+
+/* rebuilding the records: code blocks on cards, the questions as a quiet column */
+#rerun~h3,.g2 h3{font:600 15px/1.4 var(--head);margin:26px 0 10px}
+.g2>div>h3:first-child{margin-top:0}
+.g2 p b{color:var(--ink)}
+
+/* misconceptions: the belief in bold, what the chapter shows in the reading colour */
 .mis td:nth-child(2){color:var(--mut)}
-.mis td:nth-child(2) b{color:var(--ink)}
-.ho{background:var(--bg);color:var(--ink);border:3px solid var(--ink);padding:20px 24px;font-size:14px;line-height:1.45}
-.ho h3{margin:0 0 4px;font-size:20px}.ho h4{margin:12px 0 2px;font-size:14px;border-bottom:3px solid var(--r);display:inline-block}
+.mis td:nth-child(2) b{color:var(--ink);font-weight:600}
+
+/* the handout: one card of two columns, section titles as mono labels */
+#printHo{margin-bottom:16px}
+.ho{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);font-size:14px;line-height:1.5}
+.ho h3{margin:0 0 4px;font:600 17px/1.35 var(--head)}
+.ho .sub{color:var(--mut);font-size:13.5px;margin:0 0 14px}
+.ho h4{margin:14px 0 4px;font:600 13px/1.4 var(--mono);color:var(--mint)}
+.ho .cols>div:nth-child(6n+2) h4{color:var(--r)}.ho .cols>div:nth-child(6n+3) h4{color:var(--v)}
+.ho .cols>div:nth-child(6n+4) h4{color:var(--sky)}.ho .cols>div:nth-child(6n+5) h4{color:var(--y)}.ho .cols>div:nth-child(6n) h4{color:var(--pink)}
+.ho .cols>div:first-child h4{margin-top:0}
 .ho p,.ho li{margin:0 0 3px;max-width:none}.ho ul{margin:0;padding-left:1.1em}
-.ho .cols{columns:2 300px;column-gap:28px}.ho .cols>div{break-inside:avoid}
-.ho .sub{color:var(--mut);font-size:13px;margin-bottom:8px}
+.ho li::marker{color:var(--mut)}
+.ho .cols{columns:2 300px;column-gap:36px}.ho .cols>div{break-inside:avoid;padding-bottom:2px}
+
+@media(max-width:600px){
+ /* stacked rows: the cell's label goes above its text, so the text keeps the card's whole width */
+ table.stack{padding:2px 14px}
+ table.stack td,table.stack td:first-child,table.stack td:last-child{padding:2px 0}
+ .stack td::before{float:none;display:block;width:auto;margin:0}
+ .stack tr{padding-block:12px}
+ .stack tbody tr:last-child{border-bottom:0}
+ /* the chapter is the row's heading; day, week, time and objectives read as "label value" */
+ .obj td::before,.mis td:first-child::before,.plan td:nth-child(2)::before{display:none}
+ .obj td:first-child,.mis td:first-child{font-weight:600;padding-bottom:6px}
+ .plan td:first-child::before,.plan td:last-child::before{display:inline;margin-right:.7em}
+ .obj li{padding-left:3.2em}
+ .labs{grid-template-columns:minmax(0,1fr)}
+}
+/* printing: the page prints light; with body.print-ho (the Print key) only the handout, on one sheet */
 @media print{
+  table.stack,.fmt>div,.labs>li{background:#fff;color:#000}
+  .kv div,.kv b{color:#000!important}
+  code,.obj .on,.plan td:first-child,.fmt h3,.ho h4{color:#000!important}
   body.print-ho main>:not(#handout),body.print-ho .ft,body.print-ho .pn-wrap,body.print-ho .pn{display:none}
   body.print-ho #handout>.w>:not(.ho){display:none}
-  body.print-ho #handout{padding:0}
-  body.print-ho .ho{border:0;padding:0;font-size:11px;background:#fff;color:#000}
-  body.print-ho .ho .sub{color:#000}
+  body.print-ho #handout{padding:0;background:#fff}
+  .ho{background:#fff;color:#000;border-radius:0}
+  body.print-ho .ho{padding:0;font-size:11px;line-height:1.4}
+  .ho .sub,.ho li::marker{color:#000}
+  .ho h3{font-size:15px}
+  .ho h4{margin-top:8px;border-bottom:1px solid #000}
   .ho .cols{columns:2}
   @page{margin:12mm}
 }
@@ -52,7 +121,7 @@
 <div class="eyebrow">Преподавателям</div>
 <h1>Как вести этот курс</h1>
 <p class="lead">Что студенты должны уметь после каждой главы, три способа уложить курс в расписание, лабораторные работы на игрушечном компиляторе и на программах, стоящих за записями, как пересобрать записи на своих машинах, идеи для оценивания, заблуждения, которые исправляет каждая глава, и одностраничная памятка для печати.</p>
-<div class="panel mark" style="margin-top:24px">
+<div class="panel mark">
   <div class="kv">
     <div><b>16</b>глав, в каждой блок «Предскажите» и записанные прогоны</div>
     <div><b>64</b>упражнения с проверкой на странице и разобранными ответами</div>
@@ -104,7 +173,7 @@
 </ul>
 </div>
 <div>
-<h3 style="margin-top:0">Оборудование</h3>
+<h3>Оборудование</h3>
 <ul>
 <li><b>Чтение, блоки «Предскажите» и упражнения:</b> любой браузер. Каждая глава показывает свои записанные прогоны, а игрушечный компилятор работает прямо на странице.</li>
 <li><b>Живые измерения:</b> замеры в самом браузере работают на любой машине; WebGPU-бэкенду мастерской нужен браузер с WebGPU, без него работает всё остальное.</li>
@@ -240,7 +309,7 @@ python3 site-src/build.py</code></pre></div>
   pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel sh run.sh</code></pre></div>
 </div>
 <div>
-<h3 style="margin-top:0">Частые вопросы</h3>
+<h3>Частые вопросы</h3>
 <p><b>Наши числа отличаются от записи.</b> Так и должно быть: другой процессор, другая частота, другая видеокарта. Процессор записи работал с регулятором <code>powersave</code> и турбо-режимом, а не на фиксированной частоте. Форма результатов переносится (какая версия выигрывает, где изгибается кривая), абсолютные времена — нет. Сравнивайте отношения и повторите прогон, прежде чем обсуждать несколько процентов.</p>
 <p><b><code>matmul</code> пропускает размеры.</b> Медленная версия пропускается на больших размерах, когда предыдущий размер предсказывает слишком долгий прогон; <code>status</code> строки называет ожидаемое время. Так задумано, это не сбой.</p>
 <p><b>Этап MLIR падает.</b> Имена проходов в <code>pipeline.py</code> соответствуют ревизии LLVM из <code>tools.txt</code> записи; MLIR переименовывает проходы между версиями. Соберите эту ревизию или поправьте списки проходов и отметьте это в отчёте.</p>
@@ -269,7 +338,7 @@ ulimit <span class="v">-c</span> <span class="n">0</span>
 <h2 id="assessment">Оценивание</h2>
 <div class="g2">
 <div>
-<h3 style="margin-top:0">Текущее</h3>
+<h3>Текущее</h3>
 <ul>
 <li><b>Блоки «Предскажите» как опросы.</b> Поднятые руки или быстрый опрос до раскрытия ответа. Они есть на странице обзора и в каждой главе; <a href="exercises.html#predictions">страница упражнений</a> собирает ответы самого студента.</li>
 <li><b>Упражнения как домашнее задание.</b> Ответы проверяются на странице, а прогресс хранится только в браузере студента, так что выставлять оценки страница не может. Просите вместо счёта разобранное рассуждение двух-трёх задач.</li>
@@ -277,7 +346,7 @@ ulimit <span class="v">-c</span> <span class="n">0</span>
 </ul>
 </div>
 <div>
-<h3 style="margin-top:0">Итоговое</h3>
+<h3>Итоговое</h3>
 <ul>
 <li><b>Письменный экзамен.</b> Числовые упражнения с другими числами — хорошие экзаменационные вопросы: интенсивность слоя, тайл, помещающийся в кэш, допустимость преобразования, бюджет регистров, разделяемая память тайла GPU, квантованное значение, число вызовов до окупаемости.</li>
 <li><b>Чтение кода.</b> Дайте отрывок записанного IR или ассемблера (этап главы 9, функцию главы 10, этапы Triton из главы 11) и спросите, что он делает и какой проход его породил.</li>
@@ -320,7 +389,7 @@ ulimit <span class="v">-c</span> <span class="n">0</span>
 <div class="w">
 <h2 id="handout-h">Памятка на одну страницу</h2>
 <p>Правила, которые выстраивает курс, — чтобы студенты держали их под рукой в лаборатории. Кнопка печатает только этот раздел.</p>
-<div class="row" style="margin-bottom:16px"><button class="btn pri" id="printHo" type="button">Напечатать памятку</button></div>
+<div class="row"><button class="btn pri" id="printHo" type="button">Напечатать памятку</button></div>
 <div class="ho">
 <h3>Компиляция нейросетей: правила на одной странице</h3>
 <p class="sub">Формулы — это модели; измеренные значения на сайте взяты из записанных прогонов.</p>
@@ -346,7 +415,7 @@ ulimit <span class="v">-c</span> <span class="n">0</span>
 </main>
 <nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="exercises.html"><span>Назад</span>Упражнения</a><a class="nx" href="glossary.html"><span>Дальше</span>Словарь</a></div></nav>
 <footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
-<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Предпросмотр дизайна: стиль «SSA notebook».", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Прежний дизайн курса: печатный стиль.", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="../data.js"></script>
 <script src="../js/common.js"></script>
 <script src="../js/instructors.js"></script>

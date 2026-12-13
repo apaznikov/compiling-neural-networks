@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook" data-page="polyhedral">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
 <meta name="description" content="Области итераций как целочисленные многогранники, зависимости как векторы расстояний, аффинные расписания как матрицы: когда компилятор может переставить, скосить, разбить на тайлы или распараллелить гнездо циклов — с проверкой на странице и на записанном прогоне.">
 <link rel="alternate" hreflang="en" href="../polyhedral.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../site.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
 </head>
@@ -18,23 +18,67 @@
 <main id="main">
 
 <style>
+/* chapter 7, the polyhedral view: notebook design. A figure, its keys and its caption share one card;
+   the iteration spaces are drawn by polyhedral.js in its notebook branch (outlined points, thin arrows). */
+
+/* figure cards: the column that holds a figure becomes the card; a panel inside it goes flat */
+.hero .hg>div:last-child,
+:is(section:has(#domains),section:has(#dependences),section:has(#legality),section:has(#skewing),section:has(#parallel),section:has(#codegen)) .w.g2>div:last-child{background:var(--card);--halo:var(--card);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.hg .panel{background:none;padding:0}
 #hF{min-height:420px}#dF{min-height:260px}#sF{min-height:380px}
 .fig>svg{height:auto}
-.mat{display:inline-grid;grid-template-columns:repeat(2,4.2em);gap:6px;padding:6px 10px;border-left:var(--rule) solid var(--ln);border-right:var(--rule) solid var(--ln)}
-.mat input{width:100%;text-align:center;font-family:var(--mono)}
-.vd{margin-top:12px;padding:10px 14px;border:var(--rule2) solid var(--ln);border-left-width:10px;font-size:15px;background:var(--s2)}
-.vd.good{border-left-color:var(--b)}.vd.bad{border-left-color:var(--r)}
-.yok{color:var(--b);font-weight:700}.nok{color:var(--r);font-weight:700}
-#pk{font-size:14px;color:var(--mut);margin-top:10px;overflow-wrap:anywhere}
-.ineq{font:500 15px/1.8 var(--mono)}
-.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.lgd span{display:inline-flex;gap:6px;align-items:center}.lgd i{display:inline-block;width:18px;height:3px;background:var(--mut)}.lgd i.r{background:var(--r);height:4px}
-.lgd b{display:inline-block;width:13px;height:13px;border-radius:50%;border:var(--rule2) solid var(--ln)}
-.scroll table{min-width:520px}
-/* a stacked table (one card per row on phones) needs no minimum width */
-@media(max-width:600px){.scroll table.stack{min-width:0}}
+/* points are buttons for the pointer: the picked one is drawn by the script */
+#hG:focus-visible{outline:2px solid var(--y);outline-offset:4px;border-radius:6px}
+
+/* hero, left: kernel keys, its code, the matrix and N, preset keys */
+#kS{margin:20px 0 12px}
 #kc{font-size:13px}
+.hero .hg>div:first-child>.lbl{margin-top:18px}
+.row:has(>.mat){gap:12px 20px;align-items:center}
+/* the matrix T between round brackets: the inputs sit inside two thin curved strokes */
+.mat{display:inline-grid;grid-template-columns:repeat(2,4.2em);gap:6px;padding:6px 10px;border-inline:1.5px solid var(--edge);border-radius:14px}
+.mat input{width:100%;text-align:center;font-family:var(--mono);font-size:15px;padding:0 4px}
+#pS{margin-top:14px}#tS{margin-top:6px}
+
+/* hero, right: legend, playback keys, the picked point and the verdict, all on the card */
+.lgd{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:12px}
+.lgd span{display:inline-flex;gap:7px;align-items:center}
+.lgd i{display:inline-block;width:18px;height:0;border-top:1.5px solid var(--mut)}.lgd i.r{border-top:2px solid var(--r)}
+.lgd b{display:inline-block;width:12px;height:12px;border-radius:50%}
+.lgd+.row{margin-top:14px;padding-top:14px;border-top:1px solid var(--ln2)}
+#pk{font-size:14px;color:var(--mut);margin-top:10px;overflow-wrap:anywhere}
+/* the verdict: a ruled note; its first line names the outcome in blue (legal) or red (illegal) */
+.vd{margin-top:14px;padding-top:12px;border-top:1px solid var(--ln2);font-size:15px;line-height:1.55}
+.vd.good>b:first-child{color:var(--b)}.vd.bad>b:first-child{color:var(--r)}
+.vd.bad:not(:has(b)){color:var(--r)}
+#gR{margin-top:14px}
+
+/* tables of marks */
+.yok{color:var(--b);font-weight:600}.nok{color:var(--r);font-weight:600;font-family:var(--mono);font-size:14px;white-space:nowrap}
+.ineq{font:500 15px/1.8 var(--mono)}
+.scroll table{min-width:520px}
+@media(max-width:600px){.scroll table.stack{min-width:0}}
 #uT td.mono{white-space:nowrap}
+#uT .btn{white-space:nowrap;min-height:34px;padding:4px 10px;font-size:13px}
+
+/* domains */
+#dS+.g2{margin-top:16px;gap:16px}
+#dF{margin-top:14px}
+#dNL{margin-top:10px}
+
+/* dependences */
+#qC{margin-top:14px}
+#qC+.scroll{margin-top:12px}
+
+/* skewing */
+#sF{margin-top:14px}
+
+/* recorded */
+section:has(#recorded) .codebox{margin-top:28px}
+
+@media(max-width:600px){
+ .row:has(>.mat){gap:12px}
+}
 </style>
 
 <header class="band hero" id="hero-top">
@@ -44,9 +88,9 @@
 <div>
 <h1>Полиэдральный взгляд</h1>
 <p class="lead">Каждая итерация гнезда циклов — точка с целыми координатами; стрелки между точками — зависимости: значение записано в одной точке и используется в другой. Новый порядок циклов — матрица, которая перемещает точки. Он допустим, если каждая стрелка по-прежнему направлена вперёд. Выберите ядро и матрицу и посмотрите.</p>
-<div class="row" id="kS" style="margin:16px 0 10px"></div>
+<div class="row" id="kS"></div>
 <pre data-hl="c" id="kc"></pre>
-<div class="lbl" style="margin-top:14px">Новое расписание (c1, c2) = T · (внешний, внутренний)</div>
+<div class="lbl">Новое расписание (c1, c2) = T · (внешний, внутренний)</div>
 <div class="row" style="gap:16px;align-items:center">
 <div class="mat" role="group" aria-label="Матрица T">
 <input type="number" id="t00" aria-label="T, строка 1, столбец 1" min="-9" max="9" step="1">
@@ -56,14 +100,14 @@
 </div>
 <div style="flex:1;min-width:10em"><label class="lbl" for="nS" id="nL">N</label><input type="range" id="nS" min="4" max="12" step="1" value="8"></div>
 </div>
-<div class="row" id="pS" style="margin-top:10px"></div>
-<div class="row" id="tS" style="margin-top:8px"></div>
+<div class="row" id="pS"></div>
+<div class="row" id="tS"></div>
 </div>
 <div>
 <div class="panel mark">
 <div class="fig" id="hF"><svg id="hG" role="img" aria-label="Пространство итераций: точки и стрелки зависимостей; справа те же точки после преобразования; стрелки, направленные назад, красные"></svg></div>
 <div class="lgd"><span><i></i>зависимость</span><span><i class="r"></i>нарушена</span><span><b style="background:var(--y)"></b>выполняется сейчас</span><span><b style="background:var(--b)"></b>готово</span></div>
-<div class="row" style="margin-top:10px"><button class="btn pri" id="pl" type="button">Пуск</button><button class="btn" id="st" type="button">Шаг</button><button class="btn" id="rs" type="button">Сначала</button><span class="m num" id="ap" style="font-size:14px"></span></div>
+<div class="row"><button class="btn pri" id="pl" type="button">Пуск</button><button class="btn" id="st" type="button">Шаг</button><button class="btn" id="rs" type="button">Сначала</button><span class="m num" id="ap" style="font-size:14px"></span></div>
 <div id="pk"></div>
 </div>
 <div class="vd" id="vd" aria-live="polite"></div>
@@ -104,11 +148,11 @@
 </div>
 <div>
 <div class="row" id="dS"></div>
-<div class="g2" style="margin-top:12px;gap:16px">
+<div class="g2" style="gap:16px">
 <div><div class="lbl">Неравенства</div><div class="ineq" id="dI"></div></div>
 <div><div class="lbl">То же в виде матрицы</div><table id="dM"></table></div>
 </div>
-<div class="fig" id="dF" style="margin-top:12px"><svg id="dG" role="img" aria-label="Целые точки области"></svg></div>
+<div class="fig" id="dF"><svg id="dG" role="img" aria-label="Целые точки области"></svg></div>
 <label class="lbl" for="dN" id="dNL">N</label>
 <input type="range" id="dN" min="4" max="14" step="1" value="8">
 <p class="cap" id="dC"></p>
@@ -131,8 +175,8 @@
 </div>
 <div>
 <div class="row" id="qS"></div>
-<pre data-hl="c" id="qC" style="margin-top:12px"></pre>
-<div class="scroll" style="margin-top:12px"><table id="qT" class="stack"></table></div>
+<pre data-hl="c" id="qC"></pre>
+<div class="scroll"><table id="qT" class="stack"></table></div>
 <p class="cap">Модель <span class="tag mod">модель</span>: зависимости найдены выполнением гнезда при N = 8; каждая строка объединяет один вид зависимостей на одном массиве.</p>
 </div>
 </div>
@@ -167,7 +211,7 @@
 </div>
 <div>
 <div class="row" id="kS2"></div>
-<div class="fig" id="sF" style="margin-top:12px"><svg id="sG" role="img" aria-label="Шаблон Якоби, разбитый на тайлы по 4, со скосом и без; красные стрелки ведут в более ранний тайл"></svg></div>
+<div class="fig" id="sF"><svg id="sG" role="img" aria-label="Шаблон Якоби, разбитый на тайлы по 4, со скосом и без; красные стрелки ведут в более ранний тайл"></svg></div>
 <p class="cap" id="sC"></p>
 </div>
 </div>
@@ -310,7 +354,7 @@ skewed_tiled	B=256	(1,0) (0,1), all components &gt;= 0	yes	5.915	0.708	0.00e+00	
 </main>
 <nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="schedules.html"><span>Назад</span>Циклы и расписания</a><a class="nx" href="matmul.html"><span>Дальше</span>Умножение матриц на процессоре</a></div></nav>
 <footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
-<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Предпросмотр дизайна: стиль «SSA notebook».", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Прежний дизайн курса: печатный стиль.", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="../data.js"></script>
 <script src="../js/common.js"></script>
 <script src="../js/polyhedral.js"></script>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-style="notebook" data-page="glossary">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,72 +7,38 @@
 <meta name="description" content="The terms of the course, each defined in a sentence or two, with links to the chapters where they are explained.">
 <link rel="alternate" hreflang="ru" href="ru/glossary.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
 </head>
 <body>
-<div class="pv">Design preview: the “SSA notebook” style. <a href="../glossary.html">The course in its current design</a></div>
+<div class="pv">Earlier design of the course: the print style. <a href="../glossary.html">The course in its current design</a></div>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/glossary.html" hreflang="ru">RU</a></span></div></header>
 
 <main id="main">
 
 <style>
-/* glossary, notebook design: a filter card in the hero, then one card per letter, the letter in
-   the margin like a label in a listing and the terms as rows of term / definition */
-
-/* the hero's lower padding gives way: the terms follow on the same green, not a new band */
-.hero{padding-bottom:8px}
-
-/* the filter is one card in two boxes (the page has them as siblings): label above the field,
-   the count beside it, then the letters as small keys */
-.gq{display:grid;grid-template-columns:minmax(0,26em) auto;gap:8px 16px;align-items:center;justify-content:start;margin-top:26px;background:var(--card);border-radius:var(--rad) var(--rad) 0 0;padding:clamp(14px,1.8vw,20px) clamp(14px,1.8vw,20px) 0;max-width:920px}
-.gq .lbl{grid-column:1/-1;margin:0}
-.gq input{width:100%;font-family:var(--mono);font-size:15px}
-.gq input::placeholder{color:var(--mut);opacity:1}
-.gq .m{font:500 13.5px/1.4 var(--mono);white-space:nowrap}
-.jump{display:flex;flex-wrap:wrap;gap:6px;max-width:920px;background:var(--card);border-radius:0 0 var(--rad) var(--rad);padding:14px clamp(14px,1.8vw,20px) clamp(14px,1.8vw,20px)}
-.jump a{display:inline-grid;place-items:center;min-width:36px;min-height:36px;padding:0 6px;border:1px solid var(--frame);border-radius:8px;color:var(--ink);text-decoration:none;font:500 14px/1 var(--mono);transition:border-color .15s}
-.jump a:hover{border-color:var(--mint);color:var(--mint)}
-
-/* a letter group: the letter in a margin column, sticky while its terms scroll past */
-.gl{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:0 clamp(12px,2vw,24px);align-items:start;margin:0 0 16px}
-.gL{margin:0;position:sticky;top:72px;padding-top:14px;font:600 26px/1 var(--head);color:var(--mint)}
-.gl:nth-of-type(6n+2) .gL{color:var(--r)}.gl:nth-of-type(6n+3) .gL{color:var(--v)}
-.gl:nth-of-type(6n+4) .gL{color:var(--sky)}.gl:nth-of-type(6n+5) .gL{color:var(--y)}.gl:nth-of-type(6n) .gL{color:var(--pink)}
-.gl dl{margin:0;background:var(--card);border-radius:var(--rad);padding:4px clamp(14px,1.8vw,20px)}
-
-/* a term: name left, definition and links right, rows split by hairlines */
-.ge{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:4px 28px;padding:14px 10px;margin:0 -10px;border-radius:9px;border:1px solid transparent;scroll-margin-top:90px;position:relative}
-.ge:not([hidden])~.ge::before{content:"";position:absolute;left:10px;right:10px;top:-1px;border-top:1px solid var(--ln2)}
-.ge dt{font:600 16.5px/1.4 var(--sans)}
-.ge dt .en{display:block;font:400 13px/1.5 var(--mono);color:var(--mut)}
-.ge dd{margin:0}.ge dd p{margin:0 0 6px;max-width:68ch}
-.ge .gc{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:14px;line-height:1.5}
-.ge .gc span{font:500 12.5px/1.7 var(--mono);color:var(--mut)}
-.ge .gc span::after{content:" →"}
-.ge .gc a{text-decoration:none}.ge .gc a:hover{text-decoration:underline}
-/* the term the address points at: outlined in yellow, the course's "current" colour */
-.ge:target{border-color:var(--y);background:var(--pan2)}
-.ge:target::before,.ge:target+.ge::before{display:none}
-.ge mark{background:var(--y);color:var(--ony);border-radius:3px;padding:0 1px}
-#gE{background:var(--card);border-radius:var(--rad);padding:14px 18px;font-family:var(--mono);font-size:14.5px}
-
-@media(max-width:760px){
- .gl{grid-template-columns:minmax(0,1fr)}
- .gL{position:static;padding:0 0 8px}
- .ge{grid-template-columns:minmax(0,1fr)}
-}
-@media(max-width:600px){
- .gq{grid-template-columns:minmax(0,1fr)}
- /* "See" stays in its own column and the chapter links stack beside it */
- .ge .gc{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 10px}
- .ge .gc span{grid-row:1}.ge .gc a{grid-column:2}
- .jump a{min-width:40px;min-height:40px}
-}
+.gq{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:22px}
+.gq input{width:min(100%,26em)}
+.gq .m{font-size:15px}
+.jump{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px}
+.jump a{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0 6px;border:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);text-decoration:none;font:600 15px var(--mono)}
+.jump a:hover{background:var(--y);color:var(--ony)}
+.gl{display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:0 18px;border-top:var(--rule) solid var(--ln);padding:16px 0}
+.gL{margin:0;font:800 40px/1 var(--sans);color:var(--r)}
+.gl:nth-of-type(3n+2) .gL{color:var(--b)}.gl:nth-of-type(3n) .gL{color:var(--yt)}
+.gl dl{margin:0;display:grid;gap:12px}
+.ge{display:grid;grid-template-columns:minmax(0,16rem) minmax(0,1fr);gap:4px 24px;padding:8px 10px;scroll-margin-top:100px;border-left:6px solid transparent}
+.ge dt{font-weight:700;font-size:17px;line-height:1.35}
+.ge dt .en{font-weight:400;color:var(--mut);font-size:15px}
+.ge dd{margin:0}.ge dd p{margin:0 0 4px}
+.ge .gc{font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;gap:2px 12px}
+.ge:target{background:var(--s2);border-left-color:var(--y)}
+.ge mark{background:var(--y);color:var(--ony)}
+@media(max-width:760px){.gl{grid-template-columns:minmax(0,1fr)}.ge{grid-template-columns:minmax(0,1fr);padding:8px 0 8px 8px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media print{.gq,.jump{display:none}.gL{position:static}.gl dl{background:#fff;padding:0}.ge{break-inside:avoid}.ge mark{background:none;color:inherit}}
+@media print{.gq,.jump{display:none}.ge{break-inside:avoid}}
 </style>
 
 <header class="band hero">
@@ -80,7 +46,7 @@
 <div class="eyebrow">Reference</div>
 <h1>Glossary</h1>
 <p class="lead">The terms this course uses, each defined in a sentence or two, with links to the chapters where it is introduced and used. Type to filter; the filter looks in terms and definitions.</p>
-<div class="gq"><label class="lbl" for="gQ">Filter terms</label><input type="text" id="gQ" placeholder="fusion, memref, roofline…" autocomplete="off" spellcheck="false"><span class="m" id="gN" role="status"></span></div>
+<div class="gq"><label class="lbl" for="gQ" style="margin:0">Filter terms</label><input type="text" id="gQ" placeholder="fusion, memref, roofline…" autocomplete="off" spellcheck="false"><span class="m" id="gN" role="status"></span></div>
 <nav class="jump" aria-label="Letters"><a href="#l-a">A</a> <a href="#l-b">B</a> <a href="#l-c">C</a> <a href="#l-d">D</a> <a href="#l-e">E</a> <a href="#l-f">F</a> <a href="#l-g">G</a> <a href="#l-h">H</a> <a href="#l-i">I</a> <a href="#l-j">J</a> <a href="#l-k">K</a> <a href="#l-l">L</a> <a href="#l-m">M</a> <a href="#l-o">O</a> <a href="#l-p">P</a> <a href="#l-r">R</a> <a href="#l-s">S</a> <a href="#l-t">T</a> <a href="#l-v">V</a> <a href="#l-x">X</a></nav>
 </div>
 </header>
@@ -223,7 +189,7 @@
 </main>
 <nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="instructors.html"><span>Previous</span>Instructors</a></div></nav>
 <footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. Written with AI assistance and checked against the recorded runs. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p></div></footer>
-<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Design preview: the “SSA notebook” style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "ai": "Written with AI assistance and checked against the recorded runs.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="data.js"></script>
 <script src="js/common.js"></script>
 <script src="js/glossary.js"></script>

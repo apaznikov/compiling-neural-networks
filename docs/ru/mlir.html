@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-style="notebook" data-page="mlir">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
 <meta name="description" content="Диалекты и постепенный спуск: одно ядро, relu(A·B + b), проведённое mlir-opt от linalg на тензорах к циклам, векторам, диалекту LLVM и ассемблеру x86, каждая стадия записана.">
 <link rel="alternate" hreflang="en" href="../mlir.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../site.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
 </head>
@@ -18,84 +18,157 @@
 <main id="main">
 
 <style>
-.lad{display:grid;gap:4px;margin-top:18px}
-.lad button{display:grid;grid-template-columns:14px 2.1em minmax(0,8.6em) minmax(0,1fr) 3.4em;gap:8px;align-items:center;min-height:40px;padding:4px 10px;border:var(--rule2) solid var(--ln);background:var(--s2);color:var(--ink);font:500 14px/1.2 var(--sans);text-align:left;cursor:pointer}
-.lad button:hover{background:var(--off)}
-.lad button.on{border-width:3px;background:var(--y);color:var(--ony)}
-.lad button.on .mb{outline:1px solid var(--ony)}
-.lad .n{font:600 13px var(--mono)}.lad .o{font:500 13px var(--mono);text-align:right}
-.pth{width:14px;height:14px;border:var(--rule2) solid var(--ln)}
-.pth.naive{background:var(--r)}.pth.scheduled{background:var(--b)}.pth.both{background:var(--y)}.pth.view{background:var(--off);border-style:dashed}
-.mb{display:flex;height:12px;min-width:2px}
+/* Chapter 9, MLIR, in the notebook design.
+   A figure column is one card: its keys on top, the figure, its caption at the bottom. The card
+   takes the other green of its band (--fc); tiles inside it take the next green again (--card). */
+.g2>div:is(:has(>.kgrid),:has(>.anat),:has(>#ixO),:has(>#tcP),:has(>#bzT),:has(>.panel>#tlF)){
+  --fc:var(--pan);--card:var(--pan2);background:var(--fc);--halo:var(--fc);border-radius:var(--rad);padding:clamp(14px,1.8vw,20px)}
+.band:is(.alt,.blue) .g2>div:is(:has(>.kgrid),:has(>.anat),:has(>#ixO),:has(>#tcP),:has(>#bzT),:has(>.panel>#tlF)){--fc:var(--bg);--card:var(--pan)}
+.g2>div:has(>.panel>#tlF)>.panel{background:none;padding:0;--halo:var(--fc)}
+/* a tile inside a card: the selected fact, the picked part of an operation */
+#kD,#anD{background:var(--card);border-radius:10px;padding:14px 16px;margin-top:14px;font-size:15.5px}
+#kD b,#anD b{font:600 14px/1.4 var(--head)}
+#kD p,#anD p{margin:6px 0 0}
+
+/* hero: the ladder of stages is a listing card; the picked stage is outlined in mint */
+.lad{display:grid;gap:2px;margin-top:22px;padding:8px;background:var(--pan);border-radius:var(--rad)}
+.lad button{display:grid;grid-template-columns:10px 2ch minmax(0,9em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;min-height:38px;padding:4px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:500 14px/1.2 var(--mono);text-align:left;cursor:pointer}
+.lad button:hover{background:var(--pan2)}
+.lad button.on{background:var(--pan2);box-shadow:inset 0 0 0 1px var(--mint)}
+.lad .n{color:var(--mut);font-size:13px}.lad button.on .n{color:var(--mint)}
+.lad .o{text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}.lad button.on .o{color:var(--ink)}
+.lad+.cap{margin-top:12px}
+/* the path a stage belongs to: a dot of its colour; the side view is a hollow ring */
+.pth{display:inline-block;width:10px;height:10px;border-radius:50%}
+.pth.naive{background:var(--r)}.pth.scheduled{background:var(--b)}.pth.both{background:var(--y)}.pth.view{border:1.5px dashed var(--mut)}
+.cap .pth{margin-right:4px}
+/* operations by dialect: one hue per dialect, the segments set apart by a gap */
+.mb{display:flex;height:8px;min-width:2px;border-radius:4px;overflow:hidden}
+.db{display:flex;height:14px;border-radius:5px;overflow:hidden;margin:0 0 10px}
 .mb i,.db i,.sw{display:block;height:100%}
-.d-linalg{background:var(--r)}.d-tensor{background:var(--y)}.d-memref{background:var(--b)}.d-scf{background:var(--ink)}
-.d-affine{background:repeating-linear-gradient(45deg,var(--ink) 0 3px,var(--s2) 3px 7px)}
-.d-vector{background:repeating-linear-gradient(45deg,var(--b) 0 4px,var(--s2) 4px 7px)}
-.d-arith{background:var(--mut)}.d-math{background:repeating-linear-gradient(90deg,var(--y) 0 3px,var(--s2) 3px 6px)}
-.d-bufferization{background:repeating-linear-gradient(90deg,var(--r) 0 3px,var(--s2) 3px 6px)}
-.d-llvm{background:repeating-linear-gradient(-45deg,var(--r) 0 4px,var(--s2) 4px 7px)}
-.d-other{background:radial-gradient(var(--mut) 1.2px,transparent 1.6px) 0 0/4px 4px,var(--s1)}.d-ins{background:repeating-linear-gradient(90deg,var(--mut) 0 2px,transparent 2px 5px)}
-.db{display:flex;height:30px;border:var(--rule) solid var(--ln);background:var(--s1);margin:6px 0 8px}
-.db i+i{border-left:var(--rule2) solid var(--ln)}
-.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 13px var(--mono);margin-bottom:10px}
-.lg span{display:inline-flex;gap:6px;align-items:center}.lg .sw{width:14px;height:14px;border:1.5px solid var(--ln)}
-.sh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding-right:46px}
-.sh h3{margin:0;font:700 19px/1.2 var(--mono)}
-.sd{font-size:15px;margin:8px 0}
-.passes{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:4px}
-.passes li{font:500 13px/1.3 var(--mono);padding:4px 7px;border:var(--rule2) solid var(--ln);background:var(--code);max-width:100%;overflow-wrap:anywhere}
-.passes li.tool{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#hIR .run{margin:8px 0 0}#hIR .run pre,#hD pre{max-height:440px;font-size:13px}
-#hIR .sch .codebox{margin:6px 0}#hIR .sch pre{max-height:240px;font-size:13px}
+.mb i+i,.db i+i{border-left:2px solid transparent;background-clip:padding-box}
+.d-linalg{background-color:var(--r)}.d-tensor{background-color:var(--y)}.d-memref{background-color:var(--b)}.d-scf{background-color:var(--mint)}
+.d-affine{background-color:var(--v)}.d-vector{background-color:var(--pink)}.d-arith{background-color:var(--mut)}
+.d-math{background-image:repeating-linear-gradient(90deg,var(--y) 0 3px,transparent 3px 6px)}
+.d-bufferization{background-image:repeating-linear-gradient(90deg,var(--r) 0 3px,transparent 3px 6px)}
+.d-llvm{background-image:repeating-linear-gradient(90deg,var(--b) 0 3px,transparent 3px 6px)}
+.d-other{background-image:radial-gradient(var(--mut) 1.1px,transparent 1.5px);background-size:4px 4px}
+.d-ins{background-image:repeating-linear-gradient(90deg,var(--mut) 0 2px,transparent 2px 5px)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font:500 13px/1.5 var(--mono);color:var(--ink);margin-bottom:14px}
+.lg span{display:inline-flex;gap:6px;align-items:center}.lg .sw{width:10px;height:10px;border-radius:3px}
+/* the stage card: name, where it came from, the passes as outlined pills */
+.sh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.sh h3{margin:0;font:600 18px/1.3 var(--head)}
+.sh .m{font-size:15px}
+.sd{font-size:15.5px;margin:8px 0 16px}
+.passes{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.passes li{font:500 13px/1.4 var(--mono);padding:3px 8px;border:1px solid var(--frame);border-radius:6px;max-width:100%;overflow-wrap:anywhere;margin:0}
+.passes li.tool{color:var(--mint);border-color:var(--mint)}
+#hV{margin-right:14px}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:40px}
+.chk input{width:18px;height:18px;accent-color:var(--mint)}
+#hC{margin:10px 0 0}
+#hIR .run{margin:14px 0 0}#hIR .run pre,#hD pre{max-height:440px;font-size:13px}
+#hIR .sch .codebox{margin:0 0 14px;background:var(--pan2)}#hIR .sch pre{max-height:240px;font-size:13px}
+/* the diff: lines that appeared are blue, lines that went away red */
 .dl{display:block;padding-left:1.6em;text-indent:-1.6em;white-space:pre}
-.dl.add{background:color-mix(in srgb,var(--b) 16%,transparent);box-shadow:inset 4px 0 0 var(--b)}
-.dl.del{background:color-mix(in srgb,var(--r) 14%,transparent);box-shadow:inset 4px 0 0 var(--r);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--r) 60%,transparent)}
+.dl.add{background:color-mix(in srgb,var(--b) 14%,transparent);box-shadow:inset 2px 0 var(--b)}
+.dl.del{background:color-mix(in srgb,var(--r) 12%,transparent);box-shadow:inset 2px 0 var(--r);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--r) 60%,transparent)}
 .dl.gap{color:var(--mut);font-style:italic}
-.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
-.chk input{width:20px;height:20px;accent-color:var(--b)}
+
+/* which facts each level shows: a filled dot, a half dot, a dashed ring */
 .kgrid{overflow-x:auto}
-.kgrid table{font-size:14px;min-width:560px}.kgrid th,.kgrid td{text-align:center;padding:6px 4px}
-.kgrid th:first-child,.kgrid td:first-child{text-align:left;padding-left:14px}
-.kgrid tbody tr{cursor:pointer}.kgrid tbody tr:hover td,.kgrid tbody tr.on td{background:var(--off)}
-.kgrid tbody tr.on td:first-child{box-shadow:inset 6px 0 0 var(--ink)}
-.kc{display:inline-block;width:22px;height:22px;border:var(--rule2) solid var(--ln);vertical-align:middle}
-.kc.yes{background:var(--b)}.kc.part{background:var(--y);clip-path:polygon(0 0,100% 0,0 100%);border:0;outline:var(--rule2) solid var(--ln);outline-offset:-2px}.kc.no{background:none;border-style:dashed;border-color:var(--mut)}
-.life{overflow-x:auto}.life table{font:500 13px var(--mono);min-width:640px}.life th{font:600 13px var(--mono);writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;text-align:left;padding:6px 2px;vertical-align:bottom}
-.life td{padding:3px 2px;text-align:center;border-bottom:1px solid var(--ln2)}.life td:first-child{text-align:left;padding-right:8px}
-.life .cell{display:flex;align-items:center;justify-content:center;gap:3px;min-width:2.6em}
-.life .cell i{display:inline-block;border:1.5px solid var(--ln)}
+.kgrid table{font-size:14.5px;min-width:500px}.kgrid th,.kgrid td{text-align:center;padding:8px 3px;vertical-align:middle}
+.kgrid th{font-size:12.5px;line-height:1.35;overflow-wrap:normal}
+.kgrid th:first-child,.kgrid td:first-child{text-align:left;padding-left:12px}
+.kgrid tbody tr{cursor:pointer}.kgrid tbody tr:hover td{background:color-mix(in srgb,var(--card) 60%,transparent)}
+.kgrid tbody tr.on td{background:var(--card)}
+.kgrid tbody tr.on td:first-child{box-shadow:inset 2px 0 var(--mint)}
+.kc{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1.5px solid var(--b)}
+.kc.yes{background:var(--b)}
+.kc.part{border-color:var(--y);background:linear-gradient(90deg,var(--y) 50%,transparent 50%)}
+.kc.no{border:1.5px dashed var(--mut)}
+.kgrid+.cap .kc{margin:0 4px 0 0;vertical-align:-2px}
+
+/* dialects at every stage: a rounded square per count, in the dialect's hue. The table and its
+   caption are two siblings; they share one card, the table its top and the caption its bottom. */
+.life{overflow-x:auto;background:var(--pan);border-radius:var(--rad) var(--rad) 0 0;padding:14px 20px 6px;margin-top:16px}
+#lfC{background:var(--pan);border-radius:0 0 var(--rad) var(--rad);padding:8px 20px 18px;margin:0;max-width:none}.life table{font:500 13px var(--mono);min-width:640px}
+.life th{font:500 12.5px var(--mono);color:var(--mut);writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;text-align:left;padding:6px 2px;vertical-align:bottom;border-bottom:0}
+.life td{padding:4px 2px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--ln2)}.life td:first-child{text-align:left;padding-right:10px;color:var(--ink)}
+.life .cell{display:flex;align-items:center;justify-content:center;gap:4px;min-width:2.8em}
+.life .cell i{display:inline-block;border-radius:3px;flex:none}
 .life .z{color:var(--mut)}
-.life tr.pth-row td{border-bottom:0;padding-top:0}
-.anat{font:500 14px/1.7 var(--mono);white-space:pre;overflow-x:auto}
-.anat .pt{cursor:pointer;border-bottom:2px dotted var(--mut);padding:1px 0}
-.anat .pt:hover,.anat .pt:focus-visible{background:var(--off);outline:none}.anat .pt:focus-visible{outline:2px solid var(--ink);outline-offset:1px;box-shadow:none}
-.anat .pt.on{background:var(--y);color:var(--ony);border-bottom-color:var(--ony)}
-.anat .pt.on span{color:var(--ony)!important}
-#anD{min-height:7.5em}
-.ix{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-start;margin:10px 0}
-.ix .opd{display:grid;gap:4px}.ix .opd .lbl{margin:0;font:600 13px var(--mono);color:var(--ink)}
-.ix .opd .lbl small{font:500 13px var(--mono);color:var(--mut);display:block}
-.ix .gr{display:grid;gap:2px}.ix .gr span{width:24px;height:24px;border:var(--rule2) solid var(--ln);background:var(--s2)}
-.ix .gr span.rd{background:var(--y)}.ix .gr span.wr{background:var(--b)}.ix .gr span.done{background:color-mix(in srgb,var(--b) 25%,var(--s2))}
-.sl{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em;gap:4px 10px;align-items:center;margin:2px 0}
-.sl output{font:600 15px var(--mono);text-align:right}.sl label{font:600 14px var(--mono)}
-.it{font:500 14px var(--mono)}.it .r{background:var(--r);color:var(--on);padding:0 5px}.it .p{background:var(--b);color:var(--on);padding:0 5px}
-#tcS{min-height:200px}
-#tcO{max-height:560px;font-size:13px}
-.note{font-size:14px;color:var(--mut);border-left:6px solid var(--y);padding:6px 12px;background:var(--s2);margin:10px 0}
-.bz{display:grid;gap:6px;margin:12px 0}
-.bz .r{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:center;font:500 14px var(--mono)}
-.bz .bf{display:flex;gap:4px;flex-wrap:wrap}
-.bz .bf span{padding:6px 8px;border:var(--rule2) solid var(--ln);background:var(--s2)}
-.bz .bf span.arg{background:var(--y);color:var(--ony)}.bz .bf span.al{background:var(--b);color:var(--on)}.bz .bf span.cp{background:var(--r);color:var(--on)}
+.life tr.pth-row td{border-bottom:0;padding:6px 2px}
+
+/* anatomy: the parts of the operation are underlined; the picked one outlined in yellow */
+.anat{font:500 13px/1.75 var(--mono);white-space:pre;overflow-x:auto;padding:14px 16px}
+.anat .pt{cursor:pointer;border-bottom:1px dashed var(--mut);padding:1px 0;border-radius:3px}
+.anat .pt:hover{background:var(--pan2)}
+.anat .pt:focus-visible{outline:2px solid var(--y);outline-offset:1px}
+.anat .pt.on{background:color-mix(in srgb,var(--y) 16%,transparent);box-shadow:0 0 0 1px var(--y);border-bottom-color:transparent}
+
+/* structured operations: the iteration space, read cells yellow, the written one blue */
+#ixO{margin-bottom:14px}
+#ixS{margin-top:14px}
+#ixS+.row{margin-top:10px}
+.ix{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:flex-start;margin:16px 0 0}
+.ix .opd{display:grid;gap:6px}.ix .opd .lbl{margin:0;font:500 13px/1.4 var(--mono);color:var(--ink)}
+.ix .opd .lbl small{font:inherit;color:var(--mut);display:block}
+.ix .gr{display:grid;gap:3px}.ix .gr span{width:24px;height:24px;border-radius:5px;background:var(--card)}
+.ix .gr span.rd{background:var(--y)}.ix .gr span.wr{background:var(--b)}.ix .gr span.done{background:color-mix(in srgb,var(--b) 35%,var(--card))}
+.sl{display:grid;grid-template-columns:4.2em minmax(0,1fr) 2.6em;gap:4px 12px;align-items:center;margin:0}
+.sl output{font:500 14px var(--mono);text-align:right;font-variant-numeric:tabular-nums}.sl label{font:500 14px var(--mono)}
+.it{font:500 13px var(--mono)}
+.it .r,.it .p{border:1px solid;border-radius:5px;padding:0 6px}
+.it .r{color:var(--r)}.it .p{color:var(--b)}
+#ixC{margin-top:14px}
+
+/* the toy compiler's graph in linalg */
+.note{font-size:14.5px;line-height:1.55;color:var(--mut);border:1px dashed var(--frame);border-radius:var(--rad);padding:14px 18px;margin:16px 0 0;max-width:68ch}
+#tcP{margin-bottom:16px}
+#tcS{min-height:200px;margin-top:0}
+#tcF{margin-top:12px!important}
+#tcK{margin-top:28px!important}
+#tcO{max-height:560px;font-size:13px;margin-top:14px}
+
+/* bufferisation: which buffer each result lives in */
+#bzT{margin-bottom:16px}
+.bz{display:grid;gap:8px;margin:0 0 16px}
+.bz .r{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;align-items:center;font:500 14px var(--mono)}
+.bz .bf{display:flex;gap:6px;flex-wrap:wrap}
+.bz .bf span{padding:3px 9px;border:1px solid;border-radius:6px;font-size:13.5px}
+.bz .bf span.arg{color:var(--y);background:color-mix(in srgb,var(--y) 12%,transparent)}
+.bz .bf span.al{color:var(--b);background:color-mix(in srgb,var(--b) 12%,transparent)}
+.bz .bf span.cp{color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}
 #bzO{max-height:360px;font-size:13px}
+
+/* the transform schedule's tile */
 #tlF{min-height:480px}
-.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
-.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;line-height:1.5;color:var(--mut);margin-top:12px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.panel+.sl{margin-top:16px}
 #tlV{grid-template-columns:repeat(auto-fit,minmax(7em,1fr))}
-#rcB .br{grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,7em)}
+
+/* recorded timings: the label, the bars, their caption, the key figures and the note are siblings
+   in the text column; together they form one card, each sibling a slice of it */
+.lbl:has(+#rcB),#rcB,#rcC,#rcK,#rcM{background:var(--pan);margin:0;max-width:none;padding-inline:20px;--card:var(--pan2);--halo:var(--pan)}
+.lbl:has(+#rcB){border-radius:var(--rad) var(--rad) 0 0;padding-top:18px;padding-bottom:10px;margin-top:22px}
+#rcC{padding-top:10px;padding-bottom:14px}
+#rcK{margin-inline:20px;padding-inline:0;box-shadow:0 0 0 20px var(--pan)}
+#rcM{border-radius:0 0 var(--rad) var(--rad);padding-top:12px;padding-bottom:18px}
+#rcB .br{grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,5em)}
 .mm{font:500 14px var(--mono)}
-@media(max-width:600px){#tlV{grid-template-columns:minmax(0,1fr)}.lad button{grid-template-columns:12px 2em minmax(0,7em) minmax(0,1fr) 3em;gap:6px;padding:4px 6px}#tlF{min-height:330px}#rcB .br{grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,5em)}}
+
+@media(max-width:600px){
+ .lad{padding:6px}.lad button{grid-template-columns:10px 2ch minmax(0,7.5em) minmax(0,1fr) 2.8em;gap:8px;padding:4px 8px;font-size:13.5px}
+ #tlF{min-height:330px}#tlV{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #rcB .br{grid-template-columns:minmax(0,1fr) minmax(0,5em)}
+ .bz .r{grid-template-columns:6em minmax(0,1fr)}
+ .ix{gap:14px 18px}.ix .gr span{width:20px;height:20px}}
+/* the panels' swatch in the tile legend matches the figure: a faint yellow with a yellow edge */
+.panel:has(>#tlF) .leg span:nth-child(2) i{background:color-mix(in srgb,var(--y) 16%,transparent)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--y) 55%,transparent)}
 </style>
 
 <header class="band hero">
@@ -169,11 +242,11 @@ module attributes {<span class="k">transform.with_named_sequence</span>} {
     <span class="k">transform.yield</span>
   }
 }</code></pre></div></div>
-<div class="lbl" style="margin-top:6px">Операции по диалектам</div>
+<div class="lbl">Операции по диалектам</div>
 <div class="db" id="hB" role="img"></div>
 <div class="lg" id="hG"></div>
 <div class="row"><div id="hV"></div><label class="chk"><input type="checkbox" id="hN" checked> не учитывать нумерацию SSA</label></div>
-<p class="cap" id="hC" style="margin:6px 0 0"></p>
+<p class="cap" id="hC"></p>
 <div class="stg" data-s="01_linalg"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/09-mlir_01_linalg.mlir">исходная запись: 09-mlir_01_linalg.mlir</a></div><pre><code><span class="v">#map</span> = affine_map&lt;(d0, d1) -&gt; (d1)&gt;
 <span class="v">#map1</span> = affine_map&lt;(d0, d1) -&gt; (d0, d1)&gt;
 module {
@@ -2337,7 +2410,7 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 <div class="panel" id="kD" aria-live="polite"></div>
 </div>
 </div>
-<div class="w" style="margin-top:34px">
+<div class="w">
 <h3>Где живут диалекты</h3>
 <p>Операции каждого диалекта на каждой записанной стадии, подсчитанные <code>mlir-opt --print-op-stats</code>. У именованных операций linalg есть скрытые тела (умножение, сложение и yield у matmul), поэтому уже на первой стадии операций linalg и arith насчитано больше, чем видно в тексте. «прочее» — это <code>func</code>, <code>ub</code> и модуль.</p>
 <div class="life" id="lfT"></div>
@@ -2371,9 +2444,9 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 <div>
 <div class="lbl">Операция</div>
 <div class="row" id="ixO"></div>
-<pre data-hl="mlir" id="ixM" style="margin-top:12px"></pre>
-<div id="ixS" style="margin-top:12px"></div>
-<div class="row" style="margin-top:6px"><button class="btn" id="ixN" type="button">Следующая итерация</button><button class="btn" id="ixP" type="button">Пуск</button></div>
+<pre data-hl="mlir" id="ixM"></pre>
+<div id="ixS"></div>
+<div class="row"><button class="btn" id="ixN" type="button">Следующая итерация</button><button class="btn" id="ixP" type="button">Пуск</button></div>
 <div class="ix" id="ixG"></div>
 <p class="cap" id="ixC"></p>
 </div>
@@ -2391,13 +2464,13 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 </div>
 <div>
 <div class="row" id="tcP"></div>
-<label class="lbl" for="tcS" style="margin-top:12px">Программа</label>
+<label class="lbl" for="tcS">Программа</label>
 <textarea id="tcS" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-<div id="tcE" class="m" aria-live="polite" style="font-size:14px;margin-top:6px"></div>
-<div class="row" id="tcF" style="margin-top:10px"></div>
+<div id="tcE" class="m" aria-live="polite" style="font-size:14px"></div>
+<div class="row" id="tcF"></div>
 </div>
 </div>
-<div class="kv" id="tcK" style="margin-top:18px"></div>
+<div class="kv" id="tcK"></div>
 <p class="cap"><span class="tag mod">модель</span> Подсчитано по тексту ниже, который порождает эта страница.</p>
 <pre data-hl="mlir" id="tcO"></pre>
 </div>
@@ -2447,7 +2520,7 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 <div class="panel"><div class="fig" id="tlF"><svg id="tlG" role="img" aria-label="A, B и C с выбранным тайлом, его полосами A и B и текущим блоком по k"></svg></div>
 <div class="leg"><span><i style="background:var(--y)"></i>блоки A и B текущего шага k</span><span><i style="background:color-mix(in srgb,var(--y) 45%,transparent);border-width:0"></i>полосы A и B для тайла</span><span><i style="background:var(--b)"></i>тайл C</span></div></div>
 <div class="sl"><label for="tlK">шаг k</label><input type="range" id="tlK" min="0" max="31" value="0"><output id="tlKo">0</output></div>
-<div class="kv" id="tlV" style="margin-top:10px"></div>
+<div class="kv" id="tlV"></div>
 <p class="cap" id="tlC"></p>
 </div>
 </div>
@@ -2462,7 +2535,7 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 <div class="lbl">GFLOP/s, одно ядро, 256 × 256 × 256 (больше — лучше)</div>
 <div class="bars" id="rcB"></div>
 <p class="cap" id="rcC"></p>
-<div class="kv" id="rcK" style="margin-top:14px"></div>
+<div class="kv" id="rcK"></div>
 <p class="cap" id="rcM"></p>
 </div>
 <div>
@@ -2495,7 +2568,7 @@ STAGES = [
 ]</code></pre></div>
 </div>
 </div>
-<div class="g2" style="margin-top:20px">
+<div class="g2">
 <div>
 <p>Стадия 12 — ядро с вынесенным аккумулятором, скомпилированное <code>llc</code> под этот процессор. Внутри цикла по k каждое из восьми внешних произведений держит одну строку B из 32 чисел в двух 512-битных регистрах и для каждой из восьми строк тайла делает broadcast одного элемента A и два слитых умножения-сложения (FMA), по одному на каждую половину строки: 16 FMA на внешнее произведение, во фрагменте показано одно. Шестнадцать аккумуляторов, <code>zmm8</code>–<code>zmm23</code>, — это тайл C 8 × 32, удерживаемый в регистрах: регистровое микроядро из <a href="matmul.html">главы 8</a>, сгенерированное, а не написанное.</p>
 <p id="rcF"></p>
@@ -2556,7 +2629,7 @@ STAGES = [
 </main>
 <nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="matmul.html"><span>Назад</span>Умножение матриц на процессоре</a><a class="nx" href="codegen.html"><span>Дальше</span>Генерация кода</a></div></nav>
 <footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. Написано с помощью ИИ и сверено с записанными прогонами. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p></div></footer>
-<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Предпросмотр дизайна: стиль «SSA notebook».", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "ai": "Написано с помощью ИИ и сверено с записанными прогонами.", "repo": "Исходники, программы и прогоны", "previewNote": "Прежний дизайн курса: печатный стиль.", "previewLink": "Курс в текущем дизайне"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="../data.js"></script>
 <script src="../js/common.js"></script>
 <script src="../js/toyc.js"></script><script src="../js/mlir.js"></script>
