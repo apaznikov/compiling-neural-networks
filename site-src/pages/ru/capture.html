@@ -23,6 +23,8 @@
 .ch i{font:700 13px/18px var(--mono);font-style:normal;min-width:18px;text-align:center;border:1.5px solid var(--ln)}
 .ch i.c1{background:var(--b);color:var(--on)}.ch i.c2{background:var(--s2);color:var(--ink)}.ch i.py{background:var(--y);color:var(--ony);padding:0 2px}
 .ln.hot{background:color-mix(in srgb,var(--y) 22%,transparent)}
+/* line numbers of a highlighted line are set in ink: grey on the yellow tint falls under 4.5:1 at night */
+.ln.hot .no{color:var(--ink)}
 .lst .ev{margin:0 8px 3px 5.6em;padding:3px 8px;font:500 13px/1.4 var(--sans);border-left:5px solid var(--ln2);background:var(--s2);display:flex;gap:8px}
 .lst .ev b{font-family:var(--mono)}
 .ev.warn,.ev.bake{border-left-color:var(--y)}.ev.break{border-left-color:var(--r)}.ev.error,.ev.viol{border-left-color:var(--r);background:color-mix(in srgb,var(--r) 12%,var(--s2))}
@@ -31,6 +33,8 @@
 .kt td:first-child code{white-space:nowrap;overflow-wrap:normal}
 .kt td.k{font-size:13px;line-height:1.3}.kt td.k b{display:block;font-size:13px}.kt td.k small{display:block;font:500 13px var(--mono);color:var(--mut);overflow-wrap:anywhere}
 .kt td.er{box-shadow:inset 5px 0 0 var(--r)}.kt td.bk{box-shadow:inset 5px 0 0 var(--y)}.kt td.nd{box-shadow:inset 5px 0 0 var(--b)}.kt td.vl{box-shadow:inset 5px 0 0 var(--ln2)}.kt td.vl.wn{box-shadow:inset 5px 0 0 var(--y)}.kt td.sd{box-shadow:inset 5px 0 0 var(--mut)}
+/* stacked on a phone, a cell's row label sits at its left edge: move it clear of the 5px colour strip, which covered its first letters */
+@media(max-width:600px){.kt.stack td{padding-inline-start:calc(8em + 12px)}.kt.stack td::before{margin-inline-start:calc(-8em - 2px)}}
 #lpF{min-height:420px}
 #lpI{max-height:260px;font-size:13px}
 .sl{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:10px;align-items:center}

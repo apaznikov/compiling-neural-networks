@@ -249,18 +249,22 @@ function axes(W, H, m, xmax, ymax, xl, yl) {
   const yt = niceTicks(ymax), xt = niceTicks(xmax);
   yt.forEach(v => { const y = H - m.b - v / ymax * (H - m.t - m.b); s += `<line x1="${m.l}" y1="${y}" x2="${W - m.r}" y2="${y}" stroke="var(--ln2)" stroke-width="1"/><text class="ax" x="${m.l - 6}" y="${y + 4}" text-anchor="end">${nf(v, v < 10 && v % 1 ? 1 : 0)}</text>`; });
   xt.forEach(v => { const x = m.l + v / xmax * (W - m.l - m.r); s += `<text class="ax" x="${x}" y="${H - m.b + 18}" text-anchor="middle">${nf(v)}</text>`; });
-  s += `<text class="ax" x="${W - m.r}" y="${H - m.b + 38}" text-anchor="end">${xl}</text><text class="ax" x="${m.l - 40}" y="${m.t - 4}">${yl}</text>`;
+  s += `<text class="ax" x="${W - m.r}" y="${H - m.b + 38}" text-anchor="end">${xl}</text><text class="ax" x="${m.l - 40}" y="${m.t - 16}">${yl}</text>`;
   return s;
 }
 function niceTicks(mx) { if (!(mx > 0 && isFinite(mx))) return [0]; const st = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000]; const s = st.find(v => mx / v <= 5) || mx / 4; const r = []; for (let v = 0; v <= mx + 1e-9; v += s) r.push(+v.toFixed(6)); return r; }
-function legend(kds, right) {   // right-aligned, wrapping onto a second row when the chart is narrow
-  const w = kds.map(kd => 28 + L.strat[kd].length * 8.4), rows = [[]];
+function legend(kds, right, dashed) {   // right-aligned, wrapping onto a second row when the chart is narrow
+  const lab = kd => kd < 0 ? dashed : L.strat[kd];
+  if (dashed) kds = [...kds, -1];
+  const w = kds.map(kd => 28 + lab(kd).length * 8.4), rows = [[]];
   let used = 0;
   kds.forEach((kd, i) => { if (used + w[i] > right - 6 && rows[rows.length - 1].length) { rows.push([]); used = 0; } rows[rows.length - 1].push(i); used += w[i]; });
   let s = '';
   rows.forEach((r, ri) => {
     let x = right - r.reduce((a, i) => a + w[i], 0);
-    r.forEach(i => { const kd = kds[i], y = 4 + ri * 19; s += `<rect x="${x}" y="${y}" width="14" height="14" fill="${SC[kd]}" stroke="var(--ln)" stroke-width="2"/><text x="${x + 19}" y="${y + 12}" font-size="13">${L.strat[kd]}</text>`; x += w[i]; });
+    r.forEach(i => { const kd = kds[i], y = 4 + ri * 19;
+      s += kd < 0 ? `<line x1="${x}" x2="${x + 14}" y1="${y + 7}" y2="${y + 7}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="3 4"/>` : `<rect x="${x}" y="${y}" width="14" height="14" fill="${SC[kd]}" stroke="var(--ln)" stroke-width="2"/>`;
+      s += `<text x="${x + 19}" y="${y + 12}" font-size="13">${lab(kd)}</text>`; x += w[i]; });
   });
   return s;
 }
@@ -310,20 +314,20 @@ $('go').onclick = () => hero([kind]);
 $('all').onclick = () => hero([0, 1, 2, 3]);
 
 function drawHero() {
-  const svg = $('cS'), W = svg.clientWidth || 600, H = svg.clientHeight || 320, m = {l: 46, r: 14, t: 56, b: 44};
+  const svg = $('cS'), W = svg.clientWidth || 600, H = svg.clientHeight || 320, m = {l: 46, r: 14, t: 64, b: 44};
   const runs = RUNS[runKey()] || {}, log = db(n, pol);
   const all = Object.values(runs).flat(), def = log.get(key(DEF));
   const ymax = Math.max(1, ...all.map(p => p.gf), def ? def.gf : 0) * 1.12, xmax = Math.max(budget, ...Object.values(runs).map(r => r.length));
   const X = i => m.l + i / xmax * (W - m.l - m.r), Y = v => H - m.b - v / ymax * (H - m.t - m.b);
   let s = axes(W, H, m, xmax, ymax, L.step, L.gf);
-  if (def) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(def.gf)}" y2="${Y(def.gf)}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="3 4"/><text class="ax lb" x="${W - m.r - 4}" y="${Y(def.gf) - 6}" text-anchor="end">${L.untuned}</text>`;
+  if (def) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(def.gf)}" y2="${Y(def.gf)}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="3 4"/>`;
   for (const kd of [0, 1, 2, 3]) {
     const r = runs[kd]; if (!r || !r.length) continue;
     if (lastHist && kd === curKd) r.forEach((p, i) => { s += `<circle cx="${X(i + 1)}" cy="${Y(p.gf)}" r="3.5" fill="${SC[kd]}" stroke="var(--ln)" stroke-width="1" opacity=".75"/>`; });
     let d = ''; r.forEach((p, i) => { d += `${i ? 'L' : 'M'}${X(i + 1)},${Y(p.best)}${i + 1 < r.length ? ` H${X(i + 2)}` : ''}`; });
     s += `<path d="${d}" fill="none" stroke="${SC[kd]}" stroke-width="${kd === 1 ? 5 : 4}" stroke-dasharray="${DASH[kd]}"/>`;
   }
-  s += legend([0, 1, 2, 3].filter(kd => runs[kd]), W - m.r);
+  s += legend([0, 1, 2, 3].filter(kd => runs[kd]), W - m.r, def ? L.untuned : '');
   svg.innerHTML = s;
   drawHeat(); kv();
 }
@@ -333,8 +337,8 @@ const AN = ['TI', 'TJ', 'TK', ru ? 'порядок' : 'order', 'U'];
 seg($('ax'), AXES.map(a => `${AN[a[0]]} × ${AN[a[1]]}`), 0, i => { axSel = i; drawHeat(); });
 function drawHeat() {
   const svg = $('hS'), [dx, dy] = AXES[axSel], log = [...db(n, pol).values()].filter(r => r.err < 1e-3);
-  const W = svg.parentElement.clientWidth || 500, cols = SP[dx].length, rows = SP[dy].length, ml = 52, mt = 8;
-  const cw = Math.max(22, Math.min(64, (W - ml - 8) / cols)), ch = Math.min(40, cw * 0.75), H = mt + rows * ch + 30;
+  const W = svg.clientWidth || 500, cols = SP[dx].length, rows = SP[dy].length, ml = 52, mt = 26;
+  const cw = Math.max(22, Math.min(64, (W - ml - 8) / cols)), ch = Math.min(40, cw * 0.75), H = mt + rows * ch + 46;
   svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const cell = {}; log.forEach(r => { const k = r.c[dx] + ',' + r.c[dy]; if (!cell[k] || r.gf > cell[k].gf) cell[k] = r; });
   const g = Object.values(cell).map(r => Math.log(r.gf)), lo = Math.min(...g), hi = Math.max(...g);
@@ -348,6 +352,7 @@ function drawHeat() {
   }
   SP[dx].forEach((v, x) => { s += `<text class="ax" x="${ml + x * cw + (cw - 3) / 2}" y="${mt + rows * ch + 16}" text-anchor="middle">${v}</text>`; });
   SP[dy].forEach((v, y) => { s += `<text class="ax" x="${ml - 6}" y="${mt + y * ch + ch / 2 + 2}" text-anchor="end">${v}</text>`; });
+  s += `<text class="ax" x="2" y="${mt - 10}">${AN[dy]} ↓</text><text class="ax" x="${ml + cols * cw / 2}" y="${mt + rows * ch + 36}" text-anchor="middle">${AN[dx]} →</text>`;
   svg.innerHTML = s;
   $('hC').textContent = ru ? `Клетка: лучший замер среди конфигураций с этими двумя значениями; синее быстрее, красное медленнее, пустые не измерены. Измерено ${log.length} из ${SIZE}.` : `A cell: the best measurement among configurations with these two values; blue is faster, red slower, empty cells unmeasured. ${log.length} of ${SIZE} measured.`;
 }
@@ -423,7 +428,7 @@ $('race').onclick = async () => {
   lock(false); redrawAll(); safe(drawRace); safe(raceTable);
 };
 function drawRace() {
-  const svg = $('rS'), W = svg.clientWidth || 600, H = svg.clientHeight || 300, m = {l: 46, r: 14, t: 56, b: 44};
+  const svg = $('rS'), W = svg.clientWidth || 600, H = svg.clientHeight || 300, m = {l: 46, r: 14, t: 64, b: 44};
   if (!RACE) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--mut)">${ru ? 'Здесь будут средние кривые после гонки.' : 'Mean curves appear here after a race.'}</text>`; return; }
   const mean = rs => { const len = Math.max(...rs.map(r => r.length)); return Array.from({length: len}, (_, i) => { const v = rs.map(r => (r[Math.min(i, r.length - 1)] || {best: 0}).best); return v.reduce((a, b) => a + b, 0) / v.length; }); };
   const curves = [0, 1, 2, 3].map(k => RACE.res[k].length ? mean(RACE.res[k]) : []);
@@ -464,7 +469,9 @@ function fitView() {
   s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(mx)}" y2="${Y(mx)}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4 4"/>`;
   tr.forEach(p => { s += `<circle cx="${X(p.gf)}" cy="${Y(Math.min(mx, P(p)))}" r="4" fill="none" stroke="var(--mut)" stroke-width="2"/>`; });
   te.forEach(p => { s += `<rect x="${X(p.gf) - 5}" y="${Y(Math.min(mx, P(p))) - 5}" width="10" height="10" fill="var(--b)" stroke="var(--ln)" stroke-width="1.5"/>`; });
-  s += `<circle cx="${W - 150}" cy="${mg.t + 8}" r="4" fill="none" stroke="var(--mut)" stroke-width="2"/><text x="${W - 140}" y="${mg.t + 13}" font-size="13">${L.train}</text><rect x="${W - 155}" y="${mg.t + 22}" width="10" height="10" fill="var(--b)" stroke="var(--ln)"/><text x="${W - 140}" y="${mg.t + 32}" font-size="13">${L.test}</text>`;
+  // the key goes top left, above the diagonal, where a model that ranks well puts no points
+  const lx = mg.l + 16;
+  s += `<circle cx="${lx}" cy="${mg.t + 8}" r="4" fill="none" stroke="var(--mut)" stroke-width="2"/><text x="${lx + 10}" y="${mg.t + 13}" font-size="13">${L.train}</text><rect x="${lx - 5}" y="${mg.t + 22}" width="10" height="10" fill="var(--b)" stroke="var(--ln)"/><text x="${lx + 10}" y="${mg.t + 32}" font-size="13">${L.test}</text>`;
   svg.innerHTML = s;
   const w = m.w.map((v, i) => ({i, v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 8);
   const wm = Math.max(...w.map(x => Math.abs(x.v)));
@@ -492,17 +499,21 @@ let NOISE = null;
 safe(() => { const v = $('nS'); v.setAttribute('height', 60); v.innerHTML = `<text x="12" y="36" fill="var(--mut)">${ru ? 'Здесь появятся замеры после нажатия кнопки.' : 'The timings appear here after you press the button.'}</text>`; });
 function drawNoise() {
   if (!NOISE) return;
-  const {A, B} = NOISE, svg = $('nS'), W = svg.clientWidth || 500, H = 170, m = {l: 30, r: 16};
+  const {A, B} = NOISE, svg = $('nS'), W = svg.clientWidth || 500, H = 180, m = {l: 30, r: 16};
   svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const all = [...A, ...B].map(v => v * 1e3), lo = Math.min(...all) * 0.97, hi = Math.max(...all) * 1.03, X = v => m.l + (v * 1e3 - lo) / (hi - lo) * (W - m.l - m.r);
   let s = '';
-  [[A, 50, 'A', 'var(--r)'], [B, 110, 'B', 'var(--b)']].forEach(([v, y, nm, col]) => {
+  [[A, 50, 'A', 'var(--b)'], [B, 110, 'B', 'var(--y)']].forEach(([v, y, nm, col]) => {
     s += `<text x="6" y="${y + 5}" font-weight="800">${nm}</text><line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--ln2)"/>`;
     v.forEach((t, i) => { s += `<circle cx="${X(t)}" cy="${y + ((i % 5) - 2) * 4}" r="4" fill="${col}" stroke="var(--ln)" stroke-width="1"/>`; });
     const md = median(v); s += `<line x1="${X(md)}" x2="${X(md)}" y1="${y - 18}" y2="${y + 18}" stroke="var(--ln)" stroke-width="3"/>`;
   });
-  niceTicks(hi - lo).forEach(d => { const v = lo + d; if (v > hi) return; s += `<text class="ax" x="${m.l + d / (hi - lo) * (W - m.l - m.r)}" y="${H - 8}" text-anchor="middle">${nf(v, 2)}</text>`; });
-  s += `<text class="ax" x="${W - m.r}" y="${H - 26}" text-anchor="end">${ru ? 'мс на умножение' : 'ms per product'}</text>`;
+  // round ticks inside [lo, hi], about one per 80 px, with a short mark on a baseline
+  const nT = Math.max(2, Math.floor((W - m.l - m.r) / 80)), st = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10].find(v => (hi - lo) / v <= nT) || (hi - lo) / nT;
+  const dg = st < 0.01 ? 3 : st < 0.1 ? 2 : st < 1 ? 1 : 0;
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - 40}" y2="${H - 40}" stroke="var(--ln)" stroke-width="2"/>`;
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) { const x = m.l + (v - lo) / (hi - lo) * (W - m.l - m.r); s += `<line x1="${x}" x2="${x}" y1="${H - 40}" y2="${H - 34}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${x}" y="${H - 18}" text-anchor="middle">${nf(v, dg)}</text>`; }
+  s += `<text class="ax" x="${W - m.r}" y="${H - 2}" text-anchor="end">${ru ? 'мс на умножение' : 'ms per product'}</text>`;
   svg.innerHTML = s;
   const q = (v, p) => { const s2 = v.slice().sort((a, b) => a - b); return s2[Math.floor(p * (s2.length - 1))]; };
   const wins = A.filter((a, i) => B[i] < a).length;
@@ -605,7 +616,8 @@ function gpuView() {
   const ymax = Math.max(best.tflops, cb ? cb.tflops : 0) * 1.1, bw = (W - m.l - m.r) / ok.length;
   const Y = v => H - m.b - v / ymax * (H - m.t - m.b);
   let s = axes(W, H, m, ok.length, ymax, ru ? 'конфигурации, по убыванию' : 'configurations, fastest first', ru ? 'TFLOP/s' : 'TFLOP/s');
-  ok.forEach((r, i) => { s += `<rect x="${m.l + i * bw}" y="${Y(r.tflops)}" width="${Math.max(1, bw - 0.6)}" height="${H - m.b - Y(r.tflops)}" fill="${i === 0 ? 'var(--b)' : r.n_spills ? 'var(--r)' : 'var(--mut)'}"><title>${esc(GL.cfg(r))}: ${nf(r.tflops, 2)}</title></rect>`; });
+  s += `<path d="M${m.l},${H - m.b}${ok.map((r, i) => `V${Y(r.tflops)}H${m.l + (i + 1) * bw}`).join('')}V${H - m.b}Z" fill="var(--mut)"/>`;
+  ok.forEach((r, i) => { const hi = i === 0 || r.n_spills, w = hi ? Math.max(3, bw) : bw; s += `<rect x="${m.l + i * bw + (bw - w) / 2}" y="${Y(r.tflops)}" width="${w}" height="${H - m.b - Y(r.tflops)}" fill="${i === 0 ? 'var(--b)' : r.n_spills ? 'var(--r)' : 'transparent'}"><title>${esc(GL.cfg(r))}: ${nf(r.tflops, 2)}</title></rect>`; });
   if (cb) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(cb.tflops)}" y2="${Y(cb.tflops)}" stroke="var(--ln)" stroke-width="2" stroke-dasharray="6 4"/><text class="ax lb" x="${W - m.r - 4}" y="${Y(cb.tflops) - 6}" text-anchor="end">cuBLAS</text>`;
   svg.innerHTML = s;
   $('gpP').textContent = GL.dist(ok.length, all.length, oor, sp);
@@ -615,19 +627,19 @@ function gpuView() {
   /* heat map over two knobs */
   const grid = ok.filter(r => r.block_m <= 128 && r.block_n <= 128), [kx, ky] = GAX[gAx], xs = [...new Set(grid.map(r => r[kx]))].sort((a, b) => a - b), ys = [...new Set(grid.map(r => r[ky]))].sort((a, b) => a - b);
   const cell = {}; grid.forEach(r => { const k = r[kx] + ',' + r[ky]; if (!cell[k] || r.tflops > cell[k].tflops) cell[k] = r; });
-  const hv = $('gpH'), HW = hv.parentElement.clientWidth || 400, ml = 52, cw = Math.max(30, Math.min(80, (HW - ml - 8) / xs.length)), ch = 34, HH = 8 + ys.length * ch + 34;
+  const hv = $('gpH'), HW = hv.clientWidth || 400, ml = 52, mt = 26, cw = Math.max(30, Math.min(80, (HW - ml - 8) / xs.length)), ch = 34, HH = mt + ys.length * ch + 46;
   hv.setAttribute('height', HH); hv.setAttribute('viewBox', `0 0 ${HW} ${HH}`);
   const vv = Object.values(cell).map(r => r.tflops), lo = Math.min(...vv), hi = Math.max(...vv);
   let h = '';
   ys.forEach((y, j) => xs.forEach((x, i) => {
-    const r = cell[x + ',' + y], X = ml + i * cw, Yp = 8 + j * ch;
+    const r = cell[x + ',' + y], X = ml + i * cw, Yp = mt + j * ch;
     if (!r) { h += `<rect x="${X}" y="${Yp}" width="${cw - 3}" height="${ch - 3}" fill="var(--off)"/>`; return; }
     const f = hi > lo ? (r.tflops - lo) / (hi - lo) : 1;
     h += `<rect x="${X}" y="${Yp}" width="${cw - 3}" height="${ch - 3}" style="fill:color-mix(in srgb, var(--b) ${Math.round(f * 100)}%, var(--r))"><title>${esc(GL.cfg(r))}</title></rect><text x="${X + (cw - 3) / 2}" y="${Yp + ch / 2 + 3}" text-anchor="middle" font-size="13" font-family="var(--mono)" fill="var(--on)">${nf(r.tflops, 1)}</text>`;
   }));
-  xs.forEach((x, i) => { h += `<text class="ax" x="${ml + i * cw + (cw - 3) / 2}" y="${8 + ys.length * ch + 16}" text-anchor="middle">${x}</text>`; });
-  ys.forEach((y, j) => { h += `<text class="ax" x="${ml - 6}" y="${8 + j * ch + ch / 2 + 2}" text-anchor="end">${y}</text>`; });
-  h += `<text class="ax" x="${HW - 4}" y="${HH - 2}" text-anchor="end">${kx}</text><text class="ax" x="2" y="${HH - 2}">↑ ${ky}</text>`;
+  xs.forEach((x, i) => { h += `<text class="ax" x="${ml + i * cw + (cw - 3) / 2}" y="${mt + ys.length * ch + 16}" text-anchor="middle">${x}</text>`; });
+  ys.forEach((y, j) => { h += `<text class="ax" x="${ml - 6}" y="${mt + j * ch + ch / 2 + 2}" text-anchor="end">${y}</text>`; });
+  h += `<text class="ax" x="2" y="${mt - 10}">${ky} ↓</text><text class="ax" x="${ml + xs.length * cw / 2}" y="${mt + ys.length * ch + 36}" text-anchor="middle">${kx} →</text>`;
   hv.innerHTML = h;
   $('gpHC').textContent = GL.heat;
   /* against the browser space */

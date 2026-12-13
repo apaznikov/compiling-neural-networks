@@ -250,7 +250,8 @@ const PRES = [[[1, 0], [0, 1]], [[0, 1], [1, 0]], [[1, 0], [0, -1]], [[1, 0], [1
 /* ---------- drawing an iteration space: original on the left, transformed on the right ---------- */
 function drawSpace(svg, o) {
   const {k, N, T, s, ev, done, cur, pick} = o;
-  const W = svg.parentElement.clientWidth, stack = W < 470 && o.both !== false, both = o.both !== false;
+  // two panels side by side when each gets at least ~230 px; a dense figure (o.stack) stacks them below 900 px
+  const W = svg.parentElement.clientWidth, stack = (W < 470 || o.stack && W < 900) && o.both !== false, both = o.both !== false;
   const pw = both ? (stack ? W : (W - 24) / 2) : W, ph = Math.min(stack ? W * 0.9 : pw, o.maxH || 420);
   const H = both && stack ? ph * 2 + 30 : ph;
   const panels = [{map: p => p, ox: 0, oy: 0, lab: L.orig, ax: k.v}];
@@ -260,15 +261,22 @@ function drawSpace(svg, o) {
   panels.forEach((pn, pi) => {
     const Q = P.map(pn.map), xs = Q.map(q => q[0]), ys = Q.map(q => q[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const pad = 30, sc = Math.min((pw - pad - 14) / Math.max(1, x1 - x0), (ph - pad - 30) / Math.max(1, y1 - y0));
-    const X = x => pn.ox + pad + (x - x0) * sc, Y = y => pn.oy + ph - pad + 4 - (y - y0) * sc;
-    const r = Math.max(3, Math.min(9, sc * 0.26));
-    out += `<text x="${pn.ox + 2}" y="${pn.oy + 14}" class="lb" font-weight="600">${esc(pn.lab)}</text>`;
-    out += `<text class="ax" x="${X((x0 + x1) / 2)}" y="${pn.oy + ph - 2}" text-anchor="middle">${pn.ax[0]} →</text>`;
-    out += `<text class="ax" x="${pn.ox + 12}" y="${Y((y0 + y1) / 2)}" text-anchor="middle" transform="rotate(-90 ${pn.ox + 12} ${Y((y0 + y1) / 2)})">${pn.ax[1]} →</text>`;
+    // in the transformed panel each axis gets its own scale, at most 2.5 times the other: a skewed domain, twice
+    // as tall as it is wide, would otherwise shrink to a thin strip of tiny points; the sign of every arrow
+    // component, and so legality, reads the same. Original coordinates keep one scale, so shapes stay true.
+    const pad = 30, fx = (pw - pad - 14) / Math.max(1, x1 - x0), fy = (ph - pad - 34) / Math.max(1, y1 - y0), asp = pi === 1 ? 2.5 : 1;
+    const sx = Math.min(fx, fy * asp), sy = Math.min(fy, fx * asp), sc = Math.min(sx, sy);
+    const X = x => pn.ox + pad + (x - x0) * sx, Y = y => pn.oy + ph - pad - (y - y0) * sy;
+    const r = Math.max(3, Math.min(9, sc * 0.28));
+    out += `<text x="${pn.ox + 2}" y="${pn.oy + 16}" class="lb" font-weight="600">${esc(pn.lab)}</text>`;
+    out += `<text class="ax lb" x="${X((x0 + x1) / 2)}" y="${pn.oy + ph - 5}" text-anchor="middle">${pn.ax[0]} →</text>`;
+    out += `<text class="ax" x="${pn.ox + 14}" y="${Y((y0 + y1) / 2)}" text-anchor="middle" transform="rotate(-90 ${pn.ox + 14} ${Y((y0 + y1) / 2)})">${pn.ax[1]} →</text>`;
     if (pi === 1 && s) {
-      for (let g = Math.ceil(x0 / s) * s; g <= x1 + 0.5; g += s) out += `<line x1="${X(g - 0.5)}" x2="${X(g - 0.5)}" y1="${Y(y0 - 0.5)}" y2="${Y(y1 + 0.5)}" stroke="var(--ln2)" stroke-width="2"/>`;
-      for (let g = Math.ceil(y0 / s) * s; g <= y1 + 0.5; g += s) out += `<line y1="${Y(g - 0.5)}" y2="${Y(g - 0.5)}" x1="${X(x0 - 0.5)}" x2="${X(x1 + 0.5)}" stroke="var(--ln2)" stroke-width="2"/>`;
+      // tile boundaries stop short of the panel title and the axis names; --mut at half strength stays visible in the dark theme
+      const gl = Math.max(pn.ox + 22, X(x0 - 0.5)), gr = Math.min(pn.ox + pw, X(x1 + 0.5)), gt = Math.max(pn.oy + 24, Y(y1 + 0.5)), gb = Math.min(pn.oy + ph - 18, Y(y0 - 0.5));
+      const tl = `stroke="var(--mut)" stroke-opacity=".45" stroke-width="2"`;
+      for (let g = Math.ceil(x0 / s) * s; g <= x1 + 0.5; g += s) if (X(g - 0.5) >= gl) out += `<line x1="${X(g - 0.5)}" x2="${X(g - 0.5)}" y1="${gt}" y2="${gb}" ${tl}/>`;
+      for (let g = Math.ceil(y0 / s) * s; g <= y1 + 0.5; g += s) if (Y(g - 0.5) <= gb && Y(g - 0.5) >= gt) out += `<line y1="${Y(g - 0.5)}" y2="${Y(g - 0.5)}" x1="${gl}" x2="${gr}" ${tl}/>`;
     }
     // arrows: one per pair of points
     const pairs = new Map();
@@ -289,7 +297,8 @@ function drawSpace(svg, o) {
       if (done && done[i] === 2) fill = 'var(--b)';
       if (done && done[i] === 1) fill = 'var(--y)';
       const sel = i === pick;
-      out += `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${sel ? r + 2 : r}" fill="${fill}" stroke="var(--${sel ? 'r' : 'ink'})" stroke-width="${sel ? 3 : 1.5}" data-i="${i}"${pi === 0 && o.onPick ? ' style="cursor:pointer"' : ''}/>`;
+      // the picked point: a thick ink ring (red stays reserved for violated dependences)
+      out += `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${sel ? r + 3 : r}" fill="${fill}" stroke="var(--ink)" stroke-width="${sel ? 4 : 1.5}" data-i="${i}"${pi === 0 && o.onPick ? ' style="cursor:pointer"' : ''}/>`;
     });
   });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px'; svg.parentElement.style.minHeight = H + 'px';
@@ -414,7 +423,7 @@ let sk = 0;
 seg($('kS2'), L.skew, 0, i => { sk = i; safe(skewW); });
 function skewW() {
   const k = KER[2], t = sk ? [[1, 0], [1, 1]] : [[1, 0], [0, 1]], e = evaluate(k, 10, t, 4);
-  drawSpace($('sG'), {k, N: 10, T: t, s: 4, ev: e, maxH: 380});
+  drawSpace($('sG'), {k, N: 10, T: t, s: 4, ev: e, maxH: 380, stack: true});
   $('sC').textContent = L.skewCap(e.bad, e.D.length);
 }
 new ResizeObserver(() => safe(skewW)).observe($('sF'));

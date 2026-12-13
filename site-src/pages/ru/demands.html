@@ -20,6 +20,9 @@
 .sh3 .stk{margin-top:4px}
 #bkT td:first-child{font-family:var(--mono)}#bkT tr.cb td:first-child{color:var(--b);font-weight:700}#bkT tr.mb td:first-child{color:var(--r);font-weight:700}
 @media(max-width:600px){.sh3{grid-template-columns:minmax(0,1fr)}}
+/* the key of the batch chart, under it: swatches as thick as the lines they stand for */
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:8px}.key span{display:inline-flex;gap:8px;align-items:center}
+.key i{width:22px;height:6px;flex:none;outline:1.5px solid var(--ln)}.key i.dash{height:0;outline:0;border-top:2px dashed var(--mut)}
 </style>
 
 <header class="band hero">
@@ -160,6 +163,7 @@
 <div>
 <div><label class="lbl" for="btD">Ширина модели d</label><div class="sl"><input type="range" id="btD" min="9" max="14" step="1" value="12"><output id="btDo" for="btD"></output></div></div>
 <div class="panel" style="margin-top:10px"><div class="fig" id="btF"><svg id="btG" role="img" aria-label="Интенсивность полносвязного слоя и внимания при декодировании в зависимости от числа токенов, с гребнями процессора и видеокарты"></svg></div></div>
+<div class="key" id="btK"></div>
 <div class="kv" id="btKv" style="margin-top:14px"></div>
 <p class="cap" id="btC"></p>
 </div>

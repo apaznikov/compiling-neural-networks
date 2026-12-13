@@ -14,12 +14,12 @@
 .cvw{position:relative}#cv{display:block;width:100%}
 .lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
 .lg span{display:inline-flex;gap:6px;align-items:center}.sw{display:inline-block;width:14px;height:14px;border:2px solid var(--ln)}
-.sw.cur{background:var(--r)}.sw.in{background:var(--b)}.sw.ev{background:var(--y)}.sw.no{background:var(--off)}
+.sw.cur{background:var(--y)}.sw.in{background:var(--b)}.sw.ev{background:var(--r)}.sw.no{background:var(--off)}
 .ctl{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:8px;align-items:end;margin-top:12px}
 @media(max-width:600px){.ctl{grid-template-columns:repeat(3,minmax(0,1fr))}.ctl>div{grid-column:1/-1}}
 #hF,#rF{min-height:300px}
-.sbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.sbs pre{max-height:360px;font-size:13px}
-@media(max-width:900px){.sbs{grid-template-columns:minmax(0,1fr)}}
+/* the two lowered schedules sit one above the other: side by side in a half-width column each pane showed about 30 characters of a line */
+.sbs{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.sbs pre{max-height:360px;font-size:13px}
 .prim td:first-child{font-family:var(--mono);overflow-wrap:anywhere;width:42%}
 </style>
 
@@ -185,7 +185,7 @@ for j: for k: for i:   C[i][j] += A[i][k] * B[k][j];   // j k i</pre>
 <p class="m">Машина, версия clang и привязка к процессорам описаны в README прогона; одна запись, медиана пяти запусков.</p>
 </div>
 <div>
-<div class="lbl">Время на изображение, мс <span class="tag rec">записано</span></div>
+<div class="lbl">Время на изображение, мс, логарифмическая шкала; синий — самый быстрый <span class="tag rec">записано</span></div>
 <div id="rB"></div>
 </div>
 </div>

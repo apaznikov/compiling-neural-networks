@@ -236,3 +236,30 @@ and a print view where white-on-fill text vanished.
   its width).
 - Page styles raised from 12 to 13 px on compilers, capture, mlir and autotune; one 12.5 px
   superscript on autotune remains, intended.
+
+## Figure audit (13 Dec)
+
+Every figure on the twenty pages was checked at 1280 and 390 px, light and dark, EN and RU, in the
+first, a middle and the last state of its controls, against one rule: the design never gets in the
+way of reading a figure. Checks: text of at least 12 px on screen, contrast of at least 4.5:1
+against what is really behind the text, no label on a line, point, shape or another label, nothing
+clipped, no edge through a node, every colour named in the figure or its caption, axes with titles
+and units.
+
+What changed across the site:
+
+- Colour meaning is one scheme: red is slow, eager, illegal or evicted; blue is fast or compiled;
+  yellow is the current item or a highlight; grey is a reference. Kernel nodes in the graph drawer
+  alternate blue and ink instead of red and blue; kernel frames stay red.
+- The graph drawer (`TC.draw`): each node is as wide as its own row allows; kernel frames sit in
+  the space between rows and are drawn piece by piece when a kernel's nodes are not adjacent;
+  edges leave and enter vertically, at separate ports, and go round nodes; labels shrink to 12 px
+  and are condensed only when measured wider than their node; graph figures grow with their rows.
+- Label halos take the colour of the surface the figure sits on.
+- Bar labels on phones take their own line above the bar.
+- Charts gained axis titles, direct series labels, legends that show line and marker, and scales
+  that keep every value inside the plot (a logarithmic scale where one value flattened the rest).
+- Assembly panes in chapter 10 are highlighted.
+
+Left as is: the cache canvas at 390 px reads as a density map (4 px cells); 16-lane vector views on
+phones drop a three-digit index; two capture graphs at n = 8 are readable but busy.

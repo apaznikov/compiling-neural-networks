@@ -2,6 +2,8 @@
    SSA and a node inspector, a broadcasting calculator, and a live run against the interpreter. */
 {
 const {$, esc, nf, seg, safe, lang, timeCPU} = window.G, TC = window.TC;
+/* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
+const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru';
 const L = ru ? {
   nodes: 'операций в графе', inputs: 'входов и весов', flops: 'операций с плавающей точкой', kern: 'ядер без слияния',
@@ -87,6 +89,7 @@ function drawAll() {
   const c = TC.cost(G0);
   $('kv').innerHTML = [[ops.length, L.nodes], [G0.nodes.filter(n => n.op === 'input' || n.op === 'param').length, L.inputs], [c.kernels, L.kern], [fmtBig(c.flops), L.flops]]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
+  fitH($('gF'), G0); fitH($('g2F'), G0);
   TC.draw($('gG'), G0, {kernels: false, mark: pick !== null ? [pick] : [], onPick: id => { pick = id; drawAll(); }});
   TC.draw($('g2'), G0, {kernels: false, mark: pick !== null ? [pick] : [], onPick: id => { pick = id; drawAll(); }});
   $('ir').textContent = TC.toText(G0);

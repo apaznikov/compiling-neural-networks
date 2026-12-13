@@ -1,17 +1,19 @@
 /* Landing page: the hero graph at three stages, the fusion hook measured in the reader's browser, the chapter map. */
 {
 const {$, esc, nf, seg, safe, lang, timeCPU} = window.G, TC = window.TC;
+/* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
+const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru';
 const L = ru ? {
   stages: ['Как написано', 'После проходов', 'После слияния'],
-  cap: [c => `Как написано: ${c.kernels} ядер, по одному на операцию; softmax ещё одна операция.`, c => `Softmax разложен на max, sub, exp, sum и div; ${c.kernels} ядер.`, c => `Слияние: красные рамки — ядра. Осталось ${c.kernels}; промежуточных данных через память ${kb(c.intermediate)}.`],
+  cap: [c => `Как написано: ${c.kernels} ядер, по одному на операцию; softmax ещё одна операция.`, c => `Softmax разложен на max, sub, exp, sum и div; ${c.kernels} ядер.`, c => `Слияние: у каждого ядра свой цвет (два цвета чередуются), ядро из нескольких операций обведено красной рамкой. Ядер осталось: ${c.kernels}; промежуточных данных через память ${kb(c.intermediate)}.`],
   progs: ['Полносвязный слой', 'Нормализация слоя'], three: k => `${k} ядер`, one: k => k === 1 ? '1 ядро' : `${k} ядра`,
   run: 'Запустить обе версии в этом браузере', running: 'Считаю…', model: 'модель: оценка по байтам и операциям', live: 'вживую, ваш браузер',
   res: (a, b, s) => `Без слияния ${a}, со слиянием ${b}: ускорение ×${s}. Результаты обеих версий совпадают с интерпретатором.`,
   newT: 'новое',
 } : {
   stages: ['As written', 'After the passes', 'Fused'],
-  cap: [c => `As written: ${c.kernels} kernels, one per operation; softmax is still one operation.`, c => `Softmax decomposed into max, sub, exp, sum and div; ${c.kernels} kernels.`, c => `Fused: the red frames are kernels. ${c.kernels} are left; ${kb(c.intermediate)} of intermediates through memory.`],
+  cap: [c => `As written: ${c.kernels} kernels, one per operation; softmax is still one operation.`, c => `Softmax decomposed into max, sub, exp, sum and div; ${c.kernels} kernels.`, c => `Fused: one colour per kernel, two colours taking turns, and a red frame round each kernel of several operations. ${c.kernels} kernels are left; ${kb(c.intermediate)} of intermediates through memory.`],
   progs: ['Dense layer', 'Layer norm'], three: k => `${k} kernels`, one: k => k === 1 ? '1 kernel' : `${k} kernels`,
   run: 'Run both in this browser', running: 'Running…', model: 'model: estimate from bytes and operations', live: 'live, your browser',
   res: (a, b, s) => `Unfused ${a}, fused ${b}: ×${s}. Both versions agree with the interpreter.`,
@@ -23,7 +25,7 @@ function kb(b) { return b >= 1 << 20 ? nf(b / (1 << 20), 1) + (ru ? ' МиБ' : 
 const MLP = 'input x[32, 64]\nparam W1[64, 128]\nparam b1[128]\nparam W2[128, 10]\nh = gelu(x @ W1 + b1)\ny = softmax(h @ W2, axis=1)\noutput y';
 const g0 = TC.compile(MLP), st = TC.pipeline(g0), stages = [TC.unfused(g0), TC.unfused(st[st.length - 2].g), st[st.length - 1].g];
 let hs = 2;
-function hero() { TC.draw($('hG'), stages[hs], {kernels: hs === 2, kernelNumbers: false}); $('hC').textContent = L.cap[hs](TC.cost(stages[hs])); }
+function hero() { fitH($('hF'), stages[hs]); TC.draw($('hG'), stages[hs], {kernels: hs === 2, kernelNumbers: false}); $('hC').textContent = L.cap[hs](TC.cost(stages[hs])); }
 seg($('hS'), L.stages, hs, i => { hs = i; safe(hero); });
 const ro = new ResizeObserver(() => safe(hero)); ro.observe($('hF'));
 

@@ -39,7 +39,7 @@ const L = ru ? {
   oStart: 'Нажмите «Шаг»: один блок за раз.',
   oRows: ['Новая строка', 'Большие числа'],
   ioCap: (s, d) => `S = ${s}, d = ${d}, одна голова, fp16. Чем больше тайл Q, тем реже перечитываются K и V, но тем больше памяти на кристалле нужно программе.`,
-  ioY: 'байт HBM', ioX: 'BLOCK_M (тайл Q)', ioOn: 'на кристалле', ioNaive: 'наивное',
+  ioY: 'байт HBM (лог.)', ioX: 'BLOCK_M (тайл Q)', ioOn: 'на кристалле', ioNaive: 'наивное', ioTiled: 'тайлы',
   why: ['ядер', 'промежуточных байт', 'байт всего'],
   whyCap: (k, s) => `TC.fuse: ${k} ядер. Промежуточные значения размера S × S = ${s}: максимум, вычитание с exp, сумма и деление — каждое в своём ядре или между ядрами, потому что редукция — граница слияния.`,
   rw: ['TC.fuse', 'TC.fuse + переписывание этой главы'],
@@ -80,7 +80,7 @@ const L = ru ? {
   oStart: 'Press Step: one block at a time.',
   oRows: ['New row', 'Large numbers'],
   ioCap: (s, d) => `S = ${s}, d = ${d}, one head, fp16. A larger Q tile re-reads K and V less often, and needs more memory on chip per program.`,
-  ioY: 'HBM bytes', ioX: 'BLOCK_M (Q tile)', ioOn: 'on chip', ioNaive: 'naive',
+  ioY: 'HBM bytes (log)', ioX: 'BLOCK_M (Q tile)', ioOn: 'on chip', ioNaive: 'naive', ioTiled: 'tiled',
   why: ['kernels', 'intermediate bytes', 'bytes in all'],
   whyCap: (k, s) => `TC.fuse: ${k} kernels. Intermediates of size S × S = ${s}: the maximum, the subtraction with exp, the sum and the division each sit in their own kernel or between kernels, because a reduction is a fusion boundary.`,
   rw: ['TC.fuse', 'TC.fuse + this chapter\'s rewrite'],
@@ -116,6 +116,7 @@ function traffic(S, Bq) {
 function onChip(Bq, Bk) { return {smem: (Bq * D + 2 * Bk * D) * E, regs: (Bq * Bk + Bq * D + 2 * Bq) * 4}; }
 
 /* ---------- hero ---------- */
+const HATCH = 'repeating-linear-gradient(45deg,color-mix(in srgb,var(--mut) 55%,var(--off)) 0 2px,var(--off) 2px 7px)', PALE_R = 'color-mix(in srgb,var(--r) 45%,var(--s2))';
 const HS = [256, 1024, 4096, 16384], HB = [16, 32, 64, 128];
 const H = {S: 1024, Bq: 64, Bk: 64, mode: 0};
 let st = 0, timer = 0, pickR = 377, rowData = null;
@@ -172,7 +173,8 @@ function hero() {
 function draw() {
   const svg = $('hG'), W0 = svgW(svg.parentElement), nQ = Math.ceil(H.S / H.Bq), nK = Math.ceil(H.S / H.Bk);
   const lab = 26, M = Math.min(W0 - lab - 48, 520), sx = M / nK, sy = M / nQ, x0 = lab, y0 = lab;
-  let o = '';
+  // tiles computed and discarded are hatched, so that they never read as the untouched ones (both are grey in the dark theme)
+  let o = `<defs><pattern id="hHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--off)"/><line x1="1" y1="0" x2="1" y2="7" stroke="var(--mut)" stroke-width="2" opacity=".55"/></pattern></defs>`;
   // Q blocks on the left, K/V blocks on top (inputs: yellow)
   const qStep = Math.max(1, Math.ceil(nQ / 64)), kStep = Math.max(1, Math.ceil(nK / 64));
   for (let i = 0; i < nQ; i += qStep) o += `<rect x="4" y="${y0 + i * sy}" width="16" height="${Math.max(1, sy * qStep - 1)}" fill="var(--y)" stroke="var(--ln)" stroke-width="${sy * qStep > 6 ? 1.5 : 0}"/>`;
@@ -181,17 +183,19 @@ function draw() {
   const leg = $('hLeg');
   if (!H.mode) {
     const j = Math.min(st, nK);   // columns done
-    if (j > 0) o += `<rect x="${x0}" y="${y0}" width="${(j - (st <= nK && st > 0 ? 1 : 0)) * sx}" height="${M}" fill="var(--off)"/>`;
+    if (j > 0) o += `<rect x="${x0}" y="${y0}" width="${(j - (st <= nK && st > 0 ? 1 : 0)) * sx}" height="${M}" fill="url(#hHatch)"/>`;
     if (st > 0 && st <= nK) o += `<rect x="${x0 + (st - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="var(--b)"/>`;
     $('hSt').textContent = st === 0 ? L.start : L.fstep(Math.min(st, nK), nK);
-    leg.innerHTML = [['var(--b)', L.legF[0]], ['var(--off)', L.legF[1]], ['var(--s2)', L.legF[2]]].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+    leg.innerHTML = [['var(--b)', L.legF[0]], [HATCH, L.legF[1]], ['var(--s2)', L.legF[2]]].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
   } else {
     const p = Math.min(3, Math.floor(Math.max(0, st - 1) / nK)), j = st === 0 ? 0 : (st - 1) % nK + 1;
-    const written = p > 0 || st > 0 ? (p > 0 ? nK : j) : 0;
-    if (written) o += `<rect x="${x0}" y="${y0}" width="${written * sx}" height="${M}" fill="var(--r)" opacity="${p > 0 ? .55 : .85}"/>`;
-    if (p > 0 && st > 0) o += `<rect x="${x0}" y="${y0}" width="${j * sx}" height="${M}" fill="var(--r)"/><rect x="${x0 + (j - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+    // written to memory: pale red; read back by the current kernel: full red; the current column of tiles: an ink frame
+    const written = st === 0 ? 0 : p > 0 ? nK : j;
+    if (written) o += `<rect x="${x0}" y="${y0}" width="${written * sx}" height="${M}" fill="var(--r)" opacity=".45"/>`;
+    if (p > 0) o += `<rect x="${x0}" y="${y0}" width="${j * sx}" height="${M}" fill="var(--r)"/>`;
+    if (st > 0) o += `<rect x="${x0 + (j - 1) * sx}" y="${y0}" width="${Math.max(2, sx)}" height="${M}" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
     $('hSt').textContent = st === 0 ? L.start : L.nstep(p, j, nK) + ' · ' + L.phase[p];
-    leg.innerHTML = [['var(--r)', L.legN[0]], ['var(--s2)', L.legN[2]]].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+    leg.innerHTML = [[PALE_R, L.legN[0]], ['var(--r)', L.legN[1]], ['var(--s2)', L.legN[2]]].map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
   }
   if (sx >= 4) for (let j = 1; j < nK; j++) o += `<line x1="${x0 + j * sx}" x2="${x0 + j * sx}" y1="${y0}" y2="${y0 + M}" stroke="var(--ln2)" stroke-width="1"/>`;
   if (sy >= 4) for (let i = 1; i < nQ; i++) o += `<line y1="${y0 + i * sy}" y2="${y0 + i * sy}" x1="${x0}" x2="${x0 + M}" stroke="var(--ln2)" stroke-width="1"/>`;
@@ -209,15 +213,16 @@ function draw() {
 function rowPanel(nK) {
   const svg = $('rG'), W0 = svgW(svg.parentElement), Hh = 150, {s} = rowData, n = H.S;
   const blocks = H.mode ? 0 : Math.min(st, nK), state = online(blocks);
-  const lo = Math.min(...s), hi = Math.max(...s), Y = v => 12 + (hi - v) / (hi - lo || 1) * (Hh - 30), X = j => 4 + j / n * (W0 - 8);
+  // 22 px on top keep the label m inside the figure; 24 px at the bottom hold the index labels
+  const lo = Math.min(...s), hi = Math.max(...s), Y = v => 22 + (hi - v) / (hi - lo || 1) * (Hh - 48), X = j => 4 + j / n * (W0 - 8);
   const B = Math.min(n, Math.max(1, Math.floor(W0 / 2)));
   let o = '';
-  if (blocks > 0 && blocks <= nK) o += `<rect x="${X((blocks - 1) * H.Bk)}" y="4" width="${Math.max(2, X(Math.min(n, blocks * H.Bk)) - X((blocks - 1) * H.Bk))}" height="${Hh - 18}" fill="var(--b)" opacity=".25"/>`;
+  if (blocks > 0 && blocks <= nK) o += `<rect x="${X((blocks - 1) * H.Bk)}" y="4" width="${Math.max(2, X(Math.min(n, blocks * H.Bk)) - X((blocks - 1) * H.Bk))}" height="${Hh - 24}" fill="var(--b)" opacity=".25"/>`;
   let path = '';
   for (let b = 0; b < B; b++) { const j0 = Math.floor(b * n / B), j1 = Math.max(j0 + 1, Math.floor((b + 1) * n / B)); let mx = -Infinity, mn = Infinity; for (let j = j0; j < j1; j++) { mx = Math.max(mx, s[j]); mn = Math.min(mn, s[j]); } path += `M${X(j0).toFixed(1)},${Y(mx).toFixed(1)}L${X(j0).toFixed(1)},${Y(mn).toFixed(1)}`; }
   o += `<path d="${path}" stroke="${H.mode ? 'var(--r)' : 'var(--mut)'}" stroke-width="1.5" fill="none"/>`;
-  if (blocks) { const m = state.m; o += `<line x1="${X(0)}" x2="${X(Math.min(n, blocks * H.Bk))}" y1="${Y(m)}" y2="${Y(m)}" stroke="var(--b)" stroke-width="3"/><text x="${X(Math.min(n, blocks * H.Bk))}" y="${Y(m) - 4}" class="lb" text-anchor="${blocks * H.Bk > n * .7 ? 'end' : 'start'}" font-size="13">m</text>`; }
-  o += `<text class="ax" x="4" y="${Hh - 2}">j = 0</text><text class="ax" x="${W0 - 4}" y="${Hh - 2}" text-anchor="end">${n - 1}</text>`;
+  if (blocks) { const m = state.m; o += `<line x1="${X(0)}" x2="${X(Math.min(n, blocks * H.Bk))}" y1="${Y(m)}" y2="${Y(m)}" stroke="var(--b)" stroke-width="3"/><text x="${X(Math.min(n, blocks * H.Bk))}" y="${Y(m) - 6}" class="lb" text-anchor="${blocks * H.Bk > n * .7 ? 'end' : 'start'}" font-size="13">m</text>`; }
+  o += `<text class="ax" x="4" y="${Hh - 5}">j = 0</text><text class="ax" x="${W0 - 4}" y="${Hh - 5}" text-anchor="end">${n - 1}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
   svg.innerHTML = o;
   $('rL').textContent = `${L.row(pickR)}: s_j = q·k_j / √${D} (${L.pickRow})`;
@@ -285,27 +290,34 @@ function onl() {
 ['iS'].forEach(id => $(id).addEventListener('input', () => safe(io)));
 function io() {
   const S = 2 ** +$('iS').value; $('iSo').textContent = nf(S);
-  const svg = $('iG'), W0 = svgW(svg.parentElement), Hh = 260, pl = 70, pr = 64, pt = 14, pb = 40;
+  // pt holds the two axis titles above the plot: HBM bytes on the left (logarithmic), on chip on the right (linear)
+  const svg = $('iG'), W0 = svgW(svg.parentElement), Hh = 286, pl = 70, pr = 64, pt = 40, pb = 40;
   const Bs = [16, 32, 64, 128, 256, 512];
   const hbm = B => E * (S * D + 2 * S * D * Math.ceil(S / B) + S * D), chip = B => (B * D + 2 * 64 * D) * E + (B * 64 + B * D) * 4;
   const nv = E * (6 * S * S + 4 * S * D);
   const ys = [...Bs.map(hbm), nv], lo = Math.log10(Math.min(...ys)) - 0.2, hi = Math.log10(Math.max(...ys)) + 0.2;
   // the end points sit 12 px inside the plot, clear of the tick labels on both sides
   const X = i => pl + 12 + i / (Bs.length - 1) * (W0 - pl - pr - 24), Y = v => pt + (hi - Math.log10(v)) / (hi - lo) * (Hh - pt - pb);
-  const cmax = 300 * 1024, YC = v => pt + (1 - Math.min(1, v / cmax)) * (Hh - pt - pb);
-  let o = '';
-  for (let e = Math.ceil(lo); e <= hi; e++) o += `<line x1="${pl}" x2="${W0 - pr}" y1="${Y(10 ** e)}" y2="${Y(10 ** e)}" stroke="var(--ln2)"/><text class="ax" x="${pl - 6}" y="${Y(10 ** e) + 4}" text-anchor="end">${si(10 ** e)}</text>`;
+  // the right scale reaches 384 KiB, above the largest tile's 336 KiB, so no point is cut off at the top
+  const cmax = 384 * 1024, YC = v => pt + (1 - Math.min(1, v / cmax)) * (Hh - pt - pb);
+  let o = `<text class="ax" x="4" y="16">${L.ioY}</text><text class="ax" x="${W0 - 4}" y="16" text-anchor="end" style="fill:var(--yt)">${L.ioOn}</text>`;
+  // ticks at 1 and 3 of every decade: the curves span less than two decades, and one tick alone gives no scale
+  for (let e = Math.floor(lo); e <= hi; e++) for (const m of [1, 3]) { const t = m * 10 ** e; if (Math.log10(t) < lo || Math.log10(t) > hi) continue;
+    o += `<line x1="${pl}" x2="${W0 - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--ln2)"/><text class="ax" x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end">${si(t)}</text>`; }
+  [0, 128, 256, 384].forEach(k => { o += `<text class="ax" x="${W0 - pr + 6}" y="${YC(k * 1024) + 4}" style="fill:var(--yt)">${k ? k + ' ' + U_[1] : 0}</text>`; });
   o += `<line x1="${pl}" x2="${W0 - pr}" y1="${Y(nv)}" y2="${Y(nv)}" stroke="var(--r)" stroke-width="3" stroke-dasharray="8 5"/>`;
+  // the 64 KiB of shared memory: a thin dashed rule, labelled on the right scale
   const y64 = YC(64 * 1024);
-  o += `<line x1="${pl}" x2="${W0 - pr}" y1="${y64}" y2="${y64}" stroke="var(--yt)" stroke-width="2"/><text x="${W0 - pr + 4}" y="${y64 + 4}" class="ax">64 ${U_[1]}</text>`;
-  o += `<path d="${Bs.map((B, i) => (i ? 'L' : 'M') + X(i) + ',' + YC(chip(B))).join('')}" stroke="var(--y)" stroke-width="4" fill="none"/>`;
+  o += `<line x1="${pl}" x2="${W0 - pr}" y1="${y64}" y2="${y64}" stroke="var(--yt)" stroke-width="1.5" stroke-dasharray="3 4"/><text x="${W0 - pr + 6}" y="${y64 + 4}" class="ax" style="fill:var(--yt)">64 ${U_[1]}</text>`;
+  o += `<path d="${Bs.map((B, i) => (i ? 'L' : 'M') + X(i) + ',' + YC(chip(B))).join('')}" stroke="var(--yt)" stroke-width="3" fill="none"/>`;
   o += `<path d="${Bs.map((B, i) => (i ? 'L' : 'M') + X(i) + ',' + Y(hbm(B))).join('')}" stroke="var(--b)" stroke-width="4" fill="none"/>`;
-  Bs.forEach((B, i) => { o += `<circle cx="${X(i)}" cy="${Y(hbm(B))}" r="5" fill="var(--b)" stroke="var(--ln)" stroke-width="2"/><rect x="${X(i) - 5}" y="${YC(chip(B)) - 5}" width="10" height="10" fill="var(--y)" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${X(i)}" y="${Hh - pb + 18}" text-anchor="middle">${B}</text>`; });
+  Bs.forEach((B, i) => { o += `<circle cx="${X(i)}" cy="${Y(hbm(B))}" r="5.5" fill="var(--b)" stroke="var(--ln)" stroke-width="2"/><rect x="${X(i) - 5.5}" y="${YC(chip(B)) - 5.5}" width="11" height="11" fill="var(--y)" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${X(i)}" y="${Hh - pb + 18}" text-anchor="middle">${B}</text>`; });
   o += `<text class="ax" x="${(pl + W0 - pr) / 2}" y="${Hh - 4}" text-anchor="middle">${L.ioX}</text>`;
-  // the naive label goes on top of the curves, on a plate of the panel colour
-  const nw = L.ioNaive.length * 7.4 + 8;
-  o += `<rect x="${W0 - pr - nw}" y="${Y(nv) - 21}" width="${nw}" height="18" fill="var(--s2)"/><text x="${W0 - pr - 4}" y="${Y(nv) - 7}" text-anchor="end" class="lb" fill="var(--r)">${L.ioNaive}</text>`;
-  o += `<text class="ax" x="${W0 - pr + 4}" y="${YC(cmax) + 10}">${ru ? '300 КиБ' : '300 KiB'}</text><text class="ax" x="${W0 - pr + 4}" y="${YC(0) + 4}">0</text>`;
+  /* direct labels where the shape of the curves leaves room at every S: the tiled curve starts
+     above the naive line and falls below it at once, so "tiled" goes above its first point and
+     "naive" under its line between the third and fifth tile size, where both curves are far below */
+  o += `<text x="${X(0) + 10}" y="${Y(hbm(Bs[0])) - 9}" class="lb" fill="var(--b)" font-weight="600">${L.ioTiled}</text>`;
+  o += `<text x="${X(3)}" y="${Y(nv) + 19}" text-anchor="middle" class="lb" fill="var(--r)" font-weight="600">${L.ioNaive}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
   svg.innerHTML = o;
   $('iC').textContent = L.ioCap(nf(S), D);
@@ -347,22 +359,24 @@ function rewrite(g, m) {
   nodes.push({id: 3, op: 'attention', args: [0, 1, 2], shape: g.nodes[m.out].shape.slice(), name: g.nodes[m.out].name || 'o', group: 0});
   return {nodes, outputs: [3]};
 }
+// a graph figure as tall as its rows need: a long chain is not squeezed, a short one leaves no empty field
+function fitFig(fig, g) { const h = Math.max(260, TC.layout(g).rows * 52 + 40) + 'px'; if (fig.style.height !== h) { fig.style.height = h; fig.style.minHeight = h; } }
 function why() {
   const g0 = TC.decompose(TC.compile(attSrc(wS))).g, f = TC.fuse(g0).g, c = TC.cost(f), m = matchAttention(g0);
   $('wSrc').textContent = attSrc(wS);
   const svg = $('wG');
   if (wRw && m) {
     const r = rewrite(g0, m), fb = 4 * 4 * wS * 64;   // read q, k, v and write o once, 4 bytes per number, as TC.cost counts
-    TC.draw(svg, r, {kernelNumbers: false});
+    fitFig($('wF'), r); TC.draw(svg, r, {kernelNumbers: false});
     $('wK').innerHTML = [[1, L.why[0]], ['0 B', L.why[1]], [fmtB(fb), L.why[2]]].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
     $('wC').textContent = L.rwCap(m.ids.length);
   } else {
-    TC.draw(svg, f);
+    fitFig($('wF'), f); TC.draw(svg, f);
     $('wK').innerHTML = [[c.kernels, L.why[0]], [fmtB(c.intermediate), L.why[1]], [fmtB(c.bytes), L.why[2]]].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
     $('wC').textContent = wRw ? L.noMatch : L.whyCap(c.kernels, `${nf(wS)} × ${nf(wS)}`);
   }
   // the matched subgraph, highlighted on the unfused graph
-  if (m) TC.draw($('wG2'), TC.unfused(g0), {mark: m.ids, kernels: false});
+  if (m) { const u = TC.unfused(g0); fitFig($('wF2'), u); TC.draw($('wG2'), u, {mark: m.ids, kernels: false}); }
   $('wT').textContent = TC.kernels(f).map((k, i) => `kernel ${i + 1}: ${k.nodes.map(id => f.nodes[id].op).join(' → ')}   writes ${k.writes.map(w => '[' + f.nodes[w].shape.join(', ') + ']').join(', ')}`).join('\n');
 }
 new ResizeObserver(() => safe(why)).observe($('wF'));
@@ -439,27 +453,55 @@ function recorded() {
   if (!$('raG')) return;
   if (!rows) { $('raC').textContent = L.noRec; return; }
   seg($('raS'), ru ? ['время', 'пик памяти'] : ['time', 'peak memory'], rView, i => { rView = i; chart(); });
+  // each method has its own line and marker, so that the series which coincide (SDPA, torch.compile
+  // and Triton use the same amount of memory) all stay visible: a wide blue line, a dashed yellow one
+  // with open squares, a thin ink one with diamonds
+  const MK = {naive: {w: 3}, compiled: {w: 3, dash: '7 5'}, sdpa: {w: 6}, triton: {w: 2}};
+  const mark = (m, x, y) => m === 'compiled' ? `<rect x="${x - 7.5}" y="${y - 7.5}" width="15" height="15" fill="none" stroke="${MC[m]}" stroke-width="2.5"/>`
+    : m === 'triton' ? `<path d="M${x} ${y - 5.5}L${x + 5.5} ${y}L${x} ${y + 5.5}L${x - 5.5} ${y}Z" fill="${MC[m]}" stroke="var(--s2)" stroke-width="1"/>`
+    : `<circle cx="${x}" cy="${y}" r="${m === 'sdpa' ? 6 : 4.5}" fill="${MC[m]}" stroke="var(--ln)" stroke-width="1.5"/>`;
+  const SH = {naive: ru ? 'наивное' : 'naive', compiled: 'compile', sdpa: 'SDPA', triton: 'Triton'};
   function chart() {
-    const svg = $('raG'), W0 = svgW(svg.parentElement), Hh = 300, pl = 60, pr = 30, pt = 14, pb = 44;
+    const svg = $('raG'), W0 = svgW(svg.parentElement), Hh = 316, pt = 34, pb = 44;
     const key = rView ? 'peak_mib' : 'time_us', ok = rows.filter(r => r.status === 'ok' && typeof r[key] === 'number' && r[key] > 0);
     const Ss = [...new Set(rows.map(r => r.seq))].sort((a, b) => a - b);
     const v = ok.map(r => r[key]), lo = Math.log10(Math.min(...v)) - .15, hi = Math.log10(Math.max(...v)) + .15;
-    const X = s => pl + 14 + Ss.indexOf(s) / (Ss.length - 1) * (W0 - pl - pr - 14), Y = y => pt + (hi - Math.log10(y)) / (hi - lo) * (Hh - pt - pb);
-    let o = '';
-    for (let e = Math.ceil(lo); e <= hi; e++) o += `<line x1="${pl}" x2="${W0 - pr}" y1="${Y(10 ** e)}" y2="${Y(10 ** e)}" stroke="var(--ln2)"/><text class="ax" x="${pl - 6}" y="${Y(10 ** e) + 4}" text-anchor="end">${rView ? nf(10 ** e) + (ru ? ' МиБ' : ' MiB') : 10 ** e >= 1000 ? nf(10 ** e / 1000) + (ru ? ' мс' : ' ms') : nf(10 ** e) + (ru ? ' мкс' : ' µs')}</text>`;
+    // the unit goes in the axis title, so the tick labels stay short and the plot keeps its width on a phone
+    const tick = y => rView ? nf(y) : nf(y / 1000, Math.max(0, -Math.round(Math.log10(y / 1000))));
+    const ticks = []; for (let e = Math.ceil(lo); e <= hi; e++) ticks.push(10 ** e);
+    // the left margin fits the longest tick label; the right one holds the series labels when the chart is wide enough
+    const direct = W0 >= 460, pl = 14 + Math.max(...ticks.map(t => tick(t).length)) * 7.9, pr = direct ? 76 : 22;
+    const X = s => pl + 14 + Ss.indexOf(s) / (Ss.length - 1) * (W0 - pl - pr - 28), Y = y => pt + (hi - Math.log10(y)) / (hi - lo) * (Hh - pt - pb);
+    let o = `<text class="ax" x="4" y="16">${rView ? (ru ? 'пик памяти, МиБ (лог.)' : 'peak memory, MiB (log)') : (ru ? 'время, мс (лог.)' : 'time, ms (log)')}</text>`;
+    ticks.forEach(t => { o += `<line x1="${pl}" x2="${W0 - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--ln2)"/><text class="ax" x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end">${tick(t)}</text>`; });
     Ss.forEach(s => { o += `<text class="ax" x="${X(s)}" y="${Hh - pb + 18}" text-anchor="middle">${s}</text>`; });
-    Object.keys(MC).forEach(m => {
+    const ends = [];
+    ['sdpa', 'compiled', 'naive', 'triton'].forEach(m => {
       const pts = ok.filter(r => r.method === m).sort((a, b) => a.seq - b.seq);
-      if (pts.length) o += `<path d="${pts.map((r, i) => (i ? 'L' : 'M') + X(r.seq) + ',' + Y(r[key])).join('')}" stroke="${MC[m]}" stroke-width="3" fill="none"/>` + pts.map(r => `<circle cx="${X(r.seq)}" cy="${Y(r[key])}" r="4.5" fill="${MC[m]}" stroke="var(--ln)" stroke-width="1.5"><title>${m} ${r.seq}: ${r[key]}</title></circle>`).join('');
-      rows.filter(r => r.method === m && r.status !== 'ok').forEach(r => { o += `<text x="${X(r.seq)}" y="${pt + 12 + Object.keys(MC).indexOf(m) * 15}" text-anchor="middle" font-size="13" font-weight="700" fill="${MC[m]}" class="lb">${r.status === 'OOM' ? 'OOM' : '×'}</text>`; });
+      if (pts.length) o += `<path d="${pts.map((r, i) => (i ? 'L' : 'M') + X(r.seq) + ',' + Y(r[key])).join('')}" stroke="${MC[m]}" stroke-width="${MK[m].w}"${MK[m].dash ? ` stroke-dasharray="${MK[m].dash}"` : ''} fill="none"/>`;
+      if (pts.length) ends.push({m, r: pts[pts.length - 1]});
     });
+    ['sdpa', 'compiled', 'naive', 'triton'].forEach(m => { ok.filter(r => r.method === m).forEach(r => { o += `<g>${mark(m, X(r.seq), Y(r[key]))}<title>${m} ${r.seq}: ${r[key]}</title></g>`; }); });
+    // a length at which a version failed is marked in the band above the plot, clear of every point
+    rows.filter(r => r.status !== 'ok').forEach(r => { o += `<text x="${X(r.seq)}" y="${pt - 8}" text-anchor="middle" font-size="13" font-weight="700" fill="${MC[r.method]}">${r.status === 'OOM' ? 'OOM' : '×'}</text>`; });
+    // series labels: one that ends before the last length is named above and left of its last point,
+    // where only its own rising line is; the others in the right margin, spread to 17 px apart
+    const lab = [];
+    ends.forEach(({m, r}) => {
+      if (r.seq !== Ss[Ss.length - 1]) o += `<text x="${X(r.seq) - 9}" y="${Y(r[key]) - 9}" text-anchor="end" class="lb" font-weight="600" fill="${MC[m]}">${SH[m]}</text>`;
+      else if (direct) lab.push({m, y: Y(r[key]) + 4.5, x: X(r.seq)});
+    });
+    lab.sort((a, b) => a.y - b.y).forEach((l, i, A) => { if (i) l.y = Math.max(l.y, A[i - 1].y + 17); });
+    const over = lab.length ? Math.max(0, lab[lab.length - 1].y - (Hh - pb + 4)) : 0;
+    lab.forEach(l => { o += `<text x="${l.x + 12}" y="${l.y - over}" class="lb" font-weight="600" fill="${MC[l.m]}">${SH[l.m]}</text>`; });
     o += `<text class="ax" x="${(pl + W0 - pr) / 2}" y="${Hh - 4}" text-anchor="middle">S</text>`;
     svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
     svg.innerHTML = o;
   }
   chart();
   new ResizeObserver(() => safe(chart)).observe($('raF'));
-  $('raL').innerHTML = Object.keys(MC).map(m => `<span><i style="background:${MC[m]}"></i>${esc(L.meth[m])}</span>`).join('');
+  // the key repeats each series' line and marker
+  $('raL').innerHTML = Object.keys(MC).map(m => `<span><svg class="sw" width="34" height="16" aria-hidden="true"><line x1="1" x2="33" y1="8" y2="8" stroke="${MC[m]}" stroke-width="${Math.min(MK[m].w, 4)}"${MK[m].dash ? ' stroke-dasharray="5 3"' : ''}/>${mark(m, 17, 8)}</svg>${esc(L.meth[m])}</span>`).join('');
   const shortK = k => {
     if (!k || k === 'NA') return '—';
     const cnt = new Map();
@@ -512,7 +554,10 @@ function flex() {
   let o = '';
   cls.forEach((c, k) => { const bi = Math.floor(k / n), bj = k % n; o += `<rect x="${2 + bj * cs}" y="${2 + bi * cs}" width="${cs - 1.5}" height="${cs - 1.5}" fill="${c === 2 ? 'var(--b)' : c === 1 ? 'var(--y)' : 'var(--off)'}"/>`; });
   o += `<rect x="1" y="1" width="${n * cs + 1}" height="${n * cs + 1}" fill="none" stroke="var(--ln)" stroke-width="2"/>`;
-  svg.setAttribute('viewBox', `0 0 ${W0} ${W0}`); svg.style.height = W0 + 'px'; svg.style.width = W0 + 'px'; svg.parentElement.style.minHeight = W0 + 'px';
+  // which way the blocks run, under the grid
+  o += `<text class="ax" x="2" y="${W0 + 18}">${ru ? `Q ↓ ${n} · K, V → ${n}, блоки ${FB} × ${FB}` : `Q ↓ ${n} · K, V → ${n}, blocks of ${FB} × ${FB}`}</text>`;
+  const Hf = W0 + 24;
+  svg.setAttribute('viewBox', `0 0 ${W0} ${Hf}`); svg.style.height = Hf + 'px'; svg.style.width = W0 + 'px'; svg.parentElement.style.minHeight = Hf + 'px';
   svg.innerHTML = o;
   $('fC').textContent = M.code;
   const pct = Math.round((full + part) / (n * n) * 100);

@@ -531,33 +531,61 @@ function layout(g) {
   function avg(id) { const p = g.nodes[id].args.filter(a => pos[a]).map(a => pos[a].x); return p.length ? p.reduce((s, v) => s + v, 0) / p.length : 0.5; }
   return {pos, rows: R + 1};
 }
-const KC = ['var(--r)', 'var(--b)'];
+const KC = ['var(--b)', 'var(--ink)'];   // red is kept for kernel frames and for "slow" elsewhere
 function draw(svg, g, opt = {}) {
   const W = svg.clientWidth || 600, H = svg.clientHeight || 400, L = layout(g), pad = 30;
-  const gap = L.rows > 1 ? (H - 2 * pad) / L.rows : H, nh = Math.max(20, Math.min(36, gap * 0.66)), fs = nh < 28 ? 12.5 : 14;
-  const nw = Math.min(opt.nodeW || 112, (W - 2 * pad) / Math.max(...Object.values(L.pos).map(p => p.row)) - 12);
+  const gap = L.rows > 1 ? (H - 2 * pad) / L.rows : H, nh = Math.max(20, Math.min(34, gap * 0.6)), fs = nh < 28 ? 12.5 : 14;
+  // a kernel frame sits in the free space between rows, so that two frames, or a frame and the next node, never touch
+  const fm = Math.max(2, Math.min(9, (gap - nh) / 2 - 5));
+  // each node is as wide as its own row allows: a row of four inputs does not squeeze a chain of single operations
+  const NW = id => Math.max(24, Math.min(opt.nodeW || 112, (W - 2 * pad) / L.pos[id].row - 12));
+  // a label wider than its node is set smaller, down to 12 px, and only then condensed (after drawing) to the node's width
+  const fit = (lab, f, nw) => { const em = String(lab).length * 0.68, room = nw - 10, f2 = Math.max(12, Math.min(f, room / em));
+    return ` font-size="${+f2.toFixed(1)}" data-fit="${room}"`; };
   const px = id => pad + L.pos[id].x * (W - 2 * pad), py = id => pad + nh / 2 + (L.rows > 1 ? L.pos[id].y / (L.rows - 1) : 0.5) * (H - 2 * pad - nh);
   const ghost = new Set(opt.ghost || []), mark = new Set(opt.mark || []);
   const grouped = g.nodes.some(n => n.group !== undefined && n.group !== null) && opt.kernels !== false;
   let s = '';
+  /* A kernel is framed piece by piece: each run of its nodes joined by its own edges gets a frame, and a
+     piece whose frame would take in another kernel's node is framed node by node instead. The k-labels
+     still say which pieces belong together. */
+  const frame = ids => { const x0 = Math.min(...ids.map(id => px(id) - NW(id) / 2)) - fm, x1 = Math.max(...ids.map(id => px(id) + NW(id) / 2)) + fm,
+    y0 = Math.min(...ids.map(py)) - nh / 2 - fm, y1 = Math.max(...ids.map(py)) + nh / 2 + fm; return {x0, x1, y0, y1}; };
   if (grouped) for (const k of kernels(g)) {
-    if (k.nodes.length < 2) continue;
-    const xs = k.nodes.map(px), ys = k.nodes.map(py);
-    s += `<rect x="${Math.min(...xs) - nw / 2 - 9}" y="${Math.min(...ys) - nh / 2 - 9}" width="${Math.max(...xs) - Math.min(...xs) + nw + 18}" height="${Math.max(...ys) - Math.min(...ys) + nh + 18}" fill="none" stroke="var(--r)" stroke-width="5"/>`;
+    const mine = new Set(k.nodes.filter(id => L.pos[id])), seen = new Set();
+    if (mine.size < 2) continue;
+    for (const start of mine) {
+      if (seen.has(start)) continue;
+      const comp = [start]; seen.add(start);
+      for (let i = 0; i < comp.length; i++) for (const o of mine) if (!seen.has(o) && (g.nodes[o].args.includes(comp[i]) || g.nodes[comp[i]].args.includes(o))) { seen.add(o); comp.push(o); }
+      const f = frame(comp), foreign = Object.keys(L.pos).map(Number).some(id => !mine.has(id) && px(id) > f.x0 && px(id) < f.x1 && py(id) > f.y0 && py(id) < f.y1);
+      for (const part of foreign ? comp.map(id => [id]) : [comp]) {
+        const b = frame(part); s += `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="none" stroke="var(--r)" stroke-width="4"/>`; }
+    }
   }
   /* An edge is drawn straight unless that line would run under another node (a residual input in a
      single-column chain, say). Then it goes round: down a free lane beside the nodes it would cross,
      leaving a node in that column from its side and entering one from its side, square corners
      rounded a little. Only the route changes: the same two nodes are joined. */
-  const placed = Object.keys(L.pos).map(Number).filter(id => !ghost.has(id)), kn = grouped && opt.kernelNumbers !== false, lanes = [];
-  const hit = ([x, y], a, b) => placed.filter(id => id !== a && id !== b && Math.abs(x - px(id)) < nw / 2 + 4 && Math.abs(y - py(id)) < nh / 2 + 4);
+  const placed = Object.keys(L.pos).map(Number), kn = grouped && opt.kernelNumbers !== false, lanes = [], sideR = new Set();
+  const hit = ([x, y], a, b) => placed.filter(id => id !== a && id !== b && Math.abs(x - px(id)) < NW(id) / 2 + 4 && Math.abs(y - py(id)) < nh / 2 + 4);
   const seg = (p, q, n) => Array.from({length: n + 1}, (_, i) => [p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]);
   const cubic = (p0, p1, p2, p3) => Array.from({length: 13}, (_, i) => { const t = i / 12, u = 1 - t;
     return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); });
+  /* several edges into one node enter its top side at separate ports, so they never meet in one point:
+     a source straight above keeps the middle, the others move to the side they come from */
+  const port = (a, b) => {
+    const as = [...new Set(g.nodes[b].args.filter(x => L.pos[x]))], dx = id => px(id) - px(b), step = Math.min(NW(b) / 4, 20);
+    if (as.length < 2 || Math.abs(dx(a)) < 1) return 0;
+    const same = as.filter(id => Math.abs(dx(id)) >= 1 && Math.sign(dx(id)) === Math.sign(dx(a))).sort((u, v) => Math.abs(dx(u)) - Math.abs(dx(v)));
+    const centre = as.some(id => Math.abs(dx(id)) < 1) || as.every(id => Math.sign(dx(id)) === Math.sign(dx(a)));
+    return Math.sign(dx(a)) * step * (same.indexOf(a) + (centre ? 1 : 0.5)) / (centre && same.length > 1 ? 1.5 : 1);
+  };
   function edge(a, b) {
-    const x1 = px(a), y1 = py(a) + nh / 2, x2 = px(b), y2 = py(b) - nh / 2;
-    const line = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
-    const straight = seg([x1, y1], [x2, y2], 40), mid = [...new Set(straight.flatMap(p => hit(p, a, b)))];
+    const x1 = px(a), y1 = py(a) + nh / 2, x2 = px(b) + port(a, b), y2 = py(b) - nh / 2, ym = (y1 + y2) / 2;
+    // vertical at both ends: an edge leaves downwards and enters from above, never along a frame or a row
+    const line = Math.abs(x1 - x2) < 1 ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"` : `<path fill="none" d="M${x1} ${y1}C${x1} ${ym} ${x2} ${ym} ${x2} ${y2}"`;
+    const straight = cubic([x1, y1], [x1, ym], [x2, ym], [x2, y2]).flatMap((p, i, A) => i ? seg(A[i - 1], p, 4).slice(1) : [p]), mid = [...new Set(straight.flatMap(p => hit(p, a, b)))];
     const base = straight.filter(p => hit(p, a, b).length).length;
     if (base < 3) return line;  // clear, or only grazing a corner
     const ya = Math.min(...mid.map(py)) - nh / 2 - 4, yb = Math.max(...mid.map(py)) + nh / 2 + 4;
@@ -565,23 +593,25 @@ function draw(svg, g, opt = {}) {
     let best = null;
     for (const side of (x1 + x2) / 2 > cx + 1 ? [1, -1] : (x1 + x2) / 2 < cx - 1 ? [-1, 1] : kn ? [-1, 1] : [1, -1]) {
       const m = grouped ? 22 : 14, v0 = Math.min(py(a), ya) - 2, v1 = Math.max(py(b), yb) + 2;
-      let xs = side < 0 ? Math.min(...mid.map(px)) - nw / 2 - m : Math.max(...mid.map(px)) + nw / 2 + m + (kn ? 30 : 0);
+      let xs = side < 0 ? Math.min(...mid.map(id => px(id) - NW(id) / 2)) - m : Math.max(...mid.map(id => px(id) + NW(id) / 2)) + m + (kn ? 30 : 0);
       while (lanes.some(l => Math.abs(l.x - xs) < 7 && l.y0 < v1 && l.y1 > v0)) xs += side * 9;
       if (xs < 4 || xs > W - 4) continue;
       let d, pts;
       // out of the source: from its side when the lane is beside it, else a bend from its bottom
-      const sideOut = Math.abs(x1 - cx) < nw / 2 && py(a) < ya, sideIn = Math.abs(x2 - cx) < nw / 2 && py(b) > yb;
-      if (sideOut) { const sx = x1 + side * (g.nodes[a].op === 'input' || g.nodes[a].op === 'param' ? nh / 2 + 2 : nw / 2); d = `M${sx} ${py(a)}H${xs - side * r}Q${xs} ${py(a)} ${xs} ${py(a) + r}`; pts = seg([sx, py(a)], [xs, py(a)], 8); }
+      const sideOut = Math.abs(x1 - cx) < NW(a) / 2 && py(a) < ya, sideIn = Math.abs(px(b) - cx) < NW(b) / 2 && py(b) > yb;
+      const ya_ = py(a) + (side > 0 && kn ? -nh / 4 : 0), yb_ = py(b) + (side > 0 && kn ? -nh / 4 : 0);   // a stub on the right stays above the kernel number
+      if (sideOut) { const sx = x1 + side * (g.nodes[a].op === 'input' || g.nodes[a].op === 'param' ? nh / 2 + 2 : NW(a) / 2); d = `M${sx} ${ya_}H${xs - side * r}Q${xs} ${ya_} ${xs} ${ya_ + r}`; pts = seg([sx, ya_], [xs, ya_], 8); }
       else { d = `M${x1} ${y1}C${x1} ${(y1 + ya) / 2} ${xs} ${(y1 + ya) / 2} ${xs} ${ya}`; pts = cubic([x1, y1], [x1, (y1 + ya) / 2], [xs, (y1 + ya) / 2], [xs, ya]); }
-      pts = pts.concat(seg([xs, sideOut ? py(a) : ya], [xs, sideIn ? py(b) : yb], 30));
-      if (sideIn) { const sx = x2 + side * nw / 2; d += `V${py(b) - r}Q${xs} ${py(b)} ${xs - side * r} ${py(b)}H${sx}`; pts = pts.concat(seg([xs, py(b)], [sx, py(b)], 8)); }
+      pts = pts.concat(seg([xs, sideOut ? ya_ : ya], [xs, sideIn ? yb_ : yb], 30));
+      if (sideIn) { const sx = px(b) + side * NW(b) / 2; d += `V${yb_ - r}Q${xs} ${yb_} ${xs - side * r} ${yb_}H${sx}`; pts = pts.concat(seg([xs, yb_], [sx, yb_], 8)); }
       else { d += `V${yb}C${xs} ${(yb + y2) / 2} ${x2} ${(yb + y2) / 2} ${x2} ${y2}`; pts = pts.concat(cubic([xs, yb], [xs, (yb + y2) / 2], [x2, (yb + y2) / 2], [x2, y2])); }
       const h = pts.filter(p => hit(p, a, b).length).length;
-      if (!best || h < best.h) best = {h, lane: {x: xs, y0: v0, y1: v1}, d};
+      if (!best || h < best.h) best = {h, lane: {x: xs, y0: v0, y1: v1}, d, si: sideIn, so: sideOut, side};
       if (!h) break;
     }
     if (!best || best.h > 2 || best.h >= base) return line;
     lanes.push(best.lane);
+    if (best.side > 0) { if (best.si) sideR.add(b); if (best.so) sideR.add(a); }   // a horizontal stub on the right, where the kernel number sits
     return `<path fill="none" d="${best.d}"`;
   }
   for (const n of g.nodes) for (const a of n.args) {
@@ -591,18 +621,21 @@ function draw(svg, g, opt = {}) {
   }
   for (const n of g.nodes) {
     if (!L.pos[n.id]) continue;
-    const x = px(n.id), y = py(n.id), lab = n.op === 'input' || n.op === 'param' ? n.name : (SYM[n.op] || n.op) + constTail(g, n);
+    const x = px(n.id), y = py(n.id), nw = NW(n.id), lab = n.op === 'input' || n.op === 'param' ? n.name : (SYM[n.op] || n.op) + constTail(g, n);
     const tip = `%${n.id} = ${n.op}${n.name ? ' (' + n.name + ')' : ''} [${n.shape}]`;
-    if (ghost.has(n.id)) { s += `<g data-id="${n.id}"><title>${tip}</title><rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/><text x="${x}" y="${y + 5}" text-anchor="middle" fill="var(--mut)" font-weight="700">${lab}</text></g>`; continue; }
+    if (ghost.has(n.id)) { s += `<g data-id="${n.id}"><title>${tip}</title><rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="var(--s2)" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/><text x="${x}" y="${y + 5}" text-anchor="middle" fill="var(--mut)" font-weight="700"${fit(lab, 14, nw)}>${lab}</text></g>`; continue; }
     if (n.op === 'input' || n.op === 'param') {
       const shape = n.op === 'input' ? `<circle cx="${x}" cy="${y}" r="${nh / 2 + 2}" fill="var(--y)" stroke="var(--ln)" stroke-width="3"/>` : `<rect x="${x - nh / 2 - 2}" y="${y - nh / 2 - 2}" width="${nh + 4}" height="${nh + 4}" fill="var(--y)" stroke="var(--ln)" stroke-width="3"/>`;
       s += `<g data-id="${n.id}"><title>${tip}</title>${shape}<text x="${x}" y="${y + 6}" text-anchor="middle" font-weight="800" font-size="16" fill="var(--ony)">${n.name}</text></g>`; continue;
     }
     const f = mark.has(n.id) ? 'var(--y)' : grouped ? KC[n.group % KC.length] : opt.color || 'var(--b)';
     const t = f === 'var(--y)' ? 'var(--ony)' : f === 'var(--ink)' ? 'var(--bg)' : 'var(--on)';
-    s += `<g data-id="${n.id}" style="cursor:${opt.onPick ? 'pointer' : 'default'}"${opt.onPick ? ' tabindex="0" role="button"' : ''}><title>${tip}</title><rect x="${x - nw / 2 + 4}" y="${y - nh / 2 + 4}" width="${nw}" height="${nh}" fill="var(--sh)"/><rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="${f}" stroke="var(--ln)" stroke-width="3"/><text x="${x}" y="${y + (SYM[n.op] ? 7 : 5)}" text-anchor="middle" font-weight="800" font-size="${SYM[n.op] ? fs + 6 : fs}" fill="${t}">${lab}</text>${grouped && opt.kernelNumbers !== false ? `<text class="ax" x="${x + nw / 2 + 16}" y="${y - nh / 2 + 4}">k${n.group + 1}</text>` : ''}</g>`;
+    const big = SYM[n.op] && lab.length <= 2;   // a bare operator sign is set larger; with a constant it keeps the size of the other labels
+    s += `<g data-id="${n.id}" style="cursor:${opt.onPick ? 'pointer' : 'default'}"${opt.onPick ? ' tabindex="0" role="button"' : ''}><title>${tip}</title>${grouped ? '' : `<rect x="${x - nw / 2 + 4}" y="${y - nh / 2 + 4}" width="${nw}" height="${nh}" fill="var(--sh)"/>`}<rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="${f}" stroke="var(--ln)" stroke-width="3"/><text x="${x}" y="${y + (big ? 7 : 5)}" text-anchor="middle" font-weight="800" fill="${t}"${fit(lab, big ? fs + 6 : fs, nw)}>${lab}</text>${kn ? `<text class="ax" x="${x + nw / 2 + fm + 6}" y="${sideR.has(n.id) ? y + nh / 4 + 4.5 : y + 4.5}">k${n.group + 1}</text>` : ''}</g>`;
   }
   svg.innerHTML = s;
+  // condense only a label that really is wider than its node: the length estimate above is rough
+  for (const t of svg.querySelectorAll('text[data-fit]')) { const room = +t.dataset.fit; if (t.getComputedTextLength() > room) { t.setAttribute('textLength', room); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); } }
   if (opt.onPick) svg.onclick = e => { const gEl = e.target.closest('[data-id]'); if (gEl) opt.onPick(+gEl.dataset.id); };
   if (opt.onPick) svg.onkeydown = e => { const gEl = e.target.closest('[data-id]'); if (gEl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const id = +gEl.dataset.id; opt.onPick(id); svg.querySelector(`[data-id="${id}"][tabindex]`)?.focus(); } };
 }

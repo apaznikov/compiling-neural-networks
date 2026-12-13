@@ -11,6 +11,8 @@
 #hK small,.kv small{display:block;font-size:13px;line-height:1.3;color:inherit;opacity:.85}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
 .leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
+.leg i.hatch{background:repeating-linear-gradient(45deg,var(--ink) 0 2px,var(--s2) 2px 5px)}
+.br .t i.ref{background:var(--mut)}
 .lev{display:grid;gap:10px}
 .lev .lr{display:grid;gap:4px;font-size:14px}
 .lev .lr .t{height:24px;border:2px solid var(--ln);background:var(--off);position:relative;overflow:hidden}
@@ -55,7 +57,7 @@
 <div><div class="lbl">Одна программа и её шаги по K</div><div class="fig" id="hF2"><svg id="hG2" role="img" aria-label="Тайл выбранной программы, разделённый между варпами, и полосы A и B по K, которые она читает по одной стадии"></svg></div>
 <div class="row" style="margin-top:4px"><button class="btn pri" id="hPlay" type="button">Пуск</button><button class="btn" id="hStep" type="button">Шаг k</button><span class="m" id="hKs" aria-live="polite"></span></div></div>
 </div>
-<div class="leg"><span><i style="background:var(--b)"></i>полная волна (оттенки чередуются)</span><span><i style="background:var(--r)"></i>последняя неполная волна</span><span><i style="background:var(--y)"></i>выбранная программа</span><span><i style="background:var(--off)"></i>срезы K готовы</span></div>
+<div class="leg"><span><i style="background:var(--b)"></i>полная волна (оттенки чередуются)</span><span><i style="background:var(--r)"></i>последняя неполная волна</span><span><i style="background:var(--y)"></i>выбранная программа; текущий срез K</span><span><i style="background:var(--off)"></i>срезы K готовы</span><span><i class="hatch"></i>вне матрицы (маска)</span></div>
 </div>
 <div class="kv" id="hK" style="margin-top:14px"></div>
 <p class="cap" id="hC"></p>
@@ -106,7 +108,8 @@
 <div class="lbl">Отображение потоков одного варпа</div>
 <div class="row" id="coS"></div>
 <pre data-hl="wgsl" id="coW" style="margin-top:10px"></pre>
-<div class="panel" style="margin-top:10px"><div class="fig" id="coF"><svg id="coG" role="img" aria-label="Элементы A и B, которые варп читает за один шаг k (красные), и 32-байтовые секторы, которые они приносят (жёлтые)"></svg></div></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="coF"><svg id="coG" role="img" aria-label="Элементы A и B, которые варп читает за один шаг k (синие), и 32-байтовые секторы, которые они приносят (жёлтые)"></svg></div></div>
+<div class="leg"><span><i style="background:var(--b)"></i>элемент, который читает поток варпа</span><span><i style="background:var(--y)"></i>остаток принесённых 32-байтовых секторов</span></div>
 <div class="kv" id="coK" style="margin-top:12px"></div>
 <p class="cap"><span class="tag mod">модель</span> <span id="coC"></span></p>
 </div>
@@ -194,6 +197,7 @@
 <div class="row" id="laS"></div>
 <p class="cap"><code id="laD"></code> · <span id="laSrc"></span></p>
 <div class="panel" style="margin-top:8px"><div class="fig" id="laF"><svg id="laG" role="img" aria-label="Тайл из 64 строк, окрашенный по варпу, который держит каждый элемент; выберите элемент, чтобы увидеть его поток"></svg></div></div>
+<div class="leg"><span><i style="background:var(--b)"></i>варп 0</span><span><i style="background:var(--y)"></i>варп 1</span><span><i style="background:var(--hs)"></i>варп 2</span><span><i style="background:var(--hp)"></i>варп 3</span><span><i style="background:var(--s2);border-width:3px"></i>в рамке: выбранный поток</span></div>
 <p class="cap" id="laC" aria-live="polite"></p>
 <p class="cap">Вид операнда dot показывает A для одного среза k шириной 32: варпы одного ряда разбиения держат копии одних и тех же строк, поэтому окрашен только первый варп каждого ряда.</p>
 </div>
@@ -233,7 +237,7 @@
 <div>
 <div class="sl"><label for="frL">Дорожка</label><output id="frLo"></output></div>
 <input type="range" id="frL" min="0" max="31" step="1" value="0">
-<div class="panel" style="margin-top:10px"><div class="fig" id="frF"><svg id="frG" role="img" aria-label="Фрагменты mma.m16n8k8: элементы A, B и C выбранной дорожки красные"></svg></div></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="frF"><svg id="frG" role="img" aria-label="Фрагменты mma.m16n8k8: элементы A, B и C выбранной дорожки жёлтые, в рамке"></svg></div></div>
 <p class="cap" id="frC" aria-live="polite"></p>
 <p class="cap">По PTX ISA, «Matrix fragments for mma.m16n8k8» (.f16): groupID = lane / 4, threadID_in_group = lane % 4. Заливка чередуется по groupID.</p>
 </div>
@@ -251,14 +255,14 @@
 <runlog src="runs/latest/gpu_autotune_inductor.err"/>
 </div>
 <div>
-<div class="lbl">Triton (красный) и cuBLAS (синий), fp16, TFLOP/s</div>
+<div class="lbl">Triton (синий) и cuBLAS (серый), fp16, TFLOP/s</div>
 <div class="bars" id="rcBfp16"></div>
 <div class="lbl" style="margin-top:12px">То же в fp32</div>
 <div class="bars" id="rcBfp32"></div>
 <div class="scroll" style="margin-top:12px"><table class="stack" id="rcT"></table></div>
-<div class="lbl" style="margin-top:12px">Softmax по строкам, ГБ/с (Triton красный, torch синий; конец шкалы — 616 ГБ/с)</div>
+<div class="lbl" style="margin-top:12px">Softmax по строкам, ГБ/с (Triton синий, torch серый; конец шкалы — 616 ГБ/с)</div>
 <div class="bars" id="rcS"></div>
-<div class="lbl" style="margin-top:16px">Автотюнинг при n = 4096, fp16, TFLOP/s: пять быстрейших, конфигурация IR выше, самая медленная; cuBLAS и Inductor синие. Подписи: BLOCK_M×BLOCK_N×BLOCK_K, варпы (w), стадии (s)</div>
+<div class="lbl" style="margin-top:16px">Автотюнинг при n = 4096, fp16, TFLOP/s: пять быстрейших (синие), конфигурация IR выше (жёлтый пунктир), самая медленная (красная); cuBLAS и Inductor серые. Подписи: BLOCK_M×BLOCK_N×BLOCK_K, варпы (w), стадии (s)</div>
 <div class="kv sm" id="atK"></div>
 <div class="bars" id="atB" style="margin-top:10px"></div>
 <runlog src="runs/latest/gpu_codegen.tsv"/>

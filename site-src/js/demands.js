@@ -54,7 +54,7 @@ const L = ru ? {
   rlKv: ['гребень, ФЛОП/байт', 'достижимо', 'доля пика', 'стена'],
   btKv: ['токенов до гребня процессора', 'токенов до гребня видеокарты'],
   btCap: (d) => `Плотный слой d × d при d = ${d}, bf16 на видеокарте и fp32 на процессоре (s — байт на элемент). Внимание при декодировании не зависит от пакета.`,
-  btDense: 'плотный слой', btAttn: 'внимание при декодировании', btX: 'токенов за шаг',
+  btDense: 'плотный слой', btAttn: 'внимание при декодировании', btX: 'токенов за шаг', btY: 'ФЛОП на байт',
   foRows: ['операции', 'ФЛОП', 'время'], foCap: (n, s, a, x) => `${n} из 12 операций упираются в память; они делают ${s} всех ФЛОП, но занимают ${a} времени. Если бы они ничего не стоили, блок ускорился бы не более чем в ${x} раза.`,
   foTh: ['вид ядер', 'ядер', 'ФЛОП', 'байты', 'время'], foKinds: {matmul: 'умножение матриц', reduce: 'редукция', elementwise: 'поэлементное'},
   foTCap: (n, m) => `${n} ядер, из них ${m} — умножения матриц. Время — модель процессора из раздела о roofline (fp32: игрушечный компилятор считает 4 байта на элемент). Размеры игрушечные, 128 токенов и d = 256: на модели видеокарты даже умножения упёрлись бы в память.`,
@@ -93,7 +93,7 @@ const L = ru ? {
   rlKv: ['ridge, FLOP/byte', 'attainable', 'of the peak', 'wall'],
   btKv: ['tokens to reach the CPU ridge', 'tokens to reach the GPU ridge'],
   btCap: (d) => `A dense layer d × d with d = ${d}, bf16 on the GPU and fp32 on the CPU (s is bytes per element). Decode attention does not depend on the batch.`,
-  btDense: 'dense layer', btAttn: 'decode attention', btX: 'tokens per step',
+  btDense: 'dense layer', btAttn: 'decode attention', btX: 'tokens per step', btY: 'FLOP per byte',
   foRows: ['operations', 'FLOPs', 'time'], foCap: (n, s, a, x) => `${n} of 12 operations are memory-bound; they do ${s} of the FLOPs but take ${a} of the time. If they cost nothing, the block would be at most ${x} times faster.`,
   foTh: ['kind of kernel', 'kernels', 'FLOPs', 'bytes', 'time'], foKinds: {matmul: 'matrix product', reduce: 'reduction', elementwise: 'elementwise'},
   foTCap: (n, m) => `${n} kernels, ${m} of them matrix products. Time on the CPU model of the roofline section (fp32: the toy compiler counts 4 bytes per element). The sizes are toy ones, 128 tokens and d = 256: on the GPU model even the products would be memory-bound.`,
@@ -111,6 +111,9 @@ let browser = null;
 const dev = i => i === 2 ? browser : DEV[i];
 
 /* ---------- a log-log roofline ---------- */
+// width of a bold 13px label, measured with the page's font
+const twc = document.createElement('canvas').getContext('2d');
+function tw(t) { twc.font = '700 13px ' + getComputedStyle(document.body).getPropertyValue('--sans'); return twc.measureText(t).width; }
 function roof(svg, o) {
   const W = svg.clientWidth || 600, H = svg.clientHeight || 380, m = {l: 70, r: 18, t: 14, b: 44};
   const [x0, x1] = o.xr, [y0, y1] = o.yr, lg = Math.log10;
@@ -138,26 +141,57 @@ function roof(svg, o) {
       s += `<line x1="${X(ridge)}" y1="${Y(r.P)}" x2="${X(ridge)}" y2="${H - m.b}" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
       const rr = X(ridge) + 100 > W - m.r;
       s += `<text class="lb" x="${X(ridge) + (rr ? -6 : 6)}" y="${H - m.b - 8}" font-size="13" fill="var(--mut)"${rr ? ' text-anchor="end"' : ''}>${L.ridge} ${fI(ridge)}</text>`;
-      if (X(ridge) - m.l > 110) s += `<text class="lb" x="${m.l + 8}" y="${m.t + 16}" font-size="13" fill="var(--r)" font-weight="700">${L.memR}</text>`;
-      if (W - m.r - X(ridge) > 120) s += `<text class="lb" x="${W - m.r - 8}" y="${m.t + 16}" font-size="13" fill="var(--b)" font-weight="700" text-anchor="end">${L.cmpR}</text>`;
+      // the two regions are always named, so the colours of the markers are labelled in the picture:
+      // above the roof when there is room, else just under its flat part
+      // side by side when they fit; else the second one goes low in its own region, right of the ridge,
+      // where markers (which sit on or under the roof) and their labels do not reach
+      const room = Y(cl(r.P, y0, y1)) - m.t, one = tw(L.memR) + tw(L.cmpR) + 24 < W - m.l - m.r;
+      const ly = room > 40 ? m.t + 16 : Y(cl(r.P, y0, y1)) + 24, ly2 = one ? ly : H - m.b - 28;
+      s += `<text class="lb" x="${m.l + 8}" y="${ly}" font-size="13" fill="var(--r)" font-weight="700">${L.memR}</text>`;
+      s += `<text class="lb" x="${W - m.r - 8}" y="${ly2}" font-size="13" fill="var(--b)" font-weight="700" text-anchor="end">${L.cmpR}</text>`;
     }
     if (r.label) s += `<text class="lb" x="${W - m.r - 6}" y="${Y(cl(r.P, y0, y1)) - 7}" font-size="13" text-anchor="end" fill="${r.color || 'var(--ink)'}">${esc(r.label)}</text>`;
   }
-  const placed = [];
-  const pts = (o.pts || []).map(p => ({...p, px: X(cl(p.I, x0, x1)), ry: Y(cl(p.perf, y0, y1))})).sort((a, b) => a.px - b.px);
-  const sz = o.big ? 24 : 20;
-  for (const p of pts) {
-    let py = p.ry;
-    while (placed.some(q => Math.abs(q.px - p.px) < sz + 2 && Math.abs(q.py - py) < sz + 2)) py += sz + 3;
-    placed.push({px: p.px, py}); p.py = py;
-    if (py !== p.ry) s += `<line x1="${p.px}" y1="${p.ry}" x2="${p.px}" y2="${py}" stroke="var(--mut)" stroke-width="1.5"/><circle cx="${p.px}" cy="${p.ry}" r="3" fill="var(--ink)"/>`;
+  /* Markers. Operations that land on the same spot share one marker that names all of them
+     ("2 · 9 · 11"), so a pile-up never runs off the chart; a marker that still collides with
+     another is moved down, with a leader line to a dot at its true position. */
+  const sz = o.big ? 24 : 20, cw = 8;
+  const raw = (o.pts || []).map(p => ({...p, px: X(cl(p.I, x0, x1)), ry: Y(cl(p.perf, y0, y1))})).sort((a, b) => a.px - b.px || a.ry - b.ry);
+  const pts = [];
+  for (const p of raw) {
+    const q = p.n !== undefined && pts.find(c => c.cls === p.cls && c.n !== undefined && Math.abs(c.px0 - p.px) < sz * 0.7 && Math.abs(c.ry - p.ry) < sz * 0.7);
+    if (q) { q.ns.push(p.n); q.titles.push(p.title || p.txt); continue; }
+    pts.push({...p, px0: p.px, ns: p.n !== undefined ? [p.n] : [], titles: [p.title || p.txt]});
   }
+  pts.forEach(p => { p.n = p.ns.length ? p.ns.sort((a, b) => a - b).join('·') : undefined; p.w = p.n !== undefined ? Math.max(sz, String(p.n).length * cw + 10) : sz; });
+  const placed = [];
+  for (const p of pts) {
+    let py = p.ry; const lo = H - m.b - p.w / 2;
+    // keep a wide marker inside the plot
+    p.px = Math.max(m.l + p.w / 2 + 2, Math.min(W - m.r - p.w / 2 - 2, p.px0));
+    const hit = y => placed.some(q => Math.abs(q.px - p.px) < (q.w + p.w) / 2 + 2 && Math.abs(q.py - y) < sz + 2);
+    while (hit(py) && py < lo) py += sz + 3;
+    if (hit(py)) { py = p.ry; while (hit(py)) py -= sz + 3; }
+    placed.push({px: p.px, py, w: p.w}); p.py = py;
+    if (py !== p.ry || p.px !== p.px0) s += `<line x1="${p.px0}" y1="${p.ry}" x2="${p.px}" y2="${py}" stroke="var(--ln)" stroke-width="1.5"/><circle cx="${p.px0}" cy="${p.ry}" r="4" fill="var(--ln)"/>`;
+  }
+  const labs = [];
   for (const p of pts) {
     const py = p.py;
     const f = p.cls === 'b' ? 'var(--b)' : p.cls === 'y' ? 'var(--y)' : 'var(--r)', t = p.cls === 'y' ? 'var(--ony)' : 'var(--on)';
-    s += `<g><title>${esc(p.title || p.txt)}</title><rect x="${p.px - sz / 2}" y="${py - sz / 2}" width="${sz}" height="${sz}" fill="${f}" stroke="var(--ln)" stroke-width="2.5"/>`;
+    s += `<g><title>${esc(p.titles.join('\n'))}</title><rect x="${p.px - p.w / 2}" y="${py - sz / 2}" width="${p.w}" height="${sz}" fill="${f}" stroke="var(--ln)" stroke-width="2.5"/>`;
     if (p.n !== undefined) s += `<text x="${p.px}" y="${py + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${t}">${p.n}</text>`;
-    if (p.txt) s += `<text class="lb" x="${p.px + sz / 2 + 5}" y="${py + 5}" font-size="13">${esc(p.txt)}</text>`;
+    if (p.txt) {
+      // the label goes below and to the right of its marker, where a roof (rising or flat) never runs;
+      // near the right edge it goes to the left, and a label that would sit on another one moves down
+      const tw0 = tw(p.txt), right = p.px + p.w / 2 + 4 + tw0 < W - m.r;
+      // flipped to the left it would run into a rising roof below, so it goes above the marker instead
+      let ly = right ? py + sz / 2 + 12 : py - sz / 2 - 6;
+      const lx = right ? p.px + p.w / 2 - 4 : p.px - p.w / 2 + 4, x0l = right ? lx : lx - tw0;
+      while (labs.some(b => b.x0 < x0l + tw0 && x0l < b.x1 && Math.abs(b.y - ly) < 15)) ly += 15;
+      labs.push({x0: x0l, x1: x0l + tw0, y: ly});
+      s += `<text class="lb" x="${lx}" y="${ly}" font-size="13"${right ? '' : ' text-anchor="end"'}>${esc(p.txt)}</text>`;
+    }
     s += '</g>';
   }
   svg.innerHTML = s;
@@ -199,9 +233,11 @@ function evalBlock(dv) {
 function hero() {
   let di = S.dev; if (di === 2 && !browser) di = 1;
   const dv = dev(di), b = evalBlock(dv);
-  roof($('rfG'), {xr: [0.1, 1e5], yr: [dv.P / 1e5, dv.P * 4], roofs: [{P: dv.P, BW: dv.BW}], big: true,
+  roof($('rfG'), {xr: [0.1, 1e5], yr: [dv.P / 1e5, dv.P * 10], roofs: [{P: dv.P, BW: dv.BW}], big: true,
     pts: b.ops.map(o => ({I: o.I, perf: o.perf, n: o.i + 1, cls: o.cb ? 'b' : 'r', title: `${o.i + 1}. ${o.name}: ${fF(o.F)}, ${fB(o.By)}, ${fI(o.I)} FLOP/B`}))});
-  $('hBar').innerHTML = b.ops.map(o => { const w = o.t / b.t * 100; return `<i class="${o.cb ? 'cb' : ''}" style="width:${w}%" title="${o.i + 1}. ${esc(o.name)}: ${fT(o.t)}">${w > 3.2 ? o.i + 1 : ''}</i>`; }).join('');
+  // a segment is numbered only when the number fits inside it at this width
+  const bw = $('hBar').clientWidth || 500;
+  $('hBar').innerHTML = b.ops.map(o => { const w = o.t / b.t * 100; return `<i class="${o.cb ? 'cb' : ''}" style="width:${w}%" title="${o.i + 1}. ${esc(o.name)}: ${fT(o.t)}">${w * bw / 100 >= String(o.i + 1).length * 8 + 8 ? o.i + 1 : ''}</i>`; }).join('');
   $('hLg').innerHTML = b.ops.map(o => `<span><b>${o.i + 1}</b>${esc(o.name)}</span>`).join('');
   const mem = b.ops.filter(o => !o.cb), memT = mem.reduce((a, o) => a + o.t, 0) / b.t;
   const kv = [[fF(b.ops.reduce((a, o) => a + o.F, 0)), L.kFl], [fB(b.ops.reduce((a, o) => a + o.By, 0)), L.kB], [fT(b.t), L.kT], [nf(memT * 100, 0) + '%', L.kMem]];
@@ -313,7 +349,7 @@ rlSet(1);
 function rline() {
   const P = 10 ** rl.P, BW = 10 ** rl.B, I = 10 ** rl.I, at = Math.min(P, I * BW), cb = I >= P / BW;
   $('rlPo').textContent = fR(P); $('rlBo').textContent = fBW(BW); $('rlIo').textContent = fI(I);
-  roof($('rlG'), {xr: [0.01, 1e4], yr: [1e7, 1e16], roofs: [{P, BW}], pts: [{I, perf: at, cls: cb ? 'b' : 'r', txt: fR(at)}]});
+  roof($('rlG'), {xr: [0.01, 1e4], yr: [1e7, 1e17], roofs: [{P, BW}], pts: [{I, perf: at, cls: cb ? 'b' : 'r', txt: fR(at)}]});
   $('rlKv').innerHTML = [[fI(P / BW), L.rlKv[0]], [fR(at), L.rlKv[1]], [nf(at / P * 100, at / P < 0.1 ? 1 : 0) + '%', L.rlKv[2]], [cb ? L.cmp : L.mem, L.rlKv[3]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
 }
 safe(rline);
@@ -329,7 +365,7 @@ function blockTable(b) {
 let btd = 12;
 $('btD').addEventListener('input', e => { btd = +e.target.value; safe(batch); });
 function batch() {
-  const svg = $('btG'), W = svg.clientWidth || 600, H = svg.clientHeight || 320, m = {l: 50, r: 14, t: 14, b: 44}, d = 2 ** btd;
+  const svg = $('btG'), W = svg.clientWidth || 600, H = svg.clientHeight || 320, m = {l: 74, r: 14, t: 14, b: 44}, d = 2 ** btd;
   $('btDo').textContent = nf(d);
   const x0 = 1, x1 = 16384, y0 = 0.1, y1 = 1e4, lg = Math.log10;
   const X = v => m.l + (lg(v) - lg(x0)) / (lg(x1) - lg(x0)) * (W - m.l - m.r), Y = v => H - m.b - (lg(v) - lg(y0)) / (lg(y1) - lg(y0)) * (H - m.t - m.b);
@@ -339,23 +375,31 @@ function batch() {
   for (let e = 0; e <= 4; e++) { const x = X(10 ** e), end = x + 26 > W; s += `<line x1="${x}" y1="${m.t}" x2="${x}" y2="${H - m.b}" stroke="var(--ln2)"/><text class="ax" x="${end ? W - 2 : x}" y="${H - m.b + 18}" text-anchor="${end ? 'end' : 'middle'}">${nf(10 ** e)}</text>`; }
   for (let e = -1; e <= 4; e++) { const y = Y(10 ** e); s += `<line x1="${m.l}" y1="${y}" x2="${W - m.r}" y2="${y}" stroke="var(--ln2)"/><text class="ax" x="${m.l - 6}" y="${y + 4}" text-anchor="end">${e >= 0 ? nf(10 ** e) : '0.1'}</text>`; }
   s += `<text class="ax" x="${(m.l + W - m.r) / 2}" y="${H - 8}" text-anchor="middle">${L.btX}</text>`;
+  s += `<text class="ax" transform="translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle">${L.btY}</text>`;
   const cross = [];
-  let labs = '';  // the ridge labels go on top of the curves, with their halo
+  let labs = '', legend = '';  // the ridge labels go on top of the curves, with their halo; the key is HTML under the figure
   DEV.slice(0, 2).forEach((dv, k) => {
     const r = dv.P / dv.BW, y = Y(r);
     s += `<line x1="${m.l}" y1="${y}" x2="${W - m.r}" y2="${y}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="6 5"/>`;
-    labs += `<text class="lb" x="${W - m.r - 4}" y="${y - 6}" text-anchor="end" font-size="13" fill="var(--mut)">${L.ridge}: ${L.devs[k]} (${fI(r)})</text>`;
+    // the GPU ridge is named above the left end of its line, the CPU ridge below the right end: there the
+    // curves are below and above them respectively; a label too long for the width takes two lines
+    const t = `${L.ridge}: ${L.devs[k]} (${fI(r)})`, two = tw(t) > (W - m.l - m.r) * 0.4, ln = two ? t.split(': ') : [t];
+    const lx = k ? m.l + 6 : W - m.r - 6, an = k ? '' : ' text-anchor="end"';
+    labs += ln.map((u, j) => `<text class="lb" x="${lx}" y="${k ? y - 6 - (ln.length - 1 - j) * 16 : y + 18 + j * 16}" font-size="13" fill="var(--mut)"${an}>${esc(u) + (two && !j ? ':' : '')}</text>`).join('');
     let T = null; for (let t = 1; t <= 1 << 20; t++) if (Id(t, dv.s) >= r) { T = t; break; }
     cross.push(T);
   });
-  [[4, 'var(--b)', 'fp32, s = 4'], [2, 'var(--r)', 'bf16, s = 2']].forEach(([sb, col, lab], k) => {
+  [[4, 'var(--b)', 'fp32, s = 4'], [2, 'var(--ln)', 'bf16, s = 2']].forEach(([sb, col, lab], k) => {
     const pts = []; for (let i = 0; i <= 120; i++) { const T = x0 * (x1 / x0) ** (i / 120); pts.push(`${X(T)},${Y(Math.max(y0, Id(T, sb)))}`); }
     s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="4"/>`;
-    s += `<rect x="${m.l + 8}" y="${m.t + 6 + k * 20}" width="18" height="6" fill="${col}"/><text class="lb" x="${m.l + 32}" y="${m.t + 14 + k * 20}" font-size="13">${L.btDense}, ${lab}</text>`;
+    legend += `<span><i style="background:${col}"></i>${L.btDense}, ${lab}</span>`;
   });
+  // decode attention: a yellow line edged in ink, so that it stands out on the light paper too
   const ya = Y(2 / 2);
-  s += `<line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--y)" stroke-width="5"/><rect x="${m.l + 8}" y="${m.t + 46}" width="18" height="6" fill="var(--y)"/><text class="lb" x="${m.l + 32}" y="${m.t + 54}" font-size="13">${L.btAttn}, bf16</text>`;
+  s += `<line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--ln)" stroke-width="7"/><line x1="${m.l}" y1="${ya}" x2="${W - m.r}" y2="${ya}" stroke="var(--y)" stroke-width="4"/>`;
+  legend += `<span><i style="background:var(--y)"></i>${L.btAttn}, bf16</span><span><i class="dash"></i>${L.ridge}</span>`;
   svg.innerHTML = s + labs;
+  $('btK').innerHTML = legend;
   $('btKv').innerHTML = cross.map((T, k) => `<div><b>${T ? nf(T) : '> ' + nf(1 << 20)}</b>${L.btKv[k]}</div>`).join('');
   $('btC').textContent = L.btCap(nf(d));
 }
@@ -410,7 +454,8 @@ function lvDraw() {
   const P = browser ? browser.P : DEV[0].P / 1000, BW = browser ? browser.BW : DEV[0].BW / 30;
   const roofs = [{P: DEV[0].P, BW: DEV[0].BW, dash: true, color: 'var(--mut)', label: L.devs[0] + (ru ? ', модель' : ', model')}];
   if (browser) roofs.push({P, BW, label: L.devs[2]});
-  roof($('lvG'), {xr: [0.01, 1e3], yr: [1e7, 1e13], roofs, pts: (live || []).map(p => ({I: p.I, perf: p.perf, cls: 'y', txt: p.name, title: `${p.name}: ${fR(p.perf)}`}))});
+  // the kernels are numbered markers, named in the caption: four names beside four close points would collide
+  roof($('lvG'), {xr: [0.01, 1e3], yr: [1e7, 1e14], roofs, pts: (live || []).map((p, i) => ({I: p.I, perf: p.perf, cls: 'y', n: i + 1, title: `${i + 1}. ${p.name}: ${fR(p.perf)}`}))});
 }
 $('lvR').textContent = L.lvRun; $('lvC').textContent = L.lvTry;
 $('lvR').onclick = () => {
@@ -435,7 +480,7 @@ $('lvR').onclick = () => {
       return {name: L.kn[i], I: c.flops / c.bytes, perf: c.flops / t};
     });
     $('lvKv').innerHTML = [[fBW(browser.BW), L.lvKv[0]], [fBW(browser.BWc), L.lvKv[1]], [fR(browser.P), L.lvKv[2]], [fI(browser.P / browser.BW), L.lvKv[3]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
-    $('lvC').textContent = L.lvCap(live.map(p => `${p.name} ${L.pfx} ${fR(p.perf)} (${nf(p.perf / Math.min(browser.P, p.I * browser.BW) * 100, 0)}%)`).join('; '));
+    $('lvC').textContent = L.lvCap(live.map((p, i) => `${i + 1}. ${p.name} ${L.pfx} ${fR(p.perf)} (${nf(p.perf / Math.min(browser.P, p.I * browser.BW) * 100, 0)}%)`).join('; '));
     lvDraw(); renderDevs();
     $('lvR').disabled = false; $('lvR').textContent = L.lvRun;
   }), 40);

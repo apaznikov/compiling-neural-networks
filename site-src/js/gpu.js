@@ -232,6 +232,7 @@ function grid() {
   const [pm, pn] = pick;
   o += `<rect x="${X(pn * H.BN)}" y="${Y(pm * H.BM)}" width="${Math.max(4, H.BN * sc)}" height="${Math.max(4, H.BM * sc)}" fill="var(--y)" stroke="var(--ink)" stroke-width="3"/>`;
   o += `<rect x="${X(0)}" y="${Y(0)}" width="${H.n * sc}" height="${H.n * sc}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
+  if (!m.bSm) o += `<text class="lb" x="${X(H.n / 2)}" y="${Y(H.n / 2) + 5}" text-anchor="middle" font-weight="700" fill="var(--r)">${L.none}</text>`;
   o += `<text class="ax" x="${X(0)}" y="14">pid_n → ${m.gn}</text><text class="ax" x="6" y="${Y(0)}" transform="rotate(90 6 ${Y(0)})">pid_m → ${m.gm}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W0} ${W0}`); svg.style.height = W0 + 'px'; svg.parentElement.style.minHeight = W0 + 'px';
   svg.innerHTML = o;
@@ -251,14 +252,14 @@ function zoom() {
   let o = '';
   // K window: at most one chunk per 6 px
   const V = Math.max(4, Math.floor(Lk / 7)), k0 = m.nk <= V ? 0 : Math.max(0, Math.min(ks - 2, m.nk - V)), kn = Math.min(m.nk, V), cw = Lk / kn;
-  const kcol = c => c < ks ? 'var(--off)' : c === ks ? 'var(--b)' : 'var(--s2)';
+  const kcol = c => c < ks ? 'var(--off)' : c === ks ? 'var(--y)' : 'var(--s2)';
   for (let q = 0; q < kn; q++) {
     const c = k0 + q, f = kcol(c);
     o += `<rect x="${q * cw}" y="${y0}" width="${cw}" height="${th}" fill="${f}" stroke="var(--ln)" stroke-width="1"/>`;
     o += `<rect x="${x0}" y="${q * cw}" width="${tw}" height="${cw}" fill="${f}" stroke="var(--ln)" stroke-width="1"/>`;
   }
   o += `<rect x="0" y="${y0}" width="${Lk}" height="${th}" fill="none" stroke="var(--ln)" stroke-width="3"/><rect x="${x0}" y="0" width="${tw}" height="${Lk}" fill="none" stroke="var(--ln)" stroke-width="3"/>`;
-  o += `<text x="4" y="${y0 - 6}" class="ax">A ${H.BM} × K</text><text x="${x0 + 4}" y="${Lk - 4}" class="ax lb">B</text>`;
+  o += `<text x="4" y="${y0 - 6}" class="ax">A ${H.BM} × K</text><text x="${x0 - 6}" y="${Math.round(Lk / 2)}" class="ax" text-anchor="end">B K × ${H.BN}</text>`;
   if (k0 > 0) o += `<text x="2" y="${y0 + th + 16}" class="ax">… k ${k0 * H.BK}</text>`;
   // the tile: mma instruction grid, warps
   if (H.dt === 'fp16') {
@@ -322,12 +323,12 @@ function coal() {
   $('coC').textContent = L.coCap(secA, secB, eff);
   $('coW').textContent = MAPW[cmap];
   const svg = $('coG'), W0 = svgW(svg.parentElement), gap = 26;
-  const cs = Math.max(5, Math.min(9, Math.floor((W0 - gap - 8) / 40)));
+  const cs = Math.max(5, Math.min(12, Math.floor((W0 - gap - 8) / 40)));
   const panels = [['A', 32, 8, (r, c) => c === 0 && A.has(r), (r, c) => c < 8 && A.has(r)], ['B', 8, 32, (r, c) => r === 0 && B.has(c), (r, c) => r === 0 && B.has(c) || r === 0 && [...B].some(j => j >> 3 === c >> 3)]];
   let o = '', x = 4;
   panels.forEach(([lab, R, C, on, sect]) => {
     o += `<text x="${x}" y="14" class="ax">${lab}</text>`;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on(r, c) ? 'var(--r)' : sect(r, c) ? 'var(--y)' : 'var(--off)'}"/>`;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on(r, c) ? 'var(--b)' : sect(r, c) ? 'var(--y)' : 'var(--off)'}"/>`;
     x += C * cs + gap;
   });
   const Hh = 22 + 32 * cs + 4;
@@ -393,7 +394,7 @@ function owner(r, c) {
 }
 function layout() {
   layRows = 64; layCols = layMode === 2 ? 32 : 64;
-  const svg = $('laG'), W0 = svgW(svg.parentElement), cs = Math.floor(Math.min(14, (W0 - 8) / layCols)), WC = ['var(--r)', 'var(--b)', 'var(--y)', 'var(--mut)'];
+  const svg = $('laG'), W0 = svgW(svg.parentElement), cs = Math.max(7, Math.floor(Math.min(14, (W0 - 8) / layCols))), WC = ['var(--b)', 'var(--y)', 'var(--hs)', 'var(--hp)'];
   let o = '';
   for (let r = 0; r < layRows; r++) for (let c = 0; c < layCols; c++) {
     const w = owner(r, c), sel = layPick && (() => { const p = owner(...layPick); return p.lane === w.lane && p.warp === w.warp; })();
@@ -435,8 +436,10 @@ function pipe() {
   o += `<text x="0" y="${pS * rh + 22}" class="ax">${L.pipeRows[1]}</text>`;
   ld.forEach(([a, b], i) => { const y = (i % pS) * rh + 3; o += `<rect x="${lw + a * sc}" y="${y}" width="${Math.max(1, (b - a) * sc)}" height="${rh - 6}" fill="var(--y)" stroke="var(--ln)" stroke-width="1.5"/>`; if ((b - a) * sc > 16) o += `<text x="${lw + a * sc + 4}" y="${y + rh - 11}" font-size="13" fill="var(--ony)">${i}</text>`; });
   mm.forEach(([a, b], i) => { const y = pS * rh + 6; o += `<rect x="${lw + a * sc}" y="${y}" width="${Math.max(1, (b - a) * sc)}" height="${rh - 4}" fill="var(--b)" stroke="var(--ln)" stroke-width="1.5"/>`; if ((b - a) * sc > 14) o += `<text x="${lw + a * sc + 3}" y="${y + rh - 9}" font-size="13" fill="var(--on)">${i}</text>`; });
-  const Hh = rows * rh + 30;
-  o += `<text class="ax" x="${W0 - 4}" y="${Hh - 2}" text-anchor="end">${T} ${ru ? 'тактов' : 'cycles'}</text>`;
+  // a time axis under the rows: 0 at the first load, the total at the end of the last mma
+  const ya = rows * rh + 6, Hh = ya + 24;
+  o += `<line x1="${lw}" x2="${lw + T * sc}" y1="${ya}" y2="${ya}" stroke="var(--ln)" stroke-width="2"/><line x1="${lw}" x2="${lw}" y1="${ya}" y2="${ya + 5}" stroke="var(--ln)" stroke-width="2"/><line x1="${lw + T * sc}" x2="${lw + T * sc}" y1="${ya}" y2="${ya + 5}" stroke="var(--ln)" stroke-width="2"/>`;
+  o += `<text class="ax" x="${lw}" y="${ya + 19}">0</text><text class="ax" x="${lw + T * sc}" y="${ya + 19}" text-anchor="end">${T} ${ru ? 'тактов' : 'cycles'}</text>`;
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
   svg.innerHTML = o;
   $('ppK').innerHTML = [[nf(T), L.pipeK[0]], [nf(T / B, 0), L.pipeK[1]], [Math.round(idle / T * 100) + '%', L.pipeK[2]]].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
@@ -457,11 +460,11 @@ function frag() {
   let o = '', x = 0;
   mats.forEach(([R, Cn, f], q) => {
     const mine = f(fLane).map(p => p.join());
-    o += `<text x="${x}" y="14" class="ax">${['A', 'B', 'C'][q]}</text>`;
+    o += `<text x="${x}" y="14" class="ax">${['A', 'B', 'C'][q]} ${R}×${Cn}</text>`;
     for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) {
       let lanes = 0; for (let l = 0; l < 32; l++) if (f(l).some(p => p[0] === r && p[1] === c)) lanes = l;
       const on = mine.includes(r + ',' + c);
-      o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on ? 'var(--r)' : (lanes >> 2) % 2 ? 'var(--off)' : 'var(--s1)'}" stroke="${on ? 'var(--ink)' : 'none'}" stroke-width="2" data-l="${lanes}"/>`;
+      o += `<rect x="${x + c * cs}" y="${22 + r * cs}" width="${cs - 1}" height="${cs - 1}" fill="${on ? 'var(--y)' : (lanes >> 2) % 2 ? 'var(--off)' : 'var(--s1)'}" stroke="${on ? 'var(--ink)' : 'none'}" stroke-width="2" data-l="${lanes}"/>`;
     }
     x += Cn * cs + 16;
   });
@@ -657,13 +660,13 @@ function recorded() {
   ['fp16', 'fp32'].forEach(dt => {
     const rows = mm.filter(r => r.dtype === dt);
     window.G.bars($('rcB' + dt), rows.flatMap(r => [
-      {label: `Triton ${r.n}`, value: r.triton_tflops, text: nf(r.triton_tflops, 1) + ' TFLOP/s', cls: ''},
-      {label: `cuBLAS ${r.n}`, value: r.cublas_tflops, text: nf(r.cublas_tflops, 1) + ' TFLOP/s', cls: 'lo'}]), Math.max(...mm.filter(r => r.dtype === 'fp16').map(r => Math.max(r.triton_tflops, r.cublas_tflops))));
+      {label: `Triton ${r.n}`, value: r.triton_tflops, text: nf(r.triton_tflops, 1) + ' TFLOP/s', cls: 'lo'},
+      {label: `cuBLAS ${r.n}`, value: r.cublas_tflops, text: nf(r.cublas_tflops, 1) + ' TFLOP/s', cls: 'ref'}]), Math.max(...mm.filter(r => r.dtype === 'fp16').map(r => Math.max(r.triton_tflops, r.cublas_tflops))));
   });
   el.innerHTML = `<thead><tr><th>dtype</th>${[0, 1, 2, 5].map(k => `<th class="n">${L.recT[k]}</th>`).join('')}</tr></thead><tbody>${mm.map(r => `<tr><td data-l="dtype">${r.dtype}</td><td class="n" data-l="${L.recT[0]}">${r.n}</td><td class="n" data-l="${L.recT[1]}">${nf(r.triton_us, 0)}</td><td class="n" data-l="${L.recT[2]}">${nf(r.cublas_us, 0)}</td><td class="n" data-l="${L.recT[5]}">${nf(r.cublas_us / r.triton_us * 100, 0)}%</td></tr>`).join('')}</tbody>`;
   if (sm && $('rcS')) window.G.bars($('rcS'), sm.flatMap(r => [
-    {label: `Triton ${r.cols}`, value: r.triton_gbps, text: nf(r.triton_gbps, 0) + ' GB/s', cls: ''},
-    {label: `torch ${r.cols}`, value: r.torch_gbps, text: nf(r.torch_gbps, 0) + ' GB/s', cls: 'lo'}]), 616);
+    {label: `Triton ${r.cols}`, value: r.triton_gbps, text: nf(r.triton_gbps, 0) + ' GB/s', cls: 'lo'},
+    {label: `torch ${r.cols}`, value: r.torch_gbps, text: nf(r.torch_gbps, 0) + ' GB/s', cls: 'ref'}]), 616);
   const f = (dt, n) => mm.find(r => r.dtype === dt && r.n === n);
   const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
   const a = f('fp16', 4096), b = f('fp32', 4096);
@@ -676,11 +679,11 @@ function recorded() {
   const ours = ok.find(r => +r.block_m === 64 && +r.block_n === 64 && +r.block_k === 32 && +r.num_warps === 4 && +r.num_stages === 2);
   const sp = ok.filter(r => +r.n_spills > 0), worst = ok[ok.length - 1];
   const c = cb && cb.find(r => +r.n === N), ii = ind && ind.find(r => +r.n === N);
-  const items = ok.slice(0, 5).map(r => ({label: nm(r), value: +r.tflops, text: nf(+r.tflops, 1), cls: ''}));
+  const items = ok.slice(0, 5).map(r => ({label: nm(r), value: +r.tflops, text: nf(+r.tflops, 1), cls: 'lo'}));
   if (ours) items.push({label: nm(ours) + (ru ? ' (IR выше)' : ' (the IR above)'), value: +ours.tflops, text: nf(+ours.tflops, 1), cls: 'md'});
-  if (worst) items.push({label: nm(worst), value: +worst.tflops, text: nf(+worst.tflops, 1), cls: 'md'});
-  if (c) items.push({label: 'cuBLAS', value: +c.tflops, text: nf(+c.tflops, 1), cls: 'lo'});
-  if (ii) items.push({label: ru ? 'Inductor, max-autotune' : 'Inductor, max-autotune', value: +ii.tflops, text: nf(+ii.tflops, 1), cls: 'lo'});
+  if (worst) items.push({label: nm(worst), value: +worst.tflops, text: nf(+worst.tflops, 1), cls: ''});
+  if (c) items.push({label: 'cuBLAS', value: +c.tflops, text: nf(+c.tflops, 1), cls: 'ref'});
+  if (ii) items.push({label: ru ? 'Inductor, max-autotune' : 'Inductor, max-autotune', value: +ii.tflops, text: nf(+ii.tflops, 1), cls: 'ref'});
   window.G.bars($('atB'), items, Math.max(...items.map(x => x.value)));
   $('atK').innerHTML = [[ru ? 'конфигураций' : 'configurations', all.length], ['OutOfResources', all.length - ok.length], [ru ? 'со сбросом регистров' : 'with spills', sp.length]].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
   if (ok[0]) { set('atBest', nm(ok[0])); set('atBestT', nf(+ok[0].tflops, 1)); }

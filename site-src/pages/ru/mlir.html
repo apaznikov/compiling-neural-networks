@@ -37,16 +37,16 @@
 .chk input{width:20px;height:20px;accent-color:var(--b)}
 .kgrid{overflow-x:auto}
 .kgrid table{font-size:14px;min-width:560px}.kgrid th,.kgrid td{text-align:center;padding:6px 4px}
-.kgrid th:first-child,.kgrid td:first-child{text-align:left}
+.kgrid th:first-child,.kgrid td:first-child{text-align:left;padding-left:14px}
 .kgrid tbody tr{cursor:pointer}.kgrid tbody tr:hover td,.kgrid tbody tr.on td{background:var(--off)}
-.kgrid tbody tr.on td:first-child{box-shadow:inset 6px 0 0 var(--r)}
+.kgrid tbody tr.on td:first-child{box-shadow:inset 6px 0 0 var(--ink)}
 .kc{display:inline-block;width:22px;height:22px;border:2px solid var(--ln);vertical-align:middle}
 .kc.yes{background:var(--b)}.kc.part{background:var(--y);clip-path:polygon(0 0,100% 0,0 100%);border:0;outline:2px solid var(--ln);outline-offset:-2px}.kc.no{background:none;border-style:dashed;border-color:var(--mut)}
 .life{overflow-x:auto}.life table{font:500 13px var(--mono);min-width:640px}.life th{font:600 13px var(--mono);writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;text-align:left;padding:6px 2px;vertical-align:bottom}
 .life td{padding:3px 2px;text-align:center;border-bottom:1px solid var(--ln2)}.life td:first-child{text-align:left;padding-right:8px}
 .life .cell{display:flex;align-items:center;justify-content:center;gap:3px;min-width:2.6em}
 .life .cell i{display:inline-block;border:1.5px solid var(--ln)}
-.life .z{color:var(--ln2)}
+.life .z{color:var(--mut)}
 .life tr.pth-row td{border-bottom:0;padding-top:0}
 .anat{font:500 14px/1.7 var(--mono);white-space:pre;overflow-x:auto}
 .anat .pt{cursor:pointer;border-bottom:2px dotted var(--mut);padding:1px 0}
@@ -72,6 +72,8 @@
 .bz .bf span.arg{background:var(--y);color:var(--ony)}.bz .bf span.al{background:var(--b);color:var(--on)}.bz .bf span.cp{background:var(--r);color:var(--on)}
 #bzO{max-height:360px;font-size:13px}
 #tlF{min-height:480px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid var(--ln)}
 #tlV{grid-template-columns:repeat(auto-fit,minmax(7em,1fr))}
 #rcB .br{grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,7em)}
 .mm{font:500 14px var(--mono)}
@@ -256,7 +258,8 @@
 </div>
 <div>
 <div class="lbl">Один тайл C и полосы A и B, которые он читает; ведите k по редукции</div>
-<div class="panel"><div class="fig" id="tlF"><svg id="tlG" role="img" aria-label="A, B и C с выбранным тайлом, его полосами A и B и текущим блоком по k"></svg></div></div>
+<div class="panel"><div class="fig" id="tlF"><svg id="tlG" role="img" aria-label="A, B и C с выбранным тайлом, его полосами A и B и текущим блоком по k"></svg></div>
+<div class="leg"><span><i style="background:var(--y)"></i>блоки A и B текущего шага k</span><span><i style="background:color-mix(in srgb,var(--y) 45%,transparent);border-width:0"></i>полосы A и B для тайла</span><span><i style="background:var(--b)"></i>тайл C</span></div></div>
 <div class="sl"><label for="tlK">шаг k</label><input type="range" id="tlK" min="0" max="31" value="0"><output id="tlKo">0</output></div>
 <div class="kv" id="tlV" style="margin-top:10px"></div>
 <p class="cap" id="tlC"></p>

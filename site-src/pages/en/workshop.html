@@ -61,7 +61,8 @@
 <div>
 <div class="panel mark">
 <div class="row" style="margin-bottom:8px"><span class="lbl" style="margin:0">Stage</span><div class="row" id="stg"></div></div>
-<div class="fig" id="gF"><svg id="gG" role="img" aria-label="The program's graph after the selected stage: inputs as yellow circles, parameters as yellow squares, operations as blocks coloured by kernel, fused kernels framed in red"></svg></div>
+<div class="fig" id="gF"><svg id="gG" role="img" aria-label="The program's graph after the selected stage: inputs as yellow circles, parameters as yellow squares, operations as blocks, blue and black in turn from one kernel to the next and numbered k1, k2 and so on, fused kernels framed in red"></svg></div>
+<p class="cap">Yellow circles: inputs; yellow squares: parameters. Once the graph has kernels, its blocks alternate blue and black (white in the dark theme) from one kernel to the next, numbered k1, k2…, and a red frame holds the operations fused into one kernel. Click a block to see its node.</p>
 <p class="cap" id="gcap"></p>
 <div id="node"></div>
 </div>

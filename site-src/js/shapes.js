@@ -187,16 +187,17 @@ function guards() {
   const reqs = stream(), res = L.strat.map((_, k) => simulate(reqs, k, C, slow));
   const best = Math.min(...res.map(r => r.time));
   $('gT').innerHTML = `<thead><tr>${L.sth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + res.map((r, k) => `<tr${k === gs ? ' class="sel"' : ''}><td data-l="${L.sth[0]}">${L.strat[k]}</td><td class="n" data-l="${L.sth[1]}">${r.compiles}</td><td class="n" data-l="${L.sth[2]}">${nf(100 * r.pad, 1)} %</td><td class="n" data-l="${L.sth[3]}">${r.time === best ? '<b>' : ''}${nf(r.time / 1000, 2)} ${ru ? 'с' : 's'}${r.time === best ? '</b>' : ''}</td></tr>`).join('') + '</tbody>';
-  const svg = $('gG'), W = svg.clientWidth || 500, H = svg.clientHeight || 200, ev = res[gs].ev, pad = 8, top = 18, bw = (W - 2 * pad) / ev.length;
+  const svg = $('gG'), W = svg.clientWidth || 500, H = svg.clientHeight || 200, ev = res[gs].ev, pad = 34, top = 18, bw = (W - pad - 8) / ev.length;
   const Y = v => H - 26 - v / 64 * (H - 26 - top - 6);
-  let s = '';
+  // rows axis: a request computes at most 64 rows
+  let s = [0, 32, 64].map(v => `<line x1="${pad}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln2)" stroke-width="1"/><text class="ax" x="${pad - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
   ev.forEach((e, i) => {
     const x = pad + i * bw;
     s += `<rect x="${x + 1}" y="${Y(e.run)}" width="${Math.max(1, bw - 2)}" height="${Y(e.b) - Y(e.run)}" fill="var(--y)"/>`;
     s += `<rect x="${x + 1}" y="${Y(e.b)}" width="${Math.max(1, bw - 2)}" height="${Y(0) - Y(e.b)}" fill="var(--b)"/>`;
     if (e.c) s += `<rect x="${x + 1}" y="${top - 12}" width="${Math.max(2, bw - 2)}" height="10" fill="var(--r)"/>`;
   });
-  s += `<line x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${pad}" y="${H - 6}">${L.req}</text>`;
+  s += `<line x1="${pad}" x2="${W - 8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ln)" stroke-width="2"/><text class="ax" x="${pad}" y="${H - 6}">${L.req}</text>`;
   svg.innerHTML = s;
   $('gL').innerHTML = `<span><i style="background:var(--r)"></i>${L.compile}</span><span><i style="background:var(--b)"></i>${L.rows}</span><span><i style="background:var(--y)"></i>${L.pad}</span>`;
 }
