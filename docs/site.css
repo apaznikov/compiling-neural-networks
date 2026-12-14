@@ -171,7 +171,7 @@ html[lang=ru] .map li.now .t::after{content:"  ← здесь"}
 .pn a span::before{content:"← "}.pn a.nx span::before{content:""}.pn a.nx span::after{content:" →"}
 .pn a.nx{text-align:right}.pn a:hover{background:var(--pan2)}
 .ft{background:var(--bg);color:var(--mut);font-size:14px;border-top:1px solid var(--ln2)}
-.ft .w{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between}.ft p{margin:0 0 6px}.ft a{color:var(--sky)}
+.ft .w{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between}.ft p{margin:0 0 6px}.ft a{color:var(--sky)}.ft .more{flex-basis:100%;max-width:none}
 
 @media(max-width:900px){.hg,.g2,.g3{grid-template-columns:minmax(0,1fr)}.map{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){body{font-size:16px}.lead{font-size:17.5px}
