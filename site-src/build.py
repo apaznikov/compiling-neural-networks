@@ -36,6 +36,9 @@ EXTRA = ["exercises", "instructors", "glossary"]
 # of the course, so that the earlier design stays visible on the live site.
 STYLE = os.environ.get("STYLE", "notebook")
 PREVIEW = os.environ.get("PREVIEW") == "1"
+# the tab icon: two SSA pills in the notebook design, the primary-colour shapes in the print one
+ICON = {"site": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E",
+        "notebook": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%230f1c1a'/%3E%3Cpath d='M8 7.5V9' stroke='%238aa69d' stroke-width='1.2'/%3E%3Crect x='2.6' y='3' width='10.8' height='4.6' rx='2.3' fill='%237fd6b0'/%3E%3Crect x='2.6' y='9' width='10.8' height='4.6' rx='2.3' fill='none' stroke='%237cc3ff' stroke-width='1.2'/%3E%3C/svg%3E"}[STYLE]
 FONTS = {"site": "https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
          "notebook": "https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"}[STYLE]
 # Patterns that must not reach docs/: local paths, plus host-specific ones listed one regular
@@ -216,7 +219,7 @@ def build_lang(lang, chapters):
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="{pre}site.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+<link rel="icon" href="{ICON}">
 </head>
 <body>
 {banner}<a class="skip" href="#main">{T["skip"]}</a>
