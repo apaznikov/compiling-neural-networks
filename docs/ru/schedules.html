@@ -146,9 +146,9 @@ section:has(#recorded) .codebox{margin-top:28px}
 <div>
 <h2 id="predict">Прежде чем читать дальше: три порядка одного умножения</h2>
 <p>Игрушечная программа <code>C = A @ B</code> превращается в один оператор внутри трёх циклов. Любой порядок трёх циклов вычисляет те же числа, причём для каждого элемента C в том же порядке сложений. Различается только порядок, в котором они проходят память. Все матрицы хранятся по строкам: <code>B[k][j]</code> и <code>B[k][j+1]</code> — соседи.</p>
-<div class="codebox"><div class="bar"><span>оператор в каждом из трёх порядков</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="k">for</span> i: <span class="k">for</span> j: <span class="k">for</span> k:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// i j k</span>
-<span class="k">for</span> i: <span class="k">for</span> k: <span class="k">for</span> j:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// i k j</span>
-<span class="k">for</span> j: <span class="k">for</span> k: <span class="k">for</span> i:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// j k i</span></code></pre></div>
+<div class="codebox"><div class="bar"><span>оператор в каждом из трёх порядков</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="k">for</span> i: <span class="k">for</span> j: <span class="k">for</span> k:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// i j k</span>
+</span><span class="ln" style="--i:0"><span class="k">for</span> i: <span class="k">for</span> k: <span class="k">for</span> j:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// i k j</span>
+</span><span class="ln" style="--i:0"><span class="k">for</span> j: <span class="k">for</span> k: <span class="k">for</span> i:   C[i][j] += A[i][k] * B[k][j];   <span class="c">// j k i</span></span></code></pre></div>
 </div>
 <div class="co predict" id="p-order" data-right="b">
   <div class="h">Предскажите</div>
@@ -268,54 +268,54 @@ section:has(#recorded) .codebox{margin-top:28px}
 <div id="rB"></div>
 </div>
 </div>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/06-schedules/blur.c#L29">programs/06-schedules/blur.c · 29-76</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="p">#define BX(in, x, y) (((in)[(y) * W + (x) - 1] + (in)[(y) * W + (x)] + (in)[(y) * W + (x) + 1]) * third)</span>
-
-<span class="k">static</span> <span class="t">float</span> *bx_full;
-
-<span class="k">static</span> <span class="t">void</span> <span class="f">root_rows</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
-  <span class="k">for</span> (<span class="t">int</span> y = <span class="n">0</span>; y &lt; H; y++)
-    <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++) bx_full[y * W + x] = <span class="f">BX</span>(in, x, y);
-  <span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
-    <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
-      out[y * W + x] = (bx_full[(y - <span class="n">1</span>) * W + x] + bx_full[y * W + x] + bx_full[(y + <span class="n">1</span>) * W + x]) * third;
-}
-
-<span class="k">static</span> <span class="t">void</span> <span class="f">root_cols</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
-  <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
-    <span class="k">for</span> (<span class="t">int</span> y = <span class="n">0</span>; y &lt; H; y++) bx_full[y * W + x] = <span class="f">BX</span>(in, x, y);
-  <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
-    <span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
-      out[y * W + x] = (bx_full[(y - <span class="n">1</span>) * W + x] + bx_full[y * W + x] + bx_full[(y + <span class="n">1</span>) * W + x]) * third;
-}
-
-<span class="k">static</span> <span class="t">void</span> <span class="f">inline_all</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
-  <span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
-    <span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
-      out[y * W + x] = (<span class="f">BX</span>(in, x, y - <span class="n">1</span>) + <span class="f">BX</span>(in, x, y) + <span class="f">BX</span>(in, x, y + <span class="n">1</span>)) * third;
-}
-
-<span class="c">/* tiles of T rows × T columns; buf holds bx for rows y0-1 .. y0+T of the tile&#x27;s columns */</span>
-<span class="p">#define TILED(NAME, PRAGMA)                                                                   \</span>
-  <span class="k">static</span> <span class="t">void</span> <span class="f">NAME</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out, <span class="t">int</span> T) {                                      \
-    <span class="t">float</span> *buf = <span class="f">malloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (T + <span class="n">2</span>) * T);                                         \
-    <span class="k">for</span> (<span class="t">int</span> y0 = <span class="n">1</span>; y0 &lt; H - <span class="n">1</span>; y0 += T)                                                     \
-      <span class="k">for</span> (<span class="t">int</span> x0 = <span class="n">1</span>; x0 &lt; W - <span class="n">1</span>; x0 += T) {                                                 \
-        <span class="t">int</span> th = H - <span class="n">1</span> - y0 &lt; T ? H - <span class="n">1</span> - y0 : T, tw = W - <span class="n">1</span> - x0 &lt; T ? W - <span class="n">1</span> - x0 : T;       \
-        <span class="k">for</span> (<span class="t">int</span> r = <span class="n">0</span>; r &lt; th + <span class="n">2</span>; r++) {                                                    \
-          <span class="k">const</span> <span class="t">int</span> y = y0 - <span class="n">1</span> + r;                                                           \
-          <span class="t">float</span> *b = buf + r * T;                                                             \
-          PRAGMA                                                                              \
-          <span class="k">for</span> (<span class="t">int</span> c = <span class="n">0</span>; c &lt; tw; c++) b[c] = <span class="f">BX</span>(in, x0 + c, y);                              \
-        }                                                                                     \
-        <span class="k">for</span> (<span class="t">int</span> r = <span class="n">0</span>; r &lt; th; r++) {                                                        \
-          <span class="t">float</span> *o = out + (y0 + r) * W + x0;                                                 \
-          <span class="k">const</span> <span class="t">float</span> *b0 = buf + r * T, *b1 = b0 + T, *b2 = b1 + T;                          \
-          PRAGMA                                                                              \
-          <span class="k">for</span> (<span class="t">int</span> c = <span class="n">0</span>; c &lt; tw; c++) o[c] = (b0[c] + b1[c] + b2[c]) * third;                \
-        }                                                                                     \
-      }                                                                                       \
-    <span class="f">free</span>(buf);                                                                                \
-  }</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/06-schedules/blur.c#L29">programs/06-schedules/blur.c · 29-76</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="p">#define BX(in, x, y) (((in)[(y) * W + (x) - 1] + (in)[(y) * W + (x)] + (in)[(y) * W + (x) + 1]) * third)</span>
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">float</span> *bx_full;
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">root_rows</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> y = <span class="n">0</span>; y &lt; H; y++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++) bx_full[y * W + x] = <span class="f">BX</span>(in, x, y);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+</span><span class="ln" style="--i:6"><span class="in">      </span>out[y * W + x] = (bx_full[(y - <span class="n">1</span>) * W + x] + bx_full[y * W + x] + bx_full[(y + <span class="n">1</span>) * W + x]) * third;
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">root_cols</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> y = <span class="n">0</span>; y &lt; H; y++) bx_full[y * W + x] = <span class="f">BX</span>(in, x, y);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
+</span><span class="ln" style="--i:6"><span class="in">      </span>out[y * W + x] = (bx_full[(y - <span class="n">1</span>) * W + x] + bx_full[y * W + x] + bx_full[(y + <span class="n">1</span>) * W + x]) * third;
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">inline_all</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> y = <span class="n">1</span>; y &lt; H - <span class="n">1</span>; y++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> x = <span class="n">1</span>; x &lt; W - <span class="n">1</span>; x++)
+</span><span class="ln" style="--i:6"><span class="in">      </span>out[y * W + x] = (<span class="f">BX</span>(in, x, y - <span class="n">1</span>) + <span class="f">BX</span>(in, x, y) + <span class="f">BX</span>(in, x, y + <span class="n">1</span>)) * third;
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="c">/* tiles of T rows × T columns; buf holds bx for rows y0-1 .. y0+T of the tile&#x27;s columns */</span>
+</span><span class="ln" style="--i:0"><span class="p">#define TILED(NAME, PRAGMA)                                                                   \</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">static</span> <span class="t">void</span> <span class="f">NAME</span>(<span class="k">const</span> <span class="t">float</span> *in, <span class="t">float</span> *out, <span class="t">int</span> T) {                                      \
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="t">float</span> *buf = <span class="f">malloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (T + <span class="n">2</span>) * T);                                         \
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> y0 = <span class="n">1</span>; y0 &lt; H - <span class="n">1</span>; y0 += T)                                                     \
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> x0 = <span class="n">1</span>; x0 &lt; W - <span class="n">1</span>; x0 += T) {                                                 \
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="t">int</span> th = H - <span class="n">1</span> - y0 &lt; T ? H - <span class="n">1</span> - y0 : T, tw = W - <span class="n">1</span> - x0 &lt; T ? W - <span class="n">1</span> - x0 : T;       \
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> r = <span class="n">0</span>; r &lt; th + <span class="n">2</span>; r++) {                                                    \
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">const</span> <span class="t">int</span> y = y0 - <span class="n">1</span> + r;                                                           \
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="t">float</span> *b = buf + r * T;                                                             \
+</span><span class="ln" style="--i:10"><span class="in">          </span>PRAGMA                                                                              \
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">for</span> (<span class="t">int</span> c = <span class="n">0</span>; c &lt; tw; c++) b[c] = <span class="f">BX</span>(in, x0 + c, y);                              \
+</span><span class="ln" style="--i:8"><span class="in">        </span>}                                                                                     \
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> r = <span class="n">0</span>; r &lt; th; r++) {                                                        \
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="t">float</span> *o = out + (y0 + r) * W + x0;                                                 \
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">const</span> <span class="t">float</span> *b0 = buf + r * T, *b1 = b0 + T, *b2 = b1 + T;                          \
+</span><span class="ln" style="--i:10"><span class="in">          </span>PRAGMA                                                                              \
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">for</span> (<span class="t">int</span> c = <span class="n">0</span>; c &lt; tw; c++) o[c] = (b0[c] + b1[c] + b2[c]) * third;                \
+</span><span class="ln" style="--i:8"><span class="in">        </span>}                                                                                     \
+</span><span class="ln" style="--i:6"><span class="in">      </span>}                                                                                       \
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="f">free</span>(buf);                                                                                \
+</span><span class="ln" style="--i:2"><span class="in">  </span>}</span></code></pre></div>
 <div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/06-schedules_blur.tsv">исходная запись: 06-schedules_blur.tsv</a></div><pre><code># image	4096 x 2048 float32 (32 MiB in, 32 MiB out)
 # compiler	Ubuntu Clang 18.1.3 (1ubuntu1)
 # timing	median of 5 runs; gpix_per_s counts the (W-2)(H-2) output pixels
@@ -369,19 +369,19 @@ tiled64_vec	W=16	7.520	1.114	0.00e+00	1.000000</code></pre></div>
 <h2 id="real">В настоящих компиляторах</h2>
 <p><b>Halide</b> предоставляет ровно эти примитивы; расписание пишут вручную или получают от одного из его автопланировщиков. <b>TVM</b> перенял идею: в его языке тензорных выражений были <code>s[C].split</code>, <code>reorder</code>, <code>tile</code>, <code>fuse</code>, <code>vectorize</code>, <code>parallel</code> и <code>compute_at</code>; более новые расписания TensorIR (<code>tvm.tir.Schedule</code>: <code>get_loops</code>, <code>split</code>, <code>reorder</code>, <code>compute_at</code>, <code>cache_read</code>, <code>tensorize</code>) применяют те же ходы к IR, который можно распечатать и проверить после каждого шага (документация TVM и статья <i>TensorIR: An Abstraction for Automatic Tensorized Program Optimization</i>).</p>
 <p><b>MLIR</b> записывает расписания как отдельный IR — диалект transform. Сценарий находит операции и разбивает, сливает и векторизует их; глава 9 выполняет сценарий ниже и записывает каждый этап. <b>Triton</b> фиксирует большую часть расписания самой моделью программирования: программист пишет код для одного блока выхода (<code>BLOCK_M × BLOCK_N</code>), а компилятор решает раскладку блока по потокам, векторизацию и разделяемую память; размеры тайлов, <code>num_warps</code> и <code>num_stages</code> остаются параметрами, которые перебирает <code>triton.autotune</code> (<i>Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations</i>). На GPU тайл соответствует блоку потоков и его разделяемой памяти: см. главы <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/shared.html">о разделяемой памяти</a> и <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/matmul.html">об умножении матриц</a> курса о GPU.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir#L4">programs/09-mlir/schedule_tile.mlir · 4-16</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-mlir">module attributes {<span class="k">transform.with_named_sequence</span>} {
-  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
-    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
-      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
-      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
-    <span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
-      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
-    <span class="k">transform.yield</span>
-  }
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir#L4">programs/09-mlir/schedule_tile.mlir · 4-16</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-mlir"><span class="ln" style="--i:0">module attributes {<span class="k">transform.with_named_sequence</span>} {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.yield</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 </div>
 </section>

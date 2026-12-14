@@ -317,12 +317,12 @@ V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__
 <div>
 <h2 id="intmm">The integer product</h2>
 <p>A quantised layer does its arithmetic in integers. For one output, with int8 weights <i>q<sub>w</sub></i> (symmetric, one scale per row) and int8 activations <i>q<sub>x</sub></i> (asymmetric, zero point <i>z<sub>x</sub></i>):</p>
-<div class="codebox"><div class="bar"><span>one output of an int8 layer</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-c">int32_t acc = <span class="n">0</span>;
-<span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; K; j++)
-    acc += (int32_t)qw[i][j] * (qx[j] - zx);          <span class="c">// 8 x 8 bits, summed in 32</span>
-<span class="c">// y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:</span>
-<span class="c">// M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift</span>
-int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((<span class="t">int64_t</span>)acc * M0, shift) + zy);</code></pre></div>
+<div class="codebox"><div class="bar"><span>one output of an int8 layer</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0">int32_t acc = <span class="n">0</span>;
+</span><span class="ln" style="--i:0"><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; K; j++)
+</span><span class="ln" style="--i:2"><span class="in">  </span>acc += (int32_t)qw[i][j] * (qx[j] - zx);          <span class="c">// 8 x 8 bits, summed in 32</span>
+</span><span class="ln" style="--i:0"><span class="c">// y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:</span>
+</span><span class="ln" style="--i:0"><span class="c">// M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift</span>
+</span><span class="ln" style="--i:0">int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((<span class="t">int64_t</span>)acc * M0, shift) + zy);</span></code></pre></div>
 <p>The products are added in 32 bits: each is at most 127 · 255 in magnitude, and thousands of them must not overflow. The real factor <i>M</i> is applied with an integer multiply and a shift, so that hardware without floating point, or with a fast integer pipeline, never leaves integers. This is the scheme of the paper <i>Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference</i>, and the one integer inference libraries implement. Pick a row of the table to see its numbers.</p>
 <div class="sl"><label for="mK">Length of the dot product K</label><output id="mKv"></output></div>
 <input type="range" id="mK" min="4" max="20" step="1" value="12">
@@ -377,15 +377,15 @@ int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((
 <div>
 <h2 id="order">The order of kernels changes the peak</h2>
 <p>A graph fixes which kernel must run before which, not the whole order. The program below has three independent branches, each producing a full-size tensor that is then reduced to one number per row. Written branch by branch it runs all three elementwise kernels first, so three full-size tensors are alive at once. Run depth first, each branch is reduced before the next begins, and only one branch is alive at a time.</p>
-<div class="codebox"><div class="bar"><span>three branches</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">1024</span>]
-a = <span class="f">exp</span>(x) * <span class="n">2</span>
-b = <span class="f">tanh</span>(x) * <span class="n">3</span>
-c = <span class="f">relu</span>(x) - <span class="n">1</span>
-sa = <span class="f">sum</span>(a, axis=<span class="n">1</span>)
-sb = <span class="f">sum</span>(b, axis=<span class="n">1</span>)
-sc = <span class="f">sum</span>(c, axis=<span class="n">1</span>)
-y = sa + sb + sc
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>three branches</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">1024</span>]
+</span><span class="ln" style="--i:0">a = <span class="f">exp</span>(x) * <span class="n">2</span>
+</span><span class="ln" style="--i:0">b = <span class="f">tanh</span>(x) * <span class="n">3</span>
+</span><span class="ln" style="--i:0">c = <span class="f">relu</span>(x) - <span class="n">1</span>
+</span><span class="ln" style="--i:0">sa = <span class="f">sum</span>(a, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">sb = <span class="f">sum</span>(b, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">sc = <span class="f">sum</span>(c, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">y = sa + sb + sc
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <p>The best order can be found by search: the page runs a dynamic program over the sets of kernels already executed (a table of 2<sup>11</sup> entries for the 11 kernels here, of which only the sets closed under dependences are reachable), keeping for each the lowest peak that reaches it. Real schedulers cannot afford that on thousands of nodes and use heuristics; XLA's memory scheduler, for one, tries several orderings (list scheduling, depth first, post order) and keeps the one with the smallest peak.</p>
 </div>
 <div id="oG"></div>

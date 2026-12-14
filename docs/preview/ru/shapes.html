@@ -197,12 +197,12 @@ V1212 11:13:26.888000 1919 site-packages/torch/_dynamo/guards.py:2791] [0/4] [__
 <div>
 <h2 id="intmm">Целочисленное произведение</h2>
 <p>Квантованный слой считает в целых числах. Для одного выхода, с весами int8 <i>q<sub>w</sub></i> (симметрично, один масштаб на строку) и активациями int8 <i>q<sub>x</sub></i> (асимметрично, нулевая точка <i>z<sub>x</sub></i>):</p>
-<div class="codebox"><div class="bar"><span>один выход слоя int8</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c">int32_t acc = <span class="n">0</span>;
-<span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; K; j++)
-    acc += (int32_t)qw[i][j] * (qx[j] - zx);          <span class="c">// 8 x 8 bits, summed in 32</span>
-<span class="c">// y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:</span>
-<span class="c">// M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift</span>
-int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((<span class="t">int64_t</span>)acc * M0, shift) + zy);</code></pre></div>
+<div class="codebox"><div class="bar"><span>один выход слоя int8</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0">int32_t acc = <span class="n">0</span>;
+</span><span class="ln" style="--i:0"><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; K; j++)
+</span><span class="ln" style="--i:2"><span class="in">  </span>acc += (int32_t)qw[i][j] * (qx[j] - zx);          <span class="c">// 8 x 8 bits, summed in 32</span>
+</span><span class="ln" style="--i:0"><span class="c">// y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:</span>
+</span><span class="ln" style="--i:0"><span class="c">// M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift</span>
+</span><span class="ln" style="--i:0">int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((<span class="t">int64_t</span>)acc * M0, shift) + zy);</span></code></pre></div>
 <p>Произведения складываются в 32 битах: каждое по модулю не больше 127 · 255, и тысячи их не должны переполниться. Вещественный множитель <i>M</i> применяется целочисленным умножением и сдвигом, так что аппаратура без плавающей точки или с быстрым целочисленным конвейером никогда не покидает целых чисел. Это схема статьи <i>Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference</i>, и её реализуют целочисленные библиотеки вывода. Выберите строку таблицы, чтобы увидеть её числа.</p>
 <div class="sl" style="margin-top:14px"><label for="mK">Длина скалярного произведения K</label><output id="mKv"></output></div>
 <input type="range" id="mK" min="4" max="20" step="1" value="12">
@@ -257,15 +257,15 @@ int8_t qy = <span class="f">clamp</span>(<span class="f">rounding_shift</span>((
 <div>
 <h2 id="order">Порядок ядер меняет пик</h2>
 <p>Граф задаёт, какое ядро должно выполниться раньше какого, но не весь порядок. В программе ниже три независимые ветви; каждая даёт тензор полного размера, который затем сворачивается в одно число на строку. Записанная ветвь за ветвью, программа сначала выполняет все три поэлементных ядра, и три полных тензора живут одновременно. При обходе вглубь каждая ветвь сворачивается до начала следующей, и одновременно жива только одна ветвь.</p>
-<div class="codebox"><div class="bar"><span>три ветви</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">1024</span>]
-a = <span class="f">exp</span>(x) * <span class="n">2</span>
-b = <span class="f">tanh</span>(x) * <span class="n">3</span>
-c = <span class="f">relu</span>(x) - <span class="n">1</span>
-sa = <span class="f">sum</span>(a, axis=<span class="n">1</span>)
-sb = <span class="f">sum</span>(b, axis=<span class="n">1</span>)
-sc = <span class="f">sum</span>(c, axis=<span class="n">1</span>)
-y = sa + sb + sc
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>три ветви</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">1024</span>]
+</span><span class="ln" style="--i:0">a = <span class="f">exp</span>(x) * <span class="n">2</span>
+</span><span class="ln" style="--i:0">b = <span class="f">tanh</span>(x) * <span class="n">3</span>
+</span><span class="ln" style="--i:0">c = <span class="f">relu</span>(x) - <span class="n">1</span>
+</span><span class="ln" style="--i:0">sa = <span class="f">sum</span>(a, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">sb = <span class="f">sum</span>(b, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">sc = <span class="f">sum</span>(c, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">y = sa + sb + sc
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <p>Лучший порядок можно найти перебором: страница выполняет динамическое программирование по множествам уже выполненных ядер (таблица из 2<sup>11</sup> элементов для здешних 11 ядер, из которых достижимы только множества, замкнутые относительно зависимостей), храня для каждого наименьший пик, с которым до него можно дойти. Настоящие планировщики не могут позволить себе такое на тысячах узлов и используют эвристики; планировщик памяти XLA, например, пробует несколько порядков (списочное планирование, обход вглубь, обратный порядок) и оставляет тот, у которого пик меньше.</p>
 </div>
 <div id="oG"></div>

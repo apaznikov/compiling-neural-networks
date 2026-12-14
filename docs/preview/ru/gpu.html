@@ -174,44 +174,44 @@
 </table>
 </div>
 <div>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/tkernels.py#L7">programs/gpu/tkernels.py · 7-44</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="v">@triton.jit</span>
-<span class="k">def</span> <span class="f">matmul_kernel</span>(a_ptr, b_ptr, c_ptr, M, N, K,
-                  stride_am, stride_ak, stride_bk, stride_bn, stride_cm, stride_cn,
-                  BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
-                  PREC: tl.constexpr = <span class="s">&quot;ieee&quot;</span>):
-    <span class="c"># One program computes one BLOCK_M x BLOCK_N tile of C = A @ B.</span>
-    pid_m = tl.<span class="f">program_id</span>(<span class="n">0</span>)
-    pid_n = tl.<span class="f">program_id</span>(<span class="n">1</span>)
-    offs_m = pid_m * BLOCK_M + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_M)
-    offs_n = pid_n * BLOCK_N + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_N)
-    offs_k = tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_K)
-    a_ptrs = a_ptr + offs_m[:, <span class="k">None</span>] * stride_am + offs_k[<span class="k">None</span>, :] * stride_ak
-    b_ptrs = b_ptr + offs_k[:, <span class="k">None</span>] * stride_bk + offs_n[<span class="k">None</span>, :] * stride_bn
-    acc = tl.<span class="f">zeros</span>((BLOCK_M, BLOCK_N), dtype=tl.float32)
-    <span class="k">for</span> k <span class="k">in</span> <span class="f">range</span>(<span class="n">0</span>, tl.<span class="f">cdiv</span>(K, BLOCK_K)):
-        <span class="c"># Masks keep the loads inside the matrices when K is not a multiple of BLOCK_K.</span>
-        k_left = K - k * BLOCK_K
-        a = tl.<span class="f">load</span>(a_ptrs, mask=(offs_m[:, <span class="k">None</span>] &lt; M) &amp; (offs_k[<span class="k">None</span>, :] &lt; k_left), other=<span class="n">0.0</span>)
-        b = tl.<span class="f">load</span>(b_ptrs, mask=(offs_k[:, <span class="k">None</span>] &lt; k_left) &amp; (offs_n[<span class="k">None</span>, :] &lt; N), other=<span class="n">0.0</span>)
-        <span class="c"># fp32 inputs: exact fp32 products (&quot;ieee&quot;); fp16 inputs use the tensor cores.</span>
-        acc = tl.<span class="f">dot</span>(a, b, acc, input_precision=PREC)
-        a_ptrs += BLOCK_K * stride_ak
-        b_ptrs += BLOCK_K * stride_bk
-    c = acc.<span class="f">to</span>(c_ptr.dtype.element_ty)
-    c_ptrs = c_ptr + offs_m[:, <span class="k">None</span>] * stride_cm + offs_n[<span class="k">None</span>, :] * stride_cn
-    tl.<span class="f">store</span>(c_ptrs, c, mask=(offs_m[:, <span class="k">None</span>] &lt; M) &amp; (offs_n[<span class="k">None</span>, :] &lt; N))
-
-
-<span class="k">def</span> <span class="f">matmul</span>(a, b, BLOCK_M=<span class="n">64</span>, BLOCK_N=<span class="n">64</span>, BLOCK_K=<span class="n">32</span>, num_warps=<span class="n">4</span>, num_stages=<span class="n">2</span>):
-    <span class="s">&quot;&quot;</span><span class="s">&quot;C = A @ B with matmul_kernel; returns (C, the compiled kernel).&quot;</span><span class="s">&quot;&quot;</span>
-    M, K = a.shape
-    _, N = b.shape
-    c = torch.<span class="f">empty</span>((M, N), device=a.device, dtype=a.dtype)
-    grid = (triton.<span class="f">cdiv</span>(M, BLOCK_M), triton.<span class="f">cdiv</span>(N, BLOCK_N))
-    k = matmul_kernel[grid](a, b, c, M, N, K, a.<span class="f">stride</span>(<span class="n">0</span>), a.<span class="f">stride</span>(<span class="n">1</span>), b.<span class="f">stride</span>(<span class="n">0</span>), b.<span class="f">stride</span>(<span class="n">1</span>),
-                            c.<span class="f">stride</span>(<span class="n">0</span>), c.<span class="f">stride</span>(<span class="n">1</span>), BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, BLOCK_K=BLOCK_K,
-                            num_warps=num_warps, num_stages=num_stages)
-    <span class="k">return</span> c, k</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/tkernels.py#L7">programs/gpu/tkernels.py · 7-44</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="v">@triton.jit</span>
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">matmul_kernel</span>(a_ptr, b_ptr, c_ptr, M, N, K,
+</span><span class="ln" style="--i:18"><span class="in">                  </span>stride_am, stride_ak, stride_bk, stride_bn, stride_cm, stride_cn,
+</span><span class="ln" style="--i:18"><span class="in">                  </span>BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+</span><span class="ln" style="--i:18"><span class="in">                  </span>PREC: tl.constexpr = <span class="s">&quot;ieee&quot;</span>):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># One program computes one BLOCK_M x BLOCK_N tile of C = A @ B.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>pid_m = tl.<span class="f">program_id</span>(<span class="n">0</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>pid_n = tl.<span class="f">program_id</span>(<span class="n">1</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_m = pid_m * BLOCK_M + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_M)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_n = pid_n * BLOCK_N + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_N)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_k = tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_K)
+</span><span class="ln" style="--i:4"><span class="in">    </span>a_ptrs = a_ptr + offs_m[:, <span class="k">None</span>] * stride_am + offs_k[<span class="k">None</span>, :] * stride_ak
+</span><span class="ln" style="--i:4"><span class="in">    </span>b_ptrs = b_ptr + offs_k[:, <span class="k">None</span>] * stride_bk + offs_n[<span class="k">None</span>, :] * stride_bn
+</span><span class="ln" style="--i:4"><span class="in">    </span>acc = tl.<span class="f">zeros</span>((BLOCK_M, BLOCK_N), dtype=tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> k <span class="k">in</span> <span class="f">range</span>(<span class="n">0</span>, tl.<span class="f">cdiv</span>(K, BLOCK_K)):
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="c"># Masks keep the loads inside the matrices when K is not a multiple of BLOCK_K.</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span>k_left = K - k * BLOCK_K
+</span><span class="ln" style="--i:8"><span class="in">        </span>a = tl.<span class="f">load</span>(a_ptrs, mask=(offs_m[:, <span class="k">None</span>] &lt; M) &amp; (offs_k[<span class="k">None</span>, :] &lt; k_left), other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span>b = tl.<span class="f">load</span>(b_ptrs, mask=(offs_k[:, <span class="k">None</span>] &lt; k_left) &amp; (offs_n[<span class="k">None</span>, :] &lt; N), other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="c"># fp32 inputs: exact fp32 products (&quot;ieee&quot;); fp16 inputs use the tensor cores.</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span>acc = tl.<span class="f">dot</span>(a, b, acc, input_precision=PREC)
+</span><span class="ln" style="--i:8"><span class="in">        </span>a_ptrs += BLOCK_K * stride_ak
+</span><span class="ln" style="--i:8"><span class="in">        </span>b_ptrs += BLOCK_K * stride_bk
+</span><span class="ln" style="--i:4"><span class="in">    </span>c = acc.<span class="f">to</span>(c_ptr.dtype.element_ty)
+</span><span class="ln" style="--i:4"><span class="in">    </span>c_ptrs = c_ptr + offs_m[:, <span class="k">None</span>] * stride_cm + offs_n[<span class="k">None</span>, :] * stride_cn
+</span><span class="ln" style="--i:4"><span class="in">    </span>tl.<span class="f">store</span>(c_ptrs, c, mask=(offs_m[:, <span class="k">None</span>] &lt; M) &amp; (offs_n[<span class="k">None</span>, :] &lt; N))
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">matmul</span>(a, b, BLOCK_M=<span class="n">64</span>, BLOCK_N=<span class="n">64</span>, BLOCK_K=<span class="n">32</span>, num_warps=<span class="n">4</span>, num_stages=<span class="n">2</span>):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="s">&quot;&quot;</span><span class="s">&quot;C = A @ B with matmul_kernel; returns (C, the compiled kernel).&quot;</span><span class="s">&quot;&quot;</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>M, K = a.shape
+</span><span class="ln" style="--i:4"><span class="in">    </span>_, N = b.shape
+</span><span class="ln" style="--i:4"><span class="in">    </span>c = torch.<span class="f">empty</span>((M, N), device=a.device, dtype=a.dtype)
+</span><span class="ln" style="--i:4"><span class="in">    </span>grid = (triton.<span class="f">cdiv</span>(M, BLOCK_M), triton.<span class="f">cdiv</span>(N, BLOCK_N))
+</span><span class="ln" style="--i:4"><span class="in">    </span>k = matmul_kernel[grid](a, b, c, M, N, K, a.<span class="f">stride</span>(<span class="n">0</span>), a.<span class="f">stride</span>(<span class="n">1</span>), b.<span class="f">stride</span>(<span class="n">0</span>), b.<span class="f">stride</span>(<span class="n">1</span>),
+</span><span class="ln" style="--i:28"><span class="in">                            </span>c.<span class="f">stride</span>(<span class="n">0</span>), c.<span class="f">stride</span>(<span class="n">1</span>), BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, BLOCK_K=BLOCK_K,
+</span><span class="ln" style="--i:28"><span class="in">                            </span>num_warps=num_warps, num_stages=num_stages)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> c, k</span></code></pre></div>
 </div>
 </div>
 </section>

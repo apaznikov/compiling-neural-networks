@@ -171,10 +171,10 @@ y = relu(x)
 output y</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Поэлементная операция делает около одного флопа на 8 байт. Интенсивность с размером растёт только у умножения матриц: n × n на n × n — это 2n³ флопов на 12n² байт, n/6 флопа на байт. Всё остальное в программе её разбавляет.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>Одно умножение матриц 128 × 128 даёт 128/6 ≈ 21 флоп на байт. Добавьте смещение и relu без слияния — и она падает примерно до 9: каждое поэлементное ядро читает и пишет всё произведение. Либо оставьте умножение одно, либо сделайте его больше.</p>
-<div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">128</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
-y = x @ W
-<span class="k">output</span> y</code></pre></div></details>
+<div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0">y = x @ W
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div></details>
 </div>
 
 </div>
@@ -190,12 +190,12 @@ y = x @ W
 
 <div class="xp" id="x-capture-1" data-ch="capture" data-k="mc" data-lv="1" data-right="c">
 <p class="q">Записанная программа применяет к этой функции <code>torch.fx.symbolic_trace</code>. Что происходит?</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L33">programs/gpu/capture.py · 33-38</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">branchy</span>(x):
-    <span class="c"># The branch taken depends on the values in x, not on its shape.</span>
-    y = torch.<span class="f">sin</span>(x)
-    <span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
-        <span class="k">return</span> y * <span class="n">2</span>
-    <span class="k">return</span> y - <span class="n">1</span></code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L33">programs/gpu/capture.py · 33-38</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">branchy</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># The branch taken depends on the values in x, not on its shape.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">sin</span>(x)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> y * <span class="n">2</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y - <span class="n">1</span></span></code></pre></div>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>FX записывает граф с обеими ветками и выбором между ними</button>
 <button class="btn" type="button" data-o="b"><b>B</b>FX записывает ветку, выбранную для случайного входа</button>
@@ -209,11 +209,11 @@ torch.fx.proxy.TraceError: symbolically traced variables cannot be used as input
 
 <div class="xp" id="x-capture-2" data-ch="capture" data-k="mc" data-lv="2" data-right="b">
 <p class="q">Та же программа запускает эту функцию под <code>torch._dynamo.explain</code>. Сколько графов захватывает Dynamo?</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L41">programs/gpu/capture.py · 41-45</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">with_item</span>(x):
-    <span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
-    y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
-    s = y.<span class="f">sum</span>().<span class="f">item</span>()
-    <span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L41">programs/gpu/capture.py · 41-45</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">with_item</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>s = y.<span class="f">sum</span>().<span class="f">item</span>()
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))</span></code></pre></div>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>Один: Dynamo кладёт <code>.item()</code> и print в граф</button>
 <button class="btn" type="button" data-o="b"><b>B</b>Два: один до суммы, один для деления</button>
@@ -291,12 +291,12 @@ Guards: <span class="n">15</span>
 
 <div class="xp" id="x-toyc-3" data-ch="toyc" data-k="num" data-lv="2">
 <p class="q">На какой строке останавливается игрушечный компилятор?</p>
-<div class="codebox"><div class="bar"><span>bias.toy</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">64</span>]
-h = <span class="f">relu</span>(x @ W)
-y = h + b
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>bias.toy</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W)
+</span><span class="ln" style="--i:0">y = h + b
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Строка</span><input type="text" inputmode="numeric" data-f="l" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Форма каждого узла вычисляется при его создании, а трансляция выравнивает формы справа.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>Строка <span data-v="toyc-3.l"></span>: <code><span data-v="toyc-3.m"></span></code>. h имеет форму [64, 256]; b формы [64] выравнивается по последней оси, 256, и они различаются, причём ни одна не равна 1. Объявить b[64] в строке 3 законно; ошибочно только его использование. Смещение на строку объявляют как [64, 1].</p></details>
@@ -308,10 +308,10 @@ y = h + b
 y = x * 2
 output y</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Редукция сохраняет свою ось длиной 1, поэтому её результат транслируется обратно на тензор, из которого получен.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
-m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
-s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span class="n">1</span>)
-<span class="k">output</span> s</code></pre></div><p><code>x - m</code> — это [32, 64] минус [32, 1]; сумма сохраняет свою ось, [32, 1]. Это log-sum-exp каждой строки без логарифма.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> s</span></code></pre></div><p><code>x - m</code> — это [32, 64] минус [32, 1]; сумма сохраняет свою ось, [32, 1]. Это log-sum-exp каждой строки без логарифма.</p></details>
 </div>
 
 </div>
@@ -339,14 +339,14 @@ s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span cla
 
 <div class="xp" id="x-passes-2" data-ch="passes" data-k="num" data-lv="1">
 <p class="q">Выполните CSE, затем DCE на этой программе. Сколько повторов находит CSE и сколько узлов-операций остаётся?</p>
-<div class="codebox"><div class="bar"><span>repeats.toy</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
-<span class="k">param</span> b[<span class="n">128</span>]
-h = <span class="f">relu</span>(x @ W + b)
-u = <span class="f">relu</span>(x @ W + b) * h
-d = <span class="f">tanh</span>(h)
-y = u + h
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>repeats.toy</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">128</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0">u = <span class="f">relu</span>(x @ W + b) * h
+</span><span class="ln" style="--i:0">d = <span class="f">tanh</span>(h)
+</span><span class="ln" style="--i:0">y = u + h
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Повторов</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>Осталось операций</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>CSE обходит узлы по порядку, поэтому, когда произведение слито, у сложения над ним тоже совпадает ключ. См. <a href="passes.html#cse">CSE</a> и <a href="passes.html#dce">DCE</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>CSE находит <span data-v="passes-2.r"></span>: второе умножение, сложение и relu повторяют первые и сливаются снизу вверх за один обход. Затем DCE удаляет их и <code>tanh(h)</code>, который не читает ни один выход: из <span data-v="passes-2.s"></span> операций остаётся <span data-v="passes-2.n"></span> (умножение, сложение, relu, mul, сложение), подсчитано <code>TC.cse</code> и <code>TC.dce</code> на этой странице.</p></details>
@@ -367,11 +367,11 @@ param b[256]
 y = relu(x @ W + b) + relu(x @ W + b)
 output y</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Запишите одну и ту же сумму в двух порядках.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">256</span>]
-y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
-<span class="k">output</span> y</code></pre></div><p>Обе версии сливают второе умножение. Только сортирующая видит, что у <code>b + x @ W</code> те же операнды, что у <code>x @ W + b</code>, и тогда relu над ним тоже повторяется: три слияния против одного. Сортировка — дешёвая каноническая форма; каноникализация MLIR, например, переносит константы вправо в коммутативных операциях, чтобы больше шаблонов совпадало.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Обе версии сливают второе умножение. Только сортирующая видит, что у <code>b + x @ W</code> те же операнды, что у <code>x @ W + b</code>, и тогда relu над ним тоже повторяется: три слияния против одного. Сортировка — дешёвая каноническая форма; каноникализация MLIR, например, переносит константы вправо в коммутативных операциях, чтобы больше шаблонов совпадало.</p></details>
 </div>
 
 </div>
@@ -394,15 +394,15 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @
 
 <div class="xp" id="x-fusion-2" data-ch="fusion" data-k="num" data-lv="2">
 <p class="q">После разложения в этой программе <span data-v="fusion-2.u"></span> операций, по ядру на каждую. Сколько ядер делает игрушечный компилятор со всеми тремя правилами слияния и с выключенным правилом эпилога?</p>
-<div class="codebox"><div class="bar"><span>mlp.toy</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">256</span>]
-<span class="k">param</span> W1[<span class="n">256</span>, <span class="n">256</span>]
-<span class="k">param</span> b1[<span class="n">256</span>]
-<span class="k">param</span> W2[<span class="n">256</span>, <span class="n">64</span>]
-<span class="k">param</span> b2[<span class="n">64</span>]
-h = <span class="f">relu</span>(x @ W1 + b1)
-z = h @ W2 + b2
-y = <span class="f">softmax</span>(z, axis=<span class="n">1</span>)
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>mlp.toy</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W1[<span class="n">256</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b1[<span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W2[<span class="n">256</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b2[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W1 + b1)
+</span><span class="ln" style="--i:0">z = h @ W2 + b2
+</span><span class="ln" style="--i:0">y = <span class="f">softmax</span>(z, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Все правила</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Без эпилога</span><input type="text" inputmode="numeric" data-f="e" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Умножение матриц начинает ядро, и к нему присоединяются его поэлементные пользователи; softmax — прогноз главы. См. <a href="fusion.html#kinds">пять видов слияния</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="fusion-2.k"></span> со всеми правилами: <code>x @ W1</code> со смещением и relu, <code>h @ W2</code> со смещением и softmax в четырёх (максимум; вычитание с экспонентой; сумма; деление). Без правила эпилога каждое сложение со смещением начинает своё ядро, а relu всё равно к нему присоединяется: <span data-v="fusion-2.e"></span>. Подсчитано <code>TC.fuse</code> на этой странице.</p></details>
@@ -427,13 +427,13 @@ param b[128]
 h = relu(x @ W + b)
 output h</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Правило пролога никогда не присоединяет к ядру, в котором есть умножение матриц. У программы может быть несколько выходов.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
-<span class="k">param</span> b[<span class="n">128</span>]
-h = <span class="f">relu</span>(x @ W + b)
-t = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">2</span>), axis=<span class="n">1</span>)
-<span class="k">output</span> h
-<span class="k">output</span> t</code></pre></div><p>Два ядра: умножение со смещением и relu и сумма с <code>exp(x * 2)</code> в качестве пролога. Без поэлементного правила своё ядро нужно и relu, и экспоненте (4). Без пролога сумма стоит отдельно (3). Без эпилога сложение со смещением начинает ядро (3). Правила независимы, потому что применяются к разным рёбрам.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">128</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0">t = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">2</span>), axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> h
+</span><span class="ln" style="--i:0"><span class="k">output</span> t</span></code></pre></div><p>Два ядра: умножение со смещением и relu и сумма с <code>exp(x * 2)</code> в качестве пролога. Без поэлементного правила своё ядро нужно и relu, и экспоненте (4). Без пролога сумма стоит отдельно (3). Без эпилога сложение со смещением начинает ядро (3). Правила независимы, потому что применяются к разным рёбрам.</p></details>
 </div>
 
 </div>
@@ -896,10 +896,10 @@ input y[4, 8]
 z = x + y
 output z</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Об ошибках форм сообщается там, где записана операция, с её строкой.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">8</span>]
-<span class="k">input</span> y[<span class="n">8</span>, <span class="n">4</span>]
-z = x + y
-<span class="k">output</span> z</code></pre></div><p>[4, 8] и [8, 4] не транслируются друг на друга: компилятор останавливается на строке 3, когда никаких данных ещё нет. Подошли бы и опечатка в имени, и неизвестная функция.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">8</span>]
+</span><span class="ln" style="--i:0"><span class="k">input</span> y[<span class="n">8</span>, <span class="n">4</span>]
+</span><span class="ln" style="--i:0">z = x + y
+</span><span class="ln" style="--i:0"><span class="k">output</span> z</span></code></pre></div><p>[4, 8] и [8, 4] не транслируются друг на друга: компилятор останавливается на строке 3, когда никаких данных ещё нет. Подошли бы и опечатка в имени, и неизвестная функция.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-2" data-ch="workshop" data-k="tc" data-lv="2">
@@ -908,9 +908,9 @@ z = x + y
 y = relu(x)
 output y</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Каждая операция в цепочке поэлементных добавляет чтение и запись без слияния и ничего — со слиянием.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">256</span>]
-y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">exp</span>(<span class="f">relu</span>(x * <span class="n">2</span> + <span class="n">1</span>) - <span class="n">3</span>)))
-<span class="k">output</span> y</code></pre></div><p>Семь поэлементных операций: без слияния семь чтений и семь записей тензора, со слиянием по одному. Отношение растёт с длиной цепочки и падает с каждой редукцией или умножением матриц, которые её прерывают.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">exp</span>(<span class="f">relu</span>(x * <span class="n">2</span> + <span class="n">1</span>) - <span class="n">3</span>)))
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Семь поэлементных операций: без слияния семь чтений и семь записей тензора, со слиянием по одному. Отношение растёт с длиной цепочки и падает с каждой редукцией или умножением матриц, которые её прерывают.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-3" data-ch="workshop" data-k="tc" data-lv="3">
@@ -919,9 +919,9 @@ y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">e
 y = x * 1
 output y</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Упрощению нужна константа, которую создаёт только свёртка.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">64</span>]
-y = x * (<span class="n">2</span> - <span class="n">1</span>)
-<span class="k">output</span> y</code></pre></div><p>Если сначала свёртка, 2 − 1 становится 1, и упрощение убирает x × 1: операций не остаётся. Если сначала упрощение, ему нечего делать, затем свёртка создаёт 1, и умножение уже никто не убирает: остаётся одна операция. Это задача о порядке фаз в двух проходах; компиляторы отвечают на неё, повторяя группы проходов до неподвижной точки (<a href="workshop.html#think">глава 16, «Подумайте»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0">y = x * (<span class="n">2</span> - <span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Если сначала свёртка, 2 − 1 становится 1, и упрощение убирает x × 1: операций не остаётся. Если сначала упрощение, ему нечего делать, затем свёртка создаёт 1, и умножение уже никто не убирает: остаётся одна операция. Это задача о порядке фаз в двух проходах; компиляторы отвечают на неё, повторяя группы проходов до неподвижной точки (<a href="workshop.html#think">глава 16, «Подумайте»</a>).</p></details>
 </div>
 
 <div class="xp" id="x-workshop-4" data-ch="workshop" data-k="tc" data-lv="2">
@@ -932,13 +932,13 @@ param b[64]
 h = relu(x @ W + b)
 output h</textarea></div>
 <details class="reveal"><summary>Подсказка</summary><p>Редукция берёт пролог только из ядра без умножения матриц. Узел, читающий результаты двух ядер, начинает своё ядро, когда одно из них — редукция.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">64</span>]
-<span class="k">param</span> b[<span class="n">64</span>]
-h = <span class="f">relu</span>(x @ W + b)
-s = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">0.5</span>), axis=<span class="n">1</span>)
-y = h - s
-<span class="k">output</span> y</code></pre></div><p>Ядро 1: умножение со смещением и relu. Ядро 2: сумма с <code>exp(x * 0.5)</code> в качестве пролога. Ядро 3: вычитание, которое не может присоединиться к ядру 1, потому что читает ещё и s, вычисляемое позже, и не может войти в ядро редукции после самой редукции.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0">s = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">0.5</span>), axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">y = h - s
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Ядро 1: умножение со смещением и relu. Ядро 2: сумма с <code>exp(x * 0.5)</code> в качестве пролога. Ядро 3: вычитание, которое не может присоединиться к ядру 1, потому что читает ещё и s, вычисляемое позже, и не может войти в ядро редукции после самой редукции.</p></details>
 </div>
 
 </div>

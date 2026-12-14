@@ -32,6 +32,9 @@ pre,code,kbd,.mono,.num,.kv b{font-family:var(--mono)}
 code{font-size:max(.86em,13px);background:var(--code);border:1.5px solid var(--ln2);padding:0 5px;overflow-wrap:anywhere}
 pre{margin:0;overflow-x:auto;background:var(--code);border:var(--rule) solid var(--ln);padding:14px 16px;font-size:13.5px;line-height:1.62;tab-size:4}
 pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
+/* a listing that wraps: each line a block with a hanging indent of its own indent plus --h columns */
+pre.wrap{white-space:pre-wrap}pre.wrap code{overflow-wrap:anywhere}
+pre.wrap .ln{display:block;padding-left:calc((var(--i,0) + var(--h,3)) * 1ch);text-indent:calc((var(--i,0) + var(--h,3)) * -1ch)}pre.wrap .in{white-space:pre}
 pre .k{color:var(--hk);font-weight:600}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{color:var(--hs)}
 pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
 .codebox{position:relative;margin:14px 0}.codebox .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);padding:0 2px 6px}

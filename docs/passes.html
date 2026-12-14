@@ -226,11 +226,11 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 </div>
 <div>
 <div class="row" id="cseO"></div>
-<div class="codebox"><div class="bar"><span>cse.toy</span><button class="copy" type="button">Copy</button></div><pre id="cseP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">256</span>]
-y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>cse.toy</span><button class="copy" type="button">Copy</button></div><pre id="cseP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="scroll"><table id="cseT"></table></div>
 <div class="panel"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="The graph after CSE; nodes left without users are dashed"></svg></div></div>
 <p class="cap" id="cseC"></p>
@@ -287,13 +287,13 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @
 <h2 id="order">Order and fixed points</h2>
 <p>Passes enable each other, so their order matters. CSE leaves dead nodes, so DCE must run after it; DCE before CSE removes nothing CSE will later make dead. Folding makes the constants that simplification needs; simplification can make operands equal, which CSE needs. Build a sequence and compare the result with the best one.</p>
 <p>No fixed order is right for every program, which is why compilers run groups of passes repeatedly until the graph stops changing: a <b>fixed point</b>. XLA wraps its simplification passes in a fixed-point pipeline, and MLIR's greedy rewrite driver keeps applying patterns until none matches (with an iteration limit, since a badly written pair of patterns can undo each other forever).</p>
-<div class="codebox"><div class="bar"><span>order.toy</span><button class="copy" type="button">Copy</button></div><pre id="orP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-c = <span class="n">3</span> - <span class="n">2</span>
-h = <span class="f">relu</span>(x @ W) * c
-g = <span class="f">relu</span>(x @ W)
-y = h + g
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>order.toy</span><button class="copy" type="button">Copy</button></div><pre id="orP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0">c = <span class="n">3</span> - <span class="n">2</span>
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W) * c
+</span><span class="ln" style="--i:0">g = <span class="f">relu</span>(x @ W)
+</span><span class="ln" style="--i:0">y = h + g
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 </div>
 <div>
 <span class="lbl">Add a pass</span>
@@ -313,14 +313,14 @@ y = h + g
 <h2 id="verify">Checking every pass against the reference</h2>
 <p>A pass that changes the meaning of a program is worse than no pass. The toy compiler's defence is the one every serious compiler uses in testing: run the reference interpreter on the program before and after every pass, on the same inputs, and compare. Exact equality is the expectation for exact rewrites; a rewrite that reorders floating-point arithmetic is allowed a tolerance; anything else is a bug.</p>
 <p>Below, the pipeline runs on a program built to contain each risky pattern. Switch on rewrites a careless simplifier might apply (red borders), choose the inputs, and see which pass the comparison blames. Some unsafe rewrites are caught only by unusual inputs: x × 0 → 0 is right for every finite x (up to the sign of zero), and only a NaN or an infinity shows it is wrong; the program has three outputs so that each pattern can be seen on its own. Testing with ordinary random numbers would let it through. <span class="tag live">live, your browser</span></p>
-<div class="codebox"><div class="bar"><span>verify.toy</span><button class="copy" type="button">Copy</button></div><pre id="vfP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
-<span class="k">input</span> r[<span class="n">32</span>, <span class="n">64</span>]
-<span class="k">param</span> b[<span class="n">64</span>]
-z = x * <span class="n">0</span> + r
-u = r - r + x
-t = (<span class="f">relu</span>(x + b) + r) + x
-y = <span class="f">softmax</span>(t * <span class="n">4</span>, axis=<span class="n">1</span>)
-<span class="k">output</span> z, u, y</code></pre></div>
+<div class="codebox"><div class="bar"><span>verify.toy</span><button class="copy" type="button">Copy</button></div><pre id="vfP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">input</span> r[<span class="n">32</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">z = x * <span class="n">0</span> + r
+</span><span class="ln" style="--i:0">u = r - r + x
+</span><span class="ln" style="--i:0">t = (<span class="f">relu</span>(x + b) + r) + x
+</span><span class="ln" style="--i:0">y = <span class="f">softmax</span>(t * <span class="n">4</span>, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> z, u, y</span></code></pre></div>
 </div>
 <div>
 <div class="chk" id="vfU"></div>

@@ -128,14 +128,14 @@
 <div>
 <h2 id="predict">Прежде чем читать дальше: трасса на новых данных</h2>
 <p>Эту функцию один раз трассируют через <code>torch.jit.trace</code> на входе, для которого <code>h.sum()</code> заметно больше 100. Потом трассированную функцию вызывают на входе в десять раз меньше, где сумма меньше 100.</p>
-<div class="codebox"><div class="bar"><span>трассируется один раз</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">model</span>(x, W):
-    h = <span class="f">relu</span>(x @ W)
-    <span class="k">if</span> h.<span class="f">sum</span>() &gt; <span class="n">100</span>:
-        h = h / <span class="n">2</span>
-    <span class="k">return</span> <span class="f">tanh</span>(h)
-
-traced = torch.jit.<span class="f">trace</span>(model, (x, W))
-<span class="f">traced</span>(x / <span class="n">10</span>, W)</code></pre></div>
+<div class="codebox"><div class="bar"><span>трассируется один раз</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">model</span>(x, W):
+</span><span class="ln" style="--i:4"><span class="in">    </span>h = <span class="f">relu</span>(x @ W)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> h.<span class="f">sum</span>() &gt; <span class="n">100</span>:
+</span><span class="ln" style="--i:8"><span class="in">        </span>h = h / <span class="n">2</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> <span class="f">tanh</span>(h)
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">traced = torch.jit.<span class="f">trace</span>(model, (x, W))
+</span><span class="ln" style="--i:0"><span class="f">traced</span>(x / <span class="n">10</span>, W)</span></code></pre></div>
 </div>
 <div class="co predict" id="p-trace" data-right="b">
   <div class="h">Предскажите</div>
@@ -281,33 +281,33 @@ traced = torch.jit.<span class="f">trace</span>(model, (x, W))
 <div class="g2">
 <div>
 <p>Одна программа прогнала настоящие входные части PyTorch 2.6 на трёх маленьких функциях: перцептрон из двух линейных слоёв с GELU между ними, <code>branchy</code> с <code>if</code> по сумме и <code>with_item</code> с <code>.item()</code> и <code>print</code>. Всё ниже — её вывод без правок. <span class="tag rec">записано</span></p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L20">programs/gpu/capture.py · 20-46</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">
-
-<span class="k">class</span> <span class="f">MLP</span>(nn.Module):
-    <span class="k">def</span> <span class="f">__init__</span>(self, d_in=<span class="n">128</span>, d_hidden=<span class="n">512</span>, d_out=<span class="n">128</span>):
-        <span class="f">super</span>().<span class="f">__init__</span>()
-        self.fc1 = nn.<span class="f">Linear</span>(d_in, d_hidden)
-        self.act = nn.<span class="f">GELU</span>()
-        self.fc2 = nn.<span class="f">Linear</span>(d_hidden, d_out)
-
-    <span class="k">def</span> <span class="f">forward</span>(self, x):
-        <span class="k">return</span> self.<span class="f">fc2</span>(self.<span class="f">act</span>(self.<span class="f">fc1</span>(x)))
-
-
-<span class="k">def</span> <span class="f">branchy</span>(x):
-    <span class="c"># The branch taken depends on the values in x, not on its shape.</span>
-    y = torch.<span class="f">sin</span>(x)
-    <span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
-        <span class="k">return</span> y * <span class="n">2</span>
-    <span class="k">return</span> y - <span class="n">1</span>
-
-
-<span class="k">def</span> <span class="f">with_item</span>(x):
-    <span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
-    y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
-    s = y.<span class="f">sum</span>().<span class="f">item</span>()
-    <span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))
-    <span class="k">return</span> y / s</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L20">programs/gpu/capture.py · 20-46</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">class</span> <span class="f">MLP</span>(nn.Module):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">__init__</span>(self, d_in=<span class="n">128</span>, d_hidden=<span class="n">512</span>, d_out=<span class="n">128</span>):
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="f">super</span>().<span class="f">__init__</span>()
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.fc1 = nn.<span class="f">Linear</span>(d_in, d_hidden)
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.act = nn.<span class="f">GELU</span>()
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.fc2 = nn.<span class="f">Linear</span>(d_hidden, d_out)
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">forward</span>(self, x):
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> self.<span class="f">fc2</span>(self.<span class="f">act</span>(self.<span class="f">fc1</span>(x)))
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">branchy</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># The branch taken depends on the values in x, not on its shape.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">sin</span>(x)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> y * <span class="n">2</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y - <span class="n">1</span>
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">with_item</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>s = y.<span class="f">sum</span>().<span class="f">item</span>()
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y / s</span></code></pre></div>
 <p><b>torch.fx</b> записывает перцептрон на уровне модулей: узлы <code>call_module</code> для <code>fc1</code>, <code>act</code> и <code>fc2</code>, без форм и без весов, потому что Proxy не знает ни того, ни другого. Код, который он порождает обратно из графа, — снова обычный Python, и именно это делает FX инструментом для переписывания программ.</p>
 <div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_fx_graph.txt">исходная запись: gpu_capture_fx_graph.txt</a></div><pre><code>graph():
     %x : [num_users=1] = placeholder[target=x]
@@ -443,9 +443,9 @@ V1212 11:13:19.990000 1919 site-packages/torch/_dynamo/guards.py:2321] [0/1] [__
 <div class="co think">
 <div class="h">Подумайте</div>
 <p>Шаг квантования вычисляет масштаб по данным и делит на него:</p>
-<div class="codebox"><div class="bar"><span>scale.py</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">quant</span>(x):
-    s = x.<span class="f">abs</span>().<span class="f">max</span>().<span class="f">item</span>() / <span class="n">127</span>
-    <span class="k">return</span> <span class="f">round</span>(x / s)</code></pre></div>
+<div class="codebox"><div class="bar"><span>scale.py</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">quant</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span>s = x.<span class="f">abs</span>().<span class="f">max</span>().<span class="f">item</span>() / <span class="n">127</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> <span class="f">round</span>(x / s)</span></code></pre></div>
 <p>Что сделает с этим каждый режим: <code>torch.jit.trace</code>, <code>torch.compile</code> с настройками Dynamo по умолчанию, <code>torch.export</code>? Какой из трёх молча даст неверный ответ на следующем пакете, и как переписать функцию, чтобы все три захватили один верный граф?</p>
 <details class="reveal"><summary>Ответ</summary><p><code>torch.jit.trace</code> при трассировке превращает масштаб в питоновский float (с <code>TracerWarning</code>), и этот float входит в трассу константой: каждый следующий пакет делится на масштаб первого — молча. Dynamo разрывает граф на <code>.item()</code>: один граф до максимума, Python вычисляет <code>s</code>, второй граф делит; ответ верен ценой границы и пересылки значения на хост при каждом вызове. Хуже того, записанный выше прогон показывает, что Dynamo вписывает такое число во второй граф константой, охраняемой по значению: каждый новый масштаб проваливает охрану и заново компилирует второй граф, пока предел кэша не вернёт функцию в eager-режим. <code>torch.export</code> отступить к Python не может: значение должно остаться в графе символом, неизвестным при экспорте (unbacked-символ); что он принимает для float, прочитанного таким образом, зависит от версии, а любое решение по нему, например <code>if s &gt; …</code>, — ошибка зависимости от данных. Переписать нужно так, чтобы остаться в мире тензоров: <code>s = x.abs().max() / 127</code> без <code>.item()</code>. Тогда <code>s</code> — тензор из одного элемента, каждый режим записывает деление как операцию над ним, и все три захватывают один и тот же граф. Переход от тензоров к числам Python — самый частый способ, которым модель срывает захват.</p></details>
 </div>

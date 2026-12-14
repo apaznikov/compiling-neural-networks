@@ -188,60 +188,60 @@
 <div class="lbl" id="hPl">Как она получена</div>
 <ol class="passes" id="hP"></ol>
 <div id="hIR">
-<div class="sch" data-f="schedule_tile.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir">programs/09-mlir/schedule_tile.mlir</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-mlir"><span class="c">// Stage &quot;tiled&quot;: tile the epilogue (bias + relu) of @relu_mm into 8×32 tiles and fuse the</span>
-<span class="c">// matmul and the fill into the same loop nest, so each tile of C is computed and finished</span>
-<span class="c">// in one place; then tile the fused matmul&#x27;s reduction dimension k by 8.</span>
-module attributes {<span class="k">transform.with_named_sequence</span>} {
-  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
-    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
-      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
-      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
-    <span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
-      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
-    <span class="k">transform.yield</span>
-  }
-}</code></pre></div></div>
-<div class="sch" data-f="schedule_vectorize.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_vectorize.mlir">programs/09-mlir/schedule_vectorize.mlir</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-mlir"><span class="c">// Stage &quot;vectorized&quot;: every linalg op inside @relu_mm (now on fixed 8×32×8 tiles) becomes</span>
-<span class="c">// vector operations; the matmul tile becomes one vector.contract.</span>
-module attributes {<span class="k">transform.with_named_sequence</span>} {
-  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
-    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
-      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%f2</span> = <span class="k">transform.structured.vectorize_children_and_apply_patterns</span> <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="k">transform.apply_patterns</span> <span class="k">to</span> <span class="v">%f2</span> {
-      <span class="k">transform.apply_patterns.vector.reduction_to_contract</span>
-      <span class="k">transform.apply_patterns.vector.transfer_permutation_patterns</span>
-      <span class="k">transform.apply_patterns.canonicalization</span>
-    } : <span class="t">!transform.any_op</span>
-    <span class="k">transform.yield</span>
-  }
-}</code></pre></div></div>
-<div class="sch" data-f="schedule_outerproduct.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_outerproduct.mlir">programs/09-mlir/schedule_outerproduct.mlir</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-mlir"><span class="c">// Stage &quot;outerproduct&quot;: the 8×32×8 vector.contract becomes eight vector.outerproduct ops,</span>
-<span class="c">// each an 8×32 block of fused multiply-adds: the register-tiled micro-kernel of chapter 8.</span>
-module attributes {<span class="k">transform.with_named_sequence</span>} {
-  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
-    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
-      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="k">transform.apply_patterns</span> <span class="k">to</span> <span class="v">%f</span> {
-      <span class="k">transform.apply_patterns.vector.lower_contraction</span> lowering_strategy = <span class="s">&quot;outerproduct&quot;</span>
-      <span class="k">transform.apply_patterns.canonicalization</span>
-    } : <span class="t">!transform.any_op</span>
-    <span class="k">transform.yield</span>
-  }
-}</code></pre></div></div>
-<div class="sch" data-f="schedule_hoist.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_hoist.mlir">programs/09-mlir/schedule_hoist.mlir</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-mlir"><span class="c">// Stage &quot;hoisted&quot; (after bufferization): the read and the write of the 8×32 accumulator</span>
-<span class="c">// inside the k loop are moved out of it, so the accumulator stays in registers while k runs.</span>
-module attributes {<span class="k">transform.with_named_sequence</span>} {
-  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
-    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
-      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%h</span> = <span class="k">transform.structured.hoist_redundant_vector_transfers</span> <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="k">transform.yield</span>
-  }
-}</code></pre></div></div>
+<div class="sch" data-f="schedule_tile.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir">programs/09-mlir/schedule_tile.mlir</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-mlir"><span class="ln" style="--i:0"><span class="c">// Stage &quot;tiled&quot;: tile the epilogue (bias + relu) of @relu_mm into 8×32 tiles and fuse the</span>
+</span><span class="ln" style="--i:0"><span class="c">// matmul and the fill into the same loop nest, so each tile of C is computed and finished</span>
+</span><span class="ln" style="--i:0"><span class="c">// in one place; then tile the fused matmul&#x27;s reduction dimension k by 8.</span>
+</span><span class="ln" style="--i:0">module attributes {<span class="k">transform.with_named_sequence</span>} {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.yield</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div></div>
+<div class="sch" data-f="schedule_vectorize.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_vectorize.mlir">programs/09-mlir/schedule_vectorize.mlir</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-mlir"><span class="ln" style="--i:0"><span class="c">// Stage &quot;vectorized&quot;: every linalg op inside @relu_mm (now on fixed 8×32×8 tiles) becomes</span>
+</span><span class="ln" style="--i:0"><span class="c">// vector operations; the matmul tile becomes one vector.contract.</span>
+</span><span class="ln" style="--i:0">module attributes {<span class="k">transform.with_named_sequence</span>} {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f2</span> = <span class="k">transform.structured.vectorize_children_and_apply_patterns</span> <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.apply_patterns</span> <span class="k">to</span> <span class="v">%f2</span> {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">transform.apply_patterns.vector.reduction_to_contract</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">transform.apply_patterns.vector.transfer_permutation_patterns</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">transform.apply_patterns.canonicalization</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>} : <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.yield</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div></div>
+<div class="sch" data-f="schedule_outerproduct.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_outerproduct.mlir">programs/09-mlir/schedule_outerproduct.mlir</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-mlir"><span class="ln" style="--i:0"><span class="c">// Stage &quot;outerproduct&quot;: the 8×32×8 vector.contract becomes eight vector.outerproduct ops,</span>
+</span><span class="ln" style="--i:0"><span class="c">// each an 8×32 block of fused multiply-adds: the register-tiled micro-kernel of chapter 8.</span>
+</span><span class="ln" style="--i:0">module attributes {<span class="k">transform.with_named_sequence</span>} {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.apply_patterns</span> <span class="k">to</span> <span class="v">%f</span> {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">transform.apply_patterns.vector.lower_contraction</span> lowering_strategy = <span class="s">&quot;outerproduct&quot;</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">transform.apply_patterns.canonicalization</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>} : <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.yield</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div></div>
+<div class="sch" data-f="schedule_hoist.mlir" hidden><div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_hoist.mlir">programs/09-mlir/schedule_hoist.mlir</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-mlir"><span class="ln" style="--i:0"><span class="c">// Stage &quot;hoisted&quot; (after bufferization): the read and the write of the 8×32 accumulator</span>
+</span><span class="ln" style="--i:0"><span class="c">// inside the k loop are moved out of it, so the accumulator stays in registers while k runs.</span>
+</span><span class="ln" style="--i:0">module attributes {<span class="k">transform.with_named_sequence</span>} {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%h</span> = <span class="k">transform.structured.hoist_redundant_vector_transfers</span> <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.yield</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div></div>
 <div class="lbl">Операции по диалектам</div>
 <div class="db" id="hB" role="img"></div>
 <div class="lg" id="hG"></div>
@@ -2501,19 +2501,19 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 <h2 id="transform">Тайлинг и векторизация как преобразования: transform-диалект</h2>
 <p>Путь с расписанием ни разу не пишет цикл вручную. Он применяет четыре маленьких расписания, каждое — модуль MLIR на <b>transform-диалекте</b>: IR, которое преобразует другое IR. <code>transform.structured.match</code> находит операции в обрабатываемом коде (payload, здесь ядро) и возвращает на них дескриптор (handle); <code>transform.structured.fuse</code> режет generic со смещением и relu на тайлы 8 × 32 и втягивает matmul и fill в те же циклы; <code>tile_using_for</code> делит измерение k у matmul на части по 8. Проход-интерпретатор <code>--transform-interpreter</code> исполняет расписание.</p>
 <p>Это разделение алгоритма и расписания из <a href="schedules.html#what-how">главы 6</a> внутри одного компилятора: ядро говорит, что вычислять, transform-скрипт — как, и каждое можно менять, не трогая другого. После тайлинга каждая операция работает с тайлами фиксированного размера, поэтому <code>vectorize_children_and_apply_patterns</code> может превратить каждую в векторные операции: тайл matmul 8 × 8 на 8 × 32 становится одним <code>vector.contract</code>, затем восемью <code>vector.outerproduct</code>. После буферизации <code>hoist_redundant_vector_transfers</code> выносит чтение и запись аккумулятора из цикла по k.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir#L4">programs/09-mlir/schedule_tile.mlir · 4-16</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-mlir">module attributes {<span class="k">transform.with_named_sequence</span>} {
-  <span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
-    <span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
-      : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
-      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
-    <span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
-    <span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
-      : (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
-    <span class="k">transform.yield</span>
-  }
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/schedule_tile.mlir#L4">programs/09-mlir/schedule_tile.mlir · 4-16</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-mlir"><span class="ln" style="--i:0">module attributes {<span class="k">transform.with_named_sequence</span>} {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">transform.named_sequence</span> @__transform_main(<span class="v">%root</span>: <span class="t">!transform.any_op</span> {<span class="k">transform.readonly</span>}) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%f</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;func.func&quot;</span>]} attributes{sym_name = <span class="s">&quot;relu_mm&quot;</span>} in <span class="v">%root</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%epi</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.generic&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%tiled</span>, <span class="v">%loops</span>:<span class="n">2</span> = <span class="k">transform.structured.fuse</span> <span class="v">%epi</span> tile_sizes [<span class="n">8</span>, <span class="n">32</span>] interchange [<span class="n">0</span>, <span class="n">1</span>]
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%mm</span> = <span class="k">transform.structured.match</span> ops{[<span class="s">&quot;linalg.matmul&quot;</span>]} in <span class="v">%f</span> : (<span class="t">!transform.any_op</span>) -&gt; <span class="t">!transform.any_op</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="v">%mmk</span>, <span class="v">%kloop</span> = <span class="k">transform.structured.tile_using_for</span> <span class="v">%mm</span> tile_sizes [<span class="n">0</span>, <span class="n">0</span>, <span class="n">8</span>]
+</span><span class="ln" style="--i:6"><span class="in">      </span>: (<span class="t">!transform.any_op</span>) -&gt; (<span class="t">!transform.any_op</span>, <span class="t">!transform.any_op</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">transform.yield</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 <div>
 <div class="lbl">Один тайл C и полосы A и B, которые он читает; ведите k по редукции</div>
@@ -2539,33 +2539,33 @@ attributes <span class="v">#0</span> = { nocallback nocreateundeforpoison nofree
 <p class="cap" id="rcM"></p>
 </div>
 <div>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/pipeline.py#L33">programs/09-mlir/pipeline.py · 33-43</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">BUFFERIZE = [<span class="s">&#x27;--one-shot-bufferize=bufferize-function-boundaries function-boundary-type-conversion=identity-layout-map&#x27;</span>,
-             <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>]
-TO_LLVM = [<span class="s">&#x27;--convert-linalg-to-loops&#x27;</span>, <span class="s">&#x27;--convert-vector-to-scf&#x27;</span>, <span class="s">&#x27;--expand-strided-metadata&#x27;</span>, <span class="s">&#x27;--lower-affine&#x27;</span>,
-           <span class="s">&#x27;--convert-scf-to-cf&#x27;</span>, <span class="s">&#x27;--convert-vector-to-llvm&#x27;</span>, <span class="s">&#x27;--finalize-memref-to-llvm&#x27;</span>,
-           <span class="s">&#x27;--convert-math-to-llvm&#x27;</span>, <span class="s">&#x27;--convert-arith-to-llvm&#x27;</span>, <span class="s">&#x27;--convert-index-to-llvm&#x27;</span>, <span class="s">&#x27;--convert-cf-to-llvm&#x27;</span>,
-           <span class="s">&#x27;--convert-func-to-llvm&#x27;</span>, <span class="s">&#x27;--reconcile-unrealized-casts&#x27;</span>, <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>]
-
-
-<span class="k">def</span> <span class="f">schedule</span>(name):
-    <span class="k">return</span> [f<span class="s">&#x27;--transform-preload-library=transform-library-paths={HERE / name}&#x27;</span>, <span class="s">&#x27;--transform-interpreter&#x27;</span>,
-            <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>]</code></pre></div>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/pipeline.py#L57">programs/09-mlir/pipeline.py · 57-72</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="c"># stage name, input stage, passes (None marks a non-mlir-opt step), path, suffix</span>
-STAGES = [
-    (<span class="s">&#x27;01_linalg&#x27;</span>, <span class="k">None</span>, [], <span class="s">&#x27;both&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;02_generic&#x27;</span>, <span class="s">&#x27;01_linalg&#x27;</span>, [<span class="s">&#x27;--linalg-generalize-named-ops&#x27;</span>], <span class="s">&#x27;view&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;03_bufferized&#x27;</span>, <span class="s">&#x27;01_linalg&#x27;</span>, BUFFERIZE, <span class="s">&#x27;naive&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;04_loops&#x27;</span>, <span class="s">&#x27;03_bufferized&#x27;</span>, [<span class="s">&#x27;--convert-linalg-to-loops&#x27;</span>, <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>], <span class="s">&#x27;naive&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;04_affine&#x27;</span>, <span class="s">&#x27;03_bufferized&#x27;</span>, [<span class="s">&#x27;--convert-linalg-to-affine-loops&#x27;</span>, <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>], <span class="s">&#x27;view&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;05_tiled&#x27;</span>, <span class="s">&#x27;01_linalg&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_tile.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;06_vectorized&#x27;</span>, <span class="s">&#x27;05_tiled&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_vectorize.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;07_outerproduct&#x27;</span>, <span class="s">&#x27;06_vectorized&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_outerproduct.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;08_vec_bufferized&#x27;</span>, <span class="s">&#x27;07_outerproduct&#x27;</span>, BUFFERIZE, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;09_hoisted&#x27;</span>, <span class="s">&#x27;08_vec_bufferized&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_hoist.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;10_llvm_dialect&#x27;</span>, <span class="s">&#x27;09_hoisted&#x27;</span>, TO_LLVM, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
-    (<span class="s">&#x27;11_llvm_ir&#x27;</span>, <span class="s">&#x27;10_llvm_dialect&#x27;</span>, <span class="k">None</span>, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;ll&#x27;</span>),
-    (<span class="s">&#x27;12_asm&#x27;</span>, <span class="s">&#x27;11_llvm_ir&#x27;</span>, <span class="k">None</span>, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;s&#x27;</span>),
-]</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/pipeline.py#L33">programs/09-mlir/pipeline.py · 33-43</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0">BUFFERIZE = [<span class="s">&#x27;--one-shot-bufferize=bufferize-function-boundaries function-boundary-type-conversion=identity-layout-map&#x27;</span>,
+</span><span class="ln" style="--i:13"><span class="in">             </span><span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>]
+</span><span class="ln" style="--i:0">TO_LLVM = [<span class="s">&#x27;--convert-linalg-to-loops&#x27;</span>, <span class="s">&#x27;--convert-vector-to-scf&#x27;</span>, <span class="s">&#x27;--expand-strided-metadata&#x27;</span>, <span class="s">&#x27;--lower-affine&#x27;</span>,
+</span><span class="ln" style="--i:11"><span class="in">           </span><span class="s">&#x27;--convert-scf-to-cf&#x27;</span>, <span class="s">&#x27;--convert-vector-to-llvm&#x27;</span>, <span class="s">&#x27;--finalize-memref-to-llvm&#x27;</span>,
+</span><span class="ln" style="--i:11"><span class="in">           </span><span class="s">&#x27;--convert-math-to-llvm&#x27;</span>, <span class="s">&#x27;--convert-arith-to-llvm&#x27;</span>, <span class="s">&#x27;--convert-index-to-llvm&#x27;</span>, <span class="s">&#x27;--convert-cf-to-llvm&#x27;</span>,
+</span><span class="ln" style="--i:11"><span class="in">           </span><span class="s">&#x27;--convert-func-to-llvm&#x27;</span>, <span class="s">&#x27;--reconcile-unrealized-casts&#x27;</span>, <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>]
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">schedule</span>(name):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> [f<span class="s">&#x27;--transform-preload-library=transform-library-paths={HERE / name}&#x27;</span>, <span class="s">&#x27;--transform-interpreter&#x27;</span>,
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>]</span></code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/09-mlir/pipeline.py#L57">programs/09-mlir/pipeline.py · 57-72</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="c"># stage name, input stage, passes (None marks a non-mlir-opt step), path, suffix</span>
+</span><span class="ln" style="--i:0">STAGES = [
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;01_linalg&#x27;</span>, <span class="k">None</span>, [], <span class="s">&#x27;both&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;02_generic&#x27;</span>, <span class="s">&#x27;01_linalg&#x27;</span>, [<span class="s">&#x27;--linalg-generalize-named-ops&#x27;</span>], <span class="s">&#x27;view&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;03_bufferized&#x27;</span>, <span class="s">&#x27;01_linalg&#x27;</span>, BUFFERIZE, <span class="s">&#x27;naive&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;04_loops&#x27;</span>, <span class="s">&#x27;03_bufferized&#x27;</span>, [<span class="s">&#x27;--convert-linalg-to-loops&#x27;</span>, <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>], <span class="s">&#x27;naive&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;04_affine&#x27;</span>, <span class="s">&#x27;03_bufferized&#x27;</span>, [<span class="s">&#x27;--convert-linalg-to-affine-loops&#x27;</span>, <span class="s">&#x27;--canonicalize&#x27;</span>, <span class="s">&#x27;--cse&#x27;</span>], <span class="s">&#x27;view&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;05_tiled&#x27;</span>, <span class="s">&#x27;01_linalg&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_tile.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;06_vectorized&#x27;</span>, <span class="s">&#x27;05_tiled&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_vectorize.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;07_outerproduct&#x27;</span>, <span class="s">&#x27;06_vectorized&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_outerproduct.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;08_vec_bufferized&#x27;</span>, <span class="s">&#x27;07_outerproduct&#x27;</span>, BUFFERIZE, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;09_hoisted&#x27;</span>, <span class="s">&#x27;08_vec_bufferized&#x27;</span>, <span class="f">schedule</span>(<span class="s">&#x27;schedule_hoist.mlir&#x27;</span>), <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;10_llvm_dialect&#x27;</span>, <span class="s">&#x27;09_hoisted&#x27;</span>, TO_LLVM, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;mlir&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;11_llvm_ir&#x27;</span>, <span class="s">&#x27;10_llvm_dialect&#x27;</span>, <span class="k">None</span>, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;ll&#x27;</span>),
+</span><span class="ln" style="--i:4"><span class="in">    </span>(<span class="s">&#x27;12_asm&#x27;</span>, <span class="s">&#x27;11_llvm_ir&#x27;</span>, <span class="k">None</span>, <span class="s">&#x27;scheduled&#x27;</span>, <span class="s">&#x27;s&#x27;</span>),
+</span><span class="ln" style="--i:0">]</span></code></pre></div>
 </div>
 </div>
 <div class="g2">

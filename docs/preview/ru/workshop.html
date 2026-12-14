@@ -198,13 +198,13 @@
 <p>Затем то же в питоновском близнеце, <code>programs/toyc/toyc.py</code>, и пример в <code>programs/toyc/examples/</code>, который её использует, чтобы её покрыла проверка совпадения ниже. Редукция или операция со своей структурой циклов (например, свёртка) — работа побольше: ей нужен свой вид ядра в <code>kernels</code> и своё гнездо циклов в <code>emitKernel</code>.</p>
 </div>
 <div>
-<div class="codebox"><div class="bar"><span>что меняется в toyc.js ради abs</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-js"><span class="k">const</span> ELT1 = [&#x27;neg&#x27;, &#x27;relu&#x27;, &#x27;exp&#x27;, &#x27;log&#x27;, &#x27;tanh&#x27;, &#x27;sigmoid&#x27;, &#x27;sqrt&#x27;, &#x27;gelu&#x27;, &#x27;abs&#x27;];
-<span class="c">// interpreter</span>
-<span class="k">const</span> UN = {..., abs: Math.abs};
-<span class="c">// constant folding, in fold()</span>
-<span class="k">const</span> F = {..., abs: Math.abs};
-<span class="c">// code generation, in scalar(): the function name per language</span>
-<span class="k">const</span> fn = {js: {..., abs: &#x27;Math.abs&#x27;}, c: {..., abs: &#x27;fabsf&#x27;}, wgsl: {..., abs: &#x27;abs&#x27;}}[lang];</code></pre></div>
+<div class="codebox"><div class="bar"><span>что меняется в toyc.js ради abs</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-js"><span class="ln" style="--i:0"><span class="k">const</span> ELT1 = [&#x27;neg&#x27;, &#x27;relu&#x27;, &#x27;exp&#x27;, &#x27;log&#x27;, &#x27;tanh&#x27;, &#x27;sigmoid&#x27;, &#x27;sqrt&#x27;, &#x27;gelu&#x27;, &#x27;abs&#x27;];
+</span><span class="ln" style="--i:0"><span class="c">// interpreter</span>
+</span><span class="ln" style="--i:0"><span class="k">const</span> UN = {..., abs: Math.abs};
+</span><span class="ln" style="--i:0"><span class="c">// constant folding, in fold()</span>
+</span><span class="ln" style="--i:0"><span class="k">const</span> F = {..., abs: Math.abs};
+</span><span class="ln" style="--i:0"><span class="c">// code generation, in scalar(): the function name per language</span>
+</span><span class="ln" style="--i:0"><span class="k">const</span> fn = {js: {..., abs: &#x27;Math.abs&#x27;}, c: {..., abs: &#x27;fabsf&#x27;}, wgsl: {..., abs: &#x27;abs&#x27;}}[lang];</span></code></pre></div>
 </div>
 </div>
 <div id="x1" class="g2">
@@ -244,27 +244,27 @@
 <div>
 <h2 id="twin">Близнец на Python <span class="tag rec">записано</span></h2>
 <p><code>programs/toyc/toyc.py</code> — тот же компилятор на Python, функция в функцию: тот же язык, нумерация узлов, журналы проходов, модель стоимости, план буферов, интерпретатор и генерируемый C. Он нужен, чтобы компилятор можно было читать без браузера, и чтобы его можно было проверить: <code>programs/toyc/parity.py</code> запускает оба на каждом примере и сравнивает текст и журнал каждой стадии, число ядер, стоимость, план и C; затем компилирует C с помощью clang, запускает и сравнивает с интерпретатором. Вот CSE на Python рядом с CSE на JavaScript, который можно открыть выше.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/toyc.py#L529">programs/toyc/toyc.py · 529-549</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">        <span class="k">elif</span> op == <span class="s">&#x27;neg&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;neg&#x27;</span>:
-            to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;−(−x) = x&#x27;</span>
-        <span class="k">elif</span> op == <span class="s">&#x27;transpose&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;transpose&#x27;</span>:
-            to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;(xᵀ)ᵀ = x&#x27;</span>
-        <span class="k">if</span> to <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
-            log.<span class="f">append</span>(f<span class="s">&quot;%{n[&#x27;id&#x27;]}: {why}&quot;</span>)
-            <span class="k">if</span> n.<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>) <span class="k">and</span> <span class="k">not</span> N[to].<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>):
-                N[to][<span class="s">&#x27;name&#x27;</span>] = n[<span class="s">&#x27;name&#x27;</span>]
-            <span class="f">redirect</span>(g, n[<span class="s">&#x27;id&#x27;</span>], to)
-    <span class="k">return</span> g, log
-
-
-<span class="k">def</span> <span class="f">cse</span>(g0):
-    <span class="s">&quot;&quot;</span><span class="s">&quot;Two nodes with the same operation on the same arguments compute the same value.&quot;</span><span class="s">&quot;&quot;</span>
-    g, log, seen = <span class="f">clone</span>(g0), [], {}
-    N = g[<span class="s">&#x27;nodes&#x27;</span>]
-    <span class="k">for</span> n <span class="k">in</span> N:
-        <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;input&#x27;</span>, <span class="s">&#x27;param&#x27;</span>):
-            <span class="k">continue</span>
-        args = <span class="f">sorted</span>(n[<span class="s">&#x27;args&#x27;</span>]) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;add&#x27;</span>, <span class="s">&#x27;mul&#x27;</span>) <span class="k">else</span> n[<span class="s">&#x27;args&#x27;</span>]
-        mid = (<span class="f">js_str</span>(n[<span class="s">&#x27;value&#x27;</span>]) + <span class="s">&#x27;|&#x27;</span> + <span class="f">jarr</span>(n[<span class="s">&#x27;shape&#x27;</span>])) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;const&#x27;</span> <span class="k">else</span> <span class="s">&#x27;,&#x27;</span>.<span class="f">join</span>(<span class="f">map</span>(str, args))</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/toyc.py#L529">programs/toyc/toyc.py · 529-549</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:8"><span class="in">        </span><span class="k">elif</span> op == <span class="s">&#x27;neg&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;neg&#x27;</span>:
+</span><span class="ln" style="--i:12"><span class="in">            </span>to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;−(−x) = x&#x27;</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">elif</span> op == <span class="s">&#x27;transpose&#x27;</span> <span class="k">and</span> N[a][<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;transpose&#x27;</span>:
+</span><span class="ln" style="--i:12"><span class="in">            </span>to, why = N[a][<span class="s">&#x27;args&#x27;</span>][<span class="n">0</span>], <span class="s">&#x27;(xᵀ)ᵀ = x&#x27;</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">if</span> to <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:
+</span><span class="ln" style="--i:12"><span class="in">            </span>log.<span class="f">append</span>(f<span class="s">&quot;%{n[&#x27;id&#x27;]}: {why}&quot;</span>)
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="k">if</span> n.<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>) <span class="k">and</span> <span class="k">not</span> N[to].<span class="f">get</span>(<span class="s">&#x27;name&#x27;</span>):
+</span><span class="ln" style="--i:16"><span class="in">                </span>N[to][<span class="s">&#x27;name&#x27;</span>] = n[<span class="s">&#x27;name&#x27;</span>]
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="f">redirect</span>(g, n[<span class="s">&#x27;id&#x27;</span>], to)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> g, log
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">cse</span>(g0):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="s">&quot;&quot;</span><span class="s">&quot;Two nodes with the same operation on the same arguments compute the same value.&quot;</span><span class="s">&quot;&quot;</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>g, log, seen = <span class="f">clone</span>(g0), [], {}
+</span><span class="ln" style="--i:4"><span class="in">    </span>N = g[<span class="s">&#x27;nodes&#x27;</span>]
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> n <span class="k">in</span> N:
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;input&#x27;</span>, <span class="s">&#x27;param&#x27;</span>):
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="k">continue</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span>args = <span class="f">sorted</span>(n[<span class="s">&#x27;args&#x27;</span>]) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] <span class="k">in</span> (<span class="s">&#x27;add&#x27;</span>, <span class="s">&#x27;mul&#x27;</span>) <span class="k">else</span> n[<span class="s">&#x27;args&#x27;</span>]
+</span><span class="ln" style="--i:8"><span class="in">        </span>mid = (<span class="f">js_str</span>(n[<span class="s">&#x27;value&#x27;</span>]) + <span class="s">&#x27;|&#x27;</span> + <span class="f">jarr</span>(n[<span class="s">&#x27;shape&#x27;</span>])) <span class="k">if</span> n[<span class="s">&#x27;op&#x27;</span>] == <span class="s">&#x27;const&#x27;</span> <span class="k">else</span> <span class="s">&#x27;,&#x27;</span>.<span class="f">join</span>(<span class="f">map</span>(str, args))</span></code></pre></div>
 <p>Расширяя toyc, меняйте обе версии и запускайте <code>python3 programs/toyc/parity.py</code>: проход, который ведёт себя в них по-разному, проявится строкой, где не 1.</p>
 </div>
 <div>

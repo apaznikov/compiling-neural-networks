@@ -78,9 +78,9 @@
 <div>
 <h2 id="predict">Before reading on: may these loops be swapped?</h2>
 <p>A stencil that updates an array in place. Each point reads the element above and to the right, and the element to its left, both already updated by earlier iterations.</p>
-<div class="codebox"><div class="bar"><span>the recorded stencil</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="k">for</span> (i = <span class="n">1</span>; i &lt; N; i++)
-  <span class="k">for</span> (j = <span class="n">1</span>; j &lt; N - <span class="n">1</span>; j++)
-    A[i][j] = (A[i-<span class="n">1</span>][j+<span class="n">1</span>] + A[i][j-<span class="n">1</span>]) * <span class="n">0.5</span>;</code></pre></div>
+<div class="codebox"><div class="bar"><span>the recorded stencil</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="k">for</span> (i = <span class="n">1</span>; i &lt; N; i++)
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (j = <span class="n">1</span>; j &lt; N - <span class="n">1</span>; j++)
+</span><span class="ln" style="--i:4"><span class="in">    </span>A[i][j] = (A[i-<span class="n">1</span>][j+<span class="n">1</span>] + A[i][j-<span class="n">1</span>]) * <span class="n">0.5</span>;</span></code></pre></div>
 </div>
 <div class="co predict" id="p-swap" data-right="c">
   <div class="h">Predict</div>
@@ -227,35 +227,35 @@
 <div id="rB"></div>
 </div>
 </div>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/07-polyhedral/skew.c#L28">programs/07-polyhedral/skew.c · 28-56</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="p">#define S(A, i, j) A[(i) * N + (j)] = (A[((i) - 1) * N + (j) + 1] + A[(i) * N + (j) - 1]) * 0.5f</span>
-<span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">max</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &gt; b ? a : b; }
-<span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">min</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &lt; b ? a : b; }
-
-<span class="k">static</span> <span class="t">void</span> <span class="f">original</span>(<span class="t">float</span> *A) {
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; N; i++)
-    <span class="k">for</span> (<span class="t">int</span> j = <span class="n">1</span>; j &lt; N - <span class="n">1</span>; j++) <span class="f">S</span>(A, i, j);
-}
-<span class="k">static</span> <span class="t">void</span> <span class="f">interchanged</span>(<span class="t">float</span> *A) {
-  <span class="k">for</span> (<span class="t">int</span> j = <span class="n">1</span>; j &lt; N - <span class="n">1</span>; j++)
-    <span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; N; i++) <span class="f">S</span>(A, i, j);
-}
-<span class="c">/* skewed: t = i + j; for fixed i, t runs over i+1 .. i+N-2 in the same order as j */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">skewed</span>(<span class="t">float</span> *A) {
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; N; i++)
-    <span class="k">for</span> (<span class="t">int</span> t = i + <span class="n">1</span>; t &lt; i + N - <span class="n">1</span>; t++) <span class="f">S</span>(A, i, t - i);
-}
-<span class="c">/* skewed and interchanged: t outer; for fixed t, i runs over the points of the wavefront */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">skewed_interch</span>(<span class="t">float</span> *A) {
-  <span class="k">for</span> (<span class="t">int</span> t = <span class="n">2</span>; t &lt; <span class="n">2</span> * N - <span class="n">2</span>; t++)
-    <span class="k">for</span> (<span class="t">int</span> i = <span class="f">max</span>(<span class="n">1</span>, t - (N - <span class="n">2</span>)); i &lt;= <span class="f">min</span>(N - <span class="n">1</span>, t - <span class="n">1</span>); i++) <span class="f">S</span>(A, i, t - i);
-}
-<span class="c">/* tiles of B × B in (i, t); tiles in lexicographic order, the original order inside a tile */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">skewed_tiled</span>(<span class="t">float</span> *A, <span class="t">int</span> B) {
-  <span class="k">for</span> (<span class="t">int</span> i0 = <span class="n">1</span>; i0 &lt; N; i0 += B)
-    <span class="k">for</span> (<span class="t">int</span> t0 = <span class="n">2</span>; t0 &lt; <span class="n">2</span> * N - <span class="n">2</span>; t0 += B)
-      <span class="k">for</span> (<span class="t">int</span> i = i0; i &lt; <span class="f">min</span>(i0 + B, N); i++)
-        <span class="k">for</span> (<span class="t">int</span> t = <span class="f">max</span>(t0, i + <span class="n">1</span>); t &lt; <span class="f">min</span>(t0 + B, i + N - <span class="n">1</span>); t++) <span class="f">S</span>(A, i, t - i);
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/07-polyhedral/skew.c#L28">programs/07-polyhedral/skew.c · 28-56</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="p">#define S(A, i, j) A[(i) * N + (j)] = (A[((i) - 1) * N + (j) + 1] + A[(i) * N + (j) - 1]) * 0.5f</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">max</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &gt; b ? a : b; }
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">min</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &lt; b ? a : b; }
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">original</span>(<span class="t">float</span> *A) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; N; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">1</span>; j &lt; N - <span class="n">1</span>; j++) <span class="f">S</span>(A, i, j);
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">interchanged</span>(<span class="t">float</span> *A) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">1</span>; j &lt; N - <span class="n">1</span>; j++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; N; i++) <span class="f">S</span>(A, i, j);
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="c">/* skewed: t = i + j; for fixed i, t runs over i+1 .. i+N-2 in the same order as j */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">skewed</span>(<span class="t">float</span> *A) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; N; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> t = i + <span class="n">1</span>; t &lt; i + N - <span class="n">1</span>; t++) <span class="f">S</span>(A, i, t - i);
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="c">/* skewed and interchanged: t outer; for fixed t, i runs over the points of the wavefront */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">skewed_interch</span>(<span class="t">float</span> *A) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> t = <span class="n">2</span>; t &lt; <span class="n">2</span> * N - <span class="n">2</span>; t++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> i = <span class="f">max</span>(<span class="n">1</span>, t - (N - <span class="n">2</span>)); i &lt;= <span class="f">min</span>(N - <span class="n">1</span>, t - <span class="n">1</span>); i++) <span class="f">S</span>(A, i, t - i);
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="c">/* tiles of B × B in (i, t); tiles in lexicographic order, the original order inside a tile */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">skewed_tiled</span>(<span class="t">float</span> *A, <span class="t">int</span> B) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i0 = <span class="n">1</span>; i0 &lt; N; i0 += B)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> t0 = <span class="n">2</span>; t0 &lt; <span class="n">2</span> * N - <span class="n">2</span>; t0 += B)
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> i = i0; i &lt; <span class="f">min</span>(i0 + B, N); i++)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> t = <span class="f">max</span>(t0, i + <span class="n">1</span>); t &lt; <span class="f">min</span>(t0 + B, i + N - <span class="n">1</span>); t++) <span class="f">S</span>(A, i, t - i);
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 <div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/07-polyhedral_skew.tsv">raw record: 07-polyhedral_skew.tsv</a></div><pre><code># array	2048 x 2048 float32
 # compiler	Ubuntu Clang 18.1.3 (1ubuntu1)
 # timing	median of 5 runs (initialisation not timed); giter_per_s counts (N-1)(N-2) updates

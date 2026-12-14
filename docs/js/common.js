@@ -60,6 +60,24 @@ function hl(code, lang) {
   }
   return out + esc(code.slice(pos));
 }
+/* Listings that wrap long lines instead of scrolling: the same rule as highlight.py's WRAP and
+   wrap_lines. Each line becomes a <span class="ln"> holding its own newline, so textContent and Copy
+   are unchanged; the hanging indent of a wrapped line is the line's indent plus --h columns. */
+const WRAP = {cuda: 3, c: 3, wgsl: 3, mlir: 3, js: 3, llvm: 3, toy: 2, python: 2, shell: 2};
+function wrapLines(markup) {
+  const out = []; let line = [], open = null;
+  const flush = nl => {
+    const text = line.join('').replace(/<[^>]+>/g, ''), ind = text.length - text.replace(/^ +/, '').length;
+    const body = line.join('').replace(/^((?:<span[^>]*>)?)( +)/, '$1<span class="in">$2</span>');
+    out.push(`<span class="ln" style="--i:${ind}">${body}${open ? '</span>' : ''}${nl ? '\n' : ''}</span>`);
+  };
+  markup.split(/(<[^>]+>)/).forEach(tok => {
+    if (tok.startsWith('<')) { line.push(tok); open = tok.startsWith('</') ? null : tok; return; }
+    tok.split('\n').forEach((part, k) => { if (k) { flush(true); line = open ? [open] : []; } line.push(part); });
+  });
+  flush(false);
+  return out.join('');
+}
 function autoHL() {
   document.querySelectorAll('pre').forEach(p => { const c = p.querySelector(':scope > code[class^="lang-"]'); if (c && !p.dataset.hl && HL[c.className.slice(5)]) p.dataset.hl = c.className.slice(5); });
   const run = p => {
@@ -69,7 +87,9 @@ function autoHL() {
     // replaces it, and then it is highlighted again); spans someone else wrote are left alone
     if (p._hlc && p._hlc.parentNode === p) { if (p._hl === lang + t) return; }
     else if (p.querySelector('span')) return;
-    p._hl = lang + t; p.innerHTML = `<code class="lang-${lang}">${hl(t, lang)}</code>`; p._hlc = p.firstChild;
+    p._hl = lang + t;
+    p.classList.toggle('wrap', !!WRAP[lang]); if (WRAP[lang]) p.style.setProperty('--h', WRAP[lang]);
+    p.innerHTML = `<code class="lang-${lang}">${WRAP[lang] ? wrapLines(hl(t, lang)) : hl(t, lang)}</code>`; p._hlc = p.firstChild;
   };
   document.querySelectorAll('pre[data-hl]').forEach(p => { run(p); new MutationObserver(() => run(p)).observe(p, {childList: true, attributes: true, attributeFilter: ['data-hl']}); });
 }
@@ -102,7 +122,7 @@ function predicts() {
 function copies() {
   document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
     const pre = b.closest('.codebox').querySelector('pre');
-    try { await navigator.clipboard.writeText(pre.innerText); b.textContent = t('copied'); }
+    try { await navigator.clipboard.writeText(pre.textContent); b.textContent = t('copied'); }
     catch (e) { b.textContent = t('copyFailed'); }
     setTimeout(() => { b.textContent = t('copy'); }, 1600);
   }));

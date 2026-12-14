@@ -71,10 +71,10 @@
 <div>
 <h2 id="predict">Before reading on: how far does softmax fuse?</h2>
 <p>Softmax over each row of a matrix is five primitive operations once decomposed: a maximum, a subtraction, an exponential, a sum and a division. The toy compiler fuses with all three rules on: elementwise chains, prologues into reductions, epilogues after a matmul.</p>
-<div class="codebox"><div class="bar"><span>softmax, decomposed</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
-e = <span class="f">exp</span>(x - m)
-z = <span class="f">sum</span>(e, axis=<span class="n">1</span>)
-y = e / z</code></pre></div>
+<div class="codebox"><div class="bar"><span>softmax, decomposed</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">e = <span class="f">exp</span>(x - m)
+</span><span class="ln" style="--i:0">z = <span class="f">sum</span>(e, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">y = e / z</span></code></pre></div>
 </div>
 <div class="co predict" id="p-softmax" data-right="b">
   <div class="h">Predict</div>
@@ -318,14 +318,14 @@ softmax_ops 8192x1024 max_abs_diff=1.49e-08
 <h2 id="decide">Legal is not the same as profitable</h2>
 <p>A fusion is <b>legal</b> when the merged kernel computes the same values: dependences are respected, and the code generator can express the loop. It is <b>profitable</b> when the merged kernel is faster than the parts. The toy compiler's <code>fuse</code> is greedy: it walks the graph in order and takes every legal fusion its rules allow. For fusions along an edge that is nearly always right, because they only remove traffic.</p>
 <p>Legality has a subtle side. In the program below, the add could join the relu's kernel or the matmul's. Put into the relu's kernel, which comes first, it would read <code>h</code> before the matmul has written it. A fusion rule therefore checks more than the edge it fuses along: a node may join a kernel only if none of its other inputs is computed by a later kernel. The toy compiler checks it, and puts the add into the matmul's epilogue: <span id="foK"></span>.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/repro/fuse_order.toy">programs/toyc/repro/fuse_order.toy</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="c"># Minimal reproducer: fusion puts the add into the kernel of relu (kernel 1),</span>
-<span class="c"># which then reads the matmul result before the matmul kernel (kernel 2) has run.</span>
-<span class="k">input</span> x[<span class="n">4</span>, <span class="n">4</span>]
-<span class="k">param</span> W[<span class="n">4</span>, <span class="n">4</span>]
-a = <span class="f">relu</span>(x)
-h = x @ W
-y = a + h
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/repro/fuse_order.toy">programs/toyc/repro/fuse_order.toy</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="c"># Minimal reproducer: fusion puts the add into the kernel of relu (kernel 1),</span>
+</span><span class="ln" style="--i:0"><span class="c"># which then reads the matmul result before the matmul kernel (kernel 2) has run.</span>
+</span><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">4</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">4</span>, <span class="n">4</span>]
+</span><span class="ln" style="--i:0">a = <span class="f">relu</span>(x)
+</span><span class="ln" style="--i:0">h = x @ W
+</span><span class="ln" style="--i:0">y = a + h
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <p>Recomputation is where greedy goes wrong. The table lists every value with several users. Greedy recomputes every legal one; the cost-based strategy tries every subset and keeps the one with the shortest model time. In softmax both agree. In layer norm, greedy copies <code>d = x − mu</code> for its two users, but neither copy can disappear: <code>d * d</code> reads its copy twice, and the toy compiler fuses only a producer with a single use, so the copies become two more kernels. Legal, and slower. In the attention head, recomputing the scaling <code>mul</code> alone gains nothing; it pays only together with the <code>exp</code> behind it.</p>
 <p>The sliders change the machine. On these programs they move the times more than the decisions: a few extra operations per element are cheap beside a tensor that no longer goes through memory. What defeats greedy here is structure, not arithmetic; a cost model catches both, which is why real compilers moved from fixed rules to cost models.</p>
 <div class="row" id="dP" style="margin:6px 0 10px"></div>

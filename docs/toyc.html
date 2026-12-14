@@ -137,11 +137,11 @@
 <div>
 <h2 id="predict">Before reading on: the same expression twice</h2>
 <p>The program below computes one dense layer twice and adds the results. Nothing has optimised it yet.</p>
-<div class="codebox"><div class="bar"><span>twice.toy</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">256</span>]
-y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(x @ W + b)
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>twice.toy</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 </div>
 <div class="co predict" id="p-twice" data-right="c">
   <div class="h">Predict</div>
@@ -250,19 +250,19 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(x @ W +
 <h2 id="parity">Two compilers, one answer</h2>
 <p>A reference is only as good as the confidence that it is right. So the toy compiler exists twice: once in JavaScript, on this page, and once in Python, written separately from the same rules (<code>programs/toyc/toyc.py</code>). A script runs both on the same programs and compares everything they produce: the SSA text and the log after every pass, the kernels, the cost, the buffer plan, the emitted C, and the interpreters' outputs on identical inputs. It then compiles the emitted C with clang and checks it against the interpreter. <span class="tag rec">recorded</span></p>
 <p>The check earned its keep: it found a real error in the fusion pass. In <code>a = relu(x); h = x @ W; y = a + h</code>, the add joined the relu's kernel and read <code>h</code> before the matmul's kernel had written it. Both compilers now refuse a grouping that would read a value before it exists; the program stays in the test set.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/parity.py#L1">programs/toyc/parity.py · 1-13</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-python"><span class="c">#!/usr/bin/env python3</span>
-<span class="s">&quot;&quot;</span><span class="s">&quot;Check that the Python twin (toyc.py) and the page&#x27;s compiler (site-src/js/toyc.js) agree.
-
-For every program in examples/ (and the reproducers in repro/) it compares, between the
-two implementations: the SSA text and the log after each pass, kernel counts, the cost
-model, the buffer plan, the emitted C, the sampled inputs, and the interpreter outputs.
-It then compiles the C that toyc emits with clang -O2, runs it on the same inputs and
-compares with the interpreter. A few malformed programs check that both parsers report
-the same error. The record is TSV on standard output (see programs/README.md).
-
-Environment: CLANG (default clang), BENCH_CPU (a CPU to pin the C runs to with taskset),
-WORK (a scratch directory, default a temporary one).
-&quot;</span><span class="s">&quot;&quot;</span></code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/parity.py#L1">programs/toyc/parity.py · 1-13</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="c">#!/usr/bin/env python3</span>
+</span><span class="ln" style="--i:0"><span class="s">&quot;&quot;</span><span class="s">&quot;Check that the Python twin (toyc.py) and the page&#x27;s compiler (site-src/js/toyc.js) agree.</span>
+</span><span class="ln" style="--i:0"><span class="s"></span>
+</span><span class="ln" style="--i:0"><span class="s">For every program in examples/ (and the reproducers in repro/) it compares, between the</span>
+</span><span class="ln" style="--i:0"><span class="s">two implementations: the SSA text and the log after each pass, kernel counts, the cost</span>
+</span><span class="ln" style="--i:0"><span class="s">model, the buffer plan, the emitted C, the sampled inputs, and the interpreter outputs.</span>
+</span><span class="ln" style="--i:0"><span class="s">It then compiles the C that toyc emits with clang -O2, runs it on the same inputs and</span>
+</span><span class="ln" style="--i:0"><span class="s">compares with the interpreter. A few malformed programs check that both parsers report</span>
+</span><span class="ln" style="--i:0"><span class="s">the same error. The record is TSV on standard output (see programs/README.md).</span>
+</span><span class="ln" style="--i:0"><span class="s"></span>
+</span><span class="ln" style="--i:0"><span class="s">Environment: CLANG (default clang), BENCH_CPU (a CPU to pin the C runs to with taskset),</span>
+</span><span class="ln" style="--i:0"><span class="s">WORK (a scratch directory, default a temporary one).</span>
+</span><span class="ln" style="--i:0"><span class="s">&quot;</span><span class="s">&quot;&quot;</span></span></code></pre></div>
 </div>
 <div>
 <div style="overflow-x:auto"><table id="parT"><thead><tr><th>example</th><th>passes equal</th><th>outputs identical</th><th>C vs interpreter</th><th>kernels unfused → fused</th></tr></thead><tbody></tbody></table></div>

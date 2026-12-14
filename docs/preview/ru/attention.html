@@ -150,38 +150,38 @@
 <p>Статья <i>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</i> применила онлайн softmax к вниманию и построила его вокруг иерархии памяти. Q режется на блоки строк, K и V — на блоки ключей. Для одного блока Q ядро загружает блок K, считает этот тайл оценок в быстрой памяти на кристалле, обновляет <code>m</code>, <code>l</code> и <code>acc</code> каждой строки, умножает на соответствующий блок V и идёт дальше. Оценки тайла используются один раз и выбрасываются. Результат — точное внимание, не приближение, с памятью, линейной по S.</p>
 <p>Статья считает обращения к HBM: стандартная реализация перемещает Θ(Sd + S²) значений, тайловая — Θ(S²d²/M) при памяти на кристалле в M значений, потому что каждый блок K и V перечитывается по разу на блок Q, а блок Q может иметь около M/d строк. График показывает этот компромисс для одной головы: большие тайлы Q реже перечитывают K и V и требуют больше из 64 КиБ разделяемой памяти и регистров SM архитектуры Turing. Первая версия обходила блоки K/V во внешнем цикле и блоки Q во внутреннем; <i>FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</i> поменяла циклы местами, так что каждая программа владеет блоком Q и держит свой аккумулятор в регистрах — это форма ниже. Для обучения обратный проход не хранит P: он сохраняет <code>m</code> и <code>l</code> по строкам и пересчитывает оценки, меняя флопы на байты.</p>
 <p>Ядро на Triton, записанное на 2080 Ti, — этот алгоритм в 30 строках: <code>exp2</code> с вложенным масштабом, <code>tl.dot</code> для обоих произведений, текущее состояние в трёх блоках регистров.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/tkernels.py#L68">programs/gpu/tkernels.py · 68-99</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python"><span class="v">@triton.jit</span>
-<span class="k">def</span> <span class="f">attn_kernel</span>(Q, K, V, O, sm_scale, N_CTX,
-                BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, HEAD_DIM: tl.constexpr):
-    <span class="c"># Fused attention with online softmax. One program owns BLOCK_M queries of one</span>
-    <span class="c"># (batch, head) and walks over all keys in blocks of BLOCK_N, keeping a running</span>
-    <span class="c"># maximum m_i, a running sum l_i and an unnormalised output acc in registers.</span>
-    <span class="c"># Q, K, V, O are contiguous [batch*heads, N_CTX, HEAD_DIM]; N_CTX % BLOCK_M == 0</span>
-    <span class="c"># and N_CTX % BLOCK_N == 0.</span>
-    start_m = tl.<span class="f">program_id</span>(<span class="n">0</span>)
-    off_bh = tl.<span class="f">program_id</span>(<span class="n">1</span>)
-    base = off_bh.<span class="f">to</span>(tl.int64) * N_CTX * HEAD_DIM
-    offs_m = start_m * BLOCK_M + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_M)
-    offs_n = tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_N)
-    offs_d = tl.<span class="f">arange</span>(<span class="n">0</span>, HEAD_DIM)
-    q = tl.<span class="f">load</span>(Q + base + offs_m[:, <span class="k">None</span>] * HEAD_DIM + offs_d[<span class="k">None</span>, :])
-    m_i = tl.<span class="f">full</span>((BLOCK_M,), -<span class="f">float</span>(<span class="s">&quot;inf&quot;</span>), dtype=tl.float32)
-    l_i = tl.<span class="f">zeros</span>((BLOCK_M,), dtype=tl.float32)
-    acc = tl.<span class="f">zeros</span>((BLOCK_M, HEAD_DIM), dtype=tl.float32)
-    qk_scale = sm_scale * <span class="n">1.4426950408889634</span>  <span class="c"># exp(x) = exp2(x * log2(e))</span>
-    <span class="k">for</span> start_n <span class="k">in</span> <span class="f">range</span>(<span class="n">0</span>, N_CTX, BLOCK_N):
-        kt = tl.<span class="f">load</span>(K + base + (start_n + offs_n)[<span class="k">None</span>, :] * HEAD_DIM + offs_d[:, <span class="k">None</span>])
-        qk = tl.<span class="f">dot</span>(q, kt) * qk_scale
-        m_new = tl.<span class="f">maximum</span>(m_i, tl.<span class="f">max</span>(qk, <span class="n">1</span>))
-        p = tl.math.<span class="f">exp2</span>(qk - m_new[:, <span class="k">None</span>])
-        alpha = tl.math.<span class="f">exp2</span>(m_i - m_new)
-        l_i = l_i * alpha + tl.<span class="f">sum</span>(p, <span class="n">1</span>)
-        acc = acc * alpha[:, <span class="k">None</span>]
-        v = tl.<span class="f">load</span>(V + base + (start_n + offs_n)[:, <span class="k">None</span>] * HEAD_DIM + offs_d[<span class="k">None</span>, :])
-        acc = tl.<span class="f">dot</span>(p.<span class="f">to</span>(v.dtype), v, acc)
-        m_i = m_new
-    acc = acc / l_i[:, <span class="k">None</span>]
-    tl.<span class="f">store</span>(O + base + offs_m[:, <span class="k">None</span>] * HEAD_DIM + offs_d[<span class="k">None</span>, :], acc.<span class="f">to</span>(O.dtype.element_ty))</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/tkernels.py#L68">programs/gpu/tkernels.py · 68-99</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="v">@triton.jit</span>
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">attn_kernel</span>(Q, K, V, O, sm_scale, N_CTX,
+</span><span class="ln" style="--i:16"><span class="in">                </span>BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, HEAD_DIM: tl.constexpr):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># Fused attention with online softmax. One program owns BLOCK_M queries of one</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># (batch, head) and walks over all keys in blocks of BLOCK_N, keeping a running</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># maximum m_i, a running sum l_i and an unnormalised output acc in registers.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># Q, K, V, O are contiguous [batch*heads, N_CTX, HEAD_DIM]; N_CTX % BLOCK_M == 0</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># and N_CTX % BLOCK_N == 0.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>start_m = tl.<span class="f">program_id</span>(<span class="n">0</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>off_bh = tl.<span class="f">program_id</span>(<span class="n">1</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>base = off_bh.<span class="f">to</span>(tl.int64) * N_CTX * HEAD_DIM
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_m = start_m * BLOCK_M + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_M)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_n = tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_N)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_d = tl.<span class="f">arange</span>(<span class="n">0</span>, HEAD_DIM)
+</span><span class="ln" style="--i:4"><span class="in">    </span>q = tl.<span class="f">load</span>(Q + base + offs_m[:, <span class="k">None</span>] * HEAD_DIM + offs_d[<span class="k">None</span>, :])
+</span><span class="ln" style="--i:4"><span class="in">    </span>m_i = tl.<span class="f">full</span>((BLOCK_M,), -<span class="f">float</span>(<span class="s">&quot;inf&quot;</span>), dtype=tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span>l_i = tl.<span class="f">zeros</span>((BLOCK_M,), dtype=tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span>acc = tl.<span class="f">zeros</span>((BLOCK_M, HEAD_DIM), dtype=tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span>qk_scale = sm_scale * <span class="n">1.4426950408889634</span>  <span class="c"># exp(x) = exp2(x * log2(e))</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> start_n <span class="k">in</span> <span class="f">range</span>(<span class="n">0</span>, N_CTX, BLOCK_N):
+</span><span class="ln" style="--i:8"><span class="in">        </span>kt = tl.<span class="f">load</span>(K + base + (start_n + offs_n)[<span class="k">None</span>, :] * HEAD_DIM + offs_d[:, <span class="k">None</span>])
+</span><span class="ln" style="--i:8"><span class="in">        </span>qk = tl.<span class="f">dot</span>(q, kt) * qk_scale
+</span><span class="ln" style="--i:8"><span class="in">        </span>m_new = tl.<span class="f">maximum</span>(m_i, tl.<span class="f">max</span>(qk, <span class="n">1</span>))
+</span><span class="ln" style="--i:8"><span class="in">        </span>p = tl.math.<span class="f">exp2</span>(qk - m_new[:, <span class="k">None</span>])
+</span><span class="ln" style="--i:8"><span class="in">        </span>alpha = tl.math.<span class="f">exp2</span>(m_i - m_new)
+</span><span class="ln" style="--i:8"><span class="in">        </span>l_i = l_i * alpha + tl.<span class="f">sum</span>(p, <span class="n">1</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span>acc = acc * alpha[:, <span class="k">None</span>]
+</span><span class="ln" style="--i:8"><span class="in">        </span>v = tl.<span class="f">load</span>(V + base + (start_n + offs_n)[:, <span class="k">None</span>] * HEAD_DIM + offs_d[<span class="k">None</span>, :])
+</span><span class="ln" style="--i:8"><span class="in">        </span>acc = tl.<span class="f">dot</span>(p.<span class="f">to</span>(v.dtype), v, acc)
+</span><span class="ln" style="--i:8"><span class="in">        </span>m_i = m_new
+</span><span class="ln" style="--i:4"><span class="in">    </span>acc = acc / l_i[:, <span class="k">None</span>]
+</span><span class="ln" style="--i:4"><span class="in">    </span>tl.<span class="f">store</span>(O + base + offs_m[:, <span class="k">None</span>] * HEAD_DIM + offs_d[<span class="k">None</span>, :], acc.<span class="f">to</span>(O.dtype.element_ty))</span></code></pre></div>
 </div>
 <div>
 <div class="sl"><label for="iS">Длина последовательности S (степени 2)</label><output id="iSo"></output></div>

@@ -228,21 +228,21 @@
 <h2 id="recorded">Против C из главы 8 <span class="tag rec">записано</span></h2>
 <p>Глава 8 пишет то же умножение на C — от трёх циклов до упакованного микроядра на многих ядрах — и записывает его на сервере. У её блочной версии размеры тайлов выбраны вручную и заданы константами: ровно такие числа и выбирает тюнер. Столбцы ставят записанные версии на C при n = 256 рядом с лучшим ядром, которое эта страница нашла при n = 256 в вашем браузере.</p>
 <p>Две оговорки. Машины разные: запись сделана на серверном процессоре, столбец JavaScript — на вашем. И языки различаются тем, что делает с теми же циклами компилятор под ними: clang векторизует внутренний цикл <code>ikj</code> с шагом 1 SIMD-инструкциями, по несколько float за раз (256-битные векторы в ассемблере, который тот же clang с теми же флагами выдал в записи главы 10), а движок JavaScript выполняет эти циклы по одному скаляру. Никакой выбор тайлов этот разрыв не закроет: его закрывает генерация кода (глава 10), а не поиск. Поиск выбирает лучшую точку того пространства, которое умеет выразить генератор.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L76">programs/08-matmul/matmul.c · 76-90</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- 3. blocked: ikj on BI × BK × BJ tiles ---- */</span>
-<span class="p">#define BI 64</span>
-<span class="p">#define BK 128</span>
-<span class="p">#define BJ 256</span>
-<span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">min</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &lt; b ? a : b; }
-<span class="k">static</span> <span class="t">void</span> <span class="f">mm_blocked</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
-  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
-  <span class="k">for</span> (<span class="t">int</span> i0 = <span class="n">0</span>; i0 &lt; n; i0 += BI)
-    <span class="k">for</span> (<span class="t">int</span> k0 = <span class="n">0</span>; k0 &lt; n; k0 += BK)
-      <span class="k">for</span> (<span class="t">int</span> j0 = <span class="n">0</span>; j0 &lt; n; j0 += BJ)
-        <span class="k">for</span> (<span class="t">int</span> i = i0; i &lt; <span class="f">min</span>(i0 + BI, n); i++)
-          <span class="k">for</span> (<span class="t">int</span> k = k0; k &lt; <span class="f">min</span>(k0 + BK, n); k++) {
-            <span class="t">float</span> a = A[i * n + k];
-            <span class="k">for</span> (<span class="t">int</span> j = j0; j &lt; <span class="f">min</span>(j0 + BJ, n); j++) C[i * n + j] += a * B[k * n + j];
-          }</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L76">programs/08-matmul/matmul.c · 76-90</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* ---- 3. blocked: ikj on BI × BK × BJ tiles ---- */</span>
+</span><span class="ln" style="--i:0"><span class="p">#define BI 64</span>
+</span><span class="ln" style="--i:0"><span class="p">#define BK 128</span>
+</span><span class="ln" style="--i:0"><span class="p">#define BJ 256</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="k">inline</span> <span class="t">int</span> <span class="f">min</span>(<span class="t">int</span> a, <span class="t">int</span> b) { <span class="k">return</span> a &lt; b ? a : b; }
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">mm_blocked</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i0 = <span class="n">0</span>; i0 &lt; n; i0 += BI)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> k0 = <span class="n">0</span>; k0 &lt; n; k0 += BK)
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> j0 = <span class="n">0</span>; j0 &lt; n; j0 += BJ)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> i = i0; i &lt; <span class="f">min</span>(i0 + BI, n); i++)
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">for</span> (<span class="t">int</span> k = k0; k &lt; <span class="f">min</span>(k0 + BK, n); k++) {
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="t">float</span> a = A[i * n + k];
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="k">for</span> (<span class="t">int</span> j = j0; j &lt; <span class="f">min</span>(j0 + BJ, n); j++) C[i * n + j] += a * B[k * n + j];
+</span><span class="ln" style="--i:10"><span class="in">          </span>}</span></code></pre></div>
 </div>
 <div>
 <p class="cap" id="recP"></p>
@@ -269,15 +269,15 @@ ukr_avx2_omp	8	256	0.282	119.11	1.24e-05	7	ok</code></pre></div>
 <div>
 <p>У ядра умножения на Triton параметры того же рода, что у ядра выше: тайл результата, который считает одна программа (<code>BLOCK_M</code> × <code>BLOCK_N</code>), шаг по общему измерению (<code>BLOCK_K</code>), и ещё два, которых у ядра в браузере нет: сколько варпов исполняют одну программу (<code>num_warps</code>) и сколько загрузок следующих тайлов держится в полёте, пока умножается текущий (<code>num_stages</code>; на этой видеокарте Triton 3.2 не конвейеризует, так что этот параметр ничего не меняет: <a href="gpu.html#pipelining">глава 11</a>). Запись прошла всю сетку, по три значения каждого параметра, на умножении fp16 размера 2048 и 4096 на GeForce RTX 2080 Ti, добавила четыре тайла крупнее сетки и замерила cuBLAS на тех же матрицах.</p>
 <p>Полный перебор здесь по карману, потому что пространство маленькое, а график показывает, зачем он всё-таки нужен. У разброса между лучшей и худшей конфигурацией есть причина, которой нет в пространстве браузера: когда тайлу нужно больше регистров, чем положено потоку, компилятор сбрасывает их в локальную память, и ядро падает с обрыва. Часть крупных тайлов (<span id="gpOOR">несколько</span>) не запускается вовсе: им нужно больше разделяемой памяти, чем блок может занять на этой видеокарте, и Triton бросает <code>OutOfResources</code> при загрузке скомпилированного ядра. Тюнер должен пережить такие точки и идти дальше.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/autotune.py#L24">programs/gpu/autotune.py · 24-32</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-python">
-BLOCKS = (<span class="n">32</span>, <span class="n">64</span>, <span class="n">128</span>)
-WARPS = (<span class="n">2</span>, <span class="n">4</span>, <span class="n">8</span>)
-STAGES = (<span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>)
-SIZES = (<span class="n">2048</span>, <span class="n">4096</span>)
-<span class="c"># Every configuration of the grid fits the 64 KiB of shared memory a block may use on sm_75</span>
-<span class="c"># (128x128x128 needs exactly 64 KiB), so a few larger tiles are added past the grid to show</span>
-<span class="c"># what an invalid configuration looks like.</span>
-EXTRA = [(<span class="n">256</span>, <span class="n">128</span>, <span class="n">64</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">128</span>, <span class="n">256</span>, <span class="n">128</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">256</span>, <span class="n">256</span>, <span class="n">64</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">256</span>, <span class="n">128</span>, <span class="n">128</span>, <span class="n">8</span>, <span class="n">2</span>)]</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/autotune.py#L24">programs/gpu/autotune.py · 24-32</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0">BLOCKS = (<span class="n">32</span>, <span class="n">64</span>, <span class="n">128</span>)
+</span><span class="ln" style="--i:0">WARPS = (<span class="n">2</span>, <span class="n">4</span>, <span class="n">8</span>)
+</span><span class="ln" style="--i:0">STAGES = (<span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>)
+</span><span class="ln" style="--i:0">SIZES = (<span class="n">2048</span>, <span class="n">4096</span>)
+</span><span class="ln" style="--i:0"><span class="c"># Every configuration of the grid fits the 64 KiB of shared memory a block may use on sm_75</span>
+</span><span class="ln" style="--i:0"><span class="c"># (128x128x128 needs exactly 64 KiB), so a few larger tiles are added past the grid to show</span>
+</span><span class="ln" style="--i:0"><span class="c"># what an invalid configuration looks like.</span>
+</span><span class="ln" style="--i:0">EXTRA = [(<span class="n">256</span>, <span class="n">128</span>, <span class="n">64</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">128</span>, <span class="n">256</span>, <span class="n">128</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">256</span>, <span class="n">256</span>, <span class="n">64</span>, <span class="n">8</span>, <span class="n">2</span>), (<span class="n">256</span>, <span class="n">128</span>, <span class="n">128</span>, <span class="n">8</span>, <span class="n">2</span>)]</span></code></pre></div>
 </div>
 <div>
 <div class="panel">

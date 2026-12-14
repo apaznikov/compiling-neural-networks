@@ -225,20 +225,20 @@
 <li>Benchmarks are pinned to <code>CPUS</code> (default <code>32-39</code>; set it to processors your machine has) and the single-threaded ones to the first of them; <code>THREADS</code> OpenMP threads for matmul (default 8). Check that those processors are idle: their load is recorded in <code>cpu_idle_before.txt</code>.</li>
 <li>Nothing is built in parallel; a whole run takes about a minute.</li>
 </ul>
-<div class="codebox"><div class="bar"><span>from the repository root</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-shell"><span class="k">cd</span> programs
-RUN_DATE=<span class="v">$(</span>date +%F) LLVM_BIN=/path/to/llvm-build/bin CC=clang \
-  CPUS=4-11 THREADS=<span class="n">8</span> ./run.sh
-<span class="k">cd</span> ..
-python3 site-src/build.py</code></pre></div>
+<div class="codebox"><div class="bar"><span>from the repository root</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-shell"><span class="ln" style="--i:0"><span class="k">cd</span> programs
+</span><span class="ln" style="--i:0">RUN_DATE=<span class="v">$(</span>date +%F) LLVM_BIN=/path/to/llvm-build/bin CC=clang \
+</span><span class="ln" style="--i:2"><span class="in">  </span>CPUS=4-11 THREADS=<span class="n">8</span> ./run.sh
+</span><span class="ln" style="--i:0"><span class="k">cd</span> ..
+</span><span class="ln" style="--i:0">python3 site-src/build.py</span></code></pre></div>
 <h3>GPU programs</h3>
 <ul>
 <li>An NVIDIA GPU and the image <code>pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel</code> (PyTorch 2.6.0, Triton 3.2.0); the exact digest is in <code>runs/&lt;date&gt;/GPU.md</code>. Newer Triton versions failed or lowered fp16 <code>tl.dot</code> without tensor cores on the recorded Turing GPU; the same file says which.</li>
 <li>Exactly one GPU visible inside the container, as device 0; <code>run.sh</code> started from <code>programs/gpu</code> with <code>RUN_DATE</code> set. The record reserved 8 host processors and sets <code>TORCHINDUCTOR_COMPILE_THREADS=8</code>.</li>
 <li>The repository is mounted at <code>/w</code>, which is why paths in the records begin with <code>/w/programs/gpu</code>.</li>
 </ul>
-<div class="codebox"><div class="bar"><span>an example invocation; adapt the device and processors</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-shell">docker run <span class="v">--rm</span> <span class="v">--gpus</span> &#x27;<span class="s">&quot;device=0&quot;</span>&#x27; <span class="v">--cpuset-cpus</span> 4-11 \
-  <span class="v">-v</span> <span class="s">&quot;$PWD&quot;</span>:/w <span class="v">-w</span> /w/programs/gpu <span class="v">-e</span> RUN_DATE=<span class="v">$(</span>date +%F) \
-  pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel sh run.sh</code></pre></div>
+<div class="codebox"><div class="bar"><span>an example invocation; adapt the device and processors</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-shell"><span class="ln" style="--i:0">docker run <span class="v">--rm</span> <span class="v">--gpus</span> &#x27;<span class="s">&quot;device=0&quot;</span>&#x27; <span class="v">--cpuset-cpus</span> 4-11 \
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="v">-v</span> <span class="s">&quot;$PWD&quot;</span>:/w <span class="v">-w</span> /w/programs/gpu <span class="v">-e</span> RUN_DATE=<span class="v">$(</span>date +%F) \
+</span><span class="ln" style="--i:2"><span class="in">  </span>pytorch/pytorch:2.6.0-cuda12.4-cudnn9-devel sh run.sh</span></code></pre></div>
 </div>
 <div>
 <h3 style="margin-top:0">Common questions</h3>
@@ -247,20 +247,20 @@ python3 site-src/build.py</code></pre></div>
 <p><b>The MLIR stage fails.</b> The pass names in <code>pipeline.py</code> follow the LLVM revision in <code>tools.txt</code> of the record; MLIR renames passes between versions. Build that revision, or adapt the pass lists and note it in the report.</p>
 <p><b>No performance counters on the GPU.</b> The record had none either (Nsight Compute could not read them on the host), which is why the chapters derive bytes and flops from the code.</p>
 <p><b>Only some records changed.</b> Each script writes only its own files; a CPU-only run into a new directory leaves the GPU records behind. Copy the <code>gpu_*</code> files and <code>GPU.md</code> into the new directory, or run both scripts with the same <code>RUN_DATE</code>.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/run.sh#L1">programs/gpu/run.sh · 1-14</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-shell"><span class="c">#!/bin/sh</span>
-<span class="c"># Record one run of every GPU program into runs/&lt;date&gt;/, files prefixed gpu_.</span>
-<span class="c"># Run inside the PyTorch container, from the programs/gpu directory, with exactly one GPU</span>
-<span class="c"># visible (it appears as device 0).</span>
-<span class="k">set</span> <span class="v">-u</span>
-out=<span class="v">$(</span><span class="k">cd</span> ../../runs &amp;&amp; pwd)/<span class="v">${RUN_DATE:?set RUN_DATE}</span>
-mkdir <span class="v">-p</span> <span class="s">&quot;$out&quot;</span>
-<span class="k">export</span> OUT=<span class="s">&quot;$out&quot;</span>
-<span class="k">export</span> PYTHONHASHSEED=<span class="n">0</span>
-<span class="k">export</span> TRITON_CACHE_DIR=/tmp/triton-cache
-<span class="k">export</span> TORCHINDUCTOR_CACHE_DIR=/tmp/inductor-cache
-<span class="k">export</span> TORCHINDUCTOR_COMPILE_THREADS=<span class="n">8</span>
-ulimit <span class="v">-c</span> <span class="n">0</span>
-</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/run.sh#L1">programs/gpu/run.sh · 1-14</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-shell"><span class="ln" style="--i:0"><span class="c">#!/bin/sh</span>
+</span><span class="ln" style="--i:0"><span class="c"># Record one run of every GPU program into runs/&lt;date&gt;/, files prefixed gpu_.</span>
+</span><span class="ln" style="--i:0"><span class="c"># Run inside the PyTorch container, from the programs/gpu directory, with exactly one GPU</span>
+</span><span class="ln" style="--i:0"><span class="c"># visible (it appears as device 0).</span>
+</span><span class="ln" style="--i:0"><span class="k">set</span> <span class="v">-u</span>
+</span><span class="ln" style="--i:0">out=<span class="v">$(</span><span class="k">cd</span> ../../runs &amp;&amp; pwd)/<span class="v">${RUN_DATE:?set RUN_DATE}</span>
+</span><span class="ln" style="--i:0">mkdir <span class="v">-p</span> <span class="s">&quot;$out&quot;</span>
+</span><span class="ln" style="--i:0"><span class="k">export</span> OUT=<span class="s">&quot;$out&quot;</span>
+</span><span class="ln" style="--i:0"><span class="k">export</span> PYTHONHASHSEED=<span class="n">0</span>
+</span><span class="ln" style="--i:0"><span class="k">export</span> TRITON_CACHE_DIR=/tmp/triton-cache
+</span><span class="ln" style="--i:0"><span class="k">export</span> TORCHINDUCTOR_CACHE_DIR=/tmp/inductor-cache
+</span><span class="ln" style="--i:0"><span class="k">export</span> TORCHINDUCTOR_COMPILE_THREADS=<span class="n">8</span>
+</span><span class="ln" style="--i:0">ulimit <span class="v">-c</span> <span class="n">0</span>
+</span><span class="ln" style="--i:0"></span></code></pre></div>
 </div>
 </div>
 </section>

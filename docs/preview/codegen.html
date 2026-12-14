@@ -89,20 +89,20 @@
 <div>
 <h2 id="predict">Before reading on: which loop is refused?</h2>
 <p>Four small loops were compiled with clang 18 at <code>-O3 -march=native</code>, once more with <code>-ffast-math</code>, and the loop vectoriser was asked to explain every decision.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/10-codegen/loops.c#L5">programs/10-codegen/loops.c · 5-8,12-17,34-37</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="t">void</span> <span class="f">saxpy</span>(<span class="t">int</span> n, <span class="t">float</span> a, <span class="k">const</span> <span class="t">float</span> *restrict x, <span class="t">float</span> *restrict y) {
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
-    y[i] = a * x[i] + y[i];
-}
-<span class="t">float</span> <span class="f">dot</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *x, <span class="k">const</span> <span class="t">float</span> *y) {
-  <span class="t">float</span> s = <span class="n">0.0f</span>;
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
-    s += x[i] * y[i];
-  <span class="k">return</span> s;
-}
-<span class="t">void</span> <span class="f">recurrence</span>(<span class="t">int</span> n, <span class="t">float</span> a, <span class="t">float</span> *restrict x, <span class="k">const</span> <span class="t">float</span> *restrict y) {
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; n; i++)
-    x[i] = a * x[i - <span class="n">1</span>] + y[i];
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/10-codegen/loops.c#L5">programs/10-codegen/loops.c · 5-8,12-17,34-37</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="t">void</span> <span class="f">saxpy</span>(<span class="t">int</span> n, <span class="t">float</span> a, <span class="k">const</span> <span class="t">float</span> *restrict x, <span class="t">float</span> *restrict y) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span>y[i] = a * x[i] + y[i];
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="t">float</span> <span class="f">dot</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *x, <span class="k">const</span> <span class="t">float</span> *y) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="t">float</span> s = <span class="n">0.0f</span>;
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span>s += x[i] * y[i];
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">return</span> s;
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="t">void</span> <span class="f">recurrence</span>(<span class="t">int</span> n, <span class="t">float</span> a, <span class="t">float</span> *restrict x, <span class="k">const</span> <span class="t">float</span> *restrict y) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">1</span>; i &lt; n; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span>x[i] = a * x[i - <span class="n">1</span>] + y[i];
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 <div class="co predict" id="p-refused" data-right="c">
   <div class="h">Predict</div>
@@ -144,8 +144,8 @@ loops.c:35:3: remark: loop not vectorized [-Rpass-missed=loop-vectorize]
       |   ^</code></pre></div>
 </div>
 <div>
-<div class="codebox"><div class="bar"><span>the loop the widget shows</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-c"><span class="k">for</span> (i = d; i &lt; n; i++)
-  a[i] = <span class="n">0.5f</span> * a[i - d] + b[i];</code></pre></div>
+<div class="codebox"><div class="bar"><span>the loop the widget shows</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="k">for</span> (i = d; i &lt; n; i++)
+</span><span class="ln" style="--i:2"><span class="in">  </span>a[i] = <span class="n">0.5f</span> * a[i - d] + b[i];</span></code></pre></div>
 <div class="sl"><label for="dD">Dependence distance d</label><output id="dDo"></output></div>
 <input type="range" id="dD" min="1" max="20" step="1" value="1">
 <div class="lbl">Vector width VF</div>

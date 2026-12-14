@@ -77,8 +77,8 @@
 <div>
 <h2 id="predict">Прежде чем читать дальше: поменяйте два цикла местами</h2>
 <p>Первые две версии выполняют ровно те же умножения и сложения. Различается только порядок циклов: <code>i, j, k</code> вычисляет по одному элементу C за раз; <code>i, k, j</code> прибавляет строку B, умноженную на число, к строке C.</p>
-<div class="codebox"><div class="bar"><span>два внутренних цикла</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="k">for</span> (i) <span class="k">for</span> (j) <span class="k">for</span> (k)  C[i][j] += A[i][k] * B[k][j];   <span class="c">// naive</span>
-<span class="k">for</span> (i) <span class="k">for</span> (k) <span class="k">for</span> (j)  C[i][j] += A[i][k] * B[k][j];   <span class="c">// ikj</span></code></pre></div>
+<div class="codebox"><div class="bar"><span>два внутренних цикла</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="k">for</span> (i) <span class="k">for</span> (j) <span class="k">for</span> (k)  C[i][j] += A[i][k] * B[k][j];   <span class="c">// naive</span>
+</span><span class="ln" style="--i:0"><span class="k">for</span> (i) <span class="k">for</span> (k) <span class="k">for</span> (j)  C[i][j] += A[i][k] * B[k][j];   <span class="c">// ikj</span></span></code></pre></div>
 <p>На записанной машине при n = 1024 на одном ядре наивный порядок занимает <span class="num" id="pNaive"></span> мс.</p>
 </div>
 <div class="co predict" id="p-ikj" data-right="c">
@@ -100,25 +100,25 @@
 <h2 id="order">Порядок циклов: какая матрица как обходится</h2>
 <p>Память перемещается строками кэша по 64 байта, 16 float. Цикл, чей самый внутренний индекс идёт вдоль строки, использует все 16 float каждой загруженной строки кэша; цикл, идущий вниз по столбцу, использует один float на строку, а остальное выбрасывает. В умножении матриц каждая матрица индексируется двумя из трёх переменных цикла, поэтому самый внутренний цикл решает для каждой из A, B и C, читается ли она вдоль строки, вниз по столбцу или не читается вовсе (элемент остаётся в регистре).</p>
 <p>Выберите порядок и проиграйте его на матрицах 8 × 8. Ячейки, которых касается текущий самый внутренний цикл, отмечены; таблица считает строки кэша, загружаемые за одну внутреннюю итерацию, в модели с 16 float на строку.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L56">programs/08-matmul/matmul.c · 56-74</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- 1. naive: i, j, k ---- */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">mm_naive</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
-    <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; n; j++) {
-      <span class="t">float</span> acc = <span class="n">0</span>;
-      <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; n; k++) acc += A[i * n + k] * B[k * n + j];
-      C[i * n + j] = acc;
-    }
-}
-
-<span class="c">/* ---- 2. loop order i, k, j ---- */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">mm_ikj</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
-  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
-    <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; n; k++) {
-      <span class="t">float</span> a = A[i * n + k];
-      <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; n; j++) C[i * n + j] += a * B[k * n + j];
-    }
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L56">programs/08-matmul/matmul.c · 56-74</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* ---- 1. naive: i, j, k ---- */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">mm_naive</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; n; j++) {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="t">float</span> acc = <span class="n">0</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; n; k++) acc += A[i * n + k] * B[k * n + j];
+</span><span class="ln" style="--i:6"><span class="in">      </span>C[i * n + j] = acc;
+</span><span class="ln" style="--i:4"><span class="in">    </span>}
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:0"><span class="c">/* ---- 2. loop order i, k, j ---- */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">mm_ikj</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; n; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; n; k++) {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="t">float</span> a = A[i * n + k];
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; n; j++) C[i * n + j] += a * B[k * n + j];
+</span><span class="ln" style="--i:4"><span class="in">    </span>}
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 <div>
 <div class="lbl">Порядок циклов (от внешнего к внутреннему)</div>
@@ -144,27 +144,27 @@
 <p>Даже при хорошем порядке циклов B читается заново для каждой строки A: всего n раз. Когда B не помещается в кэш, каждый проход подтягивает её с уровня ниже. Блочное разбиение (тайлинг) режет циклы на блоки так, чтобы кусок B оставался в кэше, пока его используют многие строки A. Записанный прогон показывает, когда это важно: при n = 1024 матрица B размером 4 MiB уже не помещается в L2 на <span class="num" id="bL2"></span> MiB, и <code>ikj</code> падает с <span class="num" id="bIkj512"></span> до <span class="num" id="bIkj1024"></span> GFLOP/s, а блочная версия держит <span class="num" id="bBl1024"></span>. <span class="tag rec">записано</span></p>
 <p>Упаковка копирует блок в непрерывный буфер в том порядке, в котором его прочитает внутренний цикл. Копирование стоит O(n²), а затем блок читается O(n) раз: последовательные адреса, нет конфликтов наборов кэша на шагах, равных степени двойки, меньше страниц TLB, дополнение нулями на краях, так что ядру не нужно проверять границы.</p>
 <p>Быстрые версии используют структуру циклов GotoBLAS и BLIS: пять циклов вокруг микроядра и три размера блоков, выбираемые под процессор. Панель B, <code>KC × NC</code>, упаковывается под L3; блок A, <code>MC × KC</code>, — под L2; микропанель B, <code>KC × NR</code>, остаётся в L1, пока микроядро проходит по <code>MR</code> строк за раз. Двигайте ползунки: полосы сравнивают каждый объём данных с кэшами записанного процессора.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L171">programs/08-matmul/matmul.c · 171-191</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* the five loops around the micro-kernel: jc (NC), pc (KC), ic (MC), jr (NR), ir (MR) */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">mm_blis</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C, ukr_t ukr) {
-  <span class="t">float</span> *Ap = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (MC + MR) * KC), *Bp = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (NC + NR) * KC);
-  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
-  <span class="k">for</span> (<span class="t">int</span> jc = <span class="n">0</span>; jc &lt; n; jc += NC) {
-    <span class="t">int</span> nc = <span class="f">min</span>(NC, n - jc);
-    <span class="k">for</span> (<span class="t">int</span> pc = <span class="n">0</span>; pc &lt; n; pc += KC) {
-      <span class="t">int</span> kc = <span class="f">min</span>(KC, n - pc);
-      <span class="f">pack_b</span>(n, nc, kc, B + pc * n + jc, Bp);
-      <span class="k">for</span> (<span class="t">int</span> ic = <span class="n">0</span>; ic &lt; n; ic += MC) {
-        <span class="t">int</span> mc = <span class="f">min</span>(MC, n - ic);
-        <span class="f">pack_a</span>(n, mc, kc, A + ic * n + pc, Ap);
-        <span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
-          <span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; mc; ir += MR)
-            <span class="f">ukr</span>(kc, Ap + ir * kc, Bp + jr * kc, C + (ic + ir) * n + jc + jr, n, <span class="f">min</span>(MR, mc - ir), <span class="f">min</span>(NR, nc - jr));
-      }
-    }
-  }
-  <span class="f">free</span>(Ap);
-  <span class="f">free</span>(Bp);
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L171">programs/08-matmul/matmul.c · 171-191</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* the five loops around the micro-kernel: jc (NC), pc (KC), ic (MC), jr (NR), ir (MR) */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">mm_blis</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C, ukr_t ukr) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="t">float</span> *Ap = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (MC + MR) * KC), *Bp = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (NC + NR) * KC);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> jc = <span class="n">0</span>; jc &lt; n; jc += NC) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="t">int</span> nc = <span class="f">min</span>(NC, n - jc);
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> pc = <span class="n">0</span>; pc &lt; n; pc += KC) {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="t">int</span> kc = <span class="f">min</span>(KC, n - pc);
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="f">pack_b</span>(n, nc, kc, B + pc * n + jc, Bp);
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> ic = <span class="n">0</span>; ic &lt; n; ic += MC) {
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="t">int</span> mc = <span class="f">min</span>(MC, n - ic);
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="f">pack_a</span>(n, mc, kc, A + ic * n + pc, Ap);
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; mc; ir += MR)
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="f">ukr</span>(kc, Ap + ir * kc, Bp + jr * kc, C + (ic + ir) * n + jc + jr, n, <span class="f">min</span>(MR, mc - ir), <span class="f">min</span>(NR, nc - jr));
+</span><span class="ln" style="--i:6"><span class="in">      </span>}
+</span><span class="ln" style="--i:4"><span class="in">    </span>}
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">free</span>(Ap);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">free</span>(Bp);
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 <div>
 <div class="panel">
@@ -178,20 +178,20 @@
 <div class="lev" id="bLev"></div>
 </div>
 <p class="cap" id="bCap"></p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L113">programs/08-matmul/matmul.c · 113-126</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- packing for the micro-kernel versions (BLIS layout) ----
-   Ap: MR-row panels, each kc × MR, element (i, p) at p*MR + i; rows past m are zero.
-   Bp: NR-column panels, each kc × NR, element (p, j) at p*NR + j; columns past nc are zero. */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">pack_a</span>(<span class="t">int</span> n, <span class="t">int</span> mc, <span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *A, <span class="t">float</span> *Ap) {
-  <span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; mc; ir += MR)
-    <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
-      <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) Ap[ir * kc + p * MR + i] = ir + i &lt; mc ? A[(ir + i) * n + p] : <span class="n">0.0f</span>;
-  (<span class="t">void</span>)n;
-}
-<span class="k">static</span> <span class="t">void</span> <span class="f">pack_b</span>(<span class="t">int</span> n, <span class="t">int</span> nc, <span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *Bp) {
-  <span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
-    <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
-      <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) Bp[jr * kc + p * NR + j] = jr + j &lt; nc ? B[p * n + jr + j] : <span class="n">0.0f</span>;
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L113">programs/08-matmul/matmul.c · 113-126</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* ---- packing for the micro-kernel versions (BLIS layout) ----</span>
+</span><span class="ln" style="--i:3"><span class="c"><span class="in">   </span>Ap: MR-row panels, each kc × MR, element (i, p) at p*MR + i; rows past m are zero.</span>
+</span><span class="ln" style="--i:3"><span class="c"><span class="in">   </span>Bp: NR-column panels, each kc × NR, element (p, j) at p*NR + j; columns past nc are zero. */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">pack_a</span>(<span class="t">int</span> n, <span class="t">int</span> mc, <span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *A, <span class="t">float</span> *Ap) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; mc; ir += MR)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) Ap[ir * kc + p * MR + i] = ir + i &lt; mc ? A[(ir + i) * n + p] : <span class="n">0.0f</span>;
+</span><span class="ln" style="--i:2"><span class="in">  </span>(<span class="t">void</span>)n;
+</span><span class="ln" style="--i:0">}
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">pack_b</span>(<span class="t">int</span> n, <span class="t">int</span> nc, <span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *Bp) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) Bp[jr * kc + p * NR + j] = jr + j &lt; nc ? B[p * n + jr + j] : <span class="n">0.0f</span>;
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 </div>
 </section>
@@ -202,21 +202,21 @@
 <h2 id="ukernel">Микроядро: блок C в регистрах</h2>
 <p>Внутри всего блочного разбиения работу выполняет микроядро: блок C размером <code>MR × NR</code> остаётся в векторных регистрах на протяжении всего цикла по <code>k</code>. На каждом шаге оно загружает одну строку упакованной микропанели B (<code>NR</code> float, несколько векторных загрузок), размножает каждое из <code>MR</code> значений A на весь регистр и выдаёт <code>MR × NR / lanes</code> слитых умножений-сложений. Каждое загруженное значение используется несколько раз, поэтому загрузки больше не ограничивают скорость; её ограничивают только блоки FMA.</p>
 <p>Размер блока задаёт регистровый файл. В AVX2 есть 16 векторных регистров по 8 float: блок 6 × 16 занимает 12 аккумуляторов, плюс 2 под B и 1 под размноженное значение, всего 15. Ещё одной строке понадобилось бы 17, и компилятору пришлось бы выгружать аккумуляторы в память (spill). Каждый аккумулятор обновляется один раз за шаг, поэтому их должно быть достаточно и для того, чтобы покрыть задержку FMA: при двух блоках FMA и задержке около 4 тактов нужно не меньше 8 независимых цепочек.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L140">programs/08-matmul/matmul.c · 140-154</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- 6. the micro-kernel with AVX2/FMA intrinsics: 12 accumulators of 8 floats ---- */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">ukr_avx2</span>(<span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *restrict a, <span class="k">const</span> <span class="t">float</span> *restrict b, <span class="t">float</span> *restrict c, <span class="t">int</span> ldc, <span class="t">int</span> mr, <span class="t">int</span> nr) {
-<span class="p">#if HAVE_AVX2</span>
-  __m256 c00 = <span class="f">_mm256_setzero_ps</span>(), c01 = c00, c10 = c00, c11 = c00, c20 = c00, c21 = c00;
-  __m256 c30 = c00, c31 = c00, c40 = c00, c41 = c00, c50 = c00, c51 = c00;
-  <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++) {
-    __m256 b0 = <span class="f">_mm256_load_ps</span>(b + p * NR), b1 = <span class="f">_mm256_load_ps</span>(b + p * NR + <span class="n">8</span>);
-    __m256 x;
-    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">0</span>); c00 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c00); c01 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c01);
-    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">1</span>); c10 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c10); c11 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c11);
-    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">2</span>); c20 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c20); c21 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c21);
-    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">3</span>); c30 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c30); c31 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c31);
-    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">4</span>); c40 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c40); c41 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c41);
-    x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">5</span>); c50 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c50); c51 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c51);
-  }</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L140">programs/08-matmul/matmul.c · 140-154</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* ---- 6. the micro-kernel with AVX2/FMA intrinsics: 12 accumulators of 8 floats ---- */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">ukr_avx2</span>(<span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *restrict a, <span class="k">const</span> <span class="t">float</span> *restrict b, <span class="t">float</span> *restrict c, <span class="t">int</span> ldc, <span class="t">int</span> mr, <span class="t">int</span> nr) {
+</span><span class="ln" style="--i:0"><span class="p">#if HAVE_AVX2</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span>__m256 c00 = <span class="f">_mm256_setzero_ps</span>(), c01 = c00, c10 = c00, c11 = c00, c20 = c00, c21 = c00;
+</span><span class="ln" style="--i:2"><span class="in">  </span>__m256 c30 = c00, c31 = c00, c40 = c00, c41 = c00, c50 = c00, c51 = c00;
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++) {
+</span><span class="ln" style="--i:4"><span class="in">    </span>__m256 b0 = <span class="f">_mm256_load_ps</span>(b + p * NR), b1 = <span class="f">_mm256_load_ps</span>(b + p * NR + <span class="n">8</span>);
+</span><span class="ln" style="--i:4"><span class="in">    </span>__m256 x;
+</span><span class="ln" style="--i:4"><span class="in">    </span>x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">0</span>); c00 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c00); c01 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c01);
+</span><span class="ln" style="--i:4"><span class="in">    </span>x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">1</span>); c10 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c10); c11 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c11);
+</span><span class="ln" style="--i:4"><span class="in">    </span>x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">2</span>); c20 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c20); c21 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c21);
+</span><span class="ln" style="--i:4"><span class="in">    </span>x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">3</span>); c30 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c30); c31 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c31);
+</span><span class="ln" style="--i:4"><span class="in">    </span>x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">4</span>); c40 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c40); c41 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c41);
+</span><span class="ln" style="--i:4"><span class="in">    </span>x = <span class="f">_mm256_broadcast_ss</span>(a + p * MR + <span class="n">5</span>); c50 = <span class="f">_mm256_fmadd_ps</span>(x, b0, c50); c51 = <span class="f">_mm256_fmadd_ps</span>(x, b1, c51);
+</span><span class="ln" style="--i:2"><span class="in">  </span>}</span></code></pre></div>
 </div>
 <div>
 <div class="lbl">Векторные регистры</div>
@@ -279,36 +279,36 @@
 <p>Последняя ступень делит микроблоки между ядрами. В записанной программе все потоки сначала вместе упаковывают общую панель B и срез A, затем каждый берёт статическую долю микроблоков <code>(ir, jr)</code>; фазы разделены барьером. Восемь потоков работали на восьми физических ядрах с привязкой.</p>
 <p>Ускорение зависит от того, сколько работы приходится на один барьер. При n = 2048 восемь потоков быстрее одного в <span class="num" id="tX2048"></span> раз; при n = 256 — только в <span class="num" id="tX256"></span> раз, потому что упаковка и барьеры стоят примерно столько же, сколько арифметика. <span class="tag rec">записано</span></p>
 <p>В браузере последняя ступень лестницы запускает ядро на WebAssembly в Web Workers, каждый на полосе строк C. Воркеры здесь не разделяют память (для общей памяти нужна страница с cross-origin isolation), поэтому каждый упаковывает собственную копию B, а его полоса C копируется обратно. Ваша машина сообщает число логических процессоров: <span class="num" id="tHC"></span>; лестница использует воркеров: <span class="num" id="tW"></span>.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L195">programs/08-matmul/matmul.c · 195-224</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- 7. OpenMP: per (jc, pc) the whole A slice and the B panel are packed by all threads,
-   then the micro-tiles (ir, jr) are split statically between the threads ---- */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">mm_ukr_avx2_omp</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
-  <span class="t">int</span> mpad = (n + MR - <span class="n">1</span>) / MR * MR;
-  <span class="t">float</span> *Ap = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * mpad * KC), *Bp = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (NC + NR) * KC);
-  <span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
-<span class="p">#pragma omp parallel</span>
-  <span class="k">for</span> (<span class="t">int</span> jc = <span class="n">0</span>; jc &lt; n; jc += NC) {
-    <span class="t">int</span> nc = <span class="f">min</span>(NC, n - jc);
-    <span class="k">for</span> (<span class="t">int</span> pc = <span class="n">0</span>; pc &lt; n; pc += KC) {
-      <span class="t">int</span> kc = <span class="f">min</span>(KC, n - pc);
-<span class="p">#pragma omp for schedule(static)</span>
-      <span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
-        <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
-          <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) Bp[jr * kc + p * NR + j] = jr + j &lt; nc ? B[(pc + p) * n + jc + jr + j] : <span class="n">0.0f</span>;
-<span class="p">#pragma omp for schedule(static)</span>
-      <span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; n; ir += MR)
-        <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
-          <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) Ap[ir * kc + p * MR + i] = ir + i &lt; n ? A[(ir + i) * n + pc + p] : <span class="n">0.0f</span>;
-      <span class="t">int</span> tr = (n + MR - <span class="n">1</span>) / MR, tc = (nc + NR - <span class="n">1</span>) / NR;
-<span class="p">#pragma omp for schedule(static)</span>
-      <span class="k">for</span> (<span class="t">int</span> t = <span class="n">0</span>; t &lt; tr * tc; t++) {
-        <span class="t">int</span> ir = t / tc * MR, jr = t % tc * NR;
-        <span class="f">ukr_avx2</span>(kc, Ap + ir * kc, Bp + jr * kc, C + ir * n + jc + jr, n, <span class="f">min</span>(MR, n - ir), <span class="f">min</span>(NR, nc - jr));
-      }
-    }
-  }
-  <span class="f">free</span>(Ap);
-  <span class="f">free</span>(Bp);
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L195">programs/08-matmul/matmul.c · 195-224</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* ---- 7. OpenMP: per (jc, pc) the whole A slice and the B panel are packed by all threads,</span>
+</span><span class="ln" style="--i:3"><span class="c"><span class="in">   </span>then the micro-tiles (ir, jr) are split statically between the threads ---- */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">mm_ukr_avx2_omp</span>(<span class="t">int</span> n, <span class="k">const</span> <span class="t">float</span> *A, <span class="k">const</span> <span class="t">float</span> *B, <span class="t">float</span> *C) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="t">int</span> mpad = (n + MR - <span class="n">1</span>) / MR * MR;
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="t">float</span> *Ap = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * mpad * KC), *Bp = <span class="f">amalloc</span>(<span class="k">sizeof</span>(<span class="t">float</span>) * (NC + NR) * KC);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">memset</span>(C, <span class="n">0</span>, <span class="k">sizeof</span>(<span class="t">float</span>) * n * n);
+</span><span class="ln" style="--i:0"><span class="p">#pragma omp parallel</span>
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> jc = <span class="n">0</span>; jc &lt; n; jc += NC) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="t">int</span> nc = <span class="f">min</span>(NC, n - jc);
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> pc = <span class="n">0</span>; pc &lt; n; pc += KC) {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="t">int</span> kc = <span class="f">min</span>(KC, n - pc);
+</span><span class="ln" style="--i:0"><span class="p">#pragma omp for schedule(static)</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> jr = <span class="n">0</span>; jr &lt; nc; jr += NR)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) Bp[jr * kc + p * NR + j] = jr + j &lt; nc ? B[(pc + p) * n + jc + jr + j] : <span class="n">0.0f</span>;
+</span><span class="ln" style="--i:0"><span class="p">#pragma omp for schedule(static)</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> ir = <span class="n">0</span>; ir &lt; n; ir += MR)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+</span><span class="ln" style="--i:10"><span class="in">          </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) Ap[ir * kc + p * MR + i] = ir + i &lt; n ? A[(ir + i) * n + pc + p] : <span class="n">0.0f</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="t">int</span> tr = (n + MR - <span class="n">1</span>) / MR, tc = (nc + NR - <span class="n">1</span>) / NR;
+</span><span class="ln" style="--i:0"><span class="p">#pragma omp for schedule(static)</span>
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> t = <span class="n">0</span>; t &lt; tr * tc; t++) {
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="t">int</span> ir = t / tc * MR, jr = t % tc * NR;
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="f">ukr_avx2</span>(kc, Ap + ir * kc, Bp + jr * kc, C + ir * n + jc + jr, n, <span class="f">min</span>(MR, n - ir), <span class="f">min</span>(NR, nc - jr));
+</span><span class="ln" style="--i:6"><span class="in">      </span>}
+</span><span class="ln" style="--i:4"><span class="in">    </span>}
+</span><span class="ln" style="--i:2"><span class="in">  </span>}
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">free</span>(Ap);
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="f">free</span>(Bp);
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 </div>
 <div>
 <div class="lbl">Ускорение 8 потоков относительно 1, по размерам <span class="tag rec">записано</span></div>
@@ -324,17 +324,17 @@
 <h2 id="recorded">Записанный прогон</h2>
 <p>Одна программа, <code>programs/08-matmul/matmul.c</code>, содержит все семь версий; она собрана командой <code>clang -O3 -march=native -fopenmp</code> и запущена с привязкой к восьми незанятым ядрам. Время каждой версии — медиана до семи запусков после прогрева, результат сверяется с эталоном во float64 на восьми строках. Медленные версии пропускаются на следующем размере, если они заняли бы слишком много времени.</p>
 <p>Два замечания, которые запись делает о себе сама: частота не была зафиксирована (регулятор частоты оставлен как был, с turbo), поэтому линии пика — модель при максимальной частоте; и микроядро на чистом C, <code>ukr_c</code>, отстаёт от версии на интринсиках лишь на несколько процентов, потому что clang векторизует его в те же 256-битные FMA. Ни одна из версий на C не использует 512-битные блоки.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L128">programs/08-matmul/matmul.c · 128-138</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-c"><span class="c">/* ---- 5. the micro-kernel in plain C: a 6×16 block of C held in acc while k runs ---- */</span>
-<span class="k">static</span> <span class="t">void</span> <span class="f">ukr_c</span>(<span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *restrict a, <span class="k">const</span> <span class="t">float</span> *restrict b, <span class="t">float</span> *restrict c, <span class="t">int</span> ldc, <span class="t">int</span> mr, <span class="t">int</span> nr) {
-  <span class="t">float</span> acc[MR][NR] = {{<span class="n">0</span>}};
-  <span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
-    <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) {
-      <span class="t">float</span> ai = a[p * MR + i];
-      <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) acc[i][j] += ai * b[p * NR + j];
-    }
-  <span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; mr; i++)
-    <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; nr; j++) c[i * ldc + j] += acc[i][j];
-}</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/08-matmul/matmul.c#L128">programs/08-matmul/matmul.c · 128-138</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:3"><code class="lang-c"><span class="ln" style="--i:0"><span class="c">/* ---- 5. the micro-kernel in plain C: a 6×16 block of C held in acc while k runs ---- */</span>
+</span><span class="ln" style="--i:0"><span class="k">static</span> <span class="t">void</span> <span class="f">ukr_c</span>(<span class="t">int</span> kc, <span class="k">const</span> <span class="t">float</span> *restrict a, <span class="k">const</span> <span class="t">float</span> *restrict b, <span class="t">float</span> *restrict c, <span class="t">int</span> ldc, <span class="t">int</span> mr, <span class="t">int</span> nr) {
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="t">float</span> acc[MR][NR] = {{<span class="n">0</span>}};
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> p = <span class="n">0</span>; p &lt; kc; p++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; MR; i++) {
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="t">float</span> ai = a[p * MR + i];
+</span><span class="ln" style="--i:6"><span class="in">      </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; NR; j++) acc[i][j] += ai * b[p * NR + j];
+</span><span class="ln" style="--i:4"><span class="in">    </span>}
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="t">int</span> i = <span class="n">0</span>; i &lt; mr; i++)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; nr; j++) c[i * ldc + j] += acc[i][j];
+</span><span class="ln" style="--i:0">}</span></code></pre></div>
 <div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/08-matmul_matmul.tsv">исходная запись: 08-matmul_matmul.tsv</a></div><pre><code># Model name	Intel(R) Xeon(R) w9-3495X
 # Thread(s) per core	2
 # Core(s) per socket	56

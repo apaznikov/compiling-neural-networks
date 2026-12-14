@@ -226,11 +226,11 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 </div>
 <div>
 <div class="row" id="cseO"></div>
-<div class="codebox"><div class="bar"><span>cse.toy</span><button class="copy" type="button">Копировать</button></div><pre id="cseP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">256</span>]
-y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>cse.toy</span><button class="copy" type="button">Копировать</button></div><pre id="cseP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="scroll"><table id="cseT"></table></div>
 <div class="panel"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="Граф после CSE; узлы, оставшиеся без пользователей, — пунктиром"></svg></div></div>
 <p class="cap" id="cseC"></p>
@@ -287,13 +287,13 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @
 <h2 id="order">Порядок и неподвижные точки</h2>
 <p>Проходы открывают возможности друг другу, поэтому их порядок важен. CSE оставляет мёртвые узлы, поэтому DCE должен идти после него; DCE перед CSE не удалит ничего из того, что CSE потом сделает мёртвым. Свёртка создаёт константы, нужные упрощению; упрощение может сделать операнды равными, что нужно CSE. Соберите последовательность и сравните результат с лучшим.</p>
 <p>Нет фиксированного порядка, правильного для любой программы, поэтому компиляторы запускают группы проходов повторно, пока граф не перестанет меняться: до <b>неподвижной точки</b>. XLA оборачивает свои проходы упрощения в конвейер до неподвижной точки, а жадный драйвер переписывания MLIR применяет шаблоны, пока ни один не совпадает (с ограничением числа итераций, поскольку неудачно написанная пара шаблонов может вечно отменять друг друга).</p>
-<div class="codebox"><div class="bar"><span>order.toy</span><button class="copy" type="button">Копировать</button></div><pre id="orP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-c = <span class="n">3</span> - <span class="n">2</span>
-h = <span class="f">relu</span>(x @ W) * c
-g = <span class="f">relu</span>(x @ W)
-y = h + g
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>order.toy</span><button class="copy" type="button">Копировать</button></div><pre id="orP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0">c = <span class="n">3</span> - <span class="n">2</span>
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W) * c
+</span><span class="ln" style="--i:0">g = <span class="f">relu</span>(x @ W)
+</span><span class="ln" style="--i:0">y = h + g
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 </div>
 <div>
 <span class="lbl">Добавить проход</span>
@@ -313,14 +313,14 @@ y = h + g
 <h2 id="verify">Проверка каждого прохода по эталону</h2>
 <p>Проход, меняющий смысл программы, хуже, чем никакого прохода. Защита игрушечного компилятора — та же, что у любого серьёзного компилятора при тестировании: запустить эталонный интерпретатор на программе до и после каждого прохода на одних и тех же входах и сравнить. Для точных переписываний ожидается точное равенство; переписыванию, переставляющему операции с плавающей точкой, разрешён допуск; всё остальное — ошибка.</p>
 <p>Ниже конвейер работает на программе, построенной так, чтобы содержать каждый рискованный шаблон. Включите переписывания, которые мог бы применить небрежный упрощатель (красные рамки), выберите входы и посмотрите, какой проход обвинит сравнение. Некоторые небезопасные переписывания ловятся только необычными входами: x × 0 → 0 верно для любого конечного x (с точностью до знака нуля), и только NaN или бесконечность показывают, что оно неверно; у программы три выхода, чтобы каждый шаблон был виден отдельно. Тестирование обычными случайными числами его бы пропустило. <span class="tag live">вживую, ваш браузер</span></p>
-<div class="codebox"><div class="bar"><span>verify.toy</span><button class="copy" type="button">Копировать</button></div><pre id="vfP"><code class="lang-toy"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
-<span class="k">input</span> r[<span class="n">32</span>, <span class="n">64</span>]
-<span class="k">param</span> b[<span class="n">64</span>]
-z = x * <span class="n">0</span> + r
-u = r - r + x
-t = (<span class="f">relu</span>(x + b) + r) + x
-y = <span class="f">softmax</span>(t * <span class="n">4</span>, axis=<span class="n">1</span>)
-<span class="k">output</span> z, u, y</code></pre></div>
+<div class="codebox"><div class="bar"><span>verify.toy</span><button class="copy" type="button">Копировать</button></div><pre id="vfP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">input</span> r[<span class="n">32</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">z = x * <span class="n">0</span> + r
+</span><span class="ln" style="--i:0">u = r - r + x
+</span><span class="ln" style="--i:0">t = (<span class="f">relu</span>(x + b) + r) + x
+</span><span class="ln" style="--i:0">y = <span class="f">softmax</span>(t * <span class="n">4</span>, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> z, u, y</span></code></pre></div>
 </div>
 <div>
 <div class="chk" id="vfU"></div>

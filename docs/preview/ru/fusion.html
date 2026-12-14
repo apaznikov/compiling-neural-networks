@@ -71,10 +71,10 @@
 <div>
 <h2 id="predict">Прежде чем читать дальше: насколько сливается softmax?</h2>
 <p>Softmax по строкам матрицы после разложения — пять примитивных операций: максимум, вычитание, экспонента, сумма и деление. Игрушечный компилятор сливает со всеми тремя правилами: цепочки поэлементных операций, прологи редукций, эпилоги после matmul.</p>
-<div class="codebox"><div class="bar"><span>softmax после разложения</span><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
-e = <span class="f">exp</span>(x - m)
-z = <span class="f">sum</span>(e, axis=<span class="n">1</span>)
-y = e / z</code></pre></div>
+<div class="codebox"><div class="bar"><span>softmax после разложения</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">e = <span class="f">exp</span>(x - m)
+</span><span class="ln" style="--i:0">z = <span class="f">sum</span>(e, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">y = e / z</span></code></pre></div>
 </div>
 <div class="co predict" id="p-softmax" data-right="b">
   <div class="h">Предскажите</div>
@@ -318,14 +318,14 @@ softmax_ops 8192x1024 max_abs_diff=1.49e-08
 <h2 id="decide">Допустимо — не значит выгодно</h2>
 <p>Слияние <b>допустимо</b>, когда объединённое ядро вычисляет те же значения: зависимости соблюдены, и генератор кода может выразить цикл. Оно <b>выгодно</b>, когда объединённое ядро быстрее частей. <code>fuse</code> игрушечного компилятора жадный: он проходит граф по порядку и выполняет каждое допустимое слияние, которое позволяют его правила. Для слияний вдоль ребра это почти всегда правильно: они только убирают трафик.</p>
 <p>У допустимости есть тонкая сторона. В программе ниже сложение могло бы войти в ядро relu или в ядро matmul. В ядре relu, которое идёт первым, оно прочитало бы <code>h</code> раньше, чем matmul его запишет. Поэтому правило слияния проверяет не только ребро, вдоль которого сливает: узел может войти в ядро, только если ни один из других его входов не вычисляется более поздним ядром. Игрушечный компилятор это проверяет и помещает сложение в эпилог matmul: <span id="foK"></span>.</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/repro/fuse_order.toy">programs/toyc/repro/fuse_order.toy</a><button class="copy" type="button">Копировать</button></div><pre><code class="lang-toy"><span class="c"># Minimal reproducer: fusion puts the add into the kernel of relu (kernel 1),</span>
-<span class="c"># which then reads the matmul result before the matmul kernel (kernel 2) has run.</span>
-<span class="k">input</span> x[<span class="n">4</span>, <span class="n">4</span>]
-<span class="k">param</span> W[<span class="n">4</span>, <span class="n">4</span>]
-a = <span class="f">relu</span>(x)
-h = x @ W
-y = a + h
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/toyc/repro/fuse_order.toy">programs/toyc/repro/fuse_order.toy</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="c"># Minimal reproducer: fusion puts the add into the kernel of relu (kernel 1),</span>
+</span><span class="ln" style="--i:0"><span class="c"># which then reads the matmul result before the matmul kernel (kernel 2) has run.</span>
+</span><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">4</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">4</span>, <span class="n">4</span>]
+</span><span class="ln" style="--i:0">a = <span class="f">relu</span>(x)
+</span><span class="ln" style="--i:0">h = x @ W
+</span><span class="ln" style="--i:0">y = a + h
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <p>Пересчёт — то место, где жадность ошибается. В таблице перечислены все значения с несколькими потребителями. Жадная стратегия пересчитывает каждое допустимое; стратегия по стоимости перебирает все подмножества и оставляет то, у которого модельное время меньше. В softmax они согласны. В нормализации слоя жадная стратегия копирует <code>d = x − mu</code> для двух потребителей, но ни одна копия не исчезает: <code>d * d</code> читает свою копию дважды, а игрушечный компилятор вливает только производителя с единственным использованием, так что копии превращаются в два лишних ядра. Допустимо — и медленнее. В голове внимания пересчёт одного масштабирующего <code>mul</code> ничего не даёт; он окупается только вместе с <code>exp</code> за ним.</p>
 <p>Ползунки меняют машину. На этих программах они сдвигают времена сильнее, чем решения: несколько лишних операций на элемент дёшевы рядом с тензором, который больше не проходит через память. Жадную стратегию здесь подводит структура, а не арифметика; модель стоимости замечает и то и другое, поэтому настоящие компиляторы перешли от фиксированных правил к моделям стоимости.</p>
 <div class="row" id="dP" style="margin:6px 0 10px"></div>

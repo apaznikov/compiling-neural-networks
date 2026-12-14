@@ -110,10 +110,10 @@ y = relu(x)
 output y</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>An elementwise operation does about one FLOP per 8 bytes. Only a product gains intensity with size: n × n by n × n does 2n³ FLOPs over 12n² bytes, n/6 FLOP per byte. Anything else in the program dilutes it.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>A product of 128 × 128 matrices alone gives 128/6 ≈ 21 FLOP per byte. Add a bias and a relu, unfused, and it falls to about 9: each elementwise kernel reads and writes the whole product. Either keep the product alone or make it larger.</p>
-<div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">128</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
-y = x @ W
-<span class="k">output</span> y</code></pre></div></details>
+<div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0">y = x @ W
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div></details>
 </div>
 
 </div>
@@ -129,12 +129,12 @@ y = x @ W
 
 <div class="xp" id="x-capture-1" data-ch="capture" data-k="mc" data-lv="1" data-right="c">
 <p class="q">The recorded program applies <code>torch.fx.symbolic_trace</code> to this function. What happens?</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L33">programs/gpu/capture.py · 33-38</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">branchy</span>(x):
-    <span class="c"># The branch taken depends on the values in x, not on its shape.</span>
-    y = torch.<span class="f">sin</span>(x)
-    <span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
-        <span class="k">return</span> y * <span class="n">2</span>
-    <span class="k">return</span> y - <span class="n">1</span></code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L33">programs/gpu/capture.py · 33-38</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">branchy</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># The branch taken depends on the values in x, not on its shape.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">sin</span>(x)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> y * <span class="n">2</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y - <span class="n">1</span></span></code></pre></div>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>FX records a graph with both branches and a select between them</button>
 <button class="btn" type="button" data-o="b"><b>B</b>FX records the branch taken for a random input</button>
@@ -148,11 +148,11 @@ torch.fx.proxy.TraceError: symbolically traced variables cannot be used as input
 
 <div class="xp" id="x-capture-2" data-ch="capture" data-k="mc" data-lv="2" data-right="b">
 <p class="q">The same program runs this function under <code>torch._dynamo.explain</code>. How many graphs does Dynamo capture?</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L41">programs/gpu/capture.py · 41-45</a><button class="copy" type="button">Copy</button></div><pre><code class="lang-python"><span class="k">def</span> <span class="f">with_item</span>(x):
-    <span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
-    y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
-    s = y.<span class="f">sum</span>().<span class="f">item</span>()
-    <span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))</code></pre></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L41">programs/gpu/capture.py · 41-45</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">with_item</span>(x):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>s = y.<span class="f">sum</span>().<span class="f">item</span>()
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))</span></code></pre></div>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>One: Dynamo puts <code>.item()</code> and the print into the graph</button>
 <button class="btn" type="button" data-o="b"><b>B</b>Two: one up to the sum, one for the division</button>
@@ -230,12 +230,12 @@ Guards: <span class="n">15</span>
 
 <div class="xp" id="x-toyc-3" data-ch="toyc" data-k="num" data-lv="2">
 <p class="q">On which line does the toy compiler stop?</p>
-<div class="codebox"><div class="bar"><span>bias.toy</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">64</span>]
-h = <span class="f">relu</span>(x @ W)
-y = h + b
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>bias.toy</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W)
+</span><span class="ln" style="--i:0">y = h + b
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Line</span><input type="text" inputmode="numeric" data-f="l" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Each node's shape is computed when the node is created, and broadcasting aligns on the right.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>Line <span data-v="toyc-3.l"></span>: <code><span data-v="toyc-3.m"></span></code>. h is [64, 256]; b, of shape [64], is aligned with the last axis, 256, and the two differ with neither equal to 1. Declaring b[64] on line 3 is legal; only its use fails. A bias per row would be declared [64, 1].</p></details>
@@ -247,10 +247,10 @@ y = h + b
 y = x * 2
 output y</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>A reduction keeps its axis with length 1, so its result broadcasts back against the tensor it came from.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
-m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
-s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span class="n">1</span>)
-<span class="k">output</span> s</code></pre></div><p><code>x - m</code> is [32, 64] minus [32, 1]; the sum keeps its axis, [32, 1]. It is the log-sum-exp of each row without the log.</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> s</span></code></pre></div><p><code>x - m</code> is [32, 64] minus [32, 1]; the sum keeps its axis, [32, 1]. It is the log-sum-exp of each row without the log.</p></details>
 </div>
 
 </div>
@@ -278,14 +278,14 @@ s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span cla
 
 <div class="xp" id="x-passes-2" data-ch="passes" data-k="num" data-lv="1">
 <p class="q">Run CSE and then DCE on this program. How many repeats does CSE find, and how many operation nodes are left?</p>
-<div class="codebox"><div class="bar"><span>repeats.toy</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
-<span class="k">param</span> b[<span class="n">128</span>]
-h = <span class="f">relu</span>(x @ W + b)
-u = <span class="f">relu</span>(x @ W + b) * h
-d = <span class="f">tanh</span>(h)
-y = u + h
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>repeats.toy</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">128</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0">u = <span class="f">relu</span>(x @ W + b) * h
+</span><span class="ln" style="--i:0">d = <span class="f">tanh</span>(h)
+</span><span class="ln" style="--i:0">y = u + h
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Repeats</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>Operations left</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>CSE visits nodes in order, so once the product is merged, the add on top of it has the same key too. See <a href="passes.html#cse">CSE</a> and <a href="passes.html#dce">DCE</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>CSE finds <span data-v="passes-2.r"></span>: the second product, add and relu repeat the first, merged bottom-up in one walk. DCE then removes them and <code>tanh(h)</code>, which no output reads: <span data-v="passes-2.s"></span> operations become <span data-v="passes-2.n"></span> (product, add, relu, mul, add), counted by <code>TC.cse</code> and <code>TC.dce</code> on this page.</p></details>
@@ -306,11 +306,11 @@ param b[256]
 y = relu(x @ W + b) + relu(x @ W + b)
 output y</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>Write the same sum in two orders.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
-<span class="k">param</span> b[<span class="n">256</span>]
-y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
-<span class="k">output</span> y</code></pre></div><p>Both versions merge the second product. Only the sorting version sees that <code>b + x @ W</code> has the same operands as <code>x @ W + b</code>, and then the relu on top of it repeats too: three merges against one. Sorting is a cheap canonical form; MLIR's canonicalisation, for one, moves constants to the right of commutative operations so that more patterns compare equal.</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Both versions merge the second product. Only the sorting version sees that <code>b + x @ W</code> has the same operands as <code>x @ W + b</code>, and then the relu on top of it repeats too: three merges against one. Sorting is a cheap canonical form; MLIR's canonicalisation, for one, moves constants to the right of commutative operations so that more patterns compare equal.</p></details>
 </div>
 
 </div>
@@ -333,15 +333,15 @@ y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @
 
 <div class="xp" id="x-fusion-2" data-ch="fusion" data-k="num" data-lv="2">
 <p class="q">Decomposed, this program has <span data-v="fusion-2.u"></span> operations, one kernel each. How many kernels does the toy compiler make with all three fusion rules on, and with the epilogue rule off?</p>
-<div class="codebox"><div class="bar"><span>mlp.toy</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">256</span>]
-<span class="k">param</span> W1[<span class="n">256</span>, <span class="n">256</span>]
-<span class="k">param</span> b1[<span class="n">256</span>]
-<span class="k">param</span> W2[<span class="n">256</span>, <span class="n">64</span>]
-<span class="k">param</span> b2[<span class="n">64</span>]
-h = <span class="f">relu</span>(x @ W1 + b1)
-z = h @ W2 + b2
-y = <span class="f">softmax</span>(z, axis=<span class="n">1</span>)
-<span class="k">output</span> y</code></pre></div>
+<div class="codebox"><div class="bar"><span>mlp.toy</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W1[<span class="n">256</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b1[<span class="n">256</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W2[<span class="n">256</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b2[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W1 + b1)
+</span><span class="ln" style="--i:0">z = h @ W2 + b2
+</span><span class="ln" style="--i:0">y = <span class="f">softmax</span>(z, axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>All rules</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Epilogue off</span><input type="text" inputmode="numeric" data-f="e" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A product starts a kernel and its elementwise users join it; softmax is the chapter's prediction. See <a href="fusion.html#kinds">five kinds of fusion</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p><span data-v="fusion-2.k"></span> with all rules: <code>x @ W1</code> with its bias and relu, <code>h @ W2</code> with its bias, and the softmax in four (the maximum; the subtraction with the exponential; the sum; the division). With the epilogue rule off, each bias add starts a kernel of its own and the relu still joins it: <span data-v="fusion-2.e"></span>. Counted by <code>TC.fuse</code> on this page.</p></details>
@@ -366,13 +366,13 @@ param b[128]
 h = relu(x @ W + b)
 output h</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>The prologue rule never joins a kernel that contains a product. A program may have several outputs.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
-<span class="k">param</span> b[<span class="n">128</span>]
-h = <span class="f">relu</span>(x @ W + b)
-t = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">2</span>), axis=<span class="n">1</span>)
-<span class="k">output</span> h
-<span class="k">output</span> t</code></pre></div><p>Two kernels: the product with its bias and relu, and the sum with <code>exp(x * 2)</code> as its prologue. Elementwise off: the relu and the exponential each need a kernel (4). Prologue off: the sum stands alone (3). Epilogue off: the bias add starts a kernel (3). The rules are independent because they apply to different edges.</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">128</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0">t = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">2</span>), axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> h
+</span><span class="ln" style="--i:0"><span class="k">output</span> t</span></code></pre></div><p>Two kernels: the product with its bias and relu, and the sum with <code>exp(x * 2)</code> as its prologue. Elementwise off: the relu and the exponential each need a kernel (4). Prologue off: the sum stands alone (3). Epilogue off: the bias add starts a kernel (3). The rules are independent because they apply to different edges.</p></details>
 </div>
 
 </div>
@@ -835,10 +835,10 @@ input y[4, 8]
 z = x + y
 output z</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>Shape errors are reported where the operation is written, with its line.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">8</span>]
-<span class="k">input</span> y[<span class="n">8</span>, <span class="n">4</span>]
-z = x + y
-<span class="k">output</span> z</code></pre></div><p>[4, 8] and [8, 4] do not broadcast: the compiler stops at line 3 before any data exist. A mistyped name or an unknown call would do as well.</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">8</span>]
+</span><span class="ln" style="--i:0"><span class="k">input</span> y[<span class="n">8</span>, <span class="n">4</span>]
+</span><span class="ln" style="--i:0">z = x + y
+</span><span class="ln" style="--i:0"><span class="k">output</span> z</span></code></pre></div><p>[4, 8] and [8, 4] do not broadcast: the compiler stops at line 3 before any data exist. A mistyped name or an unknown call would do as well.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-2" data-ch="workshop" data-k="tc" data-lv="2">
@@ -847,9 +847,9 @@ z = x + y
 y = relu(x)
 output y</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>Every operation in an elementwise chain adds a read and a write unfused, and nothing fused.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">256</span>]
-y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">exp</span>(<span class="f">relu</span>(x * <span class="n">2</span> + <span class="n">1</span>) - <span class="n">3</span>)))
-<span class="k">output</span> y</code></pre></div><p>Seven elementwise operations: unfused, seven reads and seven writes of the tensor; fused, one of each. The ratio grows with the length of the chain and falls with every reduction or product that breaks it.</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">256</span>]
+</span><span class="ln" style="--i:0">y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">exp</span>(<span class="f">relu</span>(x * <span class="n">2</span> + <span class="n">1</span>) - <span class="n">3</span>)))
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Seven elementwise operations: unfused, seven reads and seven writes of the tensor; fused, one of each. The ratio grows with the length of the chain and falls with every reduction or product that breaks it.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-3" data-ch="workshop" data-k="tc" data-lv="3">
@@ -858,9 +858,9 @@ y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">e
 y = x * 1
 output y</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>Simplification needs a constant that only folding produces.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">64</span>]
-y = x * (<span class="n">2</span> - <span class="n">1</span>)
-<span class="k">output</span> y</code></pre></div><p>Folding first turns 2 − 1 into 1, and simplification removes x × 1: no operations left. Simplification first finds nothing to do, folding then makes the 1, and nobody removes the multiplication: one operation left. That is the phase-ordering problem in two passes; compilers answer it by repeating groups of passes to a fixed point (<a href="workshop.html#think">chapter 16, think it through</a>).</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0">y = x * (<span class="n">2</span> - <span class="n">1</span>)
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Folding first turns 2 − 1 into 1, and simplification removes x × 1: no operations left. Simplification first finds nothing to do, folding then makes the 1, and nobody removes the multiplication: one operation left. That is the phase-ordering problem in two passes; compilers answer it by repeating groups of passes to a fixed point (<a href="workshop.html#think">chapter 16, think it through</a>).</p></details>
 </div>
 
 <div class="xp" id="x-workshop-4" data-ch="workshop" data-k="tc" data-lv="2">
@@ -871,13 +871,13 @@ param b[64]
 h = relu(x @ W + b)
 output h</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>A reduction takes a prologue only from a kernel without a product. A node that reads two kernels' results starts a kernel of its own when one of them is a reduction.</p></details>
-<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre><code class="lang-toy"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
-<span class="k">param</span> W[<span class="n">128</span>, <span class="n">64</span>]
-<span class="k">param</span> b[<span class="n">64</span>]
-h = <span class="f">relu</span>(x @ W + b)
-s = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">0.5</span>), axis=<span class="n">1</span>)
-y = h - s
-<span class="k">output</span> y</code></pre></div><p>Kernel 1: the product with its bias and relu. Kernel 2: the sum with <code>exp(x * 0.5)</code> as its prologue. Kernel 3: the subtraction, which cannot join kernel 1 because it also reads s, computed later, and cannot join the reduction's kernel after the reduction.</p></details>
+<details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">64</span>]
+</span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
+</span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
+</span><span class="ln" style="--i:0">s = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">0.5</span>), axis=<span class="n">1</span>)
+</span><span class="ln" style="--i:0">y = h - s
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Kernel 1: the product with its bias and relu. Kernel 2: the sum with <code>exp(x * 0.5)</code> as its prologue. Kernel 3: the subtraction, which cannot join kernel 1 because it also reads s, computed later, and cannot join the reduction's kernel after the reduction.</p></details>
 </div>
 
 </div>
