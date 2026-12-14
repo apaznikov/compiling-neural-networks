@@ -144,7 +144,7 @@ tr.sel td{background:var(--off)}
 <p>Квантованный слой считает в целых числах. Для одного выхода, с весами int8 <i>q<sub>w</sub></i> (симметрично, один масштаб на строку) и активациями int8 <i>q<sub>x</sub></i> (асимметрично, нулевая точка <i>z<sub>x</sub></i>):</p>
 <pre data-lang="c" data-label="один выход слоя int8">int32_t acc = 0;
 for (int j = 0; j &lt; K; j++)
-    acc += (int32_t)qw[i][j] * (qx[j] - zx);          // 8 x 8 bits, summed in 32
+  acc += (int32_t)qw[i][j] * (qx[j] - zx);          // 8 x 8 bits, summed in 32
 // y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:
 // M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift
 int8_t qy = clamp(rounding_shift((int64_t)acc * M0, shift) + zy);</pre>

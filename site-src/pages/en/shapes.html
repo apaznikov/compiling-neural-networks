@@ -144,7 +144,7 @@ tr.sel td{background:var(--off)}
 <p>A quantised layer does its arithmetic in integers. For one output, with int8 weights <i>q<sub>w</sub></i> (symmetric, one scale per row) and int8 activations <i>q<sub>x</sub></i> (asymmetric, zero point <i>z<sub>x</sub></i>):</p>
 <pre data-lang="c" data-label="one output of an int8 layer">int32_t acc = 0;
 for (int j = 0; j &lt; K; j++)
-    acc += (int32_t)qw[i][j] * (qx[j] - zx);          // 8 x 8 bits, summed in 32
+  acc += (int32_t)qw[i][j] * (qx[j] - zx);          // 8 x 8 bits, summed in 32
 // y = sw[i] * sx * acc; store it as int8 with scale sy, zero point zy:
 // M = sw[i] * sx / sy is a real number below 1, kept as M0 * 2^-shift
 int8_t qy = clamp(rounding_shift((int64_t)acc * M0, shift) + zy);</pre>
