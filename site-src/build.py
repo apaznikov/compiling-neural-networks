@@ -226,7 +226,7 @@ def build_lang(lang, chapters):
 {body}
 </main>
 {pn}
-<footer class="band ft"><div class="w"><p>{T["footer"]}</p><p>{T["license"]} {T["ai"]} <a href="{REPO}">{T["repo"]}</a>.</p></div></footer>
+<footer class="band ft"><div class="w"><p>{T["footer"]}</p><p>{T["license"]} <a href="{REPO}">{T["repo"]}</a>.</p></div></footer>
 <script>window.I18N={json.dumps({k: T[k] for k in T}, ensure_ascii=False)};window.CHAPTERS={json.dumps(chapters, ensure_ascii=False)};</script>
 <script src="{pre}data.js"></script>
 <script src="{pre}js/common.js"></script>
