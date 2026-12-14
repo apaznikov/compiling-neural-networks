@@ -150,7 +150,7 @@ html[lang=ru] .map li.new .t::after{content:"новое"}
 .pn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .pn a{display:block;padding:14px 16px;border:var(--rule) solid var(--ln);text-decoration:none;color:var(--ink);background:var(--s2);font-weight:700}
 .pn a span{display:block;font-size:14px;font-weight:500;color:var(--mut)}.pn a.nx{text-align:right}.pn a:hover{background:var(--y);color:var(--ony)}.pn a:hover span{color:var(--ony)}
-.ft{background:var(--ink);color:var(--bg);font-size:14px}.ft .w{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}.ft a{color:var(--bg)}
+.ft{background:var(--ink);color:var(--bg);font-size:14px}.ft .w{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}.ft a{color:var(--bg)}.ft .more{flex-basis:100%;max-width:none;margin:0}
 .noscript{padding:12px 14px;border:var(--rule2) dashed var(--ln);color:var(--mut)}
 
 @media(max-width:900px){.hg,.g2,.g3{grid-template-columns:minmax(0,1fr)}.hero{background:linear-gradient(90deg,var(--bg) 0 calc(100% - 8px),var(--r) 0)}}

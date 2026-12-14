@@ -51,6 +51,24 @@ errors = []
 PARTIAL = os.environ.get("PARTIAL") == "1"  # skip missing pages while chapters are being written
 
 
+# The footer's line to the author's other courses and homepage. The same list is in every course's
+# build.py (gpu-from-the-inside, compiling-neural-networks, memory-safety-in-hardware): a new course
+# goes into all of them, with its name in i18n "courseNames". The homepage's Teaching section is the
+# full list.
+HOME = "https://apaznikov.github.io/"
+COURSES = [("gpu-from-the-inside", "GPU from the inside"),
+           ("compiling-neural-networks", "Compiling neural networks"),
+           ("memory-safety-in-hardware", "Memory safety in hardware")]
+ME = "compiling-neural-networks"
+
+
+def more_courses(T, lang):
+    sub = "ru/" if lang == "ru" else ""
+    names = T.get("courseNames", {})
+    links = " · ".join(f'<a href="{HOME}{slug}/{sub}">{names.get(slug, en)}</a>' for slug, en in COURSES if slug != ME)
+    return '<p class="more">' + T["moreCourses"].format(links=links, all=HOME + "#teaching", home=HOME) + "</p>"
+
+
 def fail(msg):
     errors.append(msg)
 
@@ -229,7 +247,7 @@ def build_lang(lang, chapters):
 {body}
 </main>
 {pn}
-<footer class="band ft"><div class="w"><p>{T["footer"]}</p><p>{T["license"]} <a href="{REPO}">{T["repo"]}</a>.</p></div></footer>
+<footer class="band ft"><div class="w"><p>{T["footer"]}</p><p>{T["license"]} <a href="{REPO}">{T["repo"]}</a>.</p>{more_courses(T, lang)}</div></footer>
 <script>window.I18N={json.dumps({k: T[k] for k in T}, ensure_ascii=False)};window.CHAPTERS={json.dumps(chapters, ensure_ascii=False)};</script>
 <script src="{pre}data.js"></script>
 <script src="{pre}js/common.js"></script>

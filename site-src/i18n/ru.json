@@ -31,5 +31,6 @@
 "license": "Текст и схемы — CC BY 4.0, код — MIT.",
 "repo": "Исходники, программы и прогоны",
 "previewNote": "Прежний дизайн курса: печатный стиль.",
-"previewLink": "Курс в текущем дизайне"
+"previewLink": "Курс в текущем дизайне",
+"moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.","courseNames": {"gpu-from-the-inside": "GPU изнутри", "memory-safety-in-hardware": "Безопасность памяти в аппаратуре"}
 }

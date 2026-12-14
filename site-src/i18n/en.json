@@ -31,5 +31,6 @@
 "license": "Text and diagrams CC BY 4.0, code MIT.",
 "repo": "Source, programs and runs",
 "previewNote": "Earlier design of the course: the print style.",
-"previewLink": "The course in its current design"
+"previewLink": "The course in its current design",
+"moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>."
 }
