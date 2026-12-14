@@ -116,6 +116,12 @@ data-label="caption">` with `&lt;` `&gt;` `&amp;` escaped; add `id` if the scrip
 widget writes at run time goes into `<pre data-hl="toy|c|llvm|mlir|python|wgsl">`; `G.hl`
 highlights it the same way the build does.
 
+C, CUDA, WGSL, MLIR and the code toyc emits are indented by 2 spaces, in `programs/`, in pages and
+in what widgets write; Python keeps 4 (PEP 8, as PyTorch and Triton write it). Listings in these
+languages, the toy language, LLVM IR, JS and shell wrap long lines with a hanging indent instead of
+scrolling (`WRAP` in `highlight.py`, `wrapLines` in `common.js`); records and assembly keep their
+columns and scroll. A script reads a listing with `textContent`, which wrapping leaves unchanged.
+
 ## Widgets (js/<slug>.js)
 
 Wrap the file in `{ … }`, take helpers from `window.G` (`$`, `esc`, `nf`, `seg`, `bars`, `rec`,

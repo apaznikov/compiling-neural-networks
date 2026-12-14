@@ -39,6 +39,9 @@ code{font-size:.9em;color:var(--y);overflow-wrap:anywhere}
 kbd{font-size:.85em;border:1px solid var(--frame);border-radius:5px;padding:0 5px}
 pre{margin:0;overflow-x:auto;background:var(--code);border-radius:10px;padding:16px 18px;font-size:13.5px;line-height:1.65;tab-size:4;color:var(--ink)}
 pre code{color:inherit;font-size:inherit;overflow-wrap:normal}
+/* a listing that wraps: each line a block with a hanging indent of its own indent plus --h columns */
+pre.wrap{white-space:pre-wrap}pre.wrap code{overflow-wrap:anywhere}
+pre.wrap .ln{display:block;padding-left:calc((var(--i,0) + var(--h,3)) * 1ch);text-indent:calc((var(--i,0) + var(--h,3)) * -1ch)}pre.wrap .in{white-space:pre}
 pre .k{color:var(--hk)}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{color:var(--hs)}
 pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
 

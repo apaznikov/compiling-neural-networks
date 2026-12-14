@@ -111,3 +111,39 @@ def highlight(code: str, lang: str) -> str:
 if __name__ == "__main__":
     print(highlight('__global__ void k(float* x) { int i = threadIdx.x; // hi\n x[i] = 1.0f; }', "cuda"))
     print(highlight("@compute @workgroup_size(64)\nfn main(@builtin(global_invocation_id) g: vec3u) {}", "wgsl"))
+
+
+# Listings in these languages wrap long lines instead of scrolling; records, PTX, SASS and plain
+# text keep their columns and scroll. A wrapped line continues with a hanging indent: its own
+# indent plus HANG columns, which is not a nesting level of the language.
+WRAP = {"cuda": 3, "c": 3, "wgsl": 3, "mlir": 3, "js": 3, "llvm": 3, "toy": 2, "python": 2, "shell": 2}
+
+
+def wrap_lines(markup: str) -> str:
+    """Split highlighted markup into one <span class="ln"> per line, its indent in --i.
+
+    The highlighter's spans do not nest, but one may run over several lines (a block comment);
+    it is closed at the end of each line and reopened on the next. Each line keeps its newline, so
+    the text of the listing (textContent, what Copy takes) is unchanged.
+    """
+    out, line, open_tag = [], [], None
+    def flush(nl):
+        text = re.sub(r"<[^>]+>", "", "".join(line))
+        ind = len(text) - len(text.lstrip(" "))
+        # the indent itself never wraps: a break right after it would leave an empty line
+        body = re.sub(r"^((?:<span[^>]*>)?)( +)", r'\1<span class="in">\2</span>', "".join(line))
+        out.append(f'<span class="ln" style="--i:{ind}">' + body + ("</span>" if open_tag else "")
+                   + ("\n" if nl else "") + "</span>")
+    for tok in re.split(r"(<[^>]+>)", markup):
+        if tok.startswith("<"):
+            line.append(tok)
+            open_tag = None if tok.startswith("</") else tok
+            continue
+        parts = tok.split("\n")
+        for k, part in enumerate(parts):
+            if k:
+                flush(True)
+                line = [open_tag] if open_tag else []
+            line.append(part)
+    flush(False)
+    return "".join(out)
