@@ -3,7 +3,7 @@
    animation; a cache-blocking footprint calculator; a micro-kernel register diagram; a roofline;
    thread scaling and the recorded table. Recorded numbers come from window.REC['08-matmul_matmul']. */
 {
-const {$, esc, nf, seg, safe, lang, timeCPU, RM, bars} = window.G;
+const {$, esc, nf, seg, safe, lang, timeCPU, RM, bars, pl} = window.G;
 const ru = lang === 'ru';
 // the notebook design (the preview's <html data-style="notebook">): mono labels, rounded bars and cells,
 // registers as outlined boxes tinted by their role, markers on a halo of the card
@@ -14,8 +14,11 @@ const recGF = (v, n) => { const r = MM.find(r => r.version === v && r.n === n); 
 const recMS = (v, n) => { const r = MM.find(r => r.version === v && r.n === n); return r && typeof r.ms === 'number' ? r.ms : null; };
 const peak = (isa, cores) => { const r = PK.find(r => r.isa === isa && r.cores === cores); return r ? r.gflops : null; };
 const GHZ = PK.length ? PK[0].ghz : null;
+/* the processor's name as the record has it, without the trademark marks, for prose and captions */
+const CPU = String(META['Model name'] || '?').replace(/\s*\((R|TM)\)/g, '');
 const THR = PK.length ? Math.max(...PK.map(r => r.cores)) : 8;
 const pct = x => nf(x * 100, 0) + ' %';
+const sci = d => { const [m, e] = d.toExponential(1).split('e'); return `${nf(+m, 1)}e${e}`; };
 const fmtGF = x => x >= 100 ? nf(x, 0) : x >= 10 ? nf(x, 1) : nf(x, 2);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
@@ -23,41 +26,45 @@ const L = ru ? {
   steps: ['наивная: i, j, k', 'порядок циклов: i, k, j', 'блоки под кэш', 'упаковка', 'микроядро в регистрах', 'SIMD', 'потоки'],
   impl: ['JS', 'JS', 'JS, тайлы 64×128×256', 'JS, упакованный тайл B', 'JS, скалярное 4×4', 'WebAssembly, 128 бит, 4×8', w => `WebAssembly в ${w} воркерах`],
   run: 'Запустить лестницу', running: 'Идёт замер…', step: (i, n, s) => `Шаг ${i} из ${n}: ${s}…`,
-  done: n => `Готово, n = ${n}. Каждый результат сверен с эталоном во float64 на 8 строках.`,
+  done: n => `Готово, n = ${n}. Каждый результат сверен с эталоном во float64 на 8 строках.` + (n === 256 ? ' При n = 256 матрицы могут поместиться в кэш L2 вашего процессора, наивный цикл держит сумму в регистре, а JIT не векторизует, поэтому шаги 2–4 могут не обогнать шаг 1; попробуйте 1024.' : ''),
   slow: 'n = 1024: около полуминуты, наивная версия считается один раз.',
-  bestLive: 'GFLOP/s, лучшее в браузере', spLive: 'ускорение в браузере', bestRec: n => `GFLOP/s, C на ${n} ядрах`, frRec: 'от пика 256-битных FMA на этих ядрах',
+  bestLive: 'ГФЛОП/с, лучшее в браузере', spLive: 'ускорение в браузере', bestRec: n => `ГФЛОП/с, C на ${n} ядрах`, frRec: 'от пика 256-битных FMA на этих ядрах', frHid: 'от пика 256-битных FMA: после ответа на <a href="#p-peak">вопрос «Насколько близко к пику?»</a>',
   notYet: 'ещё не измерено', noWorkers: 'воркеры недоступны', skipped: 'пропущено',
   thStep: 'шаг', thLive: 'браузер', thMs: 'время', thErr: 'ошибка', thRec: n => `C, n = ${n}`,
-  cap: (cpu, cc) => `Записано: ${cpu}, ${cc}, один поток, кроме шага 7 (${THR} потоков). Браузер: JavaScript считает во float64 над массивами float32; WebAssembly — во float32. Вертикальные линии — модель пика из записи: 1 ядро и ${THR} ядер, 256- и 512-битные FMA.`,
-  core1: '1 ядро', coreN: n => `${n} ядер`,
+  cap: (cpu, cc) => `Записано: ${cpu}, ${cc}, один поток, кроме шага 7 (${THR} ${pl(THR, 'поток', 'потока', 'потоков')}). Браузер: JavaScript считает во float64 над массивами float32; WebAssembly — во float32. Вертикальные пунктирные линии — модель пика из записи, парами: 1 ядро и ${THR} ${pl(THR, 'ядро', 'ядра', 'ядер')}; в каждой паре левая линия — 256-битные FMA, правая — 512-битные.`,
+  core1: '1 ядро', coreN: n => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}`,
   ord: {row: 'по строке', col: 'по столбцу', fix: 'не меняется'}, ordS: {row: 'шаг 1: строка кэша используется целиком', col: 'шаг n: новая строка кэша на каждой итерации', fix: 'одно значение, держится в регистре'},
   play: 'Пуск', pause: 'Пауза', stepB: 'Шаг', reset: 'Сначала',
   oCap: (o, i) => `Порядок ${o}: внутренний цикл по ${i}. Красная клетка — текущая итерация, жёлтые — тронутые этим проходом внутреннего цикла.`,
   lines: 'строк кэша за итерацию',
   lev: ['L1 (на ядро): микропанель B KC × NR и микропанель A MR × KC', 'L2 (на ядро): блок A MC × KC', 'L3 (общий): панель B KC × NC'],
   fits: 'помещается', over: 'не помещается',
-  bCap: (i, a) => `Интенсивность микроядра 6 × 16: ${i} флопа на байт, загруженный из L1. Каждый элемент упакованного блока A используется ${a} раз, пока по нему проходят микропанели B.`,
+  bCap: (i, a) => `Интенсивность микроядра 6 × 16: ${i} флопа на байт, загруженный из L1. Каждый элемент упакованного блока A используется ${a} ${pl(+a, 'раз', 'раза', 'раз')}, пока по нему проходят микропанели B.`,
   isas: ['AVX2: 16 × 8', 'AVX-512: 32 × 16', 'NEON: 32 × 4'],
   regs: 'регистров занято', fmas: 'FMA за шаг k', lds: 'загрузок и broadcast за шаг', fpb: 'флопов на байт загрузок', eff: 'доля пика FMA (модель)',
-  spill: n => `Нужно ${n} регистров: накопители не помещаются, компилятор будет выгружать их в память (spill), и каждый шаг k добавит загрузки и сохранения.`,
-  uCap: (c, l) => `Модель: шаг k занимает не меньше max(FMA / 2, загрузки / 2, ${l}) тактов: два блока FMA, две загрузки за такт и задержка FMA около ${l} тактов, ведь каждый накопитель обновляется раз за шаг. Здесь ${c} такта.`,
-  uPlay: 'Проиграть шаг k', acc: 'накопители C', bvec: 'B', abc: 'a',
-  rfPts: {naive: 'наивная', ikj: 'ikj, блоки, упаковка', ukr: 'микроядра', omp: n => `${n} потоков`},
-  rfRoof: 'L1 → регистры', rfAxX: 'флопов на байт (L1 ↔ регистры)', rfAxY: 'GFLOP/s',
-  ceil: {sc: '1 ядро, скалярные FMA', a2: '1 ядро, 256 бит', a5: '1 ядро, 512 бит', a2n: n => `${n} ядер, 256 бит`, a5n: n => `${n} ядер, 512 бит`},
+  spill: n => `Нужно ${n} ${pl(n, 'регистр', 'регистра', 'регистров')}, и аккумуляторы не помещаются. Компилятор будет вытеснять их в память (spill), и каждый шаг k добавит загрузки и сохранения.`,
+  uCap: (c, l) => `В модели шаг k занимает не меньше max(FMA / 2, загрузки / 2, ${l}) тактов. Модель считает, что есть два устройства FMA, две загрузки за такт (упрощение, ведь у ядра Golden Cove, на котором сделана запись, три порта загрузки по 256 бит) и задержка FMA около ${l} тактов. Каждый аккумулятор обновляется раз за шаг, поэтому эта задержка лежит на каждой цепочке. Здесь шаг занимает ${c} такта.`,
+  uPlay: 'Проиграть шаг k', acc: 'аккумуляторы C', bvec: 'B', abc: 'a',
+  rfPts: {naive: 'наивная', ikj: 'ikj, блоки, упаковка', ukr: 'микроядра', omp: n => `${n} ${pl(n, 'поток', 'потока', 'потоков')}`},
+  rfRoof: 'L1 → регистры', rfAxX: 'флопов на байт (L1 ↔ регистры)', rfAxY: 'ГФЛОП/с',
+  ceil: {sc: '1 ядро, скалярные FMA', a2: '1 ядро, 256 бит', a5: '1 ядро, 512 бит', a2n: n => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}, 256 бит`, a5n: n => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}, 512 бит`},
   thCap: n => `Полная полоса — идеал, ${n}×. Отношение медиан версии ukr_avx2_omp и ukr_avx2.`,
-  rcCap: (sk, t) => `Пустые точки: версия пропущена${sk ? ` (${sk})` : ''}. Пунктир сверху — модель пика: 1 ядро и ${t} ядер, 256-битные FMA.`,
+  rcCap: (sk, t) => `Пустые точки: версия пропущена${sk ? ` (${sk})` : ''}. Пунктир сверху — модель пика: 1 ядро и ${t} ${pl(t, 'ядро', 'ядра', 'ядер')}, 256-битные FMA.`,
   vers: {naive: 'naive', ikj: 'ikj', blocked: 'blocked', packed: 'packed', ukr_c: 'ukr_c', ukr_avx2: 'ukr_avx2', ukr_avx2_omp: 'ukr_avx2_omp'},
+  gflops: 'ГФЛОП/с', kib: 'КиБ', mib: 'МиБ', gbs: 'ГБ/с', byte: 'Б',
+  gateRows: 'Записанные шаги 2–7 отвечают на', gateWhat: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно', gated: 'C: ? (см. вопрос ниже)',
+  missing: 'Запись 08-matmul не найдена: записанные значения не показаны.',
+  oneRun: ' (один прогон: повторять его слишком долго)',
 } : {
   steps: ['naive: i, j, k', 'loop order: i, k, j', 'cache blocking', 'packing', 'register micro-kernel', 'SIMD', 'threads'],
   impl: ['JS', 'JS', 'JS, 64×128×256 tiles', 'JS, packed B tile', 'JS, scalar 4×4', 'WebAssembly, 128-bit, 4×8', w => `WebAssembly in ${w} workers`],
   run: 'Run the ladder', running: 'Measuring…', step: (i, n, s) => `Step ${i} of ${n}: ${s}…`,
-  done: n => `Done, n = ${n}. Every result was checked against a float64 reference on 8 rows.`,
+  done: n => `Done, n = ${n}. Every result was checked against a float64 reference on 8 rows.` + (n === 256 ? ' At n = 256 the matrices may fit in your L2 cache, the naive loop keeps its sum in a register and the JIT does not vectorise, so steps 2 to 4 may not beat step 1; try 1024.' : ''),
   slow: 'n = 1024: about half a minute; the naive version is timed once.',
-  bestLive: 'GFLOP/s, best in your browser', spLive: 'speed-up in your browser', bestRec: n => `GFLOP/s, C on ${n} cores`, frRec: 'of the 256-bit FMA peak of those cores',
+  bestLive: 'GFLOP/s, best in your browser', spLive: 'speed-up in your browser', bestRec: n => `GFLOP/s, C on ${n} cores`, frRec: 'of the 256-bit FMA peak of those cores', frHid: 'of the 256-bit FMA peak: after you answer <a href="#p-peak">“How close to the peak?”</a>',
   notYet: 'not measured yet', noWorkers: 'workers unavailable', skipped: 'skipped',
   thStep: 'step', thLive: 'browser', thMs: 'time', thErr: 'error', thRec: n => `C, n = ${n}`,
-  cap: (cpu, cc) => `Recorded: ${cpu}, ${cc}, one thread except step 7 (${THR} threads). Browser: JavaScript computes in float64 on float32 arrays; WebAssembly in float32. The vertical lines are the record's peak model: 1 core and ${THR} cores, 256- and 512-bit FMAs.`,
+  cap: (cpu, cc) => `Recorded: ${cpu}, ${cc}, one thread except step 7 (${THR} threads). Browser: JavaScript computes in float64 on float32 arrays; WebAssembly in float32. The dashed vertical lines are the record's peak model, in pairs: 1 core and ${THR} cores; in each pair the left line is 256-bit FMAs and the right one 512-bit.`,
   core1: '1 core', coreN: n => `${n} cores`,
   ord: {row: 'along a row', col: 'down a column', fix: 'fixed'}, ordS: {row: 'stride 1: the whole cache line is used', col: 'stride n: a new cache line every iteration', fix: 'one value, kept in a register'},
   play: 'Play', pause: 'Pause', stepB: 'Step', reset: 'Reset',
@@ -65,18 +72,22 @@ const L = ru ? {
   lines: 'cache lines per iteration',
   lev: ['L1 (per core): B micro-panel KC × NR and A micro-panel MR × KC', 'L2 (per core): A block MC × KC', 'L3 (shared): B panel KC × NC'],
   fits: 'fits', over: 'does not fit',
-  bCap: (i, a) => `Intensity of the 6 × 16 micro-kernel: ${i} flops per byte loaded from L1. Each element of the packed A block is used ${a} times, once per B micro-panel that sweeps over it.`,
+  bCap: (i, a) => `Intensity of the 6 × 16 micro-kernel: ${i} FLOP per byte loaded from L1. Each element of the packed A block is used ${a} times, once per B micro-panel that sweeps over it.`,
   isas: ['AVX2: 16 × 8', 'AVX-512: 32 × 16', 'NEON: 32 × 4'],
-  regs: 'registers used', fmas: 'FMAs per k step', lds: 'loads and broadcasts per step', fpb: 'flops per byte loaded', eff: 'of the FMA peak (model)',
-  spill: n => `${n} registers needed: the accumulators do not fit, the compiler will spill some to memory, and every k step gains loads and stores.`,
-  uCap: (c, l) => `Model: a k step takes at least max(FMAs / 2, loads / 2, ${l}) cycles: two FMA units, two loads per cycle, and an FMA latency of about ${l} cycles, since each accumulator is updated once per step. Here: ${c} cycles.`,
+  regs: 'registers used', fmas: 'FMAs per k step', lds: 'loads and broadcasts per step', fpb: 'FLOP per byte loaded', eff: 'of the FMA peak (model)',
+  spill: n => `${n} registers are needed, so the accumulators do not fit. The compiler will spill some to memory, and every k step gains loads and stores.`,
+  uCap: (c, l) => `In the model a k step takes at least max(FMAs / 2, loads / 2, ${l}) cycles. The model assumes two FMA units, two loads per cycle (a simplification, since the recorded Golden Cove core has three 256-bit load ports) and an FMA latency of about ${l} cycles. Each accumulator is updated once per step, so that latency sits on every chain. Here a step takes ${c} cycles.`,
   uPlay: 'Play one k step', acc: 'C accumulators', bvec: 'B', abc: 'a',
   rfPts: {naive: 'naive', ikj: 'ikj, blocked, packed', ukr: 'micro-kernels', omp: n => `${n} threads`},
-  rfRoof: 'L1 → registers', rfAxX: 'flops per byte (L1 ↔ registers)', rfAxY: 'GFLOP/s',
+  rfRoof: 'L1 → registers', rfAxX: 'FLOP per byte (L1 ↔ registers)', rfAxY: 'GFLOP/s',
   ceil: {sc: '1 core, scalar FMA', a2: '1 core, 256-bit', a5: '1 core, 512-bit', a2n: n => `${n} cores, 256-bit`, a5n: n => `${n} cores, 512-bit`},
   thCap: n => `A full bar is the ideal, ${n}×. The ratio of the medians of ukr_avx2_omp and ukr_avx2.`,
   rcCap: (sk, t) => `Hollow points: version skipped${sk ? ` (${sk})` : ''}. Dashed at the top: the peak model, 1 core and ${t} cores, 256-bit FMAs.`,
   vers: {naive: 'naive', ikj: 'ikj', blocked: 'blocked', packed: 'packed', ukr_c: 'ukr_c', ukr_avx2: 'ukr_avx2', ukr_avx2_omp: 'ukr_avx2_omp'},
+  gflops: 'GFLOP/s', kib: 'KiB', mib: 'MiB', gbs: 'GB/s', byte: 'B',
+  gateRows: 'Recorded steps 2 to 7 answer', gateWhat: 'the Predict below', gateShow: 'Show anyway', gated: 'C: ? (see the Predict)',
+  missing: 'The record 08-matmul is missing: no recorded values are shown.',
+  oneRun: ' (one run: it is too slow to repeat)',
 };
 const CV = ['naive', 'ikj', 'blocked', 'packed', 'ukr_c', 'ukr_avx2', 'ukr_avx2_omp'];
 
@@ -303,6 +314,29 @@ async function timeAsync(f) {
 }
 
 /* ---------- hero: the ladder ---------- */
+/* The recorded steps 2 to 7 answer the Predict "swap two loops" below the hero (the ratio of steps 1 and 2 is its
+   answer at every n). They stay hidden until that Predict has an answer (common.js fires 'predicted') or the reader
+   opens them; the live bars are never hidden. */
+const PID = 'p-ikj';
+let gOpen = !document.getElementById(PID) || window.G.answered(PID);
+const hid = s => !gOpen && s > 0;
+function gateNote() {
+  let p = $('hGate');
+  if (gOpen) { if (p) p.remove(); return; }
+  if (p) return;
+  p = document.createElement('p'); p.className = 'gated'; p.id = 'hGate';
+  p.innerHTML = `<span>${esc(L.gateRows)} <a href="#${PID}">${esc(L.gateWhat)}</a>.</span> <button class="btn sm" type="button">${esc(L.gateShow)}</button>`;
+  p.querySelector('button').onclick = () => openGate();
+  const leg = $('hF').parentElement.querySelector('.leg');
+  (leg || $('hF')).after(p);
+}
+function openGate() { gOpen = true; gateNote(); safe(hero); safe(table); safe(kv); }
+document.addEventListener('predicted', e => { if (e.detail === PID) openGate(); });
+/* the hero's fraction of the peak answers the second Predict, p-peak, at n = 1024; it stays hidden until that one
+   is answered (the p-ikj gate's "Show anyway" does not open it) */
+const PKID = 'p-peak';
+let pkOpen = !document.getElementById(PKID) || window.G.answered(PKID);
+document.addEventListener('predicted', e => { if (e.detail === PKID) { pkOpen = true; safe(kv); } });
 const NS = [256, 512, 1024];
 let hn = 256, live = {}, busy = false;
 seg($('hN'), NS.map(String), 0, i => { if (busy) return; hn = NS[i]; live = {}; $('hSt').textContent = hn === 1024 ? L.slow : ''; safe(hero); safe(table); safe(kv); });
@@ -337,7 +371,7 @@ function hero() {
   const X = v => logx(Math.max(lo, Math.min(hi, v)), lo, hi, x0, x1);
   let o = '';
   [0.1, 1, 10, 100, 1000].forEach(v => { const x = X(v); o += `<line x1="${x}" x2="${x}" y1="${top - 6}" y2="${H - bot}" stroke="var(--ln2)" stroke-width="1.5"/><text class="ax" x="${x}" y="${H - bot + 18}" text-anchor="${v === 0.1 ? 'start' : 'middle'}">${nf(v, v < 1 ? 1 : 0)}</text>`; });
-  o += `<text class="ax" x="${x0}" y="${top - 26}">GFLOP/s</text>`;
+  o += `<text class="ax" x="${x0}" y="${top - 26}">${L.gflops}</text>`;
   const pk = [[peak('avx2_fma', 1), L.core1, 'end', 10], [peak('avx512_fma', 1), '', ''], [peak('avx2_fma', THR), L.coreN(THR), 'end', 26], [peak('avx512_fma', THR), '', '']];
   pk.forEach(([v, lab, an, dy]) => { if (!v) return; const x = X(v); o += `<line x1="${x}" x2="${x}" y1="${top - 8}" y2="${H - bot}" stroke="var(--ln)" stroke-width="2" stroke-dasharray="5 4"/>`; if (lab) o += `<text class="ax lb" x="${an === 'end' ? x - 4 : x + 4}" y="${top - dy}" text-anchor="${an}">${esc(lab)}</text>`; });
   for (let s = 0; s < 7; s++) {
@@ -349,19 +383,22 @@ function hero() {
     // values sit on a plate of the panel colour: the dashed peak lines would otherwise show between their digits
     const plate = (x, y, t) => `<rect x="${x - 2}" y="${y - 11}" width="${String(t).length * 7.9 + 4}" height="14" fill="${NB ? 'var(--halo)' : 'var(--s2)'}"/>`;
     const rx = NB ? ' rx="3"' : '';
-    if (rec !== null) o += `<rect x="${x0}" y="${yb}" width="${Math.max(2, X(rec) - x0)}" height="${bh}" fill="var(--b)"${rx}/>${plate(X(rec) + 5, yb + bh - 2, fmtGF(rec))}<text class="ax lb" x="${X(rec) + 5}" y="${yb + bh - 2}" style="fill:var(--b)">${fmtGF(rec)}</text>`;
-    else o += `<text class="ax" x="${x0}" y="${yb + bh - 2}">C: ${esc(L.skipped)}</text>`;
+    if (rec !== null && hid(s)) o += `<text class="ax lb" x="${x0}" y="${yb + bh - 2}">${esc(L.gated)}</text>`;
+    else if (rec !== null) o += `<rect x="${x0}" y="${yb}" width="${Math.max(2, X(rec) - x0)}" height="${bh}" fill="var(--b)"${rx}/>${plate(X(rec) + 5, yb + bh - 2, fmtGF(rec))}<text class="ax lb" x="${X(rec) + 5}" y="${yb + bh - 2}" style="fill:var(--b)">${fmtGF(rec)}</text>`;
+    else o += `<text class="ax" x="${x0}" y="${yb + bh - 2}">C: ${esc(MM.length ? L.skipped : '—')}</text>`;
     if (lv && lv.gf) o += `<rect x="${x0}" y="${yl}" width="${Math.max(2, X(lv.gf) - x0)}" height="${bh}" fill="var(--r)"${rx}/>${plate(X(lv.gf) + 5, yl + bh - 2, fmtGF(lv.gf))}<text class="ax lb" x="${X(lv.gf) + 5}" y="${yl + bh - 2}" style="fill:var(--r)">${fmtGF(lv.gf)}</text>`;
     else if (lv && lv.fail) o += `<text class="ax" x="${x0}" y="${yl + bh - 2}">${esc(s === 6 ? L.noWorkers : L.notYet)}</text>`;
     else o += `<rect x="${x0}" y="${yl}" width="${(x1 - x0) * 0.22}" height="${bh}" fill="none" stroke="var(--yt)" stroke-width="${NB ? 1.5 : 2}" stroke-dasharray="6 4"${rx}/>`;
   }
   svg.innerHTML = o;
+  // the legend's dashed swatch stands for steps not measured yet: shown only while one is on screen
+  if ($('hNot')) $('hNot').hidden = Object.keys(live).length >= 7;
 }
 function table() {
-  const h = `<thead><tr><th>${L.thStep}</th><th>${L.thLive}</th><th class="n">GFLOP/s</th><th class="n">${L.thErr}</th><th class="n">${L.thRec(hn)}</th></tr></thead>`;
+  const h = `<thead><tr><th>${L.thStep}</th><th>${L.thLive}</th><th class="n">${L.gflops}</th><th class="n">${L.thErr}</th><th class="n">${L.thRec(hn)}</th></tr></thead>`;
   const rows = L.steps.map((st, s) => {
     const lv = live[s], rec = recGF(CV[s], hn), im = typeof L.impl[s] === 'function' ? L.impl[s](NW) : L.impl[s];
-    return `<tr><td data-l="${L.thStep}">${s + 1} ${esc(st)}</td><td data-l="${L.thLive}">${esc(im)}</td><td class="n" data-l="GFLOP/s">${lv && lv.gf ? fmtGF(lv.gf) : '—'}</td><td class="n" data-l="${L.thErr}">${lv && lv.err !== undefined ? lv.err.toExponential(1) : '—'}</td><td class="n" data-l="${L.thRec(hn)}">${rec !== null ? fmtGF(rec) : '—'}</td></tr>`;
+    return `<tr><td data-l="${L.thStep}">${s + 1} ${esc(st)}</td><td data-l="${L.thLive}">${esc(im)}</td><td class="n" data-l="${L.gflops}">${lv && lv.gf ? fmtGF(lv.gf) : '—'}</td><td class="n" data-l="${L.thErr}">${lv && lv.err !== undefined ? sci(lv.err) : '—'}</td><td class="n" data-l="${L.thRec(hn)}">${rec !== null ? (hid(s) ? '?' : fmtGF(rec)) : '—'}</td></tr>`;
   }).join('');
   $('hT').innerHTML = h + `<tbody>${rows}</tbody>`;
 }
@@ -369,25 +406,34 @@ function kv() {
   const lv = Object.values(live).filter(x => x.gf), best = lv.length ? Math.max(...lv.map(x => x.gf)) : null;
   const sp = live[0] && live[0].gf && best ? best / live[0].gf : null;
   const rb = recGF('ukr_avx2_omp', hn), p2 = peak('avx2_fma', THR);
-  $('hK').innerHTML = [[best ? fmtGF(best) : '—', L.bestLive], [sp ? '×' + nf(sp, 0) : '—', L.spLive], [rb !== null ? fmtGF(rb) : '—', L.bestRec(THR)], [rb && p2 ? pct(rb / p2) : '—', L.frRec]]
+  const hk = !gOpen;
+  $('hK').innerHTML = [[best ? fmtGF(best) : '—', L.bestLive], [sp ? '×' + nf(sp, 0) : '—', L.spLive], [rb !== null ? (hk ? '?' : fmtGF(rb)) : '—', L.bestRec(THR)], [rb && p2 ? (hk || !pkOpen ? '?' : pct(rb / p2)) : '—', rb && p2 && !hk && !pkOpen ? L.frHid : L.frRec]]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
 }
-$('hCap').textContent = L.cap(META['Model name'] || '?', META.compiler || '?');
+$('hCap').textContent = MM.length ? L.cap(CPU, META.compiler || '?') : L.missing;
 new ResizeObserver(() => safe(hero)).observe($('hF'));
-safe(hero); safe(table); safe(kv);
+safe(gateNote); safe(hero); safe(table); safe(kv);
 
 /* ---------- recorded numbers in prose ---------- */
-safe(() => {
-  const n0 = recMS('naive', 1024), n1 = recMS('ikj', 1024);
-  $('pNaive').textContent = nf(n0, 0); $('pIkj').textContent = nf(n1, 0); $('pX').textContent = nf(n0 / n1, 0);
+const times = x => ru ? `${nf(x, 0)} ${pl(Math.round(x), 'раз', 'раза', 'раз')}` : nf(x, 0);
+if (!MM.length) document.querySelectorAll('#kCpu, #kGhz, #kP1, #kP8, #bL2, #hX256, #hX1024, #pNaive, #pIkj, #pX, #bIkj512, #bIkj1024, #bBl1024, #kBest, #kFr, #kFr2, #tX2048, #tX256').forEach(e => { e.textContent = '?'; });
+else safe(() => {
+  const n0 = recMS('naive', 1024), n1 = recMS('ikj', 1024), r0 = MM.find(r => r.version === 'naive' && r.n === 1024);
+  $('hX256').textContent = times(recMS('naive', 256) / recMS('ukr_avx2_omp', 256)); $('hX1024').textContent = times(n0 / recMS('ukr_avx2_omp', 1024));
+  $('pNaive').textContent = nf(n0, 0); $('pIkj').textContent = nf(n1, 0); $('pX').textContent = times(n0 / n1);
+  $('pRuns').textContent = r0 && r0.runs === 1 ? L.oneRun : '';
   $('bIkj512').textContent = nf(recGF('ikj', 512), 0); $('bIkj1024').textContent = nf(recGF('ikj', 1024), 0); $('bBl1024').textContent = nf(recGF('blocked', 1024), 0);
   { const l2 = cacheBytes(META['L2 cache']); $('bL2').textContent = l2 ? nf(l2 / 1048576, l2 % 1048576 ? 1 : 0) : '?'; }
-  $('kCpu').textContent = META['Model name'] || '?'; $('kGhz').textContent = nf(GHZ, 2);
+  $('kCpu').textContent = CPU; $('kGhz').textContent = nf(GHZ, 2);
   $('kP1').textContent = nf(peak('avx2_fma', 1), 0); $('kP8').textContent = nf(peak('avx512_fma', THR), 0);
   const b = recGF('ukr_avx2_omp', 2048);
   $('kBest').textContent = nf(b, 0); $('kFr').textContent = pct(b / peak('avx512_fma', THR)); $('kFr2').textContent = pct(b / peak('avx2_fma', THR));
   $('tX2048').textContent = nf(recGF('ukr_avx2_omp', 2048) / recGF('ukr_avx2', 2048), 1); $('tX256').textContent = nf(recGF('ukr_avx2_omp', 256) / recGF('ukr_avx2', 256), 1);
-  $('tHC').textContent = navigator.hardwareConcurrency || '?'; $('tW').textContent = NW;
+});
+safe(() => {
+  const hc = navigator.hardwareConcurrency;
+  $('tHC').textContent = !hc ? '?' : ru ? `${hc} ${pl(hc, 'логическом процессоре', 'логических процессорах', 'логических процессорах')}` : hc;
+  $('tW').textContent = ru ? `${NW} ${pl(NW, 'воркер', 'воркера', 'воркеров')}` : NW;
 });
 
 /* ---------- loop order ---------- */
@@ -444,7 +490,7 @@ function cacheBytes(s) {
   return +m[1] * u / (m[3] ? +m[3] : 1);
 }
 const CACHE = [cacheBytes(META['L1d cache']), cacheBytes(META['L2 cache']), cacheBytes(META['L3 cache'])];
-const fmtB = b => b >= 1048576 ? nf(b / 1048576, b >= 10485760 ? 0 : 1) + ' MiB' : nf(b / 1024, 0) + ' KiB';
+const fmtB = b => b >= 1048576 ? nf(b / 1048576, b >= 10485760 ? 0 : 1) + ' ' + L.mib : nf(b / 1024, 0) + ' ' + L.kib;
 function blocking() {
   const kc = +$('bKC').value, mc = +$('bMC').value, nc = +$('bNC').value, MR = 6, NR = 16;
   $('bKCo').textContent = kc; $('bMCo').textContent = mc; $('bNCo').textContent = nc;
@@ -516,7 +562,8 @@ function ukNB(W, H, MR, NV, I, lx, top, cw, ch) {
       n++;
       const sp = NV + 1 + n > I.regs, c = sp ? 'var(--r)' : act ? 'var(--y)' : 'var(--b)';
       o += box(lx + j * cw + 2, y + 2, cw - 4, ch - 4, c, sp, 5);
-      if (ch >= 16) o += lab(lx + j * cw + cw / 2, y + ch / 2 + 4.5, 'c' + (MR > 9 ? i + ',' + j : '' + i + j), c);
+      // the names take a darker blue and red in the light theme (matmul.css), so they keep 4.5:1 on the tinted fill
+      if (ch >= 16) o += lab(lx + j * cw + cw / 2, y + ch / 2 + 4.5, 'c' + (MR > 9 ? i + ',' + j : '' + i + j), sp ? 'var(--ulr,var(--r))' : act ? 'var(--y)' : 'var(--ulb,var(--b))');
     }
   }
   return o + `<text class="ax" x="${lx}" y="${H - 8}">${esc(L.acc)}: ${MR} × ${NV}</text>`;
@@ -539,10 +586,11 @@ let rn = 2048;
 seg($('rfN'), RN.map(String), 3, i => { rn = RN[i]; safe(roof); });
 $('rfBW').addEventListener('input', () => safe(roof));
 function roof() {
-  const bw = +$('rfBW').value; $('rfBWo').textContent = bw + ' B';
+  const bw = +$('rfBW').value; $('rfBWo').textContent = bw + ' ' + L.byte;
   const fig = $('rfF'), svg = $('rfG'), W = fig.clientWidth, H = fig.clientHeight;
   if (!W) return;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  if (!MM.length || !PK.length) { svg.innerHTML = `<text class="ax" x="4" y="24">${esc(L.missing)}</text>`; return; }
   const l = 44, r = 10, t = 12, b = 40, xlo = 0.05, xhi = 20, ylo = 0.2, yhi = 5000;
   const X = v => logx(v, xlo, xhi, l, W - r), Y = v => H - b - (Math.log10(v) - Math.log10(ylo)) / (Math.log10(yhi) - Math.log10(ylo)) * (H - t - b);
   let o = '';
@@ -564,7 +612,7 @@ function roof() {
     o += `<line x1="${X(Math.max(xlo, xs))}" x2="${X(xhi)}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c === 1 ? 'var(--ink)' : 'var(--mut)'}" stroke-width="2" stroke-dasharray="${c === 1 ? '0' : '6 4'}"/><text class="ax lb" x="${W - r - 2}" y="${Y(v) - 7}" text-anchor="end">${esc(lab)} ${nf(v, 0)}</text>`;
   });
   // a narrow chart keeps only the number on the slanted roof: the full label would run into the ceiling labels
-  o += `<text class="ax lb" x="${X(0.055)}" y="${Y(gbs * 0.055) - 8}" transform="rotate(${-Math.atan2(Y(gbs * 0.055) - Y(gbs * 0.55), X(0.55) - X(0.055)) * 180 / Math.PI} ${X(0.055)} ${Y(gbs * 0.055) - 8})">${W < 560 ? '' : esc(L.rfRoof) + ': '}${nf(gbs, 0)} GB/s</text>`;
+  o += `<text class="ax lb" x="${X(0.055)}" y="${Y(gbs * 0.055) - 8}" transform="rotate(${-Math.atan2(Y(gbs * 0.055) - Y(gbs * 0.55), X(0.55) - X(0.055)) * 180 / Math.PI} ${X(0.055)} ${Y(gbs * 0.055) - 8})">${W < 560 ? '' : esc(L.rfRoof) + ': '}${nf(gbs, 0)} ${L.gbs}</text>`;
   const ai = {naive: 0.25, ikj: 1 / 6, blocked: 1 / 6, packed: 1 / 6, ukr_c: 2 * 6 * 16 / (4 * 22), ukr_avx2: 2 * 6 * 16 / (4 * 22), ukr_avx2_omp: 2 * 6 * 16 / (4 * 22)};
   const jit = {ikj: 0.9, blocked: 1, packed: 1.1, ukr_c: 0.94, ukr_avx2: 1.06};
   const pts = CV.map(v => ({v, x: ai[v] * (jit[v] || 1), y: recGF(v, rn)})).filter(p => p.y);
@@ -592,7 +640,8 @@ new ResizeObserver(() => safe(roof)).observe($('rfF'));
 safe(roof);
 
 /* ---------- threads: recorded speed-up ---------- */
-safe(() => {
+if (!MM.length) $('thB').innerHTML = `<p class="m">${esc(L.missing)}</p>`;
+else safe(() => {
   bars($('thB'), RN.map(n => { const s = recGF('ukr_avx2_omp', n) / recGF('ukr_avx2', n); return {label: 'n = ' + n, value: s, text: '×' + nf(s, 1), cls: 'lo'}; }), THR);
   $('thCap').textContent = L.thCap(THR);
 });
@@ -611,6 +660,7 @@ const mark = (m, x, y, c, hollow) => {
 function recChart() {
   const fig = $('rcF'), svg = $('rcG'), W = fig.clientWidth, H = fig.clientHeight;
   if (!W) return;
+  if (!MM.length) { svg.setAttribute('viewBox', `0 0 ${W} 40`); svg.innerHTML = `<text class="ax" x="4" y="24">${esc(L.missing)}</text>`; return; }
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const l = 44, r = 16, t = 14, b = 40, ylo = 0.2, yhi = 2000;
   // the first and last n sit 14 px inside the plot, clear of the value labels on the left

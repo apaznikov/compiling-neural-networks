@@ -1,5 +1,5 @@
 /* Chapter 2: from model to graph. A small Python subset, interpreted on the page, run under six
-   capture regimes (eager, torch.jit.trace, torch.fx.symbolic_trace, jax.make_jaxpr, TorchDynamo,
+   capture mechanisms (eager, torch.jit.trace, torch.fx.symbolic_trace, jax.make_jaxpr, TorchDynamo,
    torch.export) with stand-in values that record operations into graphs the toy compiler can draw.
    Widgets: the live tracer (hero), what a stand-in knows, loops unrolled or kept as an operation,
    Dynamo's rewritten function, a guard and cache simulator, export with symbolic dimensions, and
@@ -17,10 +17,10 @@ const ru = G0.lang === 'ru';
 /* ================= messages ================= */
 const M = ru ? {
   tooBig: 'Граф слишком велик для этой страницы (больше 600 узлов).', steps: 'Слишком много шагов: бесконечный цикл?', depth: 'Слишком глубокая рекурсия.',
-  noFn: 'В программе нет функции: напишите def model(...).', args: n => `Функция ждёт ${n} аргументов, а в строке вызова их другое число.`,
-  trWarnBool: 'TracerWarning: тензор превращён в bool Python; трасса запомнит выбранную ветку как константу.',
+  noFn: 'В программе нет функции: напишите def model(...).', args: n => `Функция ждёт ${n} ${(G0.pl || ((k, a, b, c) => c))(n, 'аргумент', 'аргумента', 'аргументов')}, а в строке вызова их другое число.`,
+  trWarnBool: 'TracerWarning: тензор превращён в bool Python; трасса запомнит выбранную ветвь как константу.',
   trWarnNum: 'TracerWarning: тензор превращён в число Python; дальше оно войдёт в трассу константой.',
-  bakeBranch: b => `ветка выбрана при трассировке (${b ? 'True' : 'False'}); вторая ветка в граф не попала`,
+  bakeBranch: b => `ветвь выбрана при трассировке (${b ? 'True' : 'False'}); вторая ветвь в граф не попала`,
   bakeNum: v => `значение ${v} вошло в граф как константа`,
   sideT: 'побочный эффект: выполнен один раз, при трассировке; в графе его нет',
   sideE: 'побочный эффект: в экспортированный граф не входит',
@@ -28,9 +28,9 @@ const M = ru ? {
   brItem: 'разрыв графа: Tensor.item — значение уходит из графа в Python',
   brPrint: 'разрыв графа: print нельзя записать в граф',
   pyGap: 'граф сейчас не открыт: print выполняется в Python до следующего графа, лишнего разрыва нет',
-  unroll: n => `цикл развёрнут: ${n} ${n === 1 ? 'проход' : n < 5 ? 'прохода' : 'проходов'}, в графе цикла нет`,
-  guardInt: (n, v) => `охрана: ${n} == ${v}`, guardGlob: (n, v) => `охрана: глобальная ${n} == ${v}`, guardFloat: (n, v) => `охрана: ${n} == ${v} (число специализировано)`,
-  guardSym: t => `решение по размеру: охрана ${t}`,
+  unroll: n => `цикл развёрнут: ${n} ${(G0.pl || ((k, a, b, c) => c))(n, 'проход', 'прохода', 'проходов')}, в графе цикла нет`,
+  guardInt: (n, v) => `охранное условие: ${n} == ${v}`, guardGlob: (n, v) => `охранное условие: глобальная ${n} == ${v}`, guardFloat: (n, v) => `охранное условие: ${n} == ${v} (число специализировано)`,
+  guardSym: t => `решение по размеру: охранное условие ${t}`,
   specInt: (n, v) => `целый аргумент ${n} = ${v} специализирован: вошёл в граф константой`,
   unbacked: 'значение неизвестно при экспорте: символ u0 (unbacked)',
   condNo: m => `cond здесь не поддержан: ${m === 'trace' ? 'torch.jit.trace' : 'torch.fx'} не понимает операций высшего порядка (torch.cond рассчитан на torch.compile и torch.export)`,
@@ -417,7 +417,7 @@ function capture(src, argsSrc, mode, opt = {}) {
       if (!all) {
         const txt = strE(sb.e, (p, dd) => isDyn(p, dd) ? dyn[p][dd].name : `${p}.size(${dd})`) + (outcome ? '' : ' is False');
         const lo = ok.length ? Math.min(...ok) : null, hi = ok.length ? Math.max(...ok) : null;
-        addViol('range', txt, ok.length ? (ru ? `не все значения ${D.name} в [${D.min}, ${D.max}] удовлетворяют охране ${txt}; подойдёт Dim("${D.name}", min=${lo}, max=${hi})` : `not all values of ${D.name} in [${D.min}, ${D.max}] satisfy the guard ${txt}; Dim("${D.name}", min=${lo}, max=${hi}) would`) : (ru ? `ни одно значение ${D.name} не проходит охрану ${txt}` : `no value of ${D.name} passes the guard ${txt}`));
+        addViol('range', txt, ok.length ? (ru ? `не все значения ${D.name} в [${D.min}, ${D.max}] удовлетворяют охранному условию ${txt}; подойдёт Dim("${D.name}", min=${lo}, max=${hi})` : `not all values of ${D.name} in [${D.min}, ${D.max}] satisfy the guard ${txt}; Dim("${D.name}", min=${lo}, max=${hi}) would`) : (ru ? `ни одно значение ${D.name} не проходит охранное условие ${txt}` : `no value of ${D.name} passes the guard ${txt}`));
       }
     }
   }
@@ -682,6 +682,13 @@ function capture(src, argsSrc, mode, opt = {}) {
       if (traced && v.seg && v.seg === st.cur) { const n = v.seg.g.nodes[v.node]; if (n.op !== 'input' && !n.name) n.name = uniq(v.seg, name); }
     } else if (v instanceof Num) v.hint = name;
   }
+  /* does an expression read a size (x.shape, x.size(…))? */
+  function usesShape(e) {
+    if (!e || typeof e !== 'object') return false;
+    if (e.k === 'attr' && e.name === 'shape') return true;
+    if (e.k === 'call' && e.f && e.f.k === 'attr' && e.f.name === 'size') return true;
+    return ['a', 'b', 'o', 'i', 'f'].some(k => usesShape(e[k])) || (e.args || e.items || []).some(usesShape);
+  }
   function exec(stmts, sc) {
     for (const s of stmts) {
       if (++st.steps > 20000) throw new PyErr(M.steps, s.line);
@@ -692,7 +699,12 @@ function capture(src, argsSrc, mode, opt = {}) {
         case 'expr': evalX(s.e, sc); break;
         case 'pass': break;
         case 'return': return {ret: s.e ? evalX(s.e, sc) : null};
-        case 'if': { const c = truth(evalX(s.cond, sc)); st.line = s.line; const r = exec(c ? s.body : s.orelse, sc); if (r) return r; break; }
+        case 'if': {
+          const cv = evalX(s.cond, sc), c = truth(cv); st.line = s.line;
+          // a trace decides an if on a size like any other: the branch taken is all the graph keeps (no warning is claimed)
+          if (mode === 'trace' && !(cv instanceof Tensor) && usesShape(s.cond)) { st.baked++; ev('bake', M.bakeBranch(c)); }
+          const r = exec(c ? s.body : s.orelse, sc); if (r) return r; break;
+        }
         case 'for': {
           const it = evalX(s.it, sc);
           if (!(it instanceof Range)) throw new PyErr(Array.isArray(it) ? 'only for … in range(…) loops are supported on this page' : `TypeError: '${tname(it)}' object is not iterable`, s.line);
@@ -854,7 +866,7 @@ window.CAP = {capture, parse, lex, replay, toToy, ssa, guardsOf, MODES, evalE, s
 {
 if (typeof document === 'undefined' || !document.getElementById('src')) { /* engine only (tests) */ }
 else {
-const {$, esc, nf, seg, safe, lang} = window.G, TC = window.TC, C = window.CAP;
+const {$, esc, nf, seg, safe, lang, pl} = window.G, TC = window.TC, C = window.CAP;
 /* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
 const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru';
@@ -864,65 +876,72 @@ const L = ru ? {
   modeHow: [
     'Eager: каждая операция выполняется, как только Python до неё дошёл. Графа нет.',
     'torch.jit.trace: функция выполняется один раз на настоящих тензорах; записывается каждая выполненная операция. Решения Python остаются в трассе константами.',
-    'torch.fx.symbolic_trace: функция выполняется на объектах Proxy без данных и без форм; каждая операция над Proxy записывается.',
-    'jax.make_jaxpr: функция выполняется на абстрактных значениях: форма и тип известны, значения нет.',
-    'TorchDynamo: интерпретирует байткод функции; что может, записывает в граф, остальное оставляет Python и ставит охраны.',
-    'torch.export: тот же захват, что у Dynamo, но разрыв графа — ошибка: результат — один граф или ничего.'],
+    'torch.fx.symbolic_trace: функция выполняется на объектах Proxy без данных и без форм, и каждая операция над Proxy записывается.',
+    'jax.make_jaxpr: функция выполняется на абстрактных значениях, у которых известны форма и тип, но не содержимое.',
+    'TorchDynamo: интерпретирует байткод функции, записывает в граф то, что может, остальное оставляет Python и ставит охранные условия.',
+    'torch.export: тот же захват, что у Dynamo, но разрыв графа считается ошибкой, поэтому результат — один граф или ничего.'],
   graph: k => `граф ${k}`, ops: n => `${n} опер.`, noGraph: 'графа нет', brk: 'разрыв',
-  kv: ['операций в графах', 'графов', 'охран', 'предупреждений, разрывов, ошибок'],
-  eagerFig: n => `Eager: ${n} операций запущено по одной, по мере того как Python до них доходил. Ничего не записано.`,
+  kv: ['операции в графах', 'графы', 'охранные условия', 'предупреждения, разрывы, ошибки'],
+  eagerFig: n => `Eager: ${n} ${pl(n, 'операция запущена', 'операции запущены', 'операций запущено')} по одной, по мере того как Python до них доходил. Ничего не записано.`,
   ok: m => `Захвачено (${m}).`, err: (l, m) => `Строка ${l}: ${m}`, errArgs: m => `Строка вызова: ${m}`,
   printed: ['при выполнении', 'при трассировке'], none: 'ничего не напечатано',
-  irNone: 'Граф не записан.', toyOk: (k1, k2) => `TC.compile читает эту программу обратно; после конвейера глав 4–5: ${k1} ядер без слияния, ${k2} после слияния.`,
-  toyNo: 'В графе есть операции, которых нет в игрушечном языке (сравнения, where, cond, item, size), или скалярный вход: в виде игрушечной программы его не записать. SSA-текст выше — полный.',
-  dead: 'Пунктир: значение вычислено, но в выход не идёт — его прочитал Python.',
+  toyGate: k1 => `Игрушечный компилятор читает эту программу обратно. После конвейера глав 4–5 без слияния получается ${k1} ${pl(k1, 'ядро', 'ядра', 'ядер')}. Число ядер после слияния зависит от того, как сливается softmax, а об этом спрашивает <a href="fusion.html#p-softmax">вопрос «Предскажите» главы 5</a>.`,
+  irNone: 'Граф не записан.', toyOk: (k1, k2) => `Игрушечный компилятор читает эту программу обратно. После конвейера глав 4–5 получается ${k1} ${pl(k1, 'ядро', 'ядра', 'ядер')} без слияния и ${k2} после слияния.`,
+  toyNo: 'В графе есть операции, которых нет в игрушечном языке (сравнения, where, cond, item, size), или скалярный вход, поэтому в виде игрушечной программы его не записать. Текст графа выше полный.',
+  dead: 'Пунктиром показаны значения, которые вычислены, но не идут ни в один выход, и их читает Python.',
   presets: ['Чистый перцептрон', 'if по значению', 'if по форме', 'Цикл Python', 'print и .item()', 'where вместо if', 'cond вместо if'],
+  trGraph: 'Граф трассировки появится, когда вы ответите на вопрос «Предскажите» выше (или нажмёте «Показать всё равно» в листинге).', trGate: 'Что трассировка делает с этой строкой, спрашивает <a href="#p-trace">вопрос «Предскажите»</a> выше; её сообщения появятся, когда вы на него ответите.',
+  trHow: 'torch.jit.trace: функция выполняется один раз на настоящих тензорах; записывается каждая выполненная операция.',
   knTh: 'Выражение', knCap: 'Каждая ячейка получена запуском этого трассировщика: x = randn(8, 64).',
   knVal: 'значение', knNode: 'узел графа', knBrk: 'разрыв графа', knErr: 'ошибка', knPrint: 'напечатано',
   lpM: ['цикл Python', 'lax.fori_loop'], lpK: ['операций в графе', 'узлов с подграфами', 'итераций'],
-  lpCap: (m, n) => m ? `fori_loop: тело записано один раз, как подграф операции scan (границы известны при трассировке). Граф не растёт с n = ${n}.` : `Цикл Python выполняется при трассировке: в граф попадает каждая итерация. При n = ${n} граф повторяет тело ${n} раз.`,
-  dyNone: 'В этой программе разрывов нет: Dynamo заменяет вызов одним скомпилированным графом под охранами.',
+  lpCap: (m, n) => m ? `fori_loop: тело записано один раз, как подграф операции scan (границы известны при трассировке). Граф не растёт с n = ${n}.` : `Цикл Python выполняется при трассировке, и в граф попадает каждая итерация. При n = ${n} граф повторяет тело ${n} ${pl(n, 'раз', 'раза', 'раз')}.`,
+  dyNone: 'В этой программе разрывов нет, поэтому Dynamo заменяет вызов одним скомпилированным графом под охранными условиями.',
   dyErr: 'Сначала исправьте программу в начале страницы.',
-  dyHead: 'набросок того, что строит Dynamo (не его вывод)', dyFirst: 'компилируется, когда ветка впервые выполнится',
+  dyHead: 'набросок того, что строит Dynamo (не его вывод)', dyFirst: 'компилируется, когда ветвь впервые выполнится',
   gsP: ['gelu(x @ W + b)', 'if по форме', 'if по значению', 'глобальная n'],
   gsS: ['по умолчанию', 'dynamic=False', 'mark_dynamic(x, 0)'],
   gsVary: ['', '', 'вызвать с x / 10', 'вызвать с n = 4'],
   gsTh: ['вызов', 'вход', 'Dynamo', 'почему', 'torch.jit.trace'],
   hit: k => `взят граф ${k} из кэша`, comp: 'компиляция', recomp: 'перекомпиляция', limit: 'предел кэша: дальше eager',
-  first: 'первый вызов', failed: g => `не прошла охрана ${g}`, newBranch: 'новая ветка: продолжение ещё не компилировалось',
+  first: 'первый вызов', failed: g => `не выполнено охранное условие ${g}`, newBranch: 'новая ветвь: продолжение ещё не компилировалось',
   trOk: 'верно', trBad: d => `неверно: расхождение ${d}`, trErr: 'ошибка формы', trFirst: 'трассировка',
-  gsK: (n, c) => `Записей в кэше: ${n}; компиляций: ${c}.`, gsCache: 'Кэш (записи и их охраны)',
+  gsK: (n, c) => `Элементов в кэше: ${n}; компиляций: ${c}.`, gsCache: 'Кэш (элементы и их охранные условия)',
   exP: ['слой со смещением', 'if по форме', 'сумма двух входов'], exStatic: 'статический',
-  exOk: 'Экспорт пройдёт: все охраны выполняются на всём диапазоне.', exBad: n => `Экспорт откажет: ${n} ${n === 1 ? 'нарушение' : 'нарушения'} ограничений.`,
+  exOk: 'Экспорт пройдёт: все охранные условия выполняются на всём диапазоне.', exBad: n => `Экспорт откажет: ${n} ${pl(n, 'нарушение', 'нарушения', 'нарушений')} ограничений.`,
   exRange: 'диапазоны', exErr: 'Экспорт не удался: ',
   cmRows: ['torch.jit.trace', 'torch.fx', 'jax.make_jaxpr', 'TorchDynamo', 'torch.export'],
-  cmCell: {graph: 'один граф', spec: 'граф, но значение или решение запечено', side: 'граф; побочный эффект выпал', brk: n => `${n} графа, разрывы`, err: 'ошибка', op: 'граф с операцией управления'},
+  cmCell: {graph: 'один граф', spec: 'граф, но значение или решение зашито', side: 'граф; побочный эффект выпал', brk: n => `${n} ${pl(n, 'граф', 'графа', 'графов')}, разрывы`, err: 'ошибка', op: 'граф с операцией потока управления'},
   cmCap: 'Нажмите ячейку, чтобы открыть этот случай в трассировщике наверху.',
   rcTh: ['настройка', 'вызов', 'пакет', 'записано: новый граф', 'модель страницы'],
+  rcMissing: 'Записи gpu_recompiles в этой сборке нет, поэтому таблица пуста.',
 } : {
   modes: ['eager', 'torch.jit.trace', 'torch.fx', 'jax.make_jaxpr', 'TorchDynamo', 'torch.export'],
   modeShort: ['eager', 'jit.trace', 'fx', 'JAX', 'Dynamo', 'export'],
   modeHow: [
     'Eager: each operation runs as soon as Python reaches it. There is no graph.',
     'torch.jit.trace: the function runs once on real tensors and every operation it executes is recorded. Python\'s decisions stay in the trace as constants.',
-    'torch.fx.symbolic_trace: the function runs on Proxy objects with no data and no shapes; every operation on a Proxy is recorded.',
-    'jax.make_jaxpr: the function runs on abstract values: shape and type known, values not.',
-    'TorchDynamo: interprets the function\'s bytecode; records what it can into a graph, leaves the rest to Python, and installs guards.',
-    'torch.export: the same capture as Dynamo, but a graph break is an error: the result is one graph or nothing.'],
+    'torch.fx.symbolic_trace: the function runs on Proxy objects with no data and no shapes, and every operation on a Proxy is recorded.',
+    'jax.make_jaxpr: the function runs on abstract values, whose shape and type are known and whose contents are not.',
+    'TorchDynamo: interprets the function\'s bytecode, records what it can into a graph, leaves the rest to Python and installs guards.',
+    'torch.export: the same capture as Dynamo, but a graph break is an error, so the result is one graph or nothing.'],
   graph: k => `graph ${k}`, ops: n => `${n} op${n === 1 ? '' : 's'}`, noGraph: 'no graph', brk: 'break',
   kv: ['operations in graphs', 'graphs', 'guards', 'warnings, breaks, errors'],
   eagerFig: n => `Eager: ${n} operations launched one at a time, as Python reached them. Nothing is recorded.`,
   ok: m => `Captured (${m}).`, err: (l, m) => `Line ${l}: ${m}`, errArgs: m => `Call line: ${m}`,
   printed: ['when run', 'while tracing'], none: 'nothing printed',
-  irNone: 'No graph was recorded.', toyOk: (k1, k2) => `TC.compile reads this program back; after the pipeline of chapters 4–5: ${k1} kernels unfused, ${k2} fused.`,
-  toyNo: 'The graph has operations the toy language lacks (comparisons, where, cond, item, size), or a scalar input: it cannot be written as a toy program. The SSA text above is complete.',
-  dead: 'Dashed: computed, but not part of any output; Python read it.',
+  toyGate: k1 => `The toy compiler reads this program back. After the pipeline of chapters 4–5 it has ${k1} kernels unfused. How many are left after fusion depends on how softmax fuses, which is what <a href="fusion.html#p-softmax">the Predict of chapter 5</a> asks.`,
+  irNone: 'No graph was recorded.', toyOk: (k1, k2) => `The toy compiler reads this program back. After the pipeline of chapters 4–5 it has ${k1} kernels unfused and ${k2} fused.`,
+  toyNo: 'The graph has operations the toy language lacks (comparisons, where, cond, item, size), or a scalar input, so it cannot be written as a toy program. The graph text above is complete.',
+  dead: 'Dashed nodes are computed but are not part of any output, and Python reads them.',
   presets: ['A clean MLP', 'if on a value', 'if on a shape', 'A Python loop', 'print and .item()', 'where instead of if', 'cond instead of if'],
+  trGraph: 'The traced graph appears once you answer the Predict above (or press "Show anyway" in the listing).', trGate: 'What the trace does with this line is what <a href="#p-trace">the Predict</a> above asks; its messages appear once you have answered it.',
+  trHow: 'torch.jit.trace: the function runs once on real tensors and every operation it executes is recorded.',
   knTh: 'Expression', knCap: 'Every cell comes from running this tracer: x = randn(8, 64).',
   knVal: 'value', knNode: 'a graph node', knBrk: 'graph break', knErr: 'error', knPrint: 'printed',
   lpM: ['Python loop', 'lax.fori_loop'], lpK: ['operations in the graph', 'nodes with subgraphs', 'iterations'],
-  lpCap: (m, n) => m ? `fori_loop: the body is recorded once, as the subgraph of a scan operation (the bounds are known while tracing). The graph does not grow with n = ${n}.` : `The Python loop runs while tracing: every iteration lands in the graph. With n = ${n} the graph repeats the body ${n} times.`,
-  dyNone: 'This program has no graph break: Dynamo replaces the call with one compiled graph under guards.',
+  lpCap: (m, n) => m ? `fori_loop: the body is recorded once, as the subgraph of a scan operation (the bounds are known while tracing). The graph does not grow with n = ${n}.` : `The Python loop runs while tracing, and every iteration lands in the graph. With n = ${n} the graph repeats the body ${n} times.`,
+  dyNone: 'This program has no graph break, so Dynamo replaces the call with one compiled graph under guards.',
   dyErr: 'Fix the program at the top of the page first.',
   dyHead: 'a sketch of what Dynamo builds (not its output)', dyFirst: 'compiled the first time this branch runs',
   gsP: ['gelu(x @ W + b)', 'if on a shape', 'if on a value', 'a global n'],
@@ -940,6 +959,7 @@ const L = ru ? {
   cmCell: {graph: 'one graph', spec: 'a graph, a value or decision baked in', side: 'a graph; side effect dropped', brk: n => `${n} graphs, breaks`, err: 'error', op: 'a graph with a control-flow op'},
   cmCap: 'Pick a cell to open that case in the tracer at the top.',
   rcTh: ['setting', 'call', 'batch', 'recorded: new graph', 'this page\'s model'],
+  rcMissing: 'The record gpu_recompiles is missing from this build, so the table is empty.',
 };
 
 const PRE = [
@@ -986,6 +1006,11 @@ def model(x, W):
 
 /* ---------------- hero: the live tracer ---------------- */
 let mode = 4, pick = 0, last = null, preI = 1;
+/* The Predict p-trace asks what a jit trace does on data that would take the other branch. Until it is answered,
+   the trace's warnings and baked-in decisions in the listing, and the sentence about decisions in the mode note,
+   wait behind a note (the listing below the Predict is one click away from it). */
+let trPeek = false, smPeek = false;
+const trHidden = () => mode === 1 && !trPeek && !G.answered('p-trace');
 const SRC = $('src'), ARGS = $('args');
 function setPreset(i, m) {
   preI = i; SRC.value = PRE[i][0]; ARGS.value = PRE[i][1];
@@ -1003,7 +1028,7 @@ function run() {
   // message
   const M = $('msg');
   if (r.error) { M.className = 'err'; M.innerHTML = esc(r.error.line ? L.err(r.error.line, r.error.msg) : L.errArgs(r.error.msg)); }
-  else { M.className = 'ok'; M.textContent = L.modeHow[mode]; }
+  else { M.className = 'ok'; M.textContent = trHidden() ? L.trHow : L.modeHow[mode]; }
   // printed output
   $('out').innerHTML = r.out.length ? r.out.map(o => `<div><span class="w8">${L.printed[o.when === 'run' ? 0 : 1]}</span><code>${esc(o.text)}</code></div>`).join('') : `<div class="m">${L.none}</div>`;
   // segments strip
@@ -1029,6 +1054,7 @@ function run() {
 $('segs').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { pick = +b.dataset.i; [...$('segs').querySelectorAll('[data-i]')].forEach(x => x.classList.toggle('on', +x.dataset.i === pick)); draw(); irShow(); } });
 function draw() {
   const svg = $('gG'), r = last;
+  if (trHidden()) { svg.innerHTML = `<text x="20" y="40" class="ax">${esc(L.trGraph)}</text>`; return; }  // the traced graph is p-trace's answer
   if (!r) return;
   if (mode === 0) {
     $('gF').style.height = '';
@@ -1060,13 +1086,18 @@ function listing(r) {
   r.events.forEach(e => (evs[e.line] = evs[e.line] || []).push(e));
   if (r.error && r.error.line) (evs[r.error.line] = evs[r.error.line] || []).push({kind: 'error', text: r.error.msg});
   const ICON = {warn: '!', bake: '■', break: '⟂', side: '↯', guard: '?', unroll: '↻', info: 'i', viol: '✕', error: '✕'};
+  const hide = trHidden();
   $('lst').innerHTML = lines.map((t, i) => {
     const n = i + 1, sg = segOf[n] || [];
     const chips = sg.map(k => `<i class="c${k % 2 ? 1 : 2}">${k}</i>`).join('');
-    const ev = (evs[n] || []).map(e => `<div class="ev ${e.kind}"><b>${ICON[e.kind] || '·'}</b>${esc(e.text)}</div>`).join('');
+    const all = evs[n] || [], shown = hide ? all.filter(e => e.kind !== 'warn' && e.kind !== 'bake') : all;
+    const gate = hide && shown.length < all.length ? `<div class="ev info gq"><b>?</b><span>${L.trGate}</span> <button class="btn sm" type="button">${esc(G.t('showAnyway'))}</button></div>` : '';
+    const ev = shown.map(e => `<div class="ev ${e.kind}"><b>${ICON[e.kind] || '·'}</b>${esc(e.text)}</div>`).join('') + gate;
     return `<div class="ln${(evs[n] || []).some(e => e.kind === 'error' || e.kind === 'break') ? ' hot' : ''}"><span class="no">${n}</span><span class="ch">${chips}</span><code>${esc(t) || ' '}</code></div>${ev}`;
   }).join('');
 }
+$('lst').addEventListener('click', e => { if (e.target.closest('.gq button')) { trPeek = true; safe(run); } });
+document.addEventListener('predicted', e => { if (e.detail === 'p-trace') safe(run); });
 function irShow() {
   const r = last, S = r && r.segs[pick];
   $('ir').textContent = S ? C.ssa(S.g) + (r.segs.length > 1 ? `\n// ${L.graph(pick + 1)} / ${r.segs.length}` : '') : L.irNone;
@@ -1074,8 +1105,13 @@ function irShow() {
   if (toy) {
     $('toy').textContent = toy;
     try {
-      const g = TC.compile(toy), st = TC.pipeline(g), k1 = TC.kernels(TC.unfused(TC.dce(g).g)).length, k2 = TC.kernels(st[st.length - 1].g).length;
-      $('toyC').textContent = L.toyOk(k1, k2) + (S.g.nodes.some(n => !liveIds(S.g).has(n.id) && n.op !== 'const' && n.op !== 'input') ? ' ' + L.dead : '');
+      // both counts after the same passes (decomposition included), so that they differ only by fusion; with a
+      // softmax in the program the fused count would give chapter 5's Predict (p-softmax) by subtraction
+      const g = TC.compile(toy), st = TC.pipeline(g), k1 = TC.kernels(TC.unfused(st[st.length - 2].g)).length, k2 = TC.kernels(st[st.length - 1].g).length;
+      const dead = S.g.nodes.some(n => !liveIds(S.g).has(n.id) && n.op !== 'const' && n.op !== 'input') ? ' ' + esc(L.dead) : '';
+      const gate = g.nodes.some(n => n.op === 'softmax') && !smPeek && !G.answered('p-softmax');
+      $('toyC').innerHTML = (gate ? L.toyGate(k1) : esc(L.toyOk(k1, k2))) + dead + (gate ? ` <button class="btn sm" type="button">${esc(G.t('showAnyway'))}</button>` : '');
+      if (gate) $('toyC').querySelector('button').onclick = () => { smPeek = true; safe(irShow); };
     } catch (e) { $('toyC').textContent = String(e.message); }
   } else { $('toy').textContent = '—'; $('toyC').textContent = S ? L.toyNo : ''; }
 }
@@ -1362,7 +1398,8 @@ safe(rxTable);
 /* ---------------- recorded: recompilations against the simulator ---------------- */
 function rcTable() {
   const rows = window.G.rec('gpu_recompiles', 'calls');
-  if (!rows || !$('rcT')) return;
+  if (!$('rcT')) return;
+  if (!rows) { console.error('record missing: gpu_recompiles'); $('rcC').textContent = L.rcMissing; return; }
   const SET = {default: 0, static: 1, mark_dynamic: 2};
   const model = {};
   const save = [gsP, gsS];
@@ -1384,6 +1421,9 @@ function rcTable() {
   $('rcC').textContent = ru ? `Совпадает ${agree} из ${rows.length} вызовов.` : `${agree} of ${rows.length} calls agree.`;
 }
 safe(rcTable);
+
+/* the PyTorch version the records were made with, from the record's own meta line */
+safe(() => { const m = window.G.recMeta('gpu_recompiles'), v = m && m.torch && m.torch.match(/^\d+\.\d+/); if (v) document.querySelectorAll('.torchv').forEach(el => { el.textContent = v[0]; }); });
 
 const ro = new ResizeObserver(() => { safe(draw); safe(loops); });
 ['gF', 'lpF'].forEach(id => ro.observe($(id)));

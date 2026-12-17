@@ -1,25 +1,27 @@
-/* chapter 2, notebook design. The hero holds two cards: the tracer's controls (programs, regime,
+/* chapter 2, notebook design. The hero holds two cards: the tracer's controls (programs, mechanism,
    source, arguments, what it printed) under the title, and what it captured beside them (the
    graphs, the figure, its numbers and the annotated listing); the SSA text and the toy program
    follow as two code cards. Every other figure is one card: keys on top, then the figure. */
 
-/* the controls card is drawn behind rows 3 to 12 of the reading column: the column becomes a
+/* the Predict (row 3) sits under the lead, above the controls; the controls card is drawn behind rows 4 to 13 of the reading column: the column becomes a
    three-track grid and a pseudo-element spans those rows, so no wrapper is needed */
 .hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
 .hg>div:first-child>*{grid-column:2;margin:0}
-.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/13;background:var(--pan);border-radius:var(--rad);margin-top:10px}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:5/15;background:var(--pan);border-radius:var(--rad);margin-top:10px}
 .hg>div:first-child>h1{grid-column:1/-1;grid-row:1;margin-bottom:18px}
-.hg>div:first-child>.lead{grid-column:1/-1;grid-row:2}
-#pre{grid-row:3;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
-.hg>div:first-child>span.lbl{grid-row:4;margin:16px 0 8px}
-#mode{grid-row:5}
-.hg>div:first-child>label[for=src]{grid-row:6;margin:16px 0 8px}
-#src{grid-row:7;min-height:230px;width:100%;white-space:pre;overflow-x:auto}
-.hg>div:first-child>label[for=args]{grid-row:8;margin:14px 0 8px}
-#args{grid-row:9;width:100%;font-family:var(--mono);font-size:14px}
-#msg{grid-row:10;margin-top:10px}
-.hg>div:first-child>div.lbl{grid-row:11;margin:16px 0 8px}
-#out{grid-row:12;margin-bottom:clamp(14px,1.8vw,20px)}
+.hg>div:first-child>.lead{grid-column:1/-1;grid-row:3}
+.hg>div:first-child>.hq{grid-column:1/-1;grid-row:4;margin-top:26px}.hq>h2{margin-top:0}.hq .co{margin-bottom:8px}
+#pre{grid-row:5;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
+.hg>div:first-child>span.lbl{grid-row:6;margin:16px 0 8px}
+#mode{grid-row:7}
+.hg>div:first-child>label[for=src]{grid-row:8;margin:16px 0 8px}
+#src{grid-row:9;min-height:230px;width:100%;white-space:pre;overflow-x:auto}
+.hg>div:first-child>label[for=args]{grid-row:10;margin:14px 0 8px}
+#args{grid-row:11;width:100%;font-family:var(--mono);font-size:14px}
+#msg{grid-row:12;margin-top:10px}
+.hg>div:first-child>div.lbl{grid-row:13;margin:16px 0 8px}
+#out{grid-row:14;margin-bottom:clamp(14px,1.8vw,20px)}
+
 
 /* figure cards */
 .hg>div:last-child,
@@ -81,6 +83,8 @@
 .ev.error,.ev.viol{border-left-color:var(--r);background:color-mix(in srgb,var(--r) 12%,transparent)}.ev.error b,.ev.viol b{color:var(--r)}
 .ev.guard{border-left-color:var(--b)}.ev.guard b{color:var(--b)}
 .ev.side,.ev.unroll,.ev.info{border-left-color:var(--mut)}
+.ev.gq{flex-wrap:wrap;align-items:center}
+.sw{display:inline-block;width:.8em;height:.8em;vertical-align:-.05em;margin:0 .35em 0 .1em;border-radius:2px}.sw.g{background:var(--edge)}.sw.y{background:var(--y)}.sw.r{background:var(--r)}.sw.b{background:var(--b)}
 #ir,#toy{max-height:380px;font-size:13px}
 #dyP{font-size:13px}
 #lpI{max-height:260px;font-size:13px}
@@ -150,3 +154,8 @@
  #gsT.stack td{padding-inline-start:10em}#gsT.stack td::before{width:9.5em;margin-inline-start:-10em}
  /* a range: its name on one line, then min and max with their fields */
  .rg{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px 10px}.rg span,.rg output{grid-column:1/-1}.rg input{width:100%}}
+
+/* forced colours: the comparison grid's cells and the key's swatches keep their fills */
+@media(forced-colors:active){.cm td button,.lg2 i,.kt td.k,.ch i,.sw{forced-color-adjust:none}}
+/* touch: graph keys, the n slider and the export selects as tall as a finger */
+@media(pointer:coarse){.segs .btn.sg,.dm select{min-height:44px}input[type=range]{height:44px}}

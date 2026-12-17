@@ -18,3 +18,5 @@ html[lang=ru] .idx h1{font-size:clamp(32px,3.9vw,50px)}
 /* where numbers come from: tag, then what it means */
 .legend{display:grid;gap:16px}.legend div{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;align-items:start}
 @media(max-width:600px){.legend div{grid-template-columns:minmax(0,1fr);gap:4px}}
+/* the map: "needs chapter N" under a chapter's line, in its text column */
+.map .nd{grid-column:2;color:var(--mut)}

@@ -2,3 +2,5 @@ programs/**/bin/
 programs/**/*.o
 __pycache__/
 .leak-patterns
+.docs-build/
+.docs-old/

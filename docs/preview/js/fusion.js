@@ -1,7 +1,8 @@
 /* Chapter 5: fusion. The hero fuses five programs with TC.fuse and its switches; a cost model of an
    elementwise chain; five kinds of fusion; unfused and fused code side by side; both timed in the
    reader's browser against a cost model calibrated on the same browser; a recomputation decision
-   (greedy against cost-based); softmax and the online form; what happens after a reduction.
+   (greedy against cost-based); softmax's passes over the row (the online form is chapter 14's); what happens
+   after a reduction.
    Built on window.TC. Three things here are this chapter's own, on top of toyc.js:
    - recompute(): copies a cheap elementwise value once per user, so every copy can fuse into its user;
    - reorder(): renumbers kernels so each one runs after the kernels it reads (a safety net for the
@@ -9,64 +10,64 @@
    - horizontal() and reductionEpilogue(): groupings toyc's code generator cannot emit, used for the
      cost model only. */
 {
-const {$, esc, nf, seg, safe, lang, timeCPU, RM} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, timeCPU, RM, pl} = window.G, TC = window.TC;
 /* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
 const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru', TM = ru ? 'модель' : 'model';
 /* Russian plural of "kernel" after a number: 1 ядро, 3 ядра, 5 ядер */
-const yader = n => n % 10 === 1 && n % 100 !== 11 ? 'ядро' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'ядра' : 'ядер';
+const yader = n => pl(n, 'ядро', 'ядра', 'ядер');
 const L = ru ? {
   presets: ['Цепочка', 'Слой MLP', 'Нормализация слоя', 'Softmax', 'Голова внимания'],
   sw: ['эпилог', 'пролог', 'поэлементные', 'пересчёт'],
   swT: ['поэлементные операции после matmul входят в его ядро', 'поэлементная операция перед редукцией входит в ядро редукции', 'цепочки поэлементных операций сливаются', 'дешёвое значение с несколькими потребителями считается заново в каждом (расширение этой главы)'],
-  kv: ['ядер', 'байт через память', 'промежуточных', 'операций'],
+  kv: ['ядер', 'байт через память', 'промежуточных', 'флопов'],
   heroCap: (u, f) => `Без слияния: ${u} ${yader(u)}. Со слиянием: ${f}. Красная рамка — одно ядро; толстые рёбра внутри рамки — значения, которые остаются в регистрах.`,
   kern: 'ядро', mib: 'МиБ', kib: 'КиБ', b: 'Б',
-  chainCap: (s, reg) => `Модельное ускорение ×${s}. ${reg}`,
-  regLaunch: 'Тензор мал: время уходит на запуски ядер, и слияние убирает их.', regMem: 'Время уходит на память: слияние убирает промежуточные чтения и записи.', regComp: 'Время уходит на арифметику: слияние убирает трафик, которого почти нет.',
+  chainCap: (s, reg) => `Ускорение ×${s}. ${reg}`,
+  regLaunch: 'Тензор мал, поэтому время уходит на запуски ядер, и слияние убирает их.', regMem: 'Время уходит на память, и слияние убирает промежуточные чтения и записи.', regComp: 'Время уходит на арифметику, а трафик, который убирает слияние, почти ничего не стоит.',
   unf: 'без слияния', fus: 'со слиянием', speed: 'ускорение',
   kinds: ['Поэлементная цепочка', 'Редукция с прологом', 'Эпилог matmul', 'Пересчёт', 'Горизонтальное'],
   hand: 'горизонтальное слияние: toyc его не генерирует, код написан вручную',
   measure: 'Измерить в этом браузере', measuring: 'Измеряю…', calib: 'Калибрую модель…', timing: p => `Измеряю: ${p}…`,
-  th: ['программа', 'модель: без / со', 'модель ×', 'вживую: без / со', 'вживую ×'],
-  liveCap: (bw, ex, mac) => `Модель откалибрована в вашем браузере: ${bw} ГБ/с на копировании, exp ${ex} нс, умножение-сложение в matmul ${mac} нс. Обе версии каждой программы дают одинаковые результаты (расхождение не больше 1e−3).`,
+  th: ['программа', 'модель: без слияния / со слиянием', 'модель ×', 'вживую: без слияния / со слиянием', 'вживую ×'],
+  liveCap: (bw, ex, mac) => `Модель откалибрована в вашем браузере: ${bw} ГБ/с на копировании, exp ${ex} нс, умножение-сложение в matmul ${mac} нс. Обе версии каждой программы дают одинаковые результаты, с расхождением не больше 1e−3.`,
   dec: ['Softmax', 'Голова внимания', 'Нормализация слоя'],
   dth: ['значение', 'потребителей', 'допустимо?', 'жадно', 'по стоимости'],
   legalY: 'да', legalN: r => 'нет: ' + r, notElt: 'toyc пересчитывает только поэлементные', yes: 'пересчитать', no: 'хранить',
   strat: ['без пересчёта', 'жадно: всё допустимое', 'по стоимости'],
-  decCap: (b, t) => `Лучшая по модели стратегия: ${b}. ${t}`,
+  decCap: (b, t) => `По модели лучшая стратегия — «${b}». ${t}`,
   noCand: 'В этой программе нет значений с несколькими потребителями.',
-  roll: 'Новая строка', step: 'Шаг', reset: 'Сначала',
-  onl: (i, m, s) => `Прочитан элемент ${i}: текущий максимум m = ${m}, сумма s = ${s}.`, onlStart: 'Нажмите «Шаг»: один проход читает строку и обновляет m и s.',
-  onlDone: d => `Проход окончен. Второй проход пишет exp(x − m) / s. Наибольшее расхождение с softmax интерпретатора: ${d}.`,
   pas: ['toyc, без слияния', 'toyc, со слиянием', 'toyc, слияние и пересчёт', 'онлайн softmax, два прохода', 'строка целиком в быстрой памяти'],
   rows: 'объёмов строки', lnK: ['toyc: эпилогов после редукции нет', 'эпилог после каждой редукции', 'вся строка в одном ядре'],
+  ns: 'нс', us: 'мкс', ms: 'мс', k: 'тыс.', M: 'млн', G: 'млрд', flops: 'флопов',
+  gateA: 'Ядра этой программы отвечают на', gateB: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно', gateK: '?',
+  missing: 'Запись gpu_fusion не найдена: записанные значения не показаны.',
 } : {
   presets: ['Chain', 'MLP layer', 'Layer norm', 'Softmax', 'Attention head'],
   sw: ['epilogue', 'prologue', 'elementwise', 'recompute'],
   swT: ['elementwise ops after a matmul join its kernel', 'an elementwise op before a reduction joins the reduction\'s kernel', 'chains of elementwise ops fuse', 'a cheap value with several users is recomputed in each (this chapter\'s extension)'],
-  kv: ['kernels', 'bytes through memory', 'intermediates', 'operations'],
+  kv: ['kernels', 'bytes through memory', 'intermediates', 'FLOPs'],
   heroCap: (u, f) => `Unfused: ${u} kernels. Fused: ${f}. A red frame is one kernel; thick edges inside a frame are values that stay in registers.`,
   kern: 'kernel', mib: 'MiB', kib: 'KiB', b: 'B',
-  chainCap: (s, reg) => `Model speed-up ×${s}. ${reg}`,
-  regLaunch: 'The tensor is small: the time goes into kernel launches, and fusion removes them.', regMem: 'The time goes into memory: fusion removes the intermediate reads and writes.', regComp: 'The time goes into arithmetic: fusion removes traffic that hardly costs anything.',
+  chainCap: (s, reg) => `Speed-up ×${s}. ${reg}`,
+  regLaunch: 'The tensor is small, so the time goes into kernel launches, and fusion removes them.', regMem: 'The time goes into memory, and fusion removes the intermediate reads and writes.', regComp: 'The time goes into arithmetic, and the traffic that fusion removes hardly costs anything.',
   unf: 'unfused', fus: 'fused', speed: 'speed-up',
   kinds: ['Elementwise chain', 'Reduction with a prologue', 'Matmul epilogue', 'Recomputation', 'Horizontal'],
   hand: 'horizontal fusion: toyc does not generate it, the code is written by hand',
   measure: 'Measure in this browser', measuring: 'Measuring…', calib: 'Calibrating the model…', timing: p => `Timing: ${p}…`,
   th: ['program', 'model: unfused / fused', 'model ×', 'live: unfused / fused', 'live ×'],
-  liveCap: (bw, ex, mac) => `The model is calibrated in your browser: ${bw} GB/s on a copy, exp ${ex} ns, one multiply-add in a matmul ${mac} ns. Both versions of each program give the same results (differences under 1e−3).`,
+  liveCap: (bw, ex, mac) => `The model is calibrated in your browser: ${bw} GB/s on a copy, exp ${ex} ns, one multiply-add in a matmul ${mac} ns. Both versions of each program give the same results, with differences under 1e−3.`,
   dec: ['Softmax', 'Attention head', 'Layer norm'],
   dth: ['value', 'users', 'legal?', 'greedy', 'cost-based'],
   legalY: 'yes', legalN: r => 'no: ' + r, notElt: 'toyc recomputes only elementwise values', yes: 'recompute', no: 'keep',
   strat: ['no recomputation', 'greedy: everything legal', 'cost-based'],
-  decCap: (b, t) => `Best strategy by the model: ${b}. ${t}`,
+  decCap: (b, t) => `The model's best strategy is "${b}". ${t}`,
   noCand: 'No value in this program has several users.',
-  roll: 'New row', step: 'Step', reset: 'Reset',
-  onl: (i, m, s) => `Read element ${i}: running maximum m = ${m}, sum s = ${s}.`, onlStart: 'Press Step: one pass reads the row and updates m and s.',
-  onlDone: d => `The pass is over. A second pass writes exp(x − m) / s. Largest difference from the interpreter's softmax: ${d}.`,
   pas: ['toyc, unfused', 'toyc, fused', 'toyc, fused with recomputation', 'online softmax, two passes', 'whole row in fast memory'],
   rows: 'row volumes', lnK: ['toyc: no epilogue after a reduction', 'an epilogue after each reduction', 'the whole row in one kernel'],
+  ns: 'ns', us: 'µs', ms: 'ms', k: 'k', M: 'M', G: 'G', flops: 'FLOPs',
+  gateA: 'The kernels of this program answer', gateB: 'the Predict below', gateShow: 'Show anyway', gateK: '?',
+  missing: 'The record gpu_fusion is missing: no recorded values are shown.',
 };
 
 /* ---------- the programs ---------- */
@@ -175,20 +176,35 @@ function reductionEpilogue(g0) {
 
 /* ---------- formatting and the machine models ---------- */
 const MB = b => b >= 1 << 20 ? nf(b / (1 << 20), 1) + ' ' + L.mib : b >= 1024 ? nf(b / 1024, 0) + ' ' + L.kib : nf(b) + ' ' + L.b;
-const BIG = x => x >= 1e9 ? nf(x / 1e9, 2) + ' G' : x >= 1e6 ? nf(x / 1e6, 1) + ' M' : x >= 1e3 ? nf(x / 1e3, 1) + ' k' : nf(x);
-const fmtT = s => s < 1e-6 ? nf(s * 1e9, 0) + ' ns' : s < 1e-3 ? nf(s * 1e6, s < 1e-5 ? 1 : 0) + ' µs' : nf(s * 1e3, s < 0.01 ? 2 : 1) + ' ms';
+const BIG = x => x >= 1e9 ? nf(x / 1e9, 2) + ' ' + L.G : x >= 1e6 ? nf(x / 1e6, 1) + ' ' + L.M : x >= 1e3 ? nf(x / 1e3, 1) + ' ' + L.k : nf(x);
+const fmtT = s => s < 1e-6 ? nf(s * 1e9, 0) + ' ' + L.ns : s < 1e-3 ? nf(s * 1e6, s < 1e-5 ? 1 : 0) + ' ' + L.us : nf(s * 1e3, s < 0.01 ? 2 : 1) + ' ' + L.ms;
 /* a model GPU in round figures: 2 TB/s, 20 TFLOP/s in fp32, 4 µs per kernel launch; each kernel takes the longer of its memory and arithmetic time */
 const GPU = {bw: 2e12, fl: 20e12, launch: 4e-6};
 const gpuTime = (c, M = GPU) => c.per.reduce((s, k) => s + M.launch + Math.max(k.bytes / M.bw, k.flops / M.fl), 0);
 const opts = () => ({epilogue: on[0], prologue: on[1], elementwise: on[2], recompute: on[3]});
 
 /* ---------- hero ---------- */
+/* The Softmax program, fused, is the answer to the Predict below the hero (p-softmax), and the attention head holds the
+   same softmax. Until it has an answer (common.js fires 'predicted') or the reader opens it, those two programs are
+   drawn unfused and their fused counts are '?'. */
+const PID = 'p-softmax';
+let gOpen = !document.getElementById(PID) || window.G.answered(PID);
+const heroGated = () => !gOpen && (hp === 3 || hp === 4);
+document.addEventListener('predicted', e => { if (e.detail === PID && !gOpen) { gOpen = true; safe(hero); } });
 let hp = 0; const on = [true, true, true, false];
 seg($('hP'), L.presets, hp, i => { hp = i; safe(hero); });
 $('hT').innerHTML = L.sw.map((s, i) => `<button class="btn${on[i] ? ' on' : ''}" type="button" data-i="${i}" aria-pressed="${on[i]}" title="${esc(L.swT[i])}">${esc(s)}</button>`).join('');
 $('hT').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; on[i] = !on[i]; b.classList.toggle('on', on[i]); b.setAttribute('aria-pressed', on[i]); safe(hero); };
 function hero() {
   const g = G0[hp], u = TC.unfused(g), f = fuse(g, opts()), cu = TC.cost(u), cf = TC.cost(f);
+  if (heroGated()) {
+    fitH($('hF'), u); TC.draw($('hG'), u, {nodeW: 96});
+    $('hK').innerHTML = [[`${cu.kernels} <small>→</small> ${L.gateK}`, L.kv[0]], [`${MB(cu.bytes)} <small>→</small> ${L.gateK}`, L.kv[1]], [`${MB(cu.intermediate)} <small>→</small> ${L.gateK}`, L.kv[2]], [BIG(cu.flops), L.kv[3]]]
+      .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
+    $('hC').innerHTML = `<span class="gated"><span>${esc(L.gateA)} <a href="#${PID}">${esc(L.gateB)}</a>.</span> <button class="btn sm" type="button" id="hGo">${esc(L.gateShow)}</button></span>`;
+    $('hGo').onclick = () => { gOpen = true; safe(hero); };
+    return;
+  }
   fitH($('hF'), f); TC.draw($('hG'), f, {nodeW: 96});
   const arrow = (a, b) => a === b ? `${a}` : `${a} <small>→</small> ${b}`;
   $('hK').innerHTML = [[arrow(cu.kernels, cf.kernels), L.kv[0]], [arrow(MB(cu.bytes), MB(cf.bytes)), L.kv[1]], [arrow(MB(cu.intermediate), MB(cf.intermediate)), L.kv[2]], [arrow(BIG(cu.flops), BIG(cf.flops)), L.kv[3]]]
@@ -204,7 +220,7 @@ const ro = new ResizeObserver(() => safe(hero)); ro.observe($('hF'));
 safe(hero);
 
 /* predict: softmax kernels */
-safe(() => { const f = fuse(G0[3]); $('pK').textContent = TC.kernels(f).length; });
+safe(() => { const n = TC.kernels(fuse(G0[3])).length; $('pK').textContent = ru ? `${n} ${yader(n)}` : `${n} kernels`; });
 
 /* ---------- why fusion pays: a chain of n elementwise ops ---------- */
 function chain() {
@@ -301,7 +317,7 @@ safe(side);
 /* ---------- recorded: eager against torch.compile on a GPU (runs/<date>/gpu_fusion.tsv) ---------- */
 safe(() => {
   const rows = G.rec('gpu_fusion', 'fusion'), meta = G.recMeta('gpu_fusion') || {};
-  if (!rows) return;
+  if (!rows) { ['rT', 'rBars'].forEach(id => { $(id).innerHTML = `<p class="m">${esc(L.missing)}</p>`; }); ['rCmp', 'rMm'].forEach(id => { $(id).textContent = L.missing; }); return; }
   const TR = ru ? 'записано' : 'recorded';
   document.querySelectorAll('.rDev').forEach(e => { e.textContent = meta.device || 'NVIDIA GPU'; });
   const NAME = ru ? {layernorm: 'нормализация слоя', mm_bias_gelu: 'matmul + смещение + GELU', softmax_ops: 'softmax операциями', softmax_torch: 'torch.softmax'}
@@ -312,25 +328,44 @@ safe(() => {
     `<tr><td data-l="${H[0]}">${esc(NAME[r.case] || r.case)}</td><td data-l="${H[1]}">${sh(r)}</td><td class="n" data-l="${H[2]}">${nf(r.eager_us, 1)}</td><td class="n" data-l="${H[3]}">${nf(r.compiled_us, 1)}</td><td class="n" data-l="${H[4]}"><b>×${nf(r.eager_us / r.compiled_us, 2)}</b></td><td class="n" data-l="${H[5]}">${r.eager_kernels} → ${r.compiled_kernels}</td></tr>`).join('') + '</tbody>';
   $('rTc').innerHTML = `<span class="tag rec">${TR}</span> ` + esc(`${meta.device || ''}, torch ${meta.torch || ''}, Triton ${meta.triton || ''}; ${meta.compile || ''}`);
   const mid = rows.filter(r => /^8192x1024$|^4096x1024x4096$/.test(String(r.shape)));
-  G.bars($('rBars'), mid.flatMap(r => [{label: `${NAME[r.case]}, eager`, value: r.eager_us, text: nf(r.eager_us, 0) + (ru ? ' мкс' : ' µs')},
-    {label: `${NAME[r.case]}, compile`, value: r.compiled_us, text: nf(r.compiled_us, 0) + (ru ? ' мкс' : ' µs'), cls: 'lo'}]));
+  G.bars($('rBars'), mid.flatMap(r => [{label: `${NAME[r.case]}, eager`, value: r.eager_us, text: nf(r.eager_us, 0) + ' ' + L.us},
+    {label: `${NAME[r.case]}, compile`, value: r.compiled_us, text: nf(r.compiled_us, 0) + ' ' + L.us, cls: 'lo'}]));
   // the cost model: bytes of the same program, unfused against one pass (read x, write y)
   const progs = {
     layernorm: R => `input x[${R}, 1024]\nparam w[1024]\nparam b[1024]\nmu = mean(x, axis=1)\nxc = x - mu\nvar = mean(xc * xc, axis=1)\ny = xc / sqrt(var + 0.00001) * w + b\noutput y`,
     softmax_ops: R => `input x[${R}, 1024]\ny = softmax(x, axis=1)\noutput y`};
-  const cmp = ['layernorm', 'softmax_ops'].flatMap(c => rows.filter(r => r.case === c && !/^1024x/.test(r.shape)).map(r => {
-    const R = +String(r.shape).split('x')[0], g = prep(progs[c](R)), bu = TC.cost(TC.unfused(g)).bytes, bf = 4 * (2 * R * 1024 + (c === 'layernorm' ? 2048 : 0));
-    return ru ? `${NAME[c]} ${sh(r)}: байты дают ×${nf(bu / bf, 2)}, запись ×${nf(r.eager_us / r.compiled_us, 2)}`
-              : `${NAME[c]} ${sh(r)}: the bytes give ×${nf(bu / bf, 2)}, the record ×${nf(r.eager_us / r.compiled_us, 2)}`;
-  }));
-  $('rCmp').innerHTML = `<span class="tag mod">${TM}</span> ${esc(cmp.join('; '))}.`;
+  // per program: the bytes' ratio against the record at the large shapes, then the smallest shape apart, where a
+  // compiled call's fixed cost dominates (the reader is told which shape that is)
+  const over = [], CASES = ['layernorm', 'softmax_ops'], rowsOf = c => rows.filter(r => r.case === c).sort((a, b) => +String(a.shape).split('x')[0] - +String(b.shape).split('x')[0]);
+  const FOR = ru ? {layernorm: 'нормализации слоя', softmax_ops: 'softmax операциями'} : NAME;
+  const and = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + (ru ? ' и ' : ' and ') + xs[xs.length - 1];
+  const X = v => '×' + nf(v, 2);
+  let prevSh = null;
+  const cmp = CASES.map((c, ci) => {
+    const big = rowsOf(c).slice(1).map(r => {
+      const R = +String(r.shape).split('x')[0], g = prep(progs[c](R)), bu = TC.cost(TC.unfused(g)).bytes, bf = 4 * (2 * R * 1024 + (c === 'layernorm' ? 2048 : 0));
+      const mx = bu / bf, rx = r.eager_us / r.compiled_us; over.push(mx / rx - 1);
+      return {sh: sh(r), mx, rx};
+    });
+    const mxs = [...new Set(big.map(o => X(o.mx)))], shs = big.map(o => o.sh), same = prevSh && prevSh.join() === shs.join(); prevSh = shs;
+    const recs = same ? and(big.map(o => X(o.rx))) + (ru ? ' при тех же формах' : ' at the same shapes') : and(big.map(o => `${X(o.rx)} ${ru ? 'при' : 'at'} ${o.sh}`));
+    return ru ? `Для ${FOR[c]} байты дают ${and(mxs)}, а прогон — ${recs}.`
+              : `For ${FOR[c]} ${ci ? 'they' : 'the bytes'} give ${and(mxs)}, and the record ${recs}.`;
+  });
+  const hi = Math.max(...over), lo = Math.min(...over);
+  const small = CASES.map(c => rowsOf(c)[0]).filter(Boolean), smSh = [...new Set(small.map(sh))];
+  const smTxt = and(small.map(r => `${X(r.eager_us / r.compiled_us)} ${ru ? 'для' : 'for'} ${FOR[r.case]}${smSh.length > 1 ? ` (${sh(r)})` : ''}`));
+  $('rCmp').innerHTML = esc(ru ? `${cmp.join(' ')} Байты предсказывают каждый выигрыш немного с запасом: ${lo >= 0 ? `модель выше записи на ${nf(lo * 100, 0)}–${nf(hi * 100, 0)} %` : `расхождение до ${nf(Math.max(hi, -lo) * 100, 0)} %`}. ${smSh.length > 1 ? 'На самых маленьких формах' : `При ${smSh[0]}`} прогон отстаёт от байтов намного сильнее, ${smTxt}, потому что там большую часть времени занимают постоянные расходы скомпилированного вызова.`
+    : `${cmp.join(' ')} The bytes predict every gain a little high: ${lo >= 0 ? `the model is ${nf(lo * 100, 0)} to ${nf(hi * 100, 0)} % above the record` : `they differ by up to ${nf(Math.max(hi, -lo) * 100, 0)} %`}. ${smSh.length > 1 ? 'At the smallest shapes' : `At ${smSh[0]}`} the record falls much further short, ${smTxt}, because there the compiled call's fixed cost is a large part of its time.`) + ` <span class="tag mod">${TM}</span>`;
   // bandwidth implied by the largest compiled layer norm, used to price the unfused epilogue
   const ln = rows.filter(r => r.case === 'layernorm').sort((a, b) => b.compiled_us - a.compiled_us)[0];
   const lnR = +String(ln.shape).split('x')[0], bw = 4 * 2 * lnR * 1024 / (ln.compiled_us * 1e-6);
-  const mm = rows.filter(r => r.case === 'mm_bias_gelu').map(r => { const [M, K, N] = String(r.shape).split('x').map(Number); return {r, M, N, K, save: 2 * 2 * M * N / bw * 1e6}; });
-  $('rMm').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(ru
-    ? `скомпилированная нормализация слоя ${sh(ln)} перемещает 2 объёма входа за ${nf(ln.compiled_us, 0)} мкс, то есть около ${nf(bw / 1e9, 0)} ГБ/с; по этой скорости лишняя запись и чтение fp16-результата стоят ${mm.map(o => `${nf(o.save, 0)} мкс при ${o.M} × ${o.N}`).join(', ')}, а запись показывает разницу eager и compile ${mm.map(o => `${nf(o.r.eager_us - o.r.compiled_us, 0)} мкс`).join(', ')}.`
-    : `the compiled layer norm at ${sh(ln)} moves two volumes of its input in ${nf(ln.compiled_us, 0)} µs, about ${nf(bw / 1e9, 0)} GB/s; at that rate the extra write and read of the fp16 result cost ${mm.map(o => `${nf(o.save, 0)} µs at ${o.M} × ${o.N}`).join(', ')}, and the record shows eager minus compiled of ${mm.map(o => `${nf(o.r.eager_us - o.r.compiled_us, 0)} µs`).join(', ')}.`);
+  // one size is enough for the order of magnitude: the middle one, which the bars above show
+  const mms = rows.filter(r => r.case === 'mm_bias_gelu').map(r => { const [M, K, N] = String(r.shape).split('x').map(Number); return {r, M, N, K, save: 2 * 2 * M * N / bw * 1e6}; }).sort((a, b) => a.M * a.N - b.M * b.N), mm = mms[mms.length >> 1];
+  const dEc = nf(mm.r.eager_us - mm.r.compiled_us, 0);
+  $('rMm').innerHTML = esc(ru
+    ? `скомпилированная нормализация слоя ${sh(ln)} перемещает два объёма входа за ${nf(ln.compiled_us, 0)} мкс, около ${nf(bw / 1e9, 0)} ГБ/с. При такой скорости лишняя запись и чтение fp16-результата произведения ${mm.M} × ${mm.N} стоят около ${nf(mm.save, 0)} мкс, а в записанном прогоне разница между eager и compile — ${dEc} мкс. Пропускная способность взята у другого ядра, поэтому оценка даёт только порядок величины.`
+    : `the compiled layer norm at ${sh(ln)} moves two volumes of its input in ${nf(ln.compiled_us, 0)} µs, about ${nf(bw / 1e9, 0)} GB/s. At that rate the extra write and read of the fp16 result of the ${mm.M} × ${mm.N} product cost about ${nf(mm.save, 0)} µs, and the record shows ${dEc} µs between eager and compiled. The bandwidth is borrowed from another kernel, so this gives only the order of magnitude.`) + ` <span class="tag mod">${TM}</span>`;
 });
 
 /* ---------- live: calibrated model against measurement ---------- */
@@ -425,7 +460,7 @@ function decide() {
   G.bars($('dR'), res.map((r, i) => ({label: lab[i], value: r.t, text: fmtT(r.t), cls: i === 2 ? 'lo' : i === 0 ? '' : 'md'})));
   const show = res[ds];
   fitH($('dF'), show.f); TC.draw($('dG'), show.f, {nodeW: 74, kernelNumbers: false});
-  $('dK').innerHTML = res.map((r, i) => `<div><b>${r.c.kernels} · ${MB(r.c.bytes)}</b>${lab[i]}, ${BIG(r.c.flops)} ${ru ? 'оп.' : 'ops'}</div>`).join('');
+  $('dK').innerHTML = res.map((r, i) => `<div><b>${r.c.kernels} · ${MB(r.c.bytes)}</b>${lab[i]}, ${BIG(r.c.flops)} ${L.flops}</div>`).join('');
   const bi = best === none ? 0 : best.S.length === greedy.S.length ? 1 : 2;
   $('dC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(L.decCap(lab[bi], greedy.t > none.t ? (ru ? 'Жадный пересчёт здесь хуже, чем никакой.' : 'Greedy recomputation is worse here than none.') : ''));
 }
@@ -441,25 +476,6 @@ safe(() => {
   const v = [TC.cost(TC.unfused(g)).bytes / N, TC.cost(fuse(g)).bytes / N, TC.cost(fuse(g, {recompute: true})).bytes / N, 3, 2];
   G.bars($('pB'), v.map((x, i) => ({label: L.pas[i], value: x, text: nf(x, 2) + ' ×', cls: i < 3 ? '' : 'lo'})));
 });
-let row = [], oi = 0, seed = 11;
-function rollRow() { let s = seed++ * 2654435761 >>> 0; row = Array.from({length: 10}, () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return +((s / 2 ** 32) * 8 - 3).toFixed(2); }); oi = 0; online(); }
-function online() {
-  let m = -Infinity, s = 0; const hist = [];
-  for (let i = 0; i < oi; i++) { const x = row[i], mn = Math.max(m, x); s = s * Math.exp(m - mn) + Math.exp(x - mn); m = mn; hist.push([m, s]); }
-  $('oR').innerHTML = row.map((x, i) => `<span class="${i < oi ? 'rd' : ''}${i === oi - 1 ? ' now' : ''}">${nf(x, 2)}</span>`).join('');
-  if (oi === 0) $('oC').textContent = L.onlStart;
-  else if (oi < row.length) $('oC').textContent = L.onl(oi, nf(m, 2), nf(s, 4));
-  else {
-    const g = TC.compile(`input x[1, ${row.length}]\ny = softmax(x, axis=1)\noutput y`), ref = TC.run(g, {x: Float32Array.from(row)}).y;
-    const d = Math.max(...row.map((x, i) => Math.abs(Math.exp(x - m) / s - ref[i])));
-    $('oC').textContent = L.onlDone(d.toExponential(1));
-    $('oR').innerHTML += row.map(x => `<span class="out">${nf(Math.exp(x - m) / s, 3)}</span>`).join('');
-  }
-  $('oN').disabled = oi >= row.length;
-}
-$('oN').textContent = L.step; $('oN').onclick = () => { oi++; online(); };
-$('oX').textContent = L.roll; $('oX').onclick = () => rollRow();
-safe(rollRow);
 
 /* ---------- after a reduction: layer norm ---------- */
 safe(() => {
@@ -483,6 +499,6 @@ safe(() => {
 /* think: multi-output */
 safe(() => {
   const g = prep('input x[256, 512]\nparam W[512, 512]\nparam b[512]\nz = x @ W + b\nh = relu(z)\noutput z, h'), f = fuse(g);
-  $('tK').textContent = TC.kernels(f).length;
+  const n = TC.kernels(f).length; $('tK').textContent = ru ? `${n} ${yader(n)}` : n;
 });
 }

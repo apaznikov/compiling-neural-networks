@@ -7,43 +7,43 @@
    sizes, the cost of tuning, and the recorded C versions of chapter 8 when a record exists.
    Everything here is the chapter's own code on top of window.G; toyc.js has no loop-nest IR. */
 {
-const {$, esc, nf, seg, safe, lang, store, RM} = window.G;
+const {$, esc, nf, seg, safe, lang, store, RM, pl, t, answered} = window.G;
 const ru = lang === 'ru';
 const L = ru ? {
   strat: ['Сетка', 'Случайный', 'Отжиг', 'Модель'], all: 'Все четыре', go: 'Настроить', stop: 'Стоп', clr: 'Забыть замеры',
-  pol: ['1 замер', 'медиана 5', 'G.timeCPU'], measured: 'конфигураций измерено', best: 'лучшая, GFLOP/s', def: 'без настройки, GFLOP/s', spd: 'ускорение', ttime: 'время настройки',
-  axis: 'Ось', bsf: 'лучшее к этому шагу', meas: 'замер', gf: 'GFLOP/s', step: 'номер замера', untuned: 'без настройки',
-  start: 'Нажмите «Настроить»: страница будет генерировать, компилировать и замерять ядра прямо в вашем браузере.',
-  running: (i, b, s) => `${s}: замер ${i} из ${b}…`, done: (s, c, gf) => `${s}: лучшая конфигурация ${c}, ${gf} GFLOP/s.`, stopped: 'Остановлено.',
+  pol: ['1 замер', 'медиана 5', 'лучшая из 3 пачек'], measured: 'конфигураций измерено', best: 'лучшая, ГФЛОП/с', def: 'без настройки, ГФЛОП/с', spd: 'ускорение', ttime: 'время настройки',
+  axis: 'Ось', bsf: 'лучшее к этому шагу', meas: 'замер', gf: 'ГФЛОП/с', step: 'номер замера', untuned: 'без настройки',
+  start: 'Нажмите «Настроить», и страница будет генерировать, компилировать и замерять ядра в вашем браузере.',
+  running: (i, b, s) => `${s}: замер ${i} из ${b}…`, done: (s, c, gf) => `${s}: лучшая конфигурация ${c}, ${gf} ГФЛОП/с.`, stopped: 'Остановлено.',
   cfg: c => `TI=${c[0]} TJ=${c[1]} TK=${c[2]} ${c[3]} U=${c[4]}`, wrong: 'НЕВЕРНЫЙ РЕЗУЛЬТАТ', ok: 'результат верен',
-  one: 'Замерить эту конфигурацию', oneR: (gf, ms, e) => `${gf} GFLOP/s (${ms} мс на умножение), расхождение с эталоном ${e}.`,
+  one: 'Замерить эту конфигурацию', oneR: (gf, ms, e) => `${gf} ГФЛОП/с (${ms} мс на умножение), расхождение с эталоном ${e}.`,
   knobs: ['TI, тайл по i', 'TJ, тайл по j', 'TK, тайл по k', 'порядок циклов', 'U, развёртка'],
-  sweep: 'Перебрать всё пространство', sweepR: (i, N, s) => `Перебор: ${i} из ${N}, прошло ${s} с…`, sweepD: (N, s, c, gf) => `Перебраны все ${N} конфигураций за ${s} с. Оптимум: ${c}, ${gf} GFLOP/s.`,
-  sweepE: (N, s) => `Около ${s} на ${N} конфигураций при текущем способе замера.`,
+  sweep: 'Перебрать всё пространство', sweepR: (i, N, s) => `Перебор: ${i} из ${N}, прошло ${s} с…`, sweepD: (N, s, c, gf) => `Перебраны все ${N} ${pl(SIZE, 'конфигурация', 'конфигурации', 'конфигураций')} за ${s} с. Оптимум: ${c}, ${gf} ГФЛОП/с.`,
+  sweepE: (N, s) => `Около ${s} на ${N} ${pl(SIZE, 'конфигурацию', 'конфигурации', 'конфигураций')} при текущем способе замера.`,
   cfgs: 'конфигураций', years: 'лет', days: 'дней', hours: 'часов', mins: 'минут', secs: 'секунд', exTime: 'перебор занял бы',
   race: 'Запустить гонку', raceR: (i, N) => `Гонка: прогон ${i} из ${N}…`, raceD: 'Гонка завершена. Повторные конфигурации берутся из журнала замеров, поэтому шум одинаков для всех стратегий.',
-  rH: ['стратегия', 'среднее лучшее, GFLOP/s', 'худший прогон', 'лучше сетки', 'от оптимума'], noOpt: 'нужен полный перебор',
+  rH: ['стратегия', 'среднее лучшее, ГФЛОП/с', 'худший прогон', 'лучше сетки', 'от оптимума'], noOpt: 'нужен полный перебор',
   seeds: 'Прогонов на стратегию', fit: 'Обучить модель на замерах', fitR: (n, tr, te, rho) => `Обучено на ${tr} точках, проверено на ${te} отложенных. Ранговая корреляция на отложенных: ρ = ${rho}.`,
   fitNeed: n => `Нужно хотя бы 16 измеренных конфигураций при текущем размере; сейчас ${n}. Запустите настройку наверху.`,
   pred: 'предсказано', train: 'обучение', test: 'проверка', wt: 'Веса признаков (стандартизованных) в модели log t',
   noise: 'Замерить двух лидеров по 30 раз', noiseNeed: 'Сначала запустите настройку наверху: нужны две лучшие конфигурации.', noiseR: 'Замеряю…',
   nk: ['медиана A, мс', 'медиана B, мс', 'разброс A (IQR/медиана)', 'B быстрее A в'], ofRuns: 'доле пар',
-  es: (cut, saved, wrong, N) => `В последнем прогоне наверху раннее отсечение (остановить замер, если первый же запуск в 1,5 раза медленнее лучшего) прервало бы ${cut} из ${N} конфигураций и сэкономило бы ${saved} запусков; ошибочно отсечённых, то есть оказавшихся бы лучшими, — ${wrong}.`,
+  es: (cut, saved, wrong, N) => `В последнем прогоне наверху раннее отсечение (остановить замер, если первый же запуск в 1,5 раза медленнее лучшего) прервало бы ${cut} из ${N} ${pl(N, 'конфигурации', 'конфигураций', 'конфигураций')} и сэкономило бы ${saved} ${pl(saved, 'запуск', 'запуска', 'запусков')}. ${!wrong ? 'Ни одна из отсечённых конфигураций не оказалась бы лучшей.' : wrong === 1 ? 'Одна из отсечённых конфигураций оказалась бы лучшей.' : `${wrong} из отсечённых конфигураций ${pl(wrong, 'оказалась бы лучшей', 'оказались бы лучшими', 'оказались бы лучшими')}.`}`,
   esNeed: 'Здесь появится разбор раннего отсечения после прогона с политикой «медиана 5».',
   tr: 'Перенести пятёрку лучших', trNeed: n => `Нужно хотя бы пять конфигураций, измеренных при n = ${n}. Настройте этот размер наверху.`,
-  trH: (a, b) => ['конфигурация', `GFLOP/s при n = ${a}`, `место`, `GFLOP/s при n = ${b}`, 'место'],
+  trH: (a, b) => ['конфигурация', `ГФЛОП/с при n = ${a}`, `место`, `ГФЛОП/с при n = ${b}`, 'место'],
   trR: (a, b, p) => `Лучшая при n = ${a} даёт при n = ${b} ${p} % от лучшей из пятёрки.`,
-  costNeed: 'Цифры появятся после прогона настройки наверху.', ck: ['время замеров', 'выигрыш за вызов', 'вызовов до окупаемости', ''],
-  costR: (s, n) => `Настройка заняла ${s} с замеров. Кэш замеров (журнал) делает повторную настройку бесплатной: так поступают и настоящие тюнеры.`,
+  costNeed: 'Нажмите «Настроить» в начале страницы: цифры появятся после прогона.', ck: ['время замеров', 'выигрыш за вызов', 'вызовов до окупаемости', ''],
+  costR: (s, n) => `Замеры при настройке заняли ${s} с.`,
   noRec: 'В этой сборке нет записи программы programs/08-matmul. Когда в runs/ появится файл 08-matmul_matmul.tsv, здесь встанут рядом версии на C из главы 8 и лучшая конфигурация, найденная на этой странице при n = 256.',
   recNeedJS: 'Настройте наверху размер n = 256, чтобы поставить вашу лучшую конфигурацию рядом с записью.',
   recCap: (n, dev) => `Синие: версии на C из главы 8 при n = ${n}, записаны${dev ? ' на ' + dev : ''}, один поток, если не указано иное. Красная: лучшая конфигурация JavaScript, найденная этой страницей при n = ${n}, в вашем браузере.`,
-  jsBest: 'JS, лучшая найденная', logH: ['дата', 'n', 'браузер', 'конфигурация', 'GFLOP/s'], logNone: 'Журнал пуст: настройте ядро наверху.',
+  jsBest: 'JS, лучшая найденная', logH: ['дата', 'n', 'браузер', 'конфигурация', 'ГФЛОП/с'], logNone: 'Журнал пуст: настройте ядро наверху.',
 } : {
   strat: ['Grid', 'Random', 'Annealing', 'Model'], all: 'All four', go: 'Tune', stop: 'Stop', clr: 'Forget measurements',
-  pol: ['1 run', 'median of 5', 'G.timeCPU'], measured: 'configurations measured', best: 'best, GFLOP/s', def: 'untuned, GFLOP/s', spd: 'speed-up', ttime: 'tuning time',
+  pol: ['1 run', 'median of 5', 'best of 3 batches'], measured: 'configurations measured', best: 'best, GFLOP/s', def: 'untuned, GFLOP/s', spd: 'speed-up', ttime: 'tuning time',
   axis: 'Axes', bsf: 'best so far', meas: 'measurement', gf: 'GFLOP/s', step: 'measurement number', untuned: 'untuned',
-  start: 'Press Tune: the page will generate, compile and time kernels in your browser.',
+  start: 'Press Tune, and the page will generate, compile and time kernels in your browser.',
   running: (i, b, s) => `${s}: measurement ${i} of ${b}…`, done: (s, c, gf) => `${s}: best configuration ${c}, ${gf} GFLOP/s.`, stopped: 'Stopped.',
   cfg: c => `TI=${c[0]} TJ=${c[1]} TK=${c[2]} ${c[3]} U=${c[4]}`, wrong: 'WRONG RESULT', ok: 'result correct',
   one: 'Measure this configuration', oneR: (gf, ms, e) => `${gf} GFLOP/s (${ms} ms per product), difference from the reference ${e}.`,
@@ -58,13 +58,13 @@ const L = ru ? {
   pred: 'predicted', train: 'training', test: 'held out', wt: 'Feature weights (standardised) in the model of log t',
   noise: 'Time the two leaders 30 times each', noiseNeed: 'Run the tuner above first: this needs the two best configurations.', noiseR: 'Timing…',
   nk: ['median A, ms', 'median B, ms', 'spread of A (IQR/median)', 'B faster than A in'], ofRuns: 'of the pairs',
-  es: (cut, saved, wrong, N) => `In the last run above, early stopping (stop timing a configuration whose first run is already 1.5 times slower than the best) would have cut ${cut} of ${N} configurations short and saved ${saved} runs; ${wrong} of the cut ones would have become the best.`,
+  es: (cut, saved, wrong, N) => `In the last run above, early stopping (stop timing a configuration whose first run is already 1.5 times slower than the best) would have cut ${cut} of ${N} configurations short and saved ${saved} run${saved === 1 ? '' : 's'}. ${wrong ? `Of the configurations cut short, ${wrong} would have become the best.` : 'None of the configurations cut short would have become the best.'}`,
   esNeed: 'An analysis of early stopping appears here after a run with the "median of 5" policy.',
   tr: 'Transfer the top five', trNeed: n => `Needs at least five configurations measured at n = ${n}. Tune that size above.`,
   trH: (a, b) => ['configuration', `GFLOP/s at n = ${a}`, 'rank', `GFLOP/s at n = ${b}`, 'rank'],
   trR: (a, b, p) => `The best at n = ${a} reaches, at n = ${b}, ${p} % of the best of the five.`,
-  costNeed: 'The figures appear after a tuning run above.', ck: ['measurement time', 'saved per call', 'calls to pay off', ''],
-  costR: (s, n) => `Tuning took ${s} s of measurement. The measurement log makes re-tuning free: real tuners keep one for the same reason.`,
+  costNeed: 'Press Tune at the top of the page: the figures appear after the run.', ck: ['measurement time', 'saved per call', 'calls to pay off', ''],
+  costR: (s, n) => `Tuning took ${s} s of measurement.`,
   noRec: 'This build has no record of programs/08-matmul. When runs/ holds 08-matmul_matmul.tsv, this section sets the C versions of chapter 8 beside the best configuration this page finds at n = 256.',
   recNeedJS: 'Tune n = 256 above to set your best configuration beside the record.',
   recCap: (n, dev) => `Blue: C versions of chapter 8 at n = ${n}, recorded${dev ? ' on ' + dev : ''}, one thread unless marked. Red: the best JavaScript configuration this page has found at n = ${n}, in your browser.`,
@@ -274,13 +274,14 @@ function legend(kds, right, dashed) {   // right-aligned, wrapping onto a second
 const fmtS = s => s < 60 ? nf(s, s < 10 ? 1 : 0) + (ru ? ' с' : ' s') : nf(s / 60, 1) + (ru ? ' мин' : ' min');
 
 /* ---------- hero: the tuner ---------- */
-let kind = 1, n = 128, pol = 1, budget = 32, busy = false, stopF = false;
+let kind = 2, n = 128, pol = 1, budget = 32, busy = false, stopF = false;
 const RUNS = {};   // last run of each strategy at the current size and policy: [{gf, best}]
-let lastHist = null, lastDef = null, curKd = 1;
+let lastHist = null, lastDef = null, curKd = 2;
 seg($('st'), L.strat, kind, i => { kind = i; });
 seg($('sz'), NS.map(v => 'n = ' + v), 0, i => { n = NS[i]; redrawAll(); });
 seg($('pol'), L.pol, pol, i => { pol = i; redrawAll(); });
-$('bud').oninput = () => { budget = +$('bud').value; $('budV').textContent = budget; };
+const budUnit = () => { $('budU').textContent = ru ? pl(budget, 'замер', 'замера', 'замеров') : budget === 1 ? 'measurement' : 'measurements'; };
+$('bud').oninput = () => { budget = +$('bud').value; $('budV').textContent = budget; budUnit(); };
 $('go').textContent = L.go; $('all').textContent = L.all; $('stop').textContent = L.stop; $('clr').textContent = L.clr;
 const lock = on => { busy = on; ['go', 'all', 'clr', 'race', 'sweep', 'one', 'noiseB', 'trB'].forEach(id => { if ($(id)) $(id).disabled = on; }); $('stop').disabled = !on; };
 lock(false);
@@ -305,7 +306,7 @@ async function hero(kinds) {
   for (const kd of kinds) {
     if (stopF) break;
     curKd = kd;
-    const hist = await tuneOne(kd, 1, h => { (RUNS[runKey()] = RUNS[runKey()] || {})[kd] = curve(h); lastHist = h; $('cap').textContent = L.running(h.length, budget, L.strat[kd]); drawHero(); });
+    const hist = await tuneOne(kd, 1, h => { (RUNS[runKey()] = RUNS[runKey()] || {})[kd] = curve(h); lastHist = h; $('cap').textContent = L.running(h.length, budget, L.strat[kd]); if (!RM) drawHero(); });
     if (hist.length) { lastHist = hist; const b = bestOf(hist); $('cap').textContent = L.done(L.strat[kd], cfgText(b.c), nf(b.gf, 2)); saveBest(b); }
   }
   if (stopF) $('cap').textContent = L.stopped;
@@ -315,6 +316,14 @@ const bestOf = h => h.reduce((b, r) => r.err < 1e-3 && (!b || r.gf > b.gf) ? r :
 function curve(h) { let b = 0; return h.map(r => { b = Math.max(b, r.gf); return {gf: r.gf, best: b}; }); }
 $('go').onclick = () => hero([kind]);
 $('all').onclick = () => hero([0, 1, 2, 3]);
+{ const gate = document.createElement('p'); gate.className = 'gated'; gate.id = 'allGate';
+  const show = () => { $('all').hidden = false; gate.remove(); };
+  if (!answered('p-grid')) {
+    $('all').hidden = true;
+    gate.innerHTML = `<span>${ru ? 'Сравнение всех четырёх стратегий отвечает на' : 'Comparing all four strategies answers'} <a href="#p-grid">${ru ? 'вопрос «Предскажите»' : 'the Predict'}</a> ${ru ? 'ниже, поэтому сначала ответьте на него.' : 'below, so answer it first.'}</span> <button class="btn sm" type="button">${esc(t('showAnyway'))}</button>`;
+    gate.querySelector('button').onclick = show; $('goRow').after(gate);
+    document.addEventListener('predicted', e => { if (e.detail === 'p-grid') show(); });
+  } }
 
 function drawHero() {
   const svg = $('cS'), W = svg.clientWidth || 600, H = svg.clientHeight || 320, m = {l: 46, r: 14, t: 64, b: 44};
@@ -357,7 +366,7 @@ function drawHeat() {
   SP[dy].forEach((v, y) => { s += `<text class="ax" x="${ml - 6}" y="${mt + y * ch + ch / 2 + 2}" text-anchor="end">${v}</text>`; });
   s += `<text class="ax" x="2" y="${mt - 10}">${AN[dy]} ↓</text><text class="ax" x="${ml + cols * cw / 2}" y="${mt + rows * ch + 36}" text-anchor="middle">${AN[dx]} →</text>`;
   svg.innerHTML = s;
-  $('hC').textContent = ru ? `Клетка: лучший замер среди конфигураций с этими двумя значениями; синее быстрее, красное медленнее, пустые не измерены. Измерено ${log.length} из ${SIZE}.` : `A cell: the best measurement among configurations with these two values; blue is faster, red slower, empty cells unmeasured. ${log.length} of ${SIZE} measured.`;
+  $('hC').textContent = ru ? `Каждая клетка показывает лучший замер среди конфигураций с этими двумя значениями. Синее быстрее, красное медленнее, пустые клетки не измерены. Измерено ${log.length} из ${SIZE}.` : `Each cell shows the best measurement among configurations with these two values. Blue is faster, red slower, and empty cells are unmeasured. ${log.length} of ${SIZE} measured.`;
 }
 function kv() {
   const log = [...db(n, pol).values()], def = db(n, pol).get(key(DEF)), b = bestOf(log);
@@ -368,7 +377,7 @@ function kv() {
 function redrawAll() { if (typeof gpuView === 'function') safe(gpuView); safe(drawHero); safe(costView); safe(esView); safe(recView); safe(logView); safe(sweepEst); }
 new ResizeObserver(() => safe(drawHero)).observe($('cF'));
 $('cap').textContent = L.start;
-$('budV').textContent = budget;
+$('budV').textContent = budget; budUnit();
 
 /* ---------- one configuration and its code ---------- */
 const cur = [3, 3, 2, 1, 2];
@@ -378,7 +387,7 @@ function showCode() { $('code').textContent = gen(cur, n); $('oneR').textContent
 $('one').textContent = L.one;
 $('one').onclick = () => { if (busy) return; const r = measure(cur, n, pol); $('oneR').innerHTML = `${esc(L.oneR(nf(r.gf, 2), nf(r.t * 1e3, 2), r.err.toExponential(1)))} <span class="tag live">${ru ? 'вживую, ваш браузер' : 'live, your browser'}</span>`; redrawAll(); };
 safe(showCode);
-$('spN').textContent = nf(SIZE);
+$('spN').textContent = nf(SIZE); if ($('spU')) $('spU').textContent = pl(SIZE, 'конфигурация', 'конфигурации', 'конфигураций');
 
 /* ---------- how big real spaces are ---------- */
 const binom = (a, b) => { let r = 1; for (let i = 1; i <= b; i++) r = r * (a - b + i) / i; return r; };
@@ -585,22 +594,22 @@ function recView() {
 
 /* ---------- recorded: the same search on a GPU (Triton matmul configs, cuBLAS, Inductor) ---------- */
 const GL = ru ? {
-  kv: a => [`работают (из ${a})`, 'лучшая, TFLOP/s', 'худшая, TFLOP/s', 'cuBLAS, TFLOP/s'],
-  dist: (ok, all, oor, sp) => `Все ${ok} работающих конфигураций из ${all}, по убыванию скорости. Синяя — лучшая, красные сбрасывают регистры в локальную память (spills, таких ${sp}), пунктир — cuBLAS. Не запустились из-за нехватки разделяемой памяти (OutOfResources при загрузке ядра): ${oor}.`,
+  kv: a => [`работают (из ${a})`, 'лучшая, ТФЛОП/с', 'худшая, ТФЛОП/с', 'cuBLAS, ТФЛОП/с'],
+  dist: (ok, all, oor, sp) => `Все ${ok} ${pl(ok, 'работающая конфигурация', 'работающие конфигурации', 'работающих конфигураций')} из ${all}, по убыванию скорости. Синяя — лучшая, у красных вытеснение в память (spill, таких ${sp}), пунктир — cuBLAS. Не запустились из-за нехватки разделяемой памяти (OutOfResources при загрузке ядра): ${oor}.`,
   cfg: r => `${r.block_m}×${r.block_n}×${r.block_k} · ${r.num_warps} · ${r.num_stages}`,
-  tH: ['BLOCK M×N×K · warps · stages', 'TFLOP/s', 'smem, байт', 'регистров', 'spills'],
-  heat: 'Клетка: лучшая конфигурация с этими двумя значениями, TFLOP/s; синее быстрее.',
-  ind: (it, ct, ok) => `Inductor с max-autotune: скомпилированное умножение ${it} мкс, cuBLAS, замеренный тем же способом, ${ct} мкс. ${ok ? 'Собственный замер Inductor поставил шаблон Triton выше библиотечного вызова, а независимый замер показывает обратный порядок. Близкие кандидаты меняются местами, когда меняется способ замера.' : 'Здесь независимый замер согласен с выбором Inductor.'}`,
-  cmp: (g, gw, b, ng, nb) => `Точек в сетке GPU на один размер: ${ng}, в пространстве браузера: ${nb}. Отношение лучшей конфигурации к худшей на GPU — ×${g} (среди тех, что не сбрасывают регистры, — ×${gw}); ${b}`,
+  tH: ['BLOCK M×N×K · warps · stages', 'ТФЛОП/с', 'smem, байт', 'регистров', 'spills'],
+  heat: 'Каждая клетка показывает лучшую конфигурацию с этими двумя значениями, в ТФЛОП/с. Синее быстрее.',
+  ind: (it, ct, ok) => `Inductor с max-autotune: скомпилированное умножение ${it} мкс, cuBLAS, замеренный тем же способом, ${ct} мкс. ${ok ? 'Собственный замер Inductor поставил шаблон Triton выше библиотечного вызова, а независимый замер показывает обратный порядок.' : 'Здесь независимый замер согласен с выбором Inductor.'}`,
+  cmp: (g, gw, b, ng, nb) => `Точек в сетке GPU на один размер: ${ng}, в пространстве браузера: ${nb}. Отношение лучшей конфигурации к худшей на GPU — ×${g} (среди тех, где нет вытеснения в память, — ×${gw}); ${b}`,
   cmpB: r => `в браузере на этой странице сейчас — ×${r}.`, cmpN: 'в браузере запустите настройку наверху, чтобы сравнить.',
   none: 'В этой сборке нет записи gpu_autotune.',
 } : {
   kv: a => [`work (of ${a})`, 'best, TFLOP/s', 'worst, TFLOP/s', 'cuBLAS, TFLOP/s'],
-  dist: (ok, all, oor, sp) => `All ${ok} working configurations of ${all}, fastest first. Blue is the best; red ones spill registers to local memory (${sp} of them); the dashed line is cuBLAS. Could not be launched for lack of shared memory (OutOfResources when the kernel is loaded): ${oor}.`,
+  dist: (ok, all, oor, sp) => `All ${ok} working configurations of ${all}, fastest first. Blue is the best, red ones spill registers to local memory (${sp} of them), and the dashed line is cuBLAS. Could not be launched for lack of shared memory (OutOfResources when the kernel is loaded): ${oor}.`,
   cfg: r => `${r.block_m}×${r.block_n}×${r.block_k} · ${r.num_warps} · ${r.num_stages}`,
   tH: ['BLOCK M×N×K · warps · stages', 'TFLOP/s', 'smem, bytes', 'registers', 'spills'],
-  heat: 'A cell: the best configuration with these two values, TFLOP/s; blue is faster.',
-  ind: (it, ct, ok) => `Inductor with max-autotune: the compiled matmul ${it} µs, cuBLAS timed the same way ${ct} µs. ${ok ? 'Inductor\'s own benchmark ranked a Triton template above the library call; the independent timing puts them the other way round. Close candidates swap places when the way of timing changes.' : 'Here the independent timing agrees with Inductor\'s choice.'}`,
+  heat: 'Each cell shows the best configuration with these two values, in TFLOP/s. Blue is faster.',
+  ind: (it, ct, ok) => `Inductor with max-autotune: the compiled matmul ${it} µs, cuBLAS timed the same way ${ct} µs. ${ok ? 'Inductor\'s own benchmark ranked a Triton template above the library call, but the independent timing puts them the other way round.' : 'Here the independent timing agrees with Inductor\'s choice.'}`,
   cmp: (g, gw, b, ng, nb) => `The GPU grid has ${ng} points per size, the browser space ${nb}. On the GPU the best configuration is ${g} times faster than the worst (${gw} times among those that do not spill); ${b}`,
   cmpB: r => `in the browser on this page it is currently ${r} times.`, cmpN: 'in the browser, run the tuner above to compare.',
   none: 'This build has no gpu_autotune record.',
@@ -612,7 +621,7 @@ function gpuView() {
   const all = gpuRows();
   if (!all) { $('gpP').textContent = GL.none; return; }
   const ok = all.filter(r => r.status === 'ok').sort((a, b) => b.tflops - a.tflops), oor = all.filter(r => /^OutOfResources/.test(r.status)).length;
-  { const e = $('gpOOR'); if (e) e.textContent = nf(oor); }
+  { const e = $('gpOOR'); if (e && oor > 0) e.textContent = lang === 'ru' ? `${nf(oor)} ${pl(oor, 'крупный тайл', 'крупных тайла', 'крупных тайлов')} не ${pl(oor, 'запускается', 'запускаются', 'запускаются')} вовсе.` : `${oor === 1 ? 'One' : nf(oor)} of the larger tiles cannot run at all.`; }
   const cb = (window.G.rec('gpu_autotune', 'cublas') || []).find(r => r.n === gN), best = ok[0], worst = ok[ok.length - 1];
   const nosp = ok.filter(r => !r.n_spills), sp = ok.length - nosp.length;
   const kl = GL.kv(all.length);
@@ -621,7 +630,7 @@ function gpuView() {
   const svg = $('gpS'), W = svg.clientWidth || 600, H = svg.clientHeight || 260, m = {l: 46, r: 14, t: 30, b: 44};
   const ymax = Math.max(best.tflops, cb ? cb.tflops : 0) * 1.1, bw = (W - m.l - m.r) / ok.length;
   const Y = v => H - m.b - v / ymax * (H - m.t - m.b);
-  let s = axes(W, H, m, ok.length, ymax, ru ? 'конфигурации, по убыванию' : 'configurations, fastest first', ru ? 'TFLOP/s' : 'TFLOP/s');
+  let s = axes(W, H, m, ok.length, ymax, ru ? 'конфигурации, по убыванию' : 'configurations, fastest first', ru ? 'ТФЛОП/с' : 'TFLOP/s');
   s += `<path d="M${m.l},${H - m.b}${ok.map((r, i) => `V${Y(r.tflops)}H${m.l + (i + 1) * bw}`).join('')}V${H - m.b}Z" fill="var(--mut)"/>`;
   ok.forEach((r, i) => { const hi = i === 0 || r.n_spills, w = hi ? Math.max(3, bw) : bw; s += `<rect x="${m.l + i * bw + (bw - w) / 2}" y="${Y(r.tflops)}" width="${w}" height="${H - m.b - Y(r.tflops)}" fill="${i === 0 ? 'var(--b)' : r.n_spills ? 'var(--r)' : 'transparent'}"><title>${esc(GL.cfg(r))}: ${nf(r.tflops, 2)}</title></rect>`; });
   if (cb) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(cb.tflops)}" y2="${Y(cb.tflops)}" stroke="${NB ? 'var(--ink)' : 'var(--ln)'}" stroke-width="${NB ? 1.5 : 2}" stroke-dasharray="6 4"/><text class="ax lb" x="${W - m.r - 4}" y="${Y(cb.tflops) - 6}" text-anchor="end">cuBLAS</text>`;
@@ -660,6 +669,7 @@ seg($('gpA'), GAX.map(a => a.join(' × ')), 0, i => { gAx = i; safe(gpuView); })
 new ResizeObserver(() => safe(gpuView)).observe($('gpF'));
 
 safe(redrawAll); safe(drawRace); safe(logView);
-/* the hero starts working on its own: a short random search at n = 128 */
-setTimeout(() => { if (!busy && !lastHist) hero([1]); }, RM ? 1500 : 500);
+/* the hero starts working on its own: a short annealing search at n = 128 (not the grid or random search,
+   which the Predict below compares); under reduced motion the run is drawn once, at its end */
+setTimeout(() => { if (!busy && !lastHist) hero([2]); }, RM ? 1500 : 500);
 }

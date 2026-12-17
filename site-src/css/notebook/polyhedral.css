@@ -39,7 +39,9 @@
 .scroll table{min-width:520px}
 @media(max-width:600px){.scroll table.stack{min-width:0}}
 #uT td.mono{white-space:nowrap}
-#uT .btn{white-space:nowrap;min-height:34px;padding:4px 10px;font-size:13px}
+#uT th{white-space:normal}
+#uT .btn{white-space:normal;min-height:34px;padding:4px 10px;font-size:13px;text-align:left}
+@media (pointer: coarse){#uT .btn{min-height:44px}}
 
 /* domains */
 #dS+.g2{margin-top:16px;gap:16px}

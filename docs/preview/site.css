@@ -29,11 +29,11 @@ h2{font-size:clamp(28px,3.2vw,38px);line-height:1.05;margin-bottom:14px;max-widt
 h3{font-size:21px;font-weight:700;line-height:1.25;margin:22px 0 8px}
 p,li{max-width:68ch}p{margin:0 0 14px}a{color:var(--b)}
 pre,code,kbd,.mono,.num,.kv b{font-family:var(--mono)}
-code{font-size:max(.86em,13px);background:var(--code);border:1.5px solid var(--ln2);padding:0 5px;overflow-wrap:anywhere}
+code{font-size:max(.86em,13px);background:var(--code);border:1.5px solid var(--ln2);padding:0 5px;overflow-wrap:break-word}
 pre{margin:0;overflow-x:auto;background:var(--code);border:var(--rule) solid var(--ln);padding:14px 16px;font-size:13.5px;line-height:1.62;tab-size:4}
 pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
 /* a listing that wraps: each line a block with a hanging indent of its own indent plus --h columns */
-pre.wrap{white-space:pre-wrap}pre.wrap code{overflow-wrap:anywhere}
+pre.wrap{white-space:pre-wrap}pre.wrap code{overflow-wrap:break-word}
 pre.wrap .ln{display:block;padding-left:calc((var(--i,0) + var(--h,3)) * 1ch);text-indent:calc((var(--i,0) + var(--h,3)) * -1ch)}pre.wrap .in{white-space:pre}
 pre .k{color:var(--hk);font-weight:600}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{color:var(--hs)}
 pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
@@ -173,3 +173,42 @@ html[lang=ru] .map li.new .t::after{content:"новое"}
  pre,.run pre{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere}
  .panel,.co,.kv,.codebox,.run,figure,tr{break-inside:avoid}h2,h3{break-after:avoid}
  .idx .shapes i,.kv div:first-child,.panel.mark::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* gated answers, first-answer note, right/wrong marks that do not rely on colour */
+.gated{margin:10px 0;padding:10px 14px;border:1px dashed var(--mut);border-radius:6px;color:var(--mut);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.gated .btn{min-height:44px}
+.ans .first{margin:0 0 6px;font-size:15px;color:var(--mut)}
+.opts .btn.right::after{content:" ✓";font-weight:700}.opts .btn.wrong::after{content:" ✗";font-weight:700}
+@media (forced-colors: active){
+  .btn.on,.btn[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .opts .btn.right{border:3px solid Highlight}.opts .btn.wrong{border:3px dashed CanvasText}
+  /* fills that carry a category or a quantity keep their colours: bars, legend swatches, the compilers overview
+     cells and stage cards, the level squares and solved chapters of the exercises page */
+  .br .t i,.key i,.lgd i,.ov td,.pl .st,.lv i,.tiles li.done{forced-color-adjust:none}
+  /* a figure keeps its own palette on its own ground, so its labels stay legible on the forced Canvas */
+  svg{forced-color-adjust:none;background:var(--bg)}
+  .tag{border:1px solid CanvasText}
+  .xp.done,.fb.ok,.fb.no{border:3px solid CanvasText}.fb.no{border-style:dashed}
+  .gated{border-color:CanvasText}
+}
+.ft .fnav a{display:inline-flex;align-items:center;min-height:44px}
+
+/* the section strip scrolls sideways: its right edge fades, so the cut-off names read as more to come */
+.toc .w{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
+
+/* touch screens: every control at least 44 px high, fields at 16 px so that focusing one does not zoom the page */
+@media (pointer: coarse){
+  /* a floor for every page: a page's own rules (a compact key row, a mono field) do not go below it */
+  .btn,.copy,select,input[type=number],input[type=text]{min-height:44px!important}
+  select,input[type=number],input[type=text],textarea{font-size:16px!important}
+  details.reveal>summary,details>summary{min-height:44px;padding-block:10px}
+  input[type=range]{height:44px}
+  input[type=checkbox],input[type=radio]{width:22px;height:22px}
+  label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-flex;align-items:center;gap:8px;min-height:44px}
+  .toc a{display:inline-flex;align-items:center;min-height:44px}
+  .toc .w{padding-block:0}
+  .top .brand,.top span.lang a{display:inline-block;padding-block:13px;margin-block:-13px;min-height:44px}
+  .top span.lang a{padding-inline:12px;margin-inline:-6px}
+  .skip:focus{padding:12px 14px}
+}
+.toc .mins{flex:none;display:inline-flex;align-items:center;color:var(--mut);white-space:nowrap;margin-right:6px;padding-right:12px;border-right:1px solid var(--rule)}

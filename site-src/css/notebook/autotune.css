@@ -76,3 +76,5 @@
 .g2>div>.cap+.m,.g2>div>.cap+p{margin-top:12px}
 #nK,#exK{grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr))}
 #recB{margin-top:12px}
+/* the gate note under the hero's buttons */
+#allGate{margin:10px 0 0}

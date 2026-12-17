@@ -74,3 +74,7 @@ section:has(#blocking) .g2>div:last-child>.codebox{margin-top:20px}
 }
 /* the ladder table sits inside the card: tighter cells, and the step names may wrap */
 @media(min-width:601px){#hT{font-size:14px}#hT th,#hT td{padding:7px 8px}#hT td:first-child{white-space:normal}}
+/* light theme: the register names sit on a 16 % tint of their own hue; --b and --r give 4.2:1 and 4.3:1 there,
+   so the names take darker shades (5.4:1 each). The boxes keep the token colours. */
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--ulb:#184f8c;--ulr:#8f2614}}
+:root[data-theme="light"]{--ulb:#184f8c;--ulr:#8f2614}

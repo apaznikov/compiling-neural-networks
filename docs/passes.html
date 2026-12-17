@@ -13,8 +13,8 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class="on"></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/passes.html" hreflang="ru">RU</a></span></div></header>
-<nav class="toc" aria-label="On this page"><div class="w"><a href="#predict">Before reading on: which rewrite is exact?</a><a href="#shapes">Shape inference happens at lowering</a><a href="#fold">Constant folding and algebraic simplification</a><a href="#ieee">Which identities hold in floating point</a><a href="#cse">Common-subexpression elimination</a><a href="#dce">Dead code and decomposition</a><a href="#layout">Layout: a pass built in this chapter</a><a href="#order">Order and fixed points</a><a href="#verify">Checking every pass against the reference</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="Chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class="on"></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/passes.html" hreflang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><span class="mins">About 25 min</span><a href="#predict">Before reading on: which rewrite is exact?</a><a href="#shapes">Shape inference happens at lowering</a><a href="#fold">Constant folding and algebraic simplification</a><a href="#ieee">Which identities hold in floating point</a><a href="#cse">Common-subexpression elimination</a><a href="#dce">Dead code and decomposition</a><a href="#layout">Layout: a pass built in this chapter</a><a href="#order">Order and fixed points</a><a href="#verify">Checking every pass against the reference</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
 <main id="main">
 
 <style>
@@ -22,16 +22,18 @@
    stepper beside it (stages, then previous / next, the graph, its numbers and the pass log).
    Every other figure is one card: keys on top, the figure, its numbers and caption, 14px apart. */
 
-/* the editor card is drawn behind the editor's rows of the reading column (see toyc.css) */
+/* the Predict (row 3) sits under the lead, above the stepper it is about; the editor card is drawn behind
+   the editor's rows of the reading column (see toyc.css) */
 .hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
 .hg>div:first-child>*{grid-column:1/-1;margin:0}
-.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/7;background:var(--pan);border-radius:var(--rad);margin-top:10px}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:5/9;background:var(--pan);border-radius:var(--rad);margin-top:10px}
 .hg>div:first-child>h1{grid-row:1;margin-bottom:18px}
-.hg>div:first-child>.lead{grid-row:2}
-#pre{grid-column:2;grid-row:3;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
-.hg>div:first-child>label{grid-column:2;grid-row:4;margin:16px 0 8px}
-#src{grid-column:2;grid-row:5;min-height:250px;width:100%;white-space:pre;overflow-x:auto}
-#msg{grid-column:2;grid-row:6;margin:0 0 clamp(14px,1.8vw,20px)}
+.hg>div:first-child>.lead{grid-row:3}
+.hg>div:first-child>.hq{grid-row:4;margin-top:26px}.hq>h2{margin-top:0}.hq .co{margin-bottom:8px}
+#pre{grid-column:2;grid-row:5;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
+.hg>div:first-child>label{grid-column:2;grid-row:6;margin:16px 0 8px}
+#src{grid-column:2;grid-row:7;min-height:250px;width:100%;white-space:pre;overflow-x:auto}
+#msg{grid-column:2;grid-row:8;margin:0 0 clamp(14px,1.8vw,20px)}
 #msg.err{margin-top:10px}
 
 /* the identities column keeps its heading and text on the band; its widget gets a card drawn
@@ -39,13 +41,14 @@
 .g2>div:has(>#idS){display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
 :where(.g2>div:has(>#idS))>*{grid-column:1/-1;margin:0}
 :where(.g2>div:has(>#idS))>p:not(.cap){margin-bottom:14px}
-.g2>div:has(>#idS)::before{content:"";grid-column:1/-1;grid-row:3/7;background:var(--card);border-radius:var(--rad);margin-top:4px}
+.g2>div:has(>#idS)::before{content:"";grid-column:1/-1;grid-row:4/8;background:var(--card);border-radius:var(--rad);margin-top:4px}
 :where(.g2>div:has(>#idS))>h2{grid-row:1}
-:where(.g2>div:has(>#idS))>p:not(.cap){grid-row:2}
-#idS{grid-column:2;grid-row:3;margin-top:calc(4px + clamp(14px,1.8vw,20px))}
-#idG{grid-column:2;grid-row:4;margin-top:14px}
-#idV{grid-column:2;grid-row:5;margin-top:14px}
-:where(.g2>div:has(>#idS))>p.cap{grid-column:2;grid-row:6;margin:14px 0 clamp(14px,1.8vw,20px)}
+:where(.g2>div:has(>#idS))>p:not(.cap){grid-row:3}
+#idS{grid-column:2;grid-row:4;margin-top:calc(4px + clamp(14px,1.8vw,20px))}
+#idG{grid-column:2;grid-row:5;margin-top:14px}
+#idV{grid-column:2;grid-row:6;margin-top:14px}
+:where(.g2>div:has(>#idS))>p.cap{grid-column:2;grid-row:7;margin:14px 0 clamp(14px,1.8vw,20px)}
+
 
 /* figure cards */
 .hg>div:last-child,
@@ -136,6 +139,16 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 @media(max-width:600px){.stg{grid-template-columns:repeat(2,minmax(0,1fr))}#ba{margin-left:0}
  .idg .r.h span{white-space:normal}
  :is(#shT,#cseT,#orT,#vfT) :is(th,td){padding:7px 4px;font-size:12.5px}}
+
+/* a phone: the identity table's values wrap instead of being cut short */
+@media(max-width:380px){.idg .r span{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}}
+/* touch: the pass keys as tall as a finger */
+@media(pointer:coarse){.stg button{min-height:44px}}
+/* forced colours: the chosen pass and the identity table's red and yellow rows keep their marks */
+.sw{display:inline-block;width:.8em;height:.8em;vertical-align:-.05em;margin:0 .1em 0 .2em;border-radius:2px}.sw.y{background:var(--y)}.sw.r{background:var(--r)}
+@media(forced-colors:active){.stg button.on{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}.idg .r,.verd,.sw{forced-color-adjust:none}}
+/* the stage keys and Previous / Next wait for the Predict (one click would show x × 1 = x): one block of the card */
+.stp{display:flex;flex-direction:column;gap:10px}.stp .row{margin:0!important}
 </style>
 
 <header class="band hero">
@@ -144,49 +157,48 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="hg">
 <div>
 <h1>Graph passes</h1>
-<p class="lead">A pass takes a graph and returns a graph that computes the same values with less work. Step through the toy compiler's passes on a program written carelessly: each step shows the graph before and after, what the pass did, how many kernels and bytes are left, and whether the result still agrees with the reference interpreter.</p>
-<div class="row" id="pre"></div>
-<label class="lbl" for="src">Program (edit it; the passes rerun)</label>
-<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-<div id="msg" aria-live="polite"></div>
-</div>
-<div>
-<div class="stg" id="stg" role="group" aria-label="Passes"></div>
-<div class="row"><button class="btn" id="prv" type="button">Previous</button><button class="btn pri" id="nxt" type="button">Next pass</button><div id="ba"></div></div>
-<div class="panel mark"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="The graph at the current pass; removed nodes are dashed"></svg></div></div>
-<div class="kv" id="kv"></div>
-<ul class="plog" id="log" aria-live="polite"></ul>
-</div>
-</div>
-</div>
-</header>
-
-<section class="band blue">
-<div class="w g2">
-<div>
+<p class="lead">A pass takes a graph and returns one that computes the same values, usually with less work or in a form the later stages handle better. Step through the toy compiler's passes on a carelessly written program. Each step shows the graph before and after, what the pass did, how many kernels and bytes are left, and whether the result still agrees with the reference interpreter.</p>
+<div class="hq">
 <h2 id="predict">Before reading on: which rewrite is exact?</h2>
-<p>A simplifier replaces expressions by cheaper ones it knows to be equal. In mathematics on real numbers all four rewrites below are identities. A compiler working on float32 may apply a rewrite without the programmer's permission only if it gives the same bits for every input, including zero, infinity and NaN.</p>
-</div>
+<p>A simplifier replaces expressions by cheaper ones it knows to be equal. In mathematics on real numbers all four rewrites below are identities. A compiler working on float32 may apply a rewrite without the programmer's permission only if it gives the same value for every input, including zero with its sign, infinity and NaN, where any NaN result counts as matching a NaN.</p>
 <div class="co predict" id="p-exact" data-right="c">
   <div class="h">Predict</div>
-  <p>Which one is exact in IEEE floating point for every float32 x, a, b, c?</p>
+  <p>Which one is exact in IEEE floating point for every float32 x, a, b, c (a signalling NaN aside)?</p>
   <div class="opts">
     <button class="btn" data-o="a"><b>A</b>x × 0 → 0</button>
     <button class="btn" data-o="b"><b>B</b>x − x → 0</button>
     <button class="btn" data-o="c"><b>C</b>x × 1 → x</button>
     <button class="btn" data-o="d"><b>D</b>(a + b) + c → a + (b + c)</button>
   </div>
-  <div class="ans" hidden><p><b class="verdict"></b> Multiplying by one is exact for every value, NaN and infinities included (a signalling NaN comes out quiet, a difference compilers such as LLVM disregard by default). The others fail: ∞ × 0 and NaN × 0 are NaN, and −1 × 0 is −0; ∞ − ∞ is NaN; and (10⁸ + (−10⁸)) + 1 is 1 while 10⁸ + (−10⁸ + 1) is 0 in float32, because −10⁸ + 1 rounds back to −10⁸. Try each in the identity checker below. The toy compiler's simplifier applies exact rewrites, and also x + 0 → x, which differs only in the sign of zero (−0 + 0 is +0); the identity checker below shows that case. Rewrites like the other three need a flag such as <code>-ffast-math</code>.</p></div>
+  <div class="ans" hidden><p><b class="verdict"></b> Multiplying by one is exact for every value, NaN and infinities included. A signalling NaN comes out quiet, but compilers such as LLVM disregard that difference by default. The other three fail. Both ∞ × 0 and NaN × 0 are NaN, and −1 × 0 is −0. ∞ − ∞ is NaN. In float32, (10⁸ + (−10⁸)) + 1 is 1 while 10⁸ + (−10⁸ + 1) is 0, because −10⁸ + 1 rounds back to −10⁸. Try each in the identity checker below. The toy compiler's simplifier applies exact rewrites, and also x + 0 → x and 0 + x → x, which differ only in the sign of zero, because −0 + 0 is +0. The identity checker opens on that case. Rewrites like the other three need a flag such as <code>-ffast-math</code>.</p></div>
 </div>
 </div>
-</section>
+<div class="row" id="pre"></div>
+<label class="lbl" for="src">Program (edit it, and the passes rerun)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<div id="msg" aria-live="polite"></div>
+</div>
+<div>
+<div class="stp" data-gate="p-exact">
+<div class="stg" id="stg" role="group" aria-label="Passes"></div>
+<div class="row"><button class="btn" id="prv" type="button">Previous</button><button class="btn pri" id="nxt" type="button">Next pass</button><div id="ba"></div></div>
+</div>
+<div class="panel mark"><div class="fig" id="gF"><svg id="gG" role="img" aria-label="The graph at the current pass; removed nodes are dashed"></svg></div></div>
+<div class="kv" id="kv"></div>
+<p class="cap kvc">Counts from the toy compiler's cost model. The difference is measured against the reference interpreter. <span class="tag mod">model</span></p>
+<ul class="plog" id="log" aria-live="polite"></ul>
+</div>
+</div>
+</div>
+</header>
+
 
 <section class="band">
 <div class="w g2">
 <div>
 <h2 id="shapes">Shape inference happens at lowering</h2>
-<p>Many compilers have a pass called shape inference: it walks the graph in order and computes each value's shape from its operands' shapes, by a rule per operation. The toy compiler does it while it builds the graph (chapter 3): the lowering asks each operation for its result shape the moment the node is created, and a mismatch is a compile error with a line number. Every pass after that can rely on shapes being present and consistent, and every pass that creates a node must give it a shape.</p>
-<p>The rules are short: elementwise operations broadcast, <code>@</code> takes rows from the left and columns from the right and requires the inner sizes to match, a transpose swaps, a reduction keeps its axis with length 1. Real graphs often leave a dimension unknown until run time, usually the batch. Shape inference then works with symbols: the widget lowers the program twice, with N = 2 and N = 3, and writes each dimension that changes as a function of N. Chapter 13 shows what compilers do with such shapes.</p>
+<p>Many compilers have a pass called shape inference. It walks the graph in order and computes each value's shape from its operands' shapes, by a rule per operation. The toy compiler does this while it builds the graph (chapter 3). Lowering asks each operation for its result shape the moment the node is created, and a mismatch is a compile error with a line number. Every pass after that can rely on shapes being present and consistent, and every pass that creates a node must give it a shape.</p>
+<p>The rules are short: elementwise operations broadcast, <code>@</code> takes rows from the left and columns from the right and requires the inner sizes to match, a transpose swaps, a reduction keeps its axis with length 1. Real graphs often leave a dimension unknown until run time, usually the batch. Shape inference then works with symbols. The widget lowers the program twice, with N = 2 and N = 3, and writes each dimension that changes as a function of N. Chapter 13 shows what compilers do with such shapes.</p>
 </div>
 <div>
 <label class="lbl" for="shS">A program with a symbolic batch N</label>
@@ -201,13 +213,13 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="w g2">
 <div>
 <h2 id="fold">Constant folding and algebraic simplification</h2>
-<p><b>Constant folding</b> evaluates at compile time every operation whose operands are all constants. A program writes <code>1 / sqrt(64)</code> or <code>2 * 0.5</code> for readability; the compiled program should not compute it on every call. In real graphs the larger case is weights: a transpose, a reshape or a quantisation applied to a parameter that never changes can be done once, ahead of time, if the compiler is allowed to treat the parameter as a constant.</p>
-<p><b>Algebraic simplification</b> replaces a pattern by a cheaper equal one: <code>x * 1</code> by <code>x</code>, <code>relu(relu(x))</code> by <code>relu(x)</code>, <code>(xᵀ)ᵀ</code> by <code>x</code>. The two feed each other: folding <code>3 - 2</code> produces the 1 that makes <code>x * 1</code> removable, and removing it can expose another constant expression. That is why compilers run them together, repeatedly, until nothing changes.</p>
-<p>The toy compiler's <code>simplify</code> knows x × 1, 1 × x, x + 0, 0 + x, x − 0, x ÷ 1, relu∘relu, −(−x) and (xᵀ)ᵀ. Each rewrite also checks that the result has the node's own shape: <code>x * 1</code> where 1 is a tensor of ones of a larger shape broadcasts x, and replacing it by x would change the shape.</p>
+<p><b>Constant folding</b> evaluates at compile time every operation whose operands are all constants. A program may write <code>1 / sqrt(64)</code> or <code>2 * 0.5</code> for readability, but the compiled program should not compute it on every call. In real graphs weights are the larger case. A transpose, a reshape or a quantisation applied to a parameter that never changes can be done once, ahead of time, if the compiler is allowed to treat the parameter as a constant.</p>
+<p><b>Algebraic simplification</b> replaces a pattern by a cheaper equal one: <code>x * 1</code> by <code>x</code>, <code>relu(relu(x))</code> by <code>relu(x)</code>, <code>(xᵀ)ᵀ</code> by <code>x</code>. The two passes feed each other. Folding <code>3 - 2</code> produces the 1 that makes <code>x * 1</code> removable, and removing it can expose another constant expression. For this reason compilers run them together, repeatedly, until the graph stops changing.</p>
+<p>The toy compiler's <code>simplify</code> knows x × 1, 1 × x, x + 0, 0 + x, x − 0, x ÷ 1, relu∘relu, −(−x) and (xᵀ)ᵀ. Each rewrite also checks that the result has the node's shape. If the 1 in <code>x * 1</code> is a tensor of ones of a larger shape, the product broadcasts x, and replacing it by x would change the shape.</p>
 </div>
 <div>
 <h2 id="ieee">Which identities hold in floating point</h2>
-<p>Pick an identity: both sides are computed in float32 for awkward values of x. A red row is a value where the sides differ; a yellow one differs only in the sign of zero.</p>
+<p>Pick an identity, and both sides are computed in float32 for awkward values of x. Rows where the sides differ end in ≠ and are marked <i class="sw r" aria-hidden="true"></i>, and rows where they differ only in the sign of zero end in ± and are marked <i class="sw y" aria-hidden="true"></i>.</p>
 <div class="row" id="idS"></div>
 <div class="idg" id="idG"></div>
 <div class="verd" id="idV"></div>
@@ -220,8 +232,8 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="w g2">
 <div>
 <h2 id="cse">Common-subexpression elimination</h2>
-<p>CSE finds two nodes that compute the same value and makes the users of the second read the first. The toy compiler's version walks the graph in order and builds a key for each node: its operation, its operands' ids and its attributes (the axis of a reduction, the value of a constant). The first node with a key is remembered; a later node with the same key is a repeat. Because nodes are visited in order, operands are already merged when a node is keyed, so one pass merges whole repeated subgraphs, bottom up.</p>
-<p>Addition and multiplication commute, so <code>b + x @ W</code> and <code>x @ W + b</code> are the same value. Sorting the operands of commutative operations before building the key catches that; switch it off and see which repeats are missed. Real CSE has one more condition the toy can ignore: an operation with a side effect, or one that draws random numbers like dropout, must never be merged, because two calls are meant to give two different results.</p>
+<p>CSE finds two nodes that compute the same value and makes the users of the second read the first. The toy compiler's version walks the graph in order and builds a key for each node: its operation, its operands' ids and its attributes (the axis of a reduction, the value of a constant). The first node with a given key is remembered, and a later node with the same key is a repeat. Because nodes are visited in order, operands are already merged when a node is keyed, so one pass merges whole repeated subgraphs, bottom up.</p>
+<p>Addition and multiplication commute, so <code>b + x @ W</code> and <code>x @ W + b</code> are the same value. Sorting the operands of commutative operations before building the key catches that. Switch the sorting off and see which repeats are missed. Real CSE has one more condition, which the toy compiler can ignore. An operation with a side effect, or one that draws random numbers like dropout, must never be merged, because two calls are meant to give two different results.</p>
 <p>CSE leaves the repeated nodes in the graph, now with no users. Removing them is another pass's job.</p>
 </div>
 <div>
@@ -233,7 +245,7 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 </span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="scroll"><table id="cseT"></table></div>
 <div class="panel"><div class="fig sm" id="cseF"><svg id="cseG" role="img" aria-label="The graph after CSE; nodes left without users are dashed"></svg></div></div>
-<p class="cap" id="cseC"></p>
+<p class="cap"><span id="cseC"></span> <span class="tag mod">model</span></p>
 </div>
 </div>
 </section>
@@ -242,16 +254,16 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="w g2">
 <div>
 <h2 id="dce">Dead code and decomposition</h2>
-<p><b>Dead-code elimination</b> keeps what an output needs and drops the rest. It is a reachability walk: mark the outputs, mark everything they read, and so on; whatever is unmarked is dead. Programs contain dead code less often than graphs produced by other passes do: every rewrite that redirects users leaves its old node behind, so DCE runs after them, and runs often.</p>
-<p><b>Decomposition</b> rewrites a composite operation into primitive ones the rest of the compiler knows. The toy compiler turns <code>softmax</code> into max, subtract, exp, sum and divide, and <code>mean</code> into sum and divide. Unfused, that is more kernels and more memory traffic, not less. The point is what comes next: the pieces are elementwise operations and reductions that fusion (chapter 5) knows how to merge, and the code generator needs no special case for softmax. The cost is that a hand-written library kernel for the composite may be faster than anything rebuilt from pieces, which is why compilers keep some operations whole and call a library.</p>
-<p>The decomposition is also where numerical care lives: subtracting the row maximum before <code>exp</code> changes nothing mathematically and keeps <code>exp</code> from overflowing. The verification section below shows what happens without it.</p>
+<p><b>Dead-code elimination</b> keeps what an output needs and drops the rest. It is a reachability walk. Mark the outputs, then everything they read, and so on, and whatever stays unmarked is dead. Programs contain dead code less often than graphs produced by other passes. Every rewrite that redirects users leaves its old node with no users, so DCE runs after such rewrites, and runs often.</p>
+<p><b>Decomposition</b> rewrites a composite operation into primitive ones the rest of the compiler knows. The toy compiler turns <code>softmax</code> into max, subtract, exp, sum and divide, and <code>mean</code> into sum and divide. Without fusion, that means more kernels and more memory traffic. Decomposition pays off later. Fusion (chapter 5) knows how to merge elementwise operations and reductions, and the code generator needs no special case for softmax. The cost is that a hand-written library kernel for the composite may be faster than anything rebuilt from pieces, which is why compilers keep some operations whole and call a library.</p>
+<p>Decomposition also decides numerical stability. Subtracting the row maximum before <code>exp</code> changes nothing mathematically and keeps <code>exp</code> from overflowing. The verification section below shows what happens without it.</p>
 </div>
 <div>
 <div class="row" id="dcP"></div>
 <div class="row" id="dcS"></div>
 <div class="panel"><div class="fig sm" id="dcF"><svg id="dcG" role="img" aria-label="A composite operation, decomposed, and fused"></svg></div></div>
 <div class="kv" id="dcK"></div>
-<p class="cap" id="dcC"></p>
+<p class="cap"><span id="dcC"></span> <span class="tag mod">model</span></p>
 </div>
 </div>
 </section>
@@ -262,8 +274,8 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="g2">
 <div>
 <p>A tensor's layout is the order of its elements in memory. An image batch can be stored NCHW (all of channel 0, then channel 1, …) or NHWC (the channels of each pixel together). Frameworks long defaulted to NCHW, while many convolution kernels, on CPUs and on GPU tensor cores, want NHWC. A converter that wraps each layer in a transpose in and a transpose out produces a graph full of pairs that undo each other, each a full read and write of a tensor.</p>
-<p>The toy language has only matrices, so its transposes stand in for layout changes. The toy compiler itself only cancels <code>(xᵀ)ᵀ</code>; this chapter's script adds a <b>layout pass</b> on top of <code>window.TC</code>: rewrite rules that move transposes towards the outputs through operations that do not care about layout, so that pairs meet and cancel. Each rule fires only when it does not add work: a transpose read by two operations is left alone, since moving it would duplicate it.</p>
-<p>Pick a rule to see where it matches (yellow), apply it once, or let the greedy driver apply every rule until none matches, the way MLIR's pattern rewriter runs a pass's patterns to a fixed point.</p>
+<p>The toy language has only matrices, so its transposes stand in for layout changes. The toy compiler on its own only cancels <code>(xᵀ)ᵀ</code>. This chapter's script adds a <b>layout pass</b> on top of it, a set of rewrite rules that move transposes towards the outputs through operations that do not care about layout, so that pairs meet and cancel. Each rule fires only when it does not add work. A transpose read by two operations is left alone, since moving it would duplicate it.</p>
+<p>Pick a rule to see where it matches (highlighted <i class="sw y" aria-hidden="true"></i>), apply it once, or let the greedy driver apply every rule until none matches, the way MLIR's pattern rewriter runs a pass's patterns to a fixed point.</p>
 </div>
 <div>
 <div class="rules" id="rwR"></div>
@@ -273,10 +285,11 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div>
 <div class="row" id="rwP"></div>
 <div class="row"><button class="btn" id="rw1" type="button">Apply once</button><button class="btn pri" id="rwA" type="button">Run the greedy driver</button><button class="btn" id="rw0" type="button">Reset</button></div>
-<div class="kv" id="rwK"></div>
+<div class="kv" id="rwK" role="status"></div>
+<p class="cap">Counts of the toy compiler's cost model after the rewrites so far. <span class="tag mod">model</span></p>
 <ul class="plog" id="rwL"></ul>
 </div>
-<div class="panel"><div class="fig" id="rwF" style="min-height:560px"><svg id="rwG" role="img" aria-label="The graph being rewritten; matches of the selected rule are yellow, removed nodes dashed"></svg></div></div>
+<div class="panel"><div class="fig" id="rwF" style="min-height:560px"><svg id="rwG" role="img" aria-label="The graph being rewritten; matches of the selected rule are highlighted, removed nodes dashed"></svg></div></div>
 </div>
 </div>
 </section>
@@ -285,8 +298,8 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="w g2">
 <div>
 <h2 id="order">Order and fixed points</h2>
-<p>Passes enable each other, so their order matters. CSE leaves dead nodes, so DCE must run after it; DCE before CSE removes nothing CSE will later make dead. Folding makes the constants that simplification needs; simplification can make operands equal, which CSE needs. Build a sequence and compare the result with the best one.</p>
-<p>No fixed order is right for every program, which is why compilers run groups of passes repeatedly until the graph stops changing: a <b>fixed point</b>. XLA wraps its simplification passes in a fixed-point pipeline, and MLIR's greedy rewrite driver keeps applying patterns until none matches (with an iteration limit, since a badly written pair of patterns can undo each other forever).</p>
+<p>Passes enable each other, so their order matters. CSE leaves dead nodes, so DCE must run after it. DCE that runs before CSE removes nothing that CSE will later make dead. Folding makes the constants that simplification needs, and simplification can make operands equal, which CSE needs. Build a sequence and compare the result with the best one.</p>
+<p>No fixed order is right for every program, so compilers repeat groups of passes until the graph stops changing, which is called a <b>fixed point</b>. XLA wraps its simplification passes in a fixed-point pipeline, and MLIR's greedy rewrite driver keeps applying patterns until none matches. The driver has an iteration limit, since a badly written pair of patterns can undo each other forever.</p>
 <div class="codebox"><div class="bar"><span>order.toy</span><button class="copy" type="button">Copy</button></div><pre id="orP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
 </span><span class="ln" style="--i:0">c = <span class="n">3</span> - <span class="n">2</span>
@@ -302,7 +315,7 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="row"><button class="btn" id="orX" type="button">Clear</button><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="orF"> <span id="orFl">repeat until nothing changes</span></label></div>
 <div class="row" id="orS"></div>
 <div class="scroll"><table id="orT"></table></div>
-<p class="cap" id="orC"></p>
+<p class="cap"><span id="orC"></span> <span class="tag mod">model</span></p>
 </div>
 </div>
 </section>
@@ -311,8 +324,8 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div class="w g2">
 <div>
 <h2 id="verify">Checking every pass against the reference</h2>
-<p>A pass that changes the meaning of a program is worse than no pass. The toy compiler's defence is the one every serious compiler uses in testing: run the reference interpreter on the program before and after every pass, on the same inputs, and compare. Exact equality is the expectation for exact rewrites; a rewrite that reorders floating-point arithmetic is allowed a tolerance; anything else is a bug.</p>
-<p>Below, the pipeline runs on a program built to contain each risky pattern. Switch on rewrites a careless simplifier might apply (red borders), choose the inputs, and see which pass the comparison blames. Some unsafe rewrites are caught only by unusual inputs: x × 0 → 0 is right for every finite x (up to the sign of zero), and only a NaN or an infinity shows it is wrong; the program has three outputs so that each pattern can be seen on its own. Testing with ordinary random numbers would let it through. <span class="tag live">live, your browser</span></p>
+<p>A pass that changes the meaning of a program is worse than no pass. The toy compiler checks itself with differential testing against a reference. It runs the reference interpreter before and after every pass, on the same inputs, and compares the outputs. Exact rewrites are expected to give equal results. A rewrite that reorders floating-point arithmetic is allowed a tolerance, here a difference of at most 1e-5 of the largest value, shown as "within rounding". Anything else is a bug.</p>
+<p>Below, the pipeline runs on a program built to contain each risky pattern. Switch on rewrites a careless simplifier might apply (red borders), choose the inputs, and see which pass the comparison blames. Some unsafe rewrites are caught only by unusual inputs. The rewrite x × 0 → 0 is right for every finite x, up to the sign of zero, and only a NaN or an infinity shows that it is wrong. Testing with ordinary random numbers would let it through. The program has three outputs, so each pattern can be seen on its own. <span class="tag live">live, your browser</span></p>
 <div class="codebox"><div class="bar"><span>verify.toy</span><button class="copy" type="button">Copy</button></div><pre id="vfP" class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0"><span class="k">input</span> r[<span class="n">32</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
@@ -337,23 +350,22 @@ td.ok{color:var(--b);font-weight:500}td.bad{color:var(--r);font-weight:500}
 <div>
 <h2 id="think">Think it through</h2>
 <div class="co think">
-<div class="h">Think it through</div>
-<p>CSE is always a win in this chapter: one computation instead of two. Now let the repeated value be a large activation, computed early in the forward pass and needed again near the end, and let memory be the scarce resource. When would a compiler deliberately compute the same value twice?</p>
-<details class="reveal"><summary>Answer</summary><p>When keeping the value alive costs more than recomputing it. A merged value must stay in memory from its first use to its last; if that span covers the peak of memory use, the merge raises the peak. Recomputing it near its second use (rematerialisation) trades cheap arithmetic for scarce memory: XLA has a rematerialisation pass for this, and training frameworks offer activation checkpointing, which recomputes parts of the forward pass during backward. Fusion makes the same trade at a small scale: a cheap elementwise producer read by two kernels is often duplicated into both, so that neither has to read it from memory. A pass is a rewrite plus a cost model, and CSE's cost model (fewer operations is better) is not the only one.</p></details>
+<p>In this chapter CSE always wins, with one computation instead of two. Now let the repeated value be a large activation, computed early in the forward pass and needed again near the end, and let memory be the scarce resource. When would a compiler deliberately compute the same value twice?</p>
+<details class="reveal"><summary>Answer</summary><p>When keeping the value alive costs more than recomputing it. A merged value must stay in memory from its first use to its last. If that span covers the peak of memory use, the merge raises the peak. Recomputing the value near its second use, called rematerialisation, trades cheap arithmetic for scarce memory. XLA has a rematerialisation pass for this, and training frameworks offer activation checkpointing, which recomputes parts of the forward pass during backward. Fusion makes the same trade at a small scale. A cheap elementwise producer read by two kernels is often duplicated into both, so that neither has to read it from memory. A pass is a rewrite plus a cost model, and CSE's cost model, in which fewer operations is better, is not the only one.</p></details>
 </div>
 </div>
 <div>
 <h2 id="real">In real compilers</h2>
-<p><b>MLIR</b> gives each operation a <code>fold</code> hook and a set of canonicalization patterns; the <code>canonicalize</code> pass collects them and runs the greedy pattern rewrite driver (<code>applyPatternsGreedily</code>), which keeps a worklist, folds constants, erases dead operations and applies patterns until a fixed point or an iteration limit, as described in the MLIR documentation "Operation Canonicalization" and "Pattern Rewriting: Generic DAG-to-DAG Rewriting". CSE is a separate pass, <code>-cse</code>. <b>XLA</b> runs <code>AlgebraicSimplifier</code>, a large set of HLO identities, together with constant folding, CSE and DCE inside fixed-point pass pipelines; its layout assignment pass chooses layouts for the whole graph and inserts copies only where they are needed. <b>TorchInductor</b> works on FX graphs: it decomposes most PyTorch operations into a smaller core set (the decomposition tables in <code>torch._decomp</code>) and applies pattern-matcher passes before lowering. <b>TVM</b>'s Relay had passes named FoldConstant, SimplifyExpr, EliminateCommonSubexpr, DeadCodeElimination and ConvertLayout, the last documented in "Convert Layout Pass".</p>
-<p>Greedy rewriting has a known weakness: applying one rule can destroy the match for a better one. <b>Equality saturation</b> keeps every rewritten form at once in an e-graph, a structure that stores many equivalent expressions compactly, and extracts the cheapest at the end; the egg library ("egg: Fast and Extensible Equality Saturation") made it practical, and "Equality Saturation for Tensor Graph Superoptimization" (TENSAT) applied it to tensor graphs. Chapter 5 turns the cleaned graph into fused kernels.</p>
+<p>MLIR gives each operation a <code>fold</code> hook and a set of canonicalization patterns. The <code>canonicalize</code> pass collects them and runs the greedy pattern rewrite driver, <code>applyPatternsGreedily</code>. The driver keeps a worklist, folds constants, erases dead operations and applies patterns until a fixed point or an iteration limit, as described in the MLIR documentation "Operation Canonicalization" and "Pattern Rewriting: Generic DAG-to-DAG Rewriting". CSE is a separate pass, <code>-cse</code>. XLA runs <code>AlgebraicSimplifier</code>, a large set of HLO identities, together with constant folding, CSE and DCE inside fixed-point pass pipelines. Its layout assignment pass chooses layouts for the whole graph and inserts copies only where they are needed. TorchInductor works on FX graphs. It decomposes most PyTorch operations into a smaller core set, using the decomposition tables in <code>torch._decomp</code>, and applies pattern-matcher passes before lowering. TVM's Relay had passes named FoldConstant, SimplifyExpr, EliminateCommonSubexpr, DeadCodeElimination and ConvertLayout, and the last of them is documented in "Convert Layout Pass".</p>
+<p>In greedy rewriting, applying one rule can destroy the match for a better one. <b>Equality saturation</b> keeps every rewritten form at once in an e-graph, a structure that stores many equivalent expressions compactly, and extracts the cheapest at the end. The egg library (<i>egg: Fast and Extensible Equality Saturation</i>) made it practical, and <i>Equality Saturation for Tensor Graph Superoptimization</i> (TENSAT) applied it to tensor graphs. Chapter 5 turns the cleaned graph into fused kernels.</p>
 </div>
 </div>
 </section>
 
 </main>
-<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="toyc.html"><span>Previous</span>A toy compiler: language and IR</a><a class="nx" href="fusion.html"><span>Next</span>Fusion</a></div></nav>
-<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p><p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/memory-safety-in-hardware/">Memory safety in hardware</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p></div></footer>
-<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>."};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<nav class="band pn-wrap" aria-label="Previous and next chapter"><div class="w pn"><a href="toyc.html"><span>Previous</span>A toy compiler: language and IR</a><a class="nx" href="fusion.html"><span>Next</span>Fusion</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p><p class="fnav"><a href="exercises.html">Exercises</a> · <a href="glossary.html">Glossary</a> · <a href="instructors.html">Instructors</a></p><p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://edu.kisp-lab.org/memory-safety-in-hardware/">Memory Safety with Hardware Capabilities</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "{0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>.", "notQuiteIs": "Not quite: the answer is {0}.", "firstAnswer": "Your first answer, the one counted: {0}.", "gateNote": "This shows the answer to {0}; answer it first.", "gatePredict": "the Predict", "showAnyway": "Show anyway", "navPages": "Previous and next chapter", "navChapters": "Chapters"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="data.js"></script>
 <script src="js/common.js"></script>
 <script src="js/toyc.js"></script><script src="js/passes.js"></script>

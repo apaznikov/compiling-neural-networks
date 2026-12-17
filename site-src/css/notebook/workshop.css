@@ -24,7 +24,7 @@
 .ed{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--frame);border-radius:9px;background:var(--code);overflow:hidden}
 .ed textarea{border:0;border-radius:0;background:none;min-height:300px;white-space:pre;overflow-wrap:normal;overflow-x:auto}
 .ed textarea:focus-visible{outline:0}
-.ed:focus-within{border-color:var(--edge)}
+.ed:focus-within{border-color:var(--edge);outline:2px solid var(--y);outline-offset:2px}
 #gut{margin:0;padding:12px 8px 12px 12px;border:0;border-right:1px solid var(--ln2);border-radius:0;background:none;color:var(--mut);font:14px/1.6 var(--mono);text-align:right;overflow:hidden;user-select:none;max-height:100%}
 #gut .e{color:var(--r);background:color-mix(in srgb,var(--r) 18%,transparent);border-radius:3px;display:inline-block;min-width:2ch}
 .ok{margin:8px 0 0;font-size:14px;color:var(--mut)}
@@ -103,3 +103,8 @@
 .w.g2>div:has(>#twB){background:var(--bg);--card:var(--pan);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);align-self:start}
 .twb .br .t i+i{z-index:1}
 #twC{margin-bottom:14px}
+
+/* touch: toggles, solution buttons and the architecture's function buttons are 44 px targets; text fields at
+   16 px so that a phone does not zoom the page when one takes the focus */
+@media (pointer:coarse){.tg,.ld,.lane button{min-height:44px}}
+@media (max-width:600px){#src,#pt,#pc{font-size:16px}}

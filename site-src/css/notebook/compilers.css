@@ -23,7 +23,7 @@
 .st{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:172px;padding:12px 11px;border:1px solid var(--ln);border-radius:10px;background:none;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
 .st:not(:last-child)::after{content:"";position:absolute;right:-12px;top:50%;width:12px;border-top:1px solid var(--ln)}
 .st .sn{font:500 12.5px/1.3 var(--mono);color:var(--mut)}
-.st b{font:500 13px/1.35 var(--mono);overflow-wrap:anywhere;max-width:100%}
+.st b{font:500 13px/1.35 var(--mono);overflow-wrap:break-word;max-width:100%}
 .st .tc{margin-top:auto;font:12.5px/1.3 var(--mono);color:var(--mut)}
 .st .lb{display:flex;flex-wrap:wrap;gap:4px}
 .st .lb i,.lbx{font:500 12.5px/1.4 var(--mono);font-style:normal;padding:1px 6px;border:1px solid var(--y);border-radius:5px;color:var(--y)}
@@ -49,7 +49,10 @@
 /* the chosen stage */
 .pd{margin-top:16px;padding-top:16px;border-top:1px solid var(--ln2);min-height:150px}
 .pd .dh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.pd h3{margin:0;font:600 17px/1.4 var(--sans)}
+.pd .h3{margin:0;font:600 17px/1.4 var(--sans)}
+.pd .gated{margin-top:12px}
+.ov td{position:relative}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pd p{margin:10px 0 0}
 .badge{font:500 12.5px/1.4 var(--mono);padding:2px 8px;border:1px solid var(--ln);border-radius:6px;color:var(--ink)}
 .badge.own{border-color:var(--b);color:var(--b)}.badge.part,.badge.lib{border-color:var(--y);color:var(--y)}
@@ -69,6 +72,7 @@
 .ov td.none{border-color:var(--ln2)}
 .ov td.hl,.ov td.lib{box-shadow:inset 0 -4px var(--y)}
 .ov td.cs{border-width:2px}
+.ov td .q{display:block;text-align:center;font:600 13px/20px var(--mono);color:var(--ink)}
 .ov tr.on th{color:var(--mint)}
 .ov tr.on td{outline:1.5px solid var(--mint);outline-offset:1px}
 
@@ -120,7 +124,7 @@
 .cft td b{font-family:var(--mono);margin-right:4px}
 .cft td.yes b{color:var(--b)}.cft td.part b{color:var(--yt)}.cft td.no b{color:var(--r)}.cft td.unk b{color:var(--mut)}
 .cft td.fail{outline:1px dashed var(--r);outline-offset:-4px;background:color-mix(in srgb,var(--r) 7%,transparent)}
-.cft tr.out th,.cft tr.out td{opacity:.45}.cft tr.out td.fail{opacity:1}
+.cft tr.out th,.cft tr.out td{color:var(--mut)}.cft tr.out td b{color:inherit}
 .tg{display:inline-block;font:500 12.5px/1.4 var(--mono);padding:1px 6px;border:1px solid var(--ln);border-radius:5px;margin:2px 0;color:var(--ink)}
 .tg.hi{border-color:var(--y);color:var(--y);background:color-mix(in srgb,var(--y) 12%,transparent)}
 
@@ -150,3 +154,6 @@
  .st:not(:last-child)::before{content:"";position:absolute;left:50%;bottom:-11px;height:10px;border-left:1px solid var(--ln)}
  .rc .br{grid-template-columns:minmax(0,1fr) minmax(0,5em)}
 }
+
+/* touch: the filter checkboxes are reached through their labels, which are the 44 px targets */
+@media (pointer:coarse){.opsx .op,.chk{min-height:44px}}

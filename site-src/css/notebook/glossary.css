@@ -14,6 +14,10 @@
 .jump{display:flex;flex-wrap:wrap;gap:6px;max-width:920px;background:var(--card);border-radius:0 0 var(--rad) var(--rad);padding:14px clamp(14px,1.8vw,20px) clamp(14px,1.8vw,20px)}
 .jump a{display:inline-grid;place-items:center;min-width:36px;min-height:36px;padding:0 6px;border:1px solid var(--frame);border-radius:8px;color:var(--ink);text-decoration:none;font:500 14px/1 var(--mono);transition:border-color .15s}
 .jump a:hover{border-color:var(--mint);color:var(--mint)}
+/* RU: the Latin letters follow the Cyrillic ones as a labelled run, since В and B look alike */
+.jump .lat{display:contents}
+.jump .lat>.m{flex-basis:100%;font:500 12.5px/1.4 var(--mono);color:var(--mut);margin-top:6px}
+
 
 /* a letter group: the letter in a margin column, sticky while its terms scroll past */
 .gl{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:0 clamp(12px,2vw,24px);align-items:start;margin:0 0 16px}
@@ -52,3 +56,5 @@
 }
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media print{.gq,.jump{display:none}.gL{position:static}.gl dl{background:#fff;padding:0}.ge{break-inside:avoid}.ge mark{background:none;color:inherit}}
+/* touch screens: letter keys at 44 px (after the narrow-screen rule above), the filter field at 16 px */
+@media(pointer:coarse){.jump a{min-width:44px;min-height:44px}.gq input{font-size:16px}}

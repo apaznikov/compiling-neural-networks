@@ -6,11 +6,22 @@ two implementations: the SSA text and the log after each pass, kernel counts, th
 model, the buffer plan, the emitted C, the sampled inputs, and the interpreter outputs.
 It then compiles the C that toyc emits with clang -O2, runs it on the same inputs and
 compares with the interpreter. A few malformed programs check that both parsers report
-the same error. The record is TSV on standard output (see programs/README.md).
+the same error. The record is TSV on standard output (see programs/README.md); its meta lines carry the
+sha256 of toyc.js and toyc.py, so a record can be told from one made with other sources.
+
+The exit status is 1 when anything disagrees: a pass's text or log, kernel counts, the cost, the plan or the C
+(any *_equal of 0), inputs that are not identical, an outputs or c_run status other than "ok" (python_vs_js must
+be bit-identical), or a parse error reported differently. The same verdict can be read back from a record:
+
+  python3 programs/toyc/parity.py --check-tsv runs/<date>/toyc_parity.tsv [--require-current]
+
+prints every disagreement in the record and exits 1 if there is one; with --require-current it also exits 2 when
+the record's hashes are missing or differ from the current toyc.js and toyc.py.
 
 Environment: CLANG (default clang), BENCH_CPU (a CPU to pin the C runs to with taskset),
 WORK (a scratch directory, default a temporary one).
 """
+import hashlib
 import json
 import os
 import pathlib
@@ -22,13 +33,18 @@ import tempfile
 import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
+TOYC_JS = HERE.parent.parent / 'site-src' / 'js' / 'toyc.js'
+TOYC_PY = HERE / 'toyc.py'
 sys.path.insert(0, str(HERE))
 import toyc  # noqa: E402
 
+
+def sha256(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
 CLANG = os.environ.get('CLANG', 'clang')
 CPU = os.environ.get('BENCH_CPU')
-WORK = pathlib.Path(os.environ.get('WORK') or tempfile.mkdtemp(prefix='toyc-parity-'))
-WORK.mkdir(parents=True, exist_ok=True)
+WORK = None  # set in main(): a record read back with --check-tsv needs no scratch directory
 
 BAD = {
     'undefined_name': 'input x[4, 4]\ny = relu(z)\n',
@@ -133,7 +149,67 @@ def strip_plan(p):
             'planned': p['planned'], 'log': p['log']}
 
 
+def verdict(tables):
+    """Every disagreement in the five tables (lists of row dicts, as in the record), as readable lines."""
+    bad = []
+    for r in tables.get('passes', []):
+        for k in ('text_equal', 'log_equal'):
+            if str(r[k]) != '1':
+                bad.append(f"passes {r['example']}/{r['stage']}: {k} = {r[k]}")
+    for r in tables.get('compile', []):
+        for k in ('kernels_equal', 'cost_equal', 'plan_equal', 'c_equal'):
+            if str(r[k]) != '1':
+                bad.append(f"compile {r['example']}: {k} = {r[k]}")
+    for r in tables.get('outputs', []):
+        if str(r['inputs_identical']) != '1' or r['status'] != 'ok' or (r['compare'] == 'python_vs_js' and float(r['bit_identical']) != 1.0):
+            bad.append(f"outputs {r['example']}/{r['graph']} {r['compare']}: inputs_identical {r['inputs_identical']}, "
+                       f"bit_identical {r['bit_identical']}, status {r['status']}")
+    for r in tables.get('c_run', []):
+        if r['status'] != 'ok':
+            bad.append(f"c_run {r['example']}/{r['variant']}: status {r['status']}")
+    for r in tables.get('errors', []):
+        if str(r['equal']) != '1':
+            bad.append(f"errors {r['case']}: the two parsers report different messages")
+    for t in ('passes', 'compile', 'outputs', 'c_run', 'errors'):
+        if not tables.get(t):
+            bad.append(f'table {t} is missing or empty')
+    return bad
+
+
+def read_tsv(path):
+    """(meta, tables) of a parity record: '# key<TAB>value' lines, then 'table<TAB>name', a header and rows."""
+    meta, tables, cur, head = {}, {}, None, None
+    for line in pathlib.Path(path).read_text().splitlines():
+        if line.startswith('# '):
+            k, _, v = line[2:].partition('\t')
+            meta[k] = v
+        elif line.startswith('table\t'):
+            cur, head = tables.setdefault(line.split('\t', 1)[1], []), None
+        elif cur is not None and head is None:
+            head = line.split('\t')
+        elif cur is not None and line:
+            cur.append(dict(zip(head, line.split('\t'))))
+    return meta, tables
+
+
+def check_tsv(path, require_current):
+    meta, tables = read_tsv(path)
+    bad = verdict(tables)
+    for b in bad:
+        print('disagrees: ' + b)
+    want = {'toyc_js_sha256': sha256(TOYC_JS), 'toyc_py_sha256': sha256(TOYC_PY)}
+    stale = [k for k, v in want.items() if meta.get(k) != v]
+    print('sources: ' + ('current' if not stale else
+                         'not recorded (a record older than its hashes)' if all(k not in meta for k in stale) else
+                         'changed since the record: ' + ', '.join(stale)))
+    print(f'{path}: ' + (f'{len(bad)} disagreement(s)' if bad else 'every comparison agrees'))
+    return 1 if bad else 2 if (stale and require_current) else 0
+
+
 def main():
+    global WORK
+    WORK = pathlib.Path(os.environ.get('WORK') or tempfile.mkdtemp(prefix='toyc-parity-'))
+    WORK.mkdir(parents=True, exist_ok=True)
     clang_v = subprocess.run([CLANG, '--version'], capture_output=True, text=True).stdout.splitlines()[0]
     node_v = subprocess.run(['node', '--version'], capture_output=True, text=True).stdout.strip()
     print(f'# python\t{platform.python_version()}')
@@ -143,6 +219,8 @@ def main():
     print('# c_flags\t-O2 -std=c11 (no -march: no FMA contraction, so float sums keep the interpreter order)')
     print(f'# bench_cpu\t{CPU or "unpinned"}')
     print('# seed\t1 (toyc sample(), the LCG of toyc.js)')
+    print(f'# toyc_js_sha256\t{sha256(TOYC_JS)}')
+    print(f'# toyc_py_sha256\t{sha256(TOYC_PY)}')
 
     progs = sorted((HERE / 'examples').glob('*.toy')) + sorted((HERE / 'repro').glob('*.toy'))
     passes, comp, outs, crun, fails = [], [], [], [], []
@@ -172,7 +250,9 @@ def main():
         ref = toyc.run(g0, inputs)
         for graph, pyres, jsres in [('source', ref, J['run_source']), ('fused', toyc.run(last, inputs), J['run_fused'])]:
             m, frac = diff(pyres, f32(jsres))
-            outs.append([name, graph, 'python_vs_js', int(same_in), f'{m:.3e}', f'{frac:.6f}', 'ok'])
+            # the twin and the page's compiler must agree bit for bit, not within a tolerance
+            outs.append([name, graph, 'python_vs_js', int(same_in), f'{m:.3e}', f'{frac:.6f}',
+                         'ok' if same_in and frac == 1.0 else 'WRONG'])
         if '__error' in J['run_compiled']:
             outs.append([name, 'fused', 'js_compiled_vs_py_source', int(same_in), 'nan', '0', J['run_compiled']['__error']])
         else:
@@ -220,10 +300,20 @@ def main():
     print('case\tjs_message\tpy_message\tequal')
     for r in errs:
         print('\t'.join(map(str, r)))
-    if fails:
-        print('pass text or log differs: ' + ', '.join(fails), file=sys.stderr)
-    return 1 if fails else 0
+    names = ['passes', 'compile', 'outputs', 'c_run', 'errors']
+    heads = {'passes': 'example stage nodes log_lines text_equal log_equal',
+             'compile': 'example kernels_unfused kernels_fused kernels_equal flops bytes_unfused bytes_fused intermediate_unfused intermediate_fused plan_naive plan_planned cost_equal plan_equal c_equal',
+             'outputs': 'example graph compare inputs_identical max_abs_diff bit_identical status',
+             'c_run': 'example variant kernels max_abs_diff bit_identical ms_median status',
+             'errors': 'case js_message py_message equal'}
+    rows = dict(zip(names, [passes, comp, outs, crun, errs]))
+    bad = verdict({t: [dict(zip(heads[t].split(), map(str, r))) for r in rows[t]] for t in names})
+    for b in bad:
+        print('disagrees: ' + b, file=sys.stderr)
+    return 1 if bad or fails else 0
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 2 and sys.argv[1] == '--check-tsv':
+        sys.exit(check_tsv(sys.argv[2], '--require-current' in sys.argv))
     sys.exit(main())

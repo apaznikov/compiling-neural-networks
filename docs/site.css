@@ -1,7 +1,7 @@
 /* Compiling neural networks: the "SSA notebook" design, the course's design.
    A design of its own, not a variation of the print style: this file is the whole stylesheet
    (site.css is not loaded), and each page's own rules come from css/notebook/<page>.css.
-   A warm-dark notebook in either colour scheme. Bands alternate two deep greens; content sits on
+   A warm-dark notebook, with a light variant of its tokens for readers whose system asks for light. Bands alternate two deep greens; content sits on
    cards of the other green, rounded and without outlines. Martian Mono for headings and labels,
    Onest for reading, JetBrains Mono for code and numbers (all three have Cyrillic).
    The colour tokens keep the course's meanings, so captions stay true: red for slow or eager,
@@ -17,6 +17,22 @@
   --rule:1px;--rule2:1px;--rad:12px;--card:var(--pan);--halo:var(--card);
   /* the surfaces widgets name: --s2 is the surface a figure is drawn on, --s1 a quieter one */
   --s1:var(--pan);--s2:var(--card)}
+/* the light theme: the same tokens, darker accents on warm paper, every text pair at least 4.5:1 and the field
+   and control edges at least 3:1 on every surface. It follows the reader's system setting; data-theme="light" or
+   "dark" on <html> forces one or the other. */
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){color-scheme:light;
+  --bg:#f6f4ee;--pan:#ebe7dd;--pan2:#e0dbcf;--code:#efece4;--off:#d8d2c4;
+  --ink:#17211e;--mut:#4a5a54;--ln:#8b9993;--edge:#5c6c66;--ln2:#cfc9bb;--frame:#a3ada8;
+  --r:#a8301a;--b:#1d5ea6;--y:#6f5500;--yt:#6f5500;--mint:#0f6a4e;--v:#5d43b8;--sky:#1d5ea6;--pink:#a8306a;
+  --on:#ffffff;--ony:#ffffff;
+  --hk:#5d43b8;--ht:#a8306a;--hn:#6f5500;--hs:#0f6a4e;--hc:#4f6059;--hf:#1d5ea6;--hp:#a8306a;--hv:#1d5ea6}}
+:root[data-theme="light"]{color-scheme:light;
+  --bg:#f6f4ee;--pan:#ebe7dd;--pan2:#e0dbcf;--code:#efece4;--off:#d8d2c4;
+  --ink:#17211e;--mut:#4a5a54;--ln:#8b9993;--edge:#5c6c66;--ln2:#cfc9bb;--frame:#a3ada8;
+  --r:#a8301a;--b:#1d5ea6;--y:#6f5500;--yt:#6f5500;--mint:#0f6a4e;--v:#5d43b8;--sky:#1d5ea6;--pink:#a8306a;
+  --on:#ffffff;--ony:#ffffff;
+  --hk:#5d43b8;--ht:#a8306a;--hn:#6f5500;--hs:#0f6a4e;--hc:#4f6059;--hf:#1d5ea6;--hp:#a8306a;--hv:#1d5ea6}
+:root[data-theme="dark"]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-top:110px;-webkit-text-size-adjust:100%}
@@ -35,12 +51,12 @@ a{color:var(--sky);text-underline-offset:3px;text-decoration-thickness:1px}a:hov
 .lbl{display:block;font:500 13px/1.4 var(--mono);color:var(--mut);margin:0 0 8px}
 .num,pre,code,kbd,.mono{font-family:var(--mono)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
-code{font-size:.9em;color:var(--y);overflow-wrap:anywhere}
+code{font-size:.9em;color:var(--y);overflow-wrap:break-word}
 kbd{font-size:.85em;border:1px solid var(--frame);border-radius:5px;padding:0 5px}
 pre{margin:0;overflow-x:auto;background:var(--code);border-radius:10px;padding:16px 18px;font-size:13.5px;line-height:1.65;tab-size:4;color:var(--ink)}
 pre code{color:inherit;font-size:inherit;overflow-wrap:normal}
 /* a listing that wraps: each line a block with a hanging indent of its own indent plus --h columns */
-pre.wrap{white-space:pre-wrap}pre.wrap code{overflow-wrap:anywhere}
+pre.wrap{white-space:pre-wrap}pre.wrap code{overflow-wrap:break-word}
 pre.wrap .ln{display:block;padding-left:calc((var(--i,0) + var(--h,3)) * 1ch);text-indent:calc((var(--i,0) + var(--h,3)) * -1ch)}pre.wrap .in{white-space:pre}
 pre .k{color:var(--hk)}pre .t{color:var(--ht)}pre .n{color:var(--hn)}pre .s{color:var(--hs)}
 pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var(--hp)}pre .v{color:var(--hv)}
@@ -97,7 +113,7 @@ svg rect:not([rx]):is([stroke-width="2"],[stroke-width="2.5"],[stroke-width="3"]
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--y);outline-offset:2px}
 .btn:focus:not(:focus-visible){outline:0}
 input[type=range]{width:100%;height:30px;accent-color:var(--mint)}
-select,input[type=number],input[type=text],textarea{font:15px var(--sans);min-height:40px;padding:0 10px;border:1px solid var(--frame);border-radius:9px;background:var(--code);color:var(--ink)}
+select,input[type=number],input[type=text],textarea{font:15px var(--sans);min-height:40px;padding:0 10px;border:1px solid var(--edge);border-radius:9px;background:var(--code);color:var(--ink)}
 textarea{font:14px/1.6 var(--mono);padding:12px 14px;width:100%;resize:vertical}
 
 /* code blocks */
@@ -187,3 +203,43 @@ html[lang=ru] .map li.now .t::after{content:"  ← здесь"}
  pre,.run pre{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;color:#111}
  .kv b,.kv div,.kv div:first-child b{color:#111}code{color:inherit}
  .panel,.co,.kv,.codebox,.run,figure,tr{break-inside:avoid}h2,h3{break-after:avoid}}
+
+/* gated answers, first-answer note, right/wrong marks that do not rely on colour */
+.gated{margin:10px 0;padding:10px 14px;border:1px dashed var(--mut);border-radius:6px;color:var(--mut);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.gated .btn{min-height:44px}
+.ans .first{margin:0 0 6px;font-size:15px;color:var(--mut)}
+.opts .btn.right::after{content:" ✓";font-weight:700}.opts .btn.wrong::after{content:" ✗";font-weight:700}
+@media (forced-colors: active){
+  .btn.on,.btn[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .opts .btn.right{border:3px solid Highlight}.opts .btn.wrong{border:3px dashed CanvasText}
+  /* fills that carry a category or a quantity keep their colours: bars, legend swatches, the compilers overview
+     cells and stage cards, the level ticks and solved chapters of the exercises page */
+  .br .t i,.key i,.lgd i,.ov td,.pl .st,.lv i,.tiles li.done .st{forced-color-adjust:none}
+  /* a figure keeps its own palette on its own ground, so its labels stay legible on the forced Canvas */
+  svg{forced-color-adjust:none;background:var(--bg)}
+  .tag{border:1px solid CanvasText}
+  .xp.done,.fb.ok,.fb.no{border:3px solid CanvasText}.fb.no{border-style:dashed}
+  .gated{border-color:CanvasText}
+}
+.ft .fnav a{display:inline-flex;align-items:center;min-height:44px}
+
+/* the section strip scrolls sideways: its right edge fades, so the cut-off names read as more to come */
+.toc .w{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
+
+/* touch screens: every control at least 44 px high, fields at 16 px so that focusing one does not zoom the page */
+@media (pointer: coarse){
+  /* a floor for every page: a page's own rules (a compact key row, a mono field) do not go below it */
+  .btn,.copy,select,input[type=number],input[type=text]{min-height:44px!important}
+  select,input[type=number],input[type=text],textarea{font-size:16px!important}
+  details.reveal>summary,details>summary{min-height:44px;padding-block:10px}
+  input[type=range]{height:44px}
+  input[type=checkbox],input[type=radio]{width:22px;height:22px}
+  label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-flex;align-items:center;gap:8px;min-height:44px}
+  .toc a{display:inline-flex;align-items:center;min-height:44px}
+  .toc .w{padding-block:0}
+  .top .brand,.top span.lang a{display:inline-block;padding-block:13px;margin-block:-13px;min-height:44px}
+  .top span.lang a{padding-inline:12px;margin-inline:-6px}
+  .skip:focus{padding:12px 14px}
+}
+.toc .mins{flex:none;display:inline-flex;align-items:center;color:var(--mut);white-space:nowrap;margin-right:6px;padding-right:12px;border-right:1px solid var(--frame)}
+#cM .min{white-space:nowrap}

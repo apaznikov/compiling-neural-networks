@@ -8,7 +8,7 @@
    other and against TC.run, timed with G.timeCPU; the recorded GPU runs; and FlexAttention's block
    masks. The rewrite, the tiled attention and every model are this chapter's own, on top of TC. */
 {
-const {$, esc, nf, seg, safe, lang, RM, rec, recMeta, timeCPU, bars} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, RM, rec, recMeta, timeCPU, bars, pl, answered} = window.G, TC = window.TC;
 const ru = lang === 'ru';
 const TM = ru ? 'модель' : 'model', TL = ru ? 'вживую, ваш браузер' : 'live, your browser', TR = ru ? 'записано' : 'recorded';
 const HEADS = 16, D = 64, E = 2;   // as in the recorded run: batch 1, 16 heads, head dim 64, fp16
@@ -17,40 +17,42 @@ const BW = 616e9, TF = 54e12, LAUNCH = 5e-6;   // RTX 2080 Ti: memory bandwidth 
 const L = ru ? {
   modes: ['слитое, онлайн softmax', 'наивное: S и P в памяти'],
   play: 'Пуск', pause: 'Пауза', step: 'Шаг', reset: 'Сначала',
-  kv: ['трафик HBM: наивное', 'трафик HBM: слитое', 'пиковая память под S и P', 'на кристалле на программу'],
+  kv: ['трафик DRAM: наивное', 'трафик DRAM: слитое', 'пиковая память под S и P', 'на кристалле на программу'],
   phase: ['S = Q·Kᵀ → память', 'S · scale: чтение и запись', 'softmax: чтение S, запись P', 'O = P·V: чтение P'],
-  fstep: (j, n) => `блок K/V ${j} из ${n}: каждая программа (строка блоков Q) обрабатывает его, S-тайл живёт только в регистрах`,
+  fstep: (j, n) => `блок K/V ${j} из ${n}: его обрабатывает каждая программа (строка блоков Q), а тайл S живёт только в регистрах`,
   nstep: (p, j, n) => `ядро ${p + 1} из 4, «${['S = Q·Kᵀ', 'умножение на scale', 'softmax', 'P·V'][p]}», столбец тайлов ${j} из ${n}`,
   start: 'Нажмите «Пуск» или «Шаг».',
-  row: r => `Строка ${r}`, pickRow: 'щёлкните по матрице, чтобы выбрать строку',
+  row: r => `Строка ${r}`, pickRow: 'щёлкните по матрице или выберите строку стрелками',
+  gate: 'после ответа на вопрос ниже', gateUp: 'после ответа на вопрос выше', rowLbl: 'Строка матрицы оценок: стрелки вверх и вниз выбирают строку',
   rowF: (m, l, a) => `текущий максимум m = ${m}, сумма l = ${l}, последний множитель α = exp(m_old − m_new) = ${a}`,
-  rowDone: (l, d, o) => `Проход окончен: l = ${l}; прямой расчёт Σ exp(s − max s) даёт то же с расхождением ${d}. Выход строки после деления на l отличается от точного softmax·V на ${o}.`,
+  rowDone: (l, d, o) => `Проход окончен, l = ${l}. Прямой расчёт Σ exp(s − max s) даёт то же значение с расхождением ${d}. Выход строки после деления на l отличается от точного softmax·V на ${o}.`,
   rowN: 'В наивном варианте вся строка S сначала записывается в память, потом читается снова.',
   legF: ['считается на кристалле', 'посчитано и выброшено', 'ещё впереди'], legN: ['записано в память', 'читается этим ядром', 'ещё не тронуто'],
   bytes: 'байт', heads: `${HEADS} голов, d = ${D}, fp16`,
   smem: k => `${k} разделяемой памяти`, regs: k => `${k} в регистрах`,
   cost: ['Q·Kᵀ', '× scale', 'softmax', 'P·V', 'слитое'],
-  costCap: (r, t) => `Модель на 2080 Ti: каждое ядро занимает максимум из времени памяти (${nf(BW / 1e9)} ГБ/с) и арифметики (около ${nf(TF / 1e12)} TFLOP/s fp16), плюс 5 мкс на запуск. ${r}${t}`,
+  costCap: (r, t) => `Каждое ядро на 2080 Ti занимает максимум из времени памяти (${nf(BW / 1e9)} ГБ/с) и арифметики (около ${nf(TF / 1e12)} ТФЛОП/с, fp16 с накоплением в fp32), плюс 5 мкс на запуск. ${r}${t}`,
+  vsRec: (S, rn, rt, a, b) => [` При S = ${S} записанный ниже прогон дал ${rn ? `${rn} для наивного варианта (${a} времени модели) и ` : ''}${rt} для ядра Triton (${b} времени модели)`, '. Модель берёт каждое ядро на полной пропускной способности и пиковой арифметике и считает каждое перечитывание K и V трафиком DRAM.'],
   memB: 'память', cmpB: 'арифметика',
-  memBound: f => `Из времени наивного варианта ${f}% уходит на ядра, упирающиеся в память.`,
-  ofl: 'наивный exp переполнился: Infinity',
+  memBound: f => `Из времени наивного варианта ${f} % уходит на ядра, упирающиеся в память.`,
+  ofl: 'наивный exp переполнился: ∞', inf: '∞ (переполнение)',
   oth: ['блок', 'max блока', 'm', 'α = exp(m_old − m)', 'l', 'acc'],
   oCap: (d1, d2) => `Онлайн-результат против прямого softmax: суммы различаются на ${d1}, взвешенные суммы на ${d2}.`,
   oStart: 'Нажмите «Шаг»: один блок за раз.',
   oRows: ['Новая строка', 'Большие числа'],
   ioCap: (s, d) => `S = ${s}, d = ${d}, одна голова, fp16. Чем больше тайл Q, тем реже перечитываются K и V, но тем больше памяти на кристалле нужно программе.`,
-  ioY: 'байт HBM (лог.)', ioX: 'BLOCK_M (тайл Q)', ioOn: 'на кристалле', ioNaive: 'наивное', ioTiled: 'тайлы',
+  ioY: 'байт DRAM (лог.)', ioX: 'BLOCK_M (тайл Q)', ioOn: 'на кристалле', ioNaive: 'наивное', ioTiled: 'тайлы',
   why: ['ядер', 'промежуточных байт', 'байт всего'],
-  whyCap: (k, s) => `TC.fuse: ${k} ядер. Промежуточные значения размера S × S = ${s}: максимум, вычитание с exp, сумма и деление — каждое в своём ядре или между ядрами, потому что редукция — граница слияния.`,
-  rw: ['TC.fuse', 'TC.fuse + переписывание этой главы'],
-  rwCap: (n) => `Переписывание нашло подграф из ${n} операций (жёлтые) — matmul, масштаб, softmax, matmul — и заменило его одной операцией attention, которую ядро с онлайн softmax вычисляет за один проход. Это не слияние: в новом ядре другие операции.`,
+  whyCap: (k, s) => `Слияние: ${k} ${pl(k, 'ядро', 'ядра', 'ядер')}. Промежуточные значения размера S × S = ${s}: максимум, вычитание с exp, сумма и деление — каждое в своём ядре или между ядрами, потому что редукция — граница слияния.`,
+  rw: ['слияние', 'слияние + переписывание этой главы'],
+  rwCap: (n) => `Переписывание нашло подграф из ${n} операций (жёлтые) — matmul, масштаб, softmax, matmul — и заменило его одной операцией attention, которую ядро с онлайн softmax вычисляет за один проход. Это не слияние, потому что в новом ядре другие операции.`,
   noMatch: 'Шаблон не найден: переписывание применяется только к softmax(q @ k.T · c) @ v.',
   run: 'Измерить в этом браузере', running: 'Измеряю…',
-  lth: ['S', 'наивное', 'тайлы с онлайн softmax', 'наивное / тайлы', 'память под оценки: наивное / тайлы', 'расхождение', 'против TC.run'],
-  liveCap: d => `Обе версии на JavaScript, одна голова, d = ${D}, float32, тайлы 64 × 64. Наибольшее расхождение между ними ${d}. Под S в наивном варианте выделяется S² чисел; в тайловом — 64 × 64.`,
-  liveMod: 'модель: байт через память',
+  lth: ['S', 'наивное', 'тайлы с онлайн softmax', 'наивное / тайлы', 'память под оценки: наивное / тайлы', 'расхождение', 'против интерпретатора'],
+  liveCap: d => `Обе версии на JavaScript, одна голова, d = ${D}, float32, тайлы 64 × 64. Наибольшее расхождение между ними ${d}. Под S в наивном варианте выделяется S² чисел, а в тайловом 64 × 64.`,
+  liveMod: 'байт через память',
   noRec: 'Записи GPU нет в этой сборке.',
-  rth: ['метод', 'S', 'время, мкс', 'TFLOP/s', 'пик памяти, МиБ', 'расхождение'],
+  rth: ['метод', 'S', 'время, мкс', 'ТФЛОП/с', 'пик памяти, МиБ', 'расхождение'],
   beT: ['бэкенд', 'статус', 'ядра'],
   meth: {naive: 'наивное (torch)', compiled: 'torch.compile', sdpa: 'SDPA', triton: 'Triton, онлайн softmax'},
   mods: ['без маски', 'причинная', 'скользящее окно', 'документы', 'ALiBi (score_mod)', 'softcap (score_mod)'],
@@ -58,38 +60,40 @@ const L = ru ? {
 } : {
   modes: ['fused, online softmax', 'naive: S and P through memory'],
   play: 'Play', pause: 'Pause', step: 'Step', reset: 'Reset',
-  kv: ['HBM traffic: naive', 'HBM traffic: fused', 'peak memory for S and P', 'on chip per program'],
+  kv: ['DRAM traffic: naive', 'DRAM traffic: fused', 'peak memory for S and P', 'on chip per program'],
   phase: ['S = Q·Kᵀ → memory', 'S · scale: read and write', 'softmax: read S, write P', 'O = P·V: read P'],
-  fstep: (j, n) => `K/V block ${j} of ${n}: every program (a row of Q blocks) processes it; the S tile lives only in registers`,
+  fstep: (j, n) => `K/V block ${j} of ${n}: every program (a row of Q blocks) processes it, and the S tile lives only in registers`,
   nstep: (p, j, n) => `kernel ${p + 1} of 4, "${['S = Q·Kᵀ', 'multiply by scale', 'softmax', 'P·V'][p]}", column of tiles ${j} of ${n}`,
   start: 'Press Play or Step.',
-  row: r => `Row ${r}`, pickRow: 'click the matrix to pick a row',
+  row: r => `Row ${r}`, pickRow: 'click the matrix, or focus it and use the arrow keys, to pick a row',
+  gate: 'after you answer the Predict below', gateUp: 'after you answer the Predict above', rowLbl: 'Row of the score matrix: the up and down arrow keys pick a row',
   rowF: (m, l, a) => `running maximum m = ${m}, sum l = ${l}, last factor α = exp(m_old − m_new) = ${a}`,
-  rowDone: (l, d, o) => `The pass is over: l = ${l}; computing Σ exp(s − max s) directly gives the same to within ${d}. The row's output, divided by l, differs from the exact softmax·V by ${o}.`,
+  rowDone: (l, d, o) => `The pass is over, with l = ${l}. Computing Σ exp(s − max s) directly gives the same value to within ${d}. The row's output, divided by l, differs from the exact softmax·V by ${o}.`,
   rowN: 'In the naive version the whole row of S is first written to memory, then read back.',
   legF: ['computed on chip', 'computed and discarded', 'still ahead'], legN: ['written to memory', 'read by this kernel', 'not touched yet'],
   bytes: 'bytes', heads: `${HEADS} heads, d = ${D}, fp16`,
   smem: k => `${k} of shared memory`, regs: k => `${k} in registers`,
   cost: ['Q·Kᵀ', '× scale', 'softmax', 'P·V', 'fused'],
-  costCap: (r, t) => `Model of the 2080 Ti: each kernel takes the longer of its memory time (${nf(BW / 1e9)} GB/s) and its arithmetic time (about ${nf(TF / 1e12)} TFLOP/s fp16), plus 5 µs per launch. ${r}${t}`,
+  costCap: (r, t) => `Each kernel on the 2080 Ti takes the longer of its memory time (${nf(BW / 1e9)} GB/s) and its arithmetic time (about ${nf(TF / 1e12)} TFLOP/s, fp16 with fp32 accumulation), plus 5 µs per launch. ${r}${t}`,
+  vsRec: (S, rn, rt, a, b) => [` At S = ${S} the record below measured ${rn ? `${rn} for the naive version (${a} the model's time) and ` : ''}${rt} for the Triton kernel (${b} the model's time)`, '. The model takes every kernel at full bandwidth and peak arithmetic and counts every re-read of K and V as DRAM traffic.'],
   memB: 'memory', cmpB: 'arithmetic',
   memBound: f => `${f}% of the naive version's time goes to kernels limited by memory.`,
-  ofl: 'naive exp overflowed: Infinity',
+  ofl: 'naive exp overflowed: ∞', inf: '∞ (overflow)',
   oth: ['block', 'block max', 'm', 'α = exp(m_old − m)', 'l', 'acc'],
   oCap: (d1, d2) => `Online result against direct softmax: the sums differ by ${d1}, the weighted sums by ${d2}.`,
   oStart: 'Press Step: one block at a time.',
   oRows: ['New row', 'Large numbers'],
-  ioCap: (s, d) => `S = ${s}, d = ${d}, one head, fp16. A larger Q tile re-reads K and V less often, and needs more memory on chip per program.`,
-  ioY: 'HBM bytes (log)', ioX: 'BLOCK_M (Q tile)', ioOn: 'on chip', ioNaive: 'naive', ioTiled: 'tiled',
+  ioCap: (s, d) => `S = ${s}, d = ${d}, one head, fp16. A larger Q tile re-reads K and V less often but needs more memory on chip per program.`,
+  ioY: 'DRAM bytes (log)', ioX: 'BLOCK_M (Q tile)', ioOn: 'on chip', ioNaive: 'naive', ioTiled: 'tiled',
   why: ['kernels', 'intermediate bytes', 'bytes in all'],
-  whyCap: (k, s) => `TC.fuse: ${k} kernels. Intermediates of size S × S = ${s}: the maximum, the subtraction with exp, the sum and the division each sit in their own kernel or between kernels, because a reduction is a fusion boundary.`,
-  rw: ['TC.fuse', 'TC.fuse + this chapter\'s rewrite'],
-  rwCap: (n) => `The rewrite found a subgraph of ${n} operations (yellow), matmul, scale, softmax, matmul, and replaced it with one attention operation, which a kernel with online softmax computes in one pass. This is not fusion: the new kernel performs different operations.`,
+  whyCap: (k, s) => `Fusion: ${k} kernels. Intermediates of size S × S = ${s}: the maximum, the subtraction with exp, the sum and the division each sit in their own kernel or between kernels, because a reduction is a fusion boundary.`,
+  rw: ['fusion', 'fusion + this chapter\'s rewrite'],
+  rwCap: (n) => `The rewrite found a subgraph of ${n} operations (yellow), matmul, scale, softmax, matmul, and replaced it with one attention operation, which a kernel with online softmax computes in one pass. This is not fusion, because the new kernel performs different operations.`,
   noMatch: 'No match: the rewrite applies only to softmax(q @ k.T · c) @ v.',
   run: 'Measure in this browser', running: 'Measuring…',
-  lth: ['S', 'naive', 'tiles, online softmax', 'naive / tiles', 'memory for scores: naive / tiles', 'difference', 'vs TC.run'],
-  liveCap: d => `Both versions in JavaScript, one head, d = ${D}, float32, 64 × 64 tiles. Largest difference between them ${d}. The naive version allocates S² numbers for S; the tiled one, 64 × 64.`,
-  liveMod: 'model: bytes through memory',
+  lth: ['S', 'naive', 'tiles, online softmax', 'naive / tiles', 'memory for scores: naive / tiles', 'difference', 'vs the interpreter'],
+  liveCap: d => `Both versions in JavaScript, one head, d = ${D}, float32, 64 × 64 tiles. The largest difference between them is ${d}. The naive version allocates S² numbers for S, and the tiled one 64 × 64.`,
+  liveMod: 'bytes through memory',
   noRec: 'No GPU record in this build.',
   rth: ['method', 'S', 'time, µs', 'TFLOP/s', 'peak memory, MiB', 'difference'],
   beT: ['backend', 'status', 'kernels'],
@@ -99,7 +103,10 @@ const L = ru ? {
 
 const U_ = ru ? ['Б', 'КиБ', 'МиБ', 'ГиБ'] : ['B', 'KiB', 'MiB', 'GiB'];
 const fmtB = b => b >= 2 ** 30 ? nf(b / 2 ** 30, 1) + ' ' + U_[3] : b >= 2 ** 20 ? nf(b / 2 ** 20, 1) + ' ' + U_[2] : b >= 1024 ? nf(b / 1024, b % 1024 ? 1 : 0) + ' ' + U_[1] : nf(b) + ' ' + U_[0];
-const fx = (v, d = 3) => isFinite(v) ? (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : nf(v, d)) : String(v);
+// 3.8e-6 in English; 3,8 · 10⁻⁶ in Russian, which writes a decimal comma and no e-notation
+const SUP = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+const ex = (v, d = 1) => { if (!ru || !isFinite(v)) return v.toExponential(d); const [m, e] = v.toExponential(d).split('e'); return +e === 0 ? nf(+m, d) : `${nf(+m, d)} · 10${String(+e).replace(/./g, c => SUP[c])}`; };
+const fx = (v, d = 3) => isFinite(v) ? (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? ex(v, 2) : nf(v, d)).replace(/^-/, '−') : String(v);
 const svgW = el => Math.max(200, el.clientWidth);
 const si = v => ru ? (v >= 1e9 ? nf(v / 1e9) + ' ГБ' : v >= 1e6 ? nf(v / 1e6) + ' МБ' : v >= 1e3 ? nf(v / 1e3) + ' кБ' : nf(v) + ' Б') : (v >= 1e9 ? nf(v / 1e9) + ' GB' : v >= 1e6 ? nf(v / 1e6) + ' MB' : v >= 1e3 ? nf(v / 1e3) + ' kB' : nf(v) + ' B');
 let seed = 1;
@@ -136,6 +143,7 @@ $('hReset').onclick = () => { stop(); st = 0; draw(); };
 $('hPlay').onclick = () => {
   if (timer) { stop(); return; }
   if (st >= steps()) st = 0;
+  if (RM) { st = steps(); draw(); return; }   // reduced motion: the end state at once, no animation
   $('hPlay').textContent = L.pause;
   const n = steps(), per = Math.max(1, Math.round(n / 48));
   timer = setInterval(() => { st = Math.min(n, st + per); safe(draw); if (st >= n) stop(); }, RM ? 700 : 110);
@@ -170,7 +178,8 @@ function online(blocks) {
 
 function hero() {
   const t = traffic(H.S, H.Bq), oc = onChip(H.Bq, H.Bk);
-  const kv = [[fmtB(t.naive), L.heads], [fmtB(t.fused), `×${nf(t.naive / t.fused, 1)} ${ru ? 'меньше' : 'less'}`], [fmtB(t.peakN), ru ? 'наивное; у слитого 0' : 'naive; fused: 0'], [fmtB(oc.smem + oc.regs), `${L.smem(fmtB(oc.smem))}, ${L.regs(fmtB(oc.regs))}`]];
+  // the peak memory answers the Predict below (S and P at S = 16 384): it waits for an answer
+  const kv = [[fmtB(t.naive), L.heads], [fmtB(t.fused), ru ? `в ${nf(t.naive / t.fused, 1)} раза меньше` : `×${nf(t.naive / t.fused, 1)} less`], answered('p-scores') ? [fmtB(t.peakN), ru ? 'наивное; у слитого 0' : 'naive; fused: 0'] : ['—', L.gate], [fmtB(oc.smem + oc.regs), `${L.smem(fmtB(oc.smem))}, ${L.regs(fmtB(oc.regs))}`]];
   $('hK').innerHTML = kv.map((x, i) => `<div>${L.kv[i]}<b>${x[0]}</b><small>${esc(x[1])}</small></div>`).join('');
   draw();
 }
@@ -223,6 +232,7 @@ function draw() {
   svg.setAttribute('viewBox', `0 0 ${W0} ${Hh}`); svg.style.height = Hh + 'px'; svg.parentElement.style.minHeight = Hh + 'px';
   svg.innerHTML = o;
   svg.onclick = e => { const r = svg.getBoundingClientRect(), y = (e.clientY - r.top) * Hh / r.height; const rr = Math.floor((y - y0) / M * H.S); if (rr >= 0 && rr < H.S) { pickR = rr; makeRow(); draw(); } };
+  svg.setAttribute('aria-valuemax', H.S - 1); svg.setAttribute('aria-valuenow', pickR); svg.setAttribute('aria-valuetext', L.row(pickR));
   rowPanel(nK);
 }
 
@@ -246,10 +256,20 @@ function rowPanel(nK) {
   if (H.mode) cap = L.rowN;
   else if (!blocks) cap = L.start;
   else if (blocks < nK) cap = L.rowF(fx(state.m), fx(state.l), blocks === 1 ? '—' : fx(state.a, 4));
-  else { const d = Math.abs(state.l * Math.exp(state.m - rowData.mx) - rowData.l); const od = Math.max(Math.abs(state.acc[0] / state.l - rowData.o[0]), Math.abs(state.acc[1] / state.l - rowData.o[1])); cap = L.rowDone(fx(state.l), d.toExponential(1), od.toExponential(1)); }
+  else { const d = Math.abs(state.l * Math.exp(state.m - rowData.mx) - rowData.l); const od = Math.max(Math.abs(state.acc[0] / state.l - rowData.o[0]), Math.abs(state.acc[1] / state.l - rowData.o[1])); cap = L.rowDone(fx(state.l), ex(d), ex(od)); }
   $('rC').textContent = cap;
 }
 new ResizeObserver(() => safe(draw)).observe($('hF'));
+// the keyboard picks a row too: the matrix is a slider over its rows, one Q block per arrow press
+safe(() => {
+  const s = $('hG'); s.tabIndex = 0; s.setAttribute('role', 'slider'); s.setAttribute('aria-label', L.rowLbl); s.setAttribute('aria-valuemin', 0);
+  s.addEventListener('keydown', e => {
+    const d = {ArrowUp: -H.Bq, ArrowLeft: -H.Bq, ArrowDown: H.Bq, ArrowRight: H.Bq, PageUp: -H.S / 8, PageDown: H.S / 8, Home: -H.S, End: H.S}[e.key];
+    if (d === undefined) return; e.preventDefault();
+    pickR = Math.max(0, Math.min(H.S - 1, pickR + d)); makeRow(); draw();
+  });
+});
+document.addEventListener('predicted', e => { if (e.detail === 'p-scores') { safe(hero); safe(costW); } });
 
 /* ---------- cost of the naive kernels on the model GPU ---------- */
 ['cS', 'cD'].forEach(id => $(id).addEventListener('input', () => safe(costW)));
@@ -263,10 +283,17 @@ function costW() {
   const tk = k => Math.max(k.b / BW, k.f / TF) + LAUNCH;
   const times = ks.map(tk), tN = times.reduce((a, b) => a + b, 0), tF = Math.max(fusedB / BW, (2 * fl + 5 * s2) / TF) + LAUNCH;
   const memT = ks.reduce((a, k, i) => a + (k.b / BW > k.f / TF ? times[i] : 0), 0);
-  const us = t => t < 1e-3 ? nf(t * 1e6, 0) + ' µs' : nf(t * 1e3, 2) + ' ms';
-  bars($('cB'), [...ks.map((k, i) => ({label: L.cost[i], value: times[i], text: us(times[i]), cls: k.b / BW > k.f / TF ? '' : 'lo'})), {label: L.cost[4], value: tF, text: us(tF), cls: 'lo'}]);
-  $('cC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(L.costCap(L.memBound(Math.round(memT / tN * 100)), ru ? ` Наивное: ${us(tN)}, слитое: ${us(tF)}; красные ядра упираются в память, синие — в арифметику.` : ` Naive: ${us(tN)}, fused: ${us(tF)}; red kernels are limited by memory, blue ones by arithmetic.`));
-  $('cK').innerHTML = [[nf(4 * HEADS * S * S * d / 1e9, 1) + ' GFLOP', ru ? 'операций' : 'flops'], [fmtB(E * s2), ru ? 'одна матрица S' : 'one S matrix'], [nf(fl * 2 / ks.reduce((a, k) => a + k.b, 0), 1), ru ? 'флопов на байт, наивное' : 'flops per byte, naive']].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
+  const us = t => t < 1e-3 ? nf(t * 1e6, 0) + (ru ? ' мкс' : ' µs') : nf(t * 1e3, 2) + (ru ? ' мс' : ' ms');
+  // the fused bar is red or blue by the same test as the others: which of its two times is longer
+  const fMem = fusedB / BW > (2 * fl + 5 * s2) / TF;
+  bars($('cB'), [...ks.map((k, i) => ({label: L.cost[i], value: times[i], text: us(times[i]), cls: k.b / BW > k.f / TF ? '' : 'lo'})), {label: L.cost[4], value: tF, text: us(tF), cls: fMem ? '' : 'lo'}]);
+  // the model beside the record, where the record has this length (it ran d = 64 only)
+  let vs = '';
+  const rr = rec('gpu_attention', 'attention') || [], at = m => rr.find(r => r.method === m && r.seq === S && r.status === 'ok' && typeof r.time_us === 'number');
+  const rn = at('naive'), rt = at('triton');
+  if (d === D && rt) vs = L.vsRec(S, rn ? us(rn.time_us / 1e6) : '', us(rt.time_us / 1e6), rn ? '×' + nf(rn.time_us / 1e6 / tN, 2) : '', '×' + nf(rt.time_us / 1e6 / tF, 2));
+  $('cC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(L.costCap(L.memBound(Math.round(memT / tN * 100)), ru ? ` Наивное: ${us(tN)}, слитое: ${us(tF)}; красные ядра упираются в память, синие — в арифметику.` : ` Naive: ${us(tN)}, fused: ${us(tF)}; red kernels are limited by memory, blue ones by arithmetic.`)) + (vs ? `${esc(vs[0])} <span class="tag rec">${TR}</span>${esc(vs[1])}` : '');
+  $('cK').innerHTML = [[nf(4 * HEADS * S * S * d / 1e9, 1) + (ru ? ' ГФЛОП' : ' GFLOP'), ru ? 'флопов' : 'FLOPs'], answered('p-scores') ? [fmtB(E * s2), ru ? 'одна матрица S' : 'one S matrix'] : ['—', (ru ? 'одна матрица S, ' : 'one S matrix, ') + L.gateUp], [nf(fl * 2 / ks.reduce((a, k) => a + k.b, 0), 1), ru ? 'флопов на байт, наивное' : 'FLOP per byte, naive']].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
 }
 
 /* ---------- online softmax, step by step ---------- */
@@ -282,24 +309,26 @@ $('oBk').addEventListener('input', () => { oB = +$('oBk').value; oStep = 0; onl(
 $('oN').textContent = L.step; $('oR').textContent = L.reset;
 $('oN').onclick = () => { if (oStep < Math.ceil(12 / oB)) oStep++; onl(); };
 $('oR').onclick = () => { oStep = 0; onl(); };
+// the row's values as the page prints numbers: a decimal comma in Russian, a minus sign rather than a hyphen
+const nv = v => (v < 0 ? '−' : '') + nf(Math.abs(v), Number.isInteger(v) ? 0 : 2);
 function onl() {
   $('oBko').textContent = oB;
   const nb = Math.ceil(12 / oB);
-  $('oRow').innerHTML = oRow.map((x, i) => { const b = Math.floor(i / oB); const cls = b < oStep - 1 ? 'rd' : b === oStep - 1 ? 'now' : ''; return `<span class="${cls}${i % oB === 0 && i ? ' brk' : ''}">${x}<small>v ${oV[i]}</small></span>`; }).join('');
+  $('oRow').innerHTML = oRow.map((x, i) => { const b = Math.floor(i / oB); const cls = b < oStep - 1 ? 'rd' : b === oStep - 1 ? 'now' : ''; return `<span class="${cls}${i % oB === 0 && i ? ' brk' : ''}">${nv(x)}<small>v ${nv(oV[i])}</small></span>`; }).join('');
   let m = -Infinity, l = 0, acc = 0; const rows = [];
   for (let b = 0; b < oStep; b++) {
     const xs = oRow.slice(b * oB, (b + 1) * oB), vs = oV.slice(b * oB, (b + 1) * oB), bm = Math.max(...xs), mn = Math.max(m, bm), a = Math.exp(m - mn);
     l = l * a + xs.reduce((s, x) => s + Math.exp(x - mn), 0);
     acc = acc * a + xs.reduce((s, x, i) => s + Math.exp(x - mn) * vs[i], 0);
-    rows.push([b + 1, bm, mn, b ? fx(a, 4) : '—', fx(l, 4), fx(acc, 4)]); m = mn;
+    rows.push([b + 1, nv(bm), nv(mn), b ? fx(a, 4) : '—', fx(l, 4), fx(acc, 4)]); m = mn;
   }
   $('oT').innerHTML = `<thead><tr>${L.oth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r, k) => `<tr${k === rows.length - 1 ? ' class="hot"' : ''}>${r.map((c, i) => `<td${i ? ' class="n"' : ''} data-l="${L.oth[i]}">${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
   const mx = Math.max(...oRow), z = oRow.reduce((s, x) => s + Math.exp(x - mx), 0), ov = oRow.reduce((s, x, i) => s + Math.exp(x - mx) * oV[i], 0);
   const naiveZ = oRow.reduce((s, x) => s + Math.exp(x), 0);
   if (oStep < nb) { $('oC').textContent = L.oStart; $('oF').innerHTML = ''; return; }
   const d1 = Math.abs(l - z), d2 = Math.abs(acc / l - ov / z);
-  $('oC').textContent = L.oCap(d1.toExponential(1), d2.toExponential(1));
-  $('oF').innerHTML = `<div>${ru ? 'online: acc / l' : 'online: acc / l'}<b>${fx(acc / l, 5)}</b></div><div>softmax · v<b>${fx(ov / z, 5)}</b></div><div>${ru ? 'без вычитания max: Σ exp(x)' : 'without the max: Σ exp(x)'}<b>${isFinite(naiveZ) ? fx(naiveZ, 3) : 'Infinity'}</b></div>`;
+  $('oC').textContent = L.oCap(ex(d1), ex(d2));
+  $('oF').innerHTML = `<div>${ru ? 'online: acc / l' : 'online: acc / l'}<b>${fx(acc / l, 5)}</b></div><div>softmax · v<b>${fx(ov / z, 5)}</b></div><div>${ru ? 'без вычитания max: Σ exp(x)' : 'without the max: Σ exp(x)'}<b>${isFinite(naiveZ) ? fx(naiveZ, 3) : L.inf}</b></div>`;
 }
 
 /* ---------- IO trade-off of the Q tile ---------- */
@@ -431,7 +460,7 @@ function tiledAtt(q, k, v, S, Bq = 64, Bk = 64) {
   }
   return o;
 }
-const LV = [256, 512, 1024];
+const LV = [256, 512, 1024], MS = ru ? ' мс' : ' ms';
 function liveModel() {
   bars($('lB'), LV.flatMap(S => { const n = E * 2 * (6 * S * S + 4 * S * D), f = 2 * (S * D + 2 * S * D * Math.ceil(S / 64) + S * D) * 2; return [{label: `${ru ? 'наивное' : 'naive'} ${S}`, value: n, text: fmtB(n), cls: 'md'}, {label: `${ru ? 'тайлы' : 'tiles'} ${S}`, value: f, text: fmtB(f), cls: 'md'}]; }));
   $('lBL').innerHTML = `<span class="tag mod">${TM}</span> ${esc(L.liveMod)} (float32)`;
@@ -450,12 +479,12 @@ $('lR').onclick = () => {
         const ref = S <= 512 ? TC.run(g, inp) : null, dr = ref ? TC.maxDiff({o: ref.o}, {o: t}) : null;
         const tn = timeCPU(() => naiveAtt(q, k, v, S)), tt = timeCPU(() => tiledAtt(q, k, v, S));
         rows.push({S, tn, tt, d, dr});
-        tb.push({label: `${ru ? 'наивное' : 'naive'} ${S}`, value: tn, text: nf(tn * 1e3, 1) + ' ms', cls: ''}, {label: `${ru ? 'тайлы' : 'tiles'} ${S}`, value: tt, text: nf(tt * 1e3, 1) + ' ms', cls: 'lo'});
+        tb.push({label: `${ru ? 'наивное' : 'naive'} ${S}`, value: tn, text: nf(tn * 1e3, 1) + MS, cls: ''}, {label: `${ru ? 'тайлы' : 'tiles'} ${S}`, value: tt, text: nf(tt * 1e3, 1) + MS, cls: 'lo'});
       }
       bars($('lB'), tb);
       $('lBL').innerHTML = `<span class="tag live">${TL}</span> ${ru ? 'время одного вызова' : 'time per call'}`;
-      $('lT').innerHTML = `<thead><tr>${L.lth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td data-l="${L.lth[0]}">${r.S}</td><td class="n" data-l="${L.lth[1]}">${nf(r.tn * 1e3, 1)} ms</td><td class="n" data-l="${L.lth[2]}">${nf(r.tt * 1e3, 1)} ms</td><td class="n" data-l="${L.lth[3]}">×${nf(r.tn / r.tt, 2)}</td><td class="n" data-l="${L.lth[4]}">${fmtB(r.S * r.S * 4)} / ${fmtB(64 * 64 * 4)}</td><td class="n" data-l="${L.lth[5]}">${r.d.toExponential(1)}</td><td class="n" data-l="${L.lth[6]}">${r.dr === null ? '—' : r.dr.toExponential(1)}</td></tr>`).join('')}</tbody>`;
-      $('lC').textContent = L.liveCap(Math.max(...rows.map(r => r.d)).toExponential(1));
+      $('lT').innerHTML = `<thead><tr>${L.lth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td data-l="${L.lth[0]}">${r.S}</td><td class="n" data-l="${L.lth[1]}">${nf(r.tn * 1e3, 1)}${MS}</td><td class="n" data-l="${L.lth[2]}">${nf(r.tt * 1e3, 1)}${MS}</td><td class="n" data-l="${L.lth[3]}">×${nf(r.tn / r.tt, 2)}</td><td class="n" data-l="${L.lth[4]}">${fmtB(r.S * r.S * 4)} / ${fmtB(64 * 64 * 4)}</td><td class="n" data-l="${L.lth[5]}">${ex(r.d)}</td><td class="n" data-l="${L.lth[6]}">${r.dr === null ? '—' : ex(r.dr)}</td></tr>`).join('')}</tbody>`;
+      $('lC').textContent = L.liveCap(ex(Math.max(...rows.map(r => r.d))));
     } catch (e) { $('lC').textContent = String(e.message || e); }
     b.disabled = false; b.textContent = L.run;
   }, 30);
@@ -590,7 +619,8 @@ function predict() {
   const S = 16384, b = HEADS * S * S * E;
   $('pSz').textContent = fmtB(b);
   const rows = rec('gpu_attention', 'attention') || [], r = rows.find(x => x.method === 'naive' && x.seq === S);
-  if (r) $('pRec').innerHTML = ` <span class="tag rec">${TR}</span> ${esc(ru ? `В записи наивный вариант при S = ${nf(S)}: ${r.status === 'OOM' ? 'нехватка памяти (OOM)' : r.status === 'ok' ? `выполнен, пик ${nf(r.peak_mib, 0)} МиБ` : r.status}.` : `In the record the naive version at S = ${nf(S)}: ${r.status === 'OOM' ? 'out of memory (OOM)' : r.status === 'ok' ? `ran, peak ${nf(r.peak_mib, 0)} MiB` : r.status}.`)}`;
+  if (r) $('pRec').innerHTML = ` ${esc(ru ? (r.status === 'OOM' ? `В записи наивному варианту при S = ${nf(S)} не хватило памяти (OOM).` : r.status === 'ok' ? `В записи наивный вариант при S = ${nf(S)} выполнился, пик памяти ${nf(r.peak_mib, 0)} МиБ.` : `В записи наивный вариант при S = ${nf(S)}: ${r.status}.`)
+    : (r.status === 'OOM' ? `In the record the naive version ran out of memory (OOM) at S = ${nf(S)}.` : r.status === 'ok' ? `In the record the naive version ran at S = ${nf(S)}, with a peak of ${nf(r.peak_mib, 0)} MiB.` : `In the record the naive version at S = ${nf(S)}: ${r.status}.`))} <span class="tag rec">${TR}</span>`;
 }
 
 makeRow(); safe(hero); safe(costW); newRow(false); safe(io); safe(why); safe(liveModel); safe(recorded); safe(flex); safe(predict);

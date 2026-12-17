@@ -80,7 +80,7 @@ mark.sym{background:color-mix(in srgb,var(--y) 14%,transparent);color:var(--y);b
 .w.g2>div:has(>#gD)>.sl,#gC,#gS{order:3}
 .w.g2>div:has(>#gD)>.panel{order:4;margin-top:16px}
 #gL{order:5}
-.w.g2>div:has(>#gD)>.scroll{order:6;margin-top:14px}
+.w.g2>div:has(>#gD)>.scroll,.w.g2>div:has(>#gD)>.gated{order:6;margin-top:14px}
 .w.g2>div:has(>#gD)>.cap{order:7}
 #gF{min-height:200px}#mGF{min-height:340px}#cF{min-height:220px}
 tr.sel td{background:color-mix(in srgb,var(--mint) 10%,transparent)}tr.sel td:first-child{color:var(--mint);box-shadow:inset 2px 0 var(--mint)}
@@ -123,6 +123,8 @@ tr.sel td{background:color-mix(in srgb,var(--mint) 10%,transparent)}tr.sel td:fi
 .w.g2>div:has(>#mP)>.row:nth-child(3){margin-top:6px}
 .w.g2>div:has(>#mP)>.panel{margin-top:14px}
 #mK2{margin-top:12px}
+#mH{width:100%}
+#mT tr[data-i]:focus-visible td{outline:2px solid var(--y);outline-offset:-2px}
 
 /* the order of kernels: three live-memory profiles */
 #oG{display:grid;gap:20px}
@@ -142,3 +144,8 @@ tr.sel td{background:color-mix(in srgb,var(--mint) 10%,transparent)}tr.sel td:fi
  .qgrid{grid-template-columns:minmax(0,1fr)}.qgrid .lbl{min-height:0}
  #rCalls{grid-template-columns:repeat(6,minmax(0,1fr))}.calls b{grid-column:1/-1;margin-top:4px}.calls em{grid-column:1/-1;margin:0}
 }
+/* memory plan, light theme: a label in its block's own hue sits on that hue's tint and falls below 4.5:1,
+   so the labels take a darker shade of the same hue (at least 4.8:1, also over the hover column) */
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) text.plb{fill:#154a85}:root:not([data-theme="dark"]) text.ply{fill:#574300}}
+:root[data-theme="light"] text.plb{fill:#154a85}
+:root[data-theme="light"] text.ply{fill:#574300}

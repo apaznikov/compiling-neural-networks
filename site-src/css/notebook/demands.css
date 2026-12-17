@@ -77,3 +77,10 @@
 
 @media(max-width:600px){.sh3{grid-template-columns:minmax(0,1fr)}
  #foT th,#foT td{padding:7px 4px;font-size:13px}#foT td:first-child{overflow-wrap:anywhere}.sl{grid-template-columns:minmax(0,1fr) 5.5em}}
+
+/* the Predict sits in the hero's reading column, above the settings it is about */
+.hero .hq{margin-top:26px}.hero .hq>h2{margin-top:0}.hero .hq .co{margin-bottom:0}
+/* forced colours: keep the bar's red and blue segments and the key's swatches */
+@media(forced-colors:active){.stk i,.lvl div::before{forced-color-adjust:none}}
+/* touch: sliders as tall as a finger */
+@media(pointer:coarse){input[type=range]{height:44px}}

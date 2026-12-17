@@ -4,32 +4,51 @@
    from the recorded runs (window.REC), never typed. Progress is kept in this browser as cnn.ex.<id>;
    predictions are read from cnn.pred.<id>, where common.js stores them.
 
+   Scoring. A wrong number is answered with which field is off and in which direction, never with the value. Opening
+   a problem's worked answer (or pressing "Show the answer") before solving it marks it as shown (cnn.exshown.<id>):
+   a right answer after that is confirmed but not counted as solved. A multiple-choice problem counts only when the
+   first choice is right (cnn.exmc.<id> keeps the first choice), as a Predict does.
+
    A problem is a .xp element with data-k="num" (inputs with data-f), "mc" (.opts buttons with
    data-o; data-right on the .xp unless the definition computes it) or "tc" (a textarea checked
    by compiling it with the toy compiler). Elements with data-v="<id>.<key>" are filled with
    values the definition computes, including every answer field. */
 {
-const {$, esc, nf, safe, rec, store, lang} = G;
+const {$, esc, nf, safe, rec, store, lang, pl} = G;
 const TC = window.TC;
 const RU = lang === 'ru';
 const S = RU ? {
   check: 'Проверить', num: 'Введите число в каждое поле.', pick: 'Выберите ответ.', level: n => `уровень ${n} из 3`,
-  solved: 'решено', ofAll: 'задач решено', chDone: 'глав пройдено целиком', predMade: 'прогнозов сделано', predRight: 'прогнозов верных',
-  bench: k => `Упражнения на стенде главы 16: решено ${k} из 4.`,
-  forget: 'Забыть мои ответы', forgot: 'Решения и прогнозы в этом браузере удалены.',
-  fieldOk: 'верно', fieldNo: v => `ожидалось ${v}`, tol: p => `(допуск ±${p} %)`,
+  solved: 'решено', ofAll: 'задач решено', chDone: 'глав пройдено целиком', predMade: 'предсказаний сделано', predRight: 'предсказаний верных',
+  shownN: 'ответов открыто до решения', shown: 'ответ открыт',
+  bench: k => `Упражнения мастерской (глава 16): решено ${k} из 4.`,
+  forget: 'Забыть мои ответы', forgot: 'Решения, открытые ответы, предсказания и упражнения мастерской в этом браузере удалены.',
+  confirm: (k, s, m, w) => `Забыть в этом браузере ${k} ${pl(k, 'решённую задачу', 'решённые задачи', 'решённых задач')}, ${s} ${pl(s, 'открытый ответ', 'открытых ответа', 'открытых ответов')}, ${m} ${pl(m, 'предсказание', 'предсказания', 'предсказаний')} и ${w} ${pl(w, 'решённое упражнение', 'решённых упражнения', 'решённых упражнений')} мастерской? Отменить это нельзя. Текст программы и прохода в мастерской останется.`,
+  fieldOk: 'верно', low: 'мало', high: 'много', tolNote: p => `проверка принимает ±${p} %`,
+  tryAgain: 'Перечитайте подсказку и попробуйте ещё раз, или', showAns: 'покажите ответ',
+  mcWrong: 'Засчитывается только первый выбор, поэтому эта задача уже не будет решённой; прочитайте подсказку или',
+  afterShown: 'Ответ был открыт до решения, поэтому задача не засчитана как решённая.',
+  mcFirst: c => `Засчитывается только первый выбор, а он был ${c}, поэтому задача не засчитана как решённая.`,
+  noStore: 'Браузер не даёт странице ничего сохранять, поэтому ответы засчитываются только до ухода со страницы.',
   parse: (l, m) => `Программа не компилируется: ${esc(m)}`,
   noRec: 'Записи в этой сборке нет, поэтому задача не проверяется.',
   ov: 'Обзор', you: 'ваш ответ', right: 'верный', none: 'ещё нет', open: 'к вопросу',
-  predSum: (m, r, n) => `Сделано прогнозов: ${m} из ${n}, верных: ${r}.`,
-  predNone: 'В этом браузере пока нет прогнозов. Они появятся здесь, когда вы ответите на блок «Предскажите» в любой главе.',
+  predSum: (m, r, n) => `Сделано предсказаний: ${m} из ${n}, верных: ${r}.`,
+  predNone: 'В этом браузере пока нет предсказаний. Они появятся здесь, когда вы ответите на блок «Предскажите» в любой главе.',
   chap: 'Глава', q: 'Вопрос',
 } : {
   check: 'Check', num: 'Enter a number in every field.', pick: 'Choose an answer.', level: n => `level ${n} of 3`,
   solved: 'solved', ofAll: 'problems solved', chDone: 'chapters complete', predMade: 'predictions made', predRight: 'predictions right',
-  bench: k => `Bench exercises of chapter 16: ${k} of 4 solved.`,
-  forget: 'Forget my answers', forgot: 'Solutions and predictions in this browser removed.',
-  fieldOk: 'right', fieldNo: v => `expected ${v}`, tol: p => `(within ±${p} %)`,
+  shownN: 'answers shown before solving', shown: 'answer shown',
+  bench: k => `Workshop exercises (chapter 16): ${k} of 4 solved.`,
+  forget: 'Forget my answers', forgot: 'Solutions, shown answers, predictions and workshop exercises in this browser removed.',
+  confirm: (k, s, m, w) => `Forget ${k} solved problem${k === 1 ? '' : 's'}, ${s} shown answer${s === 1 ? '' : 's'}, ${m} prediction${m === 1 ? '' : 's'} and ${w} solved workshop exercise${w === 1 ? '' : 's'} in this browser? This cannot be undone. The workshop's program and pass keep their text.`,
+  fieldOk: 'right', low: 'too low', high: 'too high', tolNote: p => `the check accepts ±${p} %`,
+  tryAgain: 'Read the hint and try again, or', showAns: 'show the answer',
+  mcWrong: 'Only a first choice counts, so this problem can no longer count as solved; read the hint, or',
+  afterShown: 'The answer was shown before you solved it, so the problem is not counted as solved.',
+  mcFirst: c => `Only the first choice counts, and it was ${c}, so the problem is not counted as solved.`,
+  noStore: 'This browser does not let the page store anything, so answers count only until you leave the page.',
   parse: (l, m) => `The program does not compile: ${esc(m)}`,
   noRec: 'This build has no such record, so the problem cannot be checked.',
   ov: 'Overview', you: 'your answer', right: 'right', none: 'not yet', open: 'to the question',
@@ -40,7 +59,7 @@ const S = RU ? {
 const T = (en, ru) => RU ? ru : en;
 
 /* ---------- helpers ---------- */
-const num = el => { const v = parseFloat(String(el.value).replace(/[\s  ]/g, '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = el => { let s = String(el.value).replace(/[\s\u00a0\u202f]/g, '').replace(/\u2212/g, '-'); s = RU ? s.replace(',', '.') : /^[-+]?\d*,(\d{1,2}|\d{4,})$/.test(s) ? s.replace(',', '.') : s.replace(/,(?=\d{3}(?!\d))/g, ''); const v = parseFloat(s); return Number.isFinite(v) ? v : null; };
 const near = (a, b, tol) => a !== null && (tol ? Math.abs(a - b) <= Math.abs(b) * tol + 1e-12 : Math.abs(a - b) < 1e-9);
 const LEAF = new Set(['input', 'param', 'const']);
 const ops = g => g.nodes.filter(n => !LEAF.has(n.op)).length;
@@ -58,7 +77,7 @@ const X = {
 'demands-1': {a: () => { const M = 64, K = 1024, N = 4096, f = 2 * M * K * N, b = 4 * (M * K + K * N + M * N); return {f: f / 1e9, i: f / b, b: b / 1e6}; }, tol: {f: .02, i: .02}, d: {f: 3, i: 1, b: 2}},
 'demands-2': {a: () => { const I = X['demands-1'].a().i; return {r: 100e12 / 2e12, a: Math.min(100, I * 2)}; }, tol: {r: .02, a: .02}, d: {r: 0, a: 1}},
 'demands-3': {a: () => { const d = 4096; let T = 1; while (T * d / (2 * T + d) < 300) T++; return {t: T, i1: (T - 1) * d / (2 * (T - 1) + d), i2: T * d / (2 * T + d)}; }, tol: {t: 0}, d: {t: 0, i1: 1, i2: 1}},
-'demands-4': {tc: g => { const c = TC.cost(tidy(g)), I = c.flops / c.bytes; return {ok: I >= 16, msg: T(`Intensity by TC.cost, one kernel per operation: ${nf(c.flops)} FLOPs over ${nf(c.bytes)} bytes = ${nf(I, 2)} FLOP/byte (needed: at least 16).`, `Интенсивность по TC.cost, одно ядро на операцию: ${nf(c.flops)} флопов на ${nf(c.bytes)} байт = ${nf(I, 2)} флоп/байт (нужно не меньше 16).`)}; }},
+'demands-4': {tc: g => { const c = TC.cost(tidy(g)), I = c.flops / c.bytes; return {ok: I >= 16, msg: T(`Intensity by the toy compiler's cost model, one kernel per operation: ${nf(c.flops)} FLOPs over ${nf(c.bytes)} bytes = ${nf(I, 2)} FLOP/byte (needed: at least 16).`, `Интенсивность по модели стоимости игрушечного компилятора, одно ядро на операцию: ${nf(c.flops)} флопов на ${nf(c.bytes)} байт = ${nf(I, 2)} ФЛОП на байт (нужно не меньше 16).`)}; }},
 /* 2. capture */
 'capture-3': {a: () => { const r = recT('gpu_recompiles', 'calls'); if (!r) return null; const c = s => r.filter(x => x.setting === s && x.recompiled === 1).length; return {d: c('default'), s: c('static'), m: c('mark_dynamic')}; }, tol: {d: 0, s: 0}, d: {d: 0, s: 0, m: 0}},
 /* 3. toyc */
@@ -77,7 +96,7 @@ const X = {
 'passes-4': {tc: g => {
   /* the toy CSE sorts the operands of + and × before it builds a key; count what it merges with and without that */
   const sorted = TC.cse(g).log.length, plain = cseNoSort(g);
-  return {ok: sorted > plain, msg: T(`CSE merges ${sorted} node${sorted === 1 ? '' : 's'}; without sorting the operands of + and × it would merge ${plain}.`, `CSE сливает узлов: ${sorted}; без сортировки операндов + и × слила бы: ${plain}.`)};
+  return {ok: sorted > plain, msg: T(`CSE merges ${sorted} node${sorted === 1 ? '' : 's'}; without sorting the operands of + and × it would merge ${plain}.`, `CSE объединяет ${sorted} ${pl(sorted, 'узел', 'узла', 'узлов')}; без сортировки операндов + и × объединила бы ${plain}.`)};
 }},
 /* 5. fusion */
 'fusion-1': {a: () => { const N = 1 << 24, k = 4; return {u: k * 2 * 4 * N / MiB, f: 2 * 4 * N / MiB}; }, tol: {u: .01, f: .01}, d: {u: 0, f: 0}},
@@ -116,14 +135,17 @@ const X = {
   const a = recT('10-codegen_bench_native', 'kernels'), b = recT('10-codegen_bench_fastmath', 'kernels'), x = a && a.find(q => q.kernel === 'dot'), y = b && b.find(q => q.kernel === 'dot');
   return {c1: c(1, 1), c2: c(8, 4), s, r: x && y ? nf(x.ns_per_call / y.ns_per_call, 1) : '—'}; }, tol: {s: .02}, d: {c1: 0, c2: 0, s: 0}},
 /* 11. gpu */
-'gpu-1': {a: () => { const p = (4096 / 128) ** 2; return {p, w: Math.ceil(p / 68)}; }, tol: {p: 0, w: 0}},
+'gpu-1': {a: () => { const p = (4096 / 128) ** 2; return {p, w: Math.ceil(p / 68)}; }, tol: {p: 0, w: 0},
+  alt: {w: () => [{v: 1024 / 68, tol: .0033}]}},   /* 15.06 or 15.1, not 15 */   /* chapter 11's widget prints the waves as a fraction (15.1): accept that reading too */
 'gpu-2': {a: () => { const b = (128 * 64 + 64 * 128) * 2; return {k: b / 1024, s: Math.floor(65536 / b)}; }, tol: {k: 0, s: 0}},
 'gpu-3': {a: () => ({a: 128 * 128 / (4 * 32), b: 128 * 128 / (2 * 32)}), tol: {a: 0, b: 0}},
+'gpu-4': {v: () => { const r = recT('gpu_codegen', 'matmul'), x = r && r.find(q => q.dtype === 'fp32' && q.n === 4096); if (!x) return null;
+  return {t: nf(x.triton_tflops, 1), c: nf(x.cublas_tflops, 1), p: nf(x.triton_tflops / 13.4 * 100)}; }},   /* 13.4 TFLOP/s: the card's fp32 peak, a vendor figure */
 /* 12. autotune */
 'autotune-1': {a: () => ({n: 6 ** 3 * 6 * 4}), tol: {n: 0}},
 'autotune-2': {a: () => ({n: 30 * 60 / 0.2e-3}), tol: {n: .01}},
 'autotune-3': {a: () => ({n: 36 * (1 - (35 / 36) ** 32)}), tol: {n: .03}, d: {n: 1}},
-'autotune-4': {a: () => { const r = recT('gpu_autotune', 'configs'), x = r && r.find(q => q.block_m === 128 && q.block_n === 256 && q.block_k === 128); return {b: (128 * 128 + 128 * 256) * 2, s: x ? esc(String(x.status)) : '—'}; }, tol: {b: 0}},
+'autotune-4': {a: () => { const r = recT('gpu_autotune', 'configs'), x = r && r.find(q => q.block_m === 128 && q.block_n === 256 && q.block_k === 128); return {b: (128 * 128 + 128 * 256) * 2, s: x ? esc(String(x.status).replace(/[.\s]+$/, '')) : '—'}; }, tol: {b: 0}},   /* printed on a line of its own, without the trailing full stop */
 /* 13. shapes */
 'shapes-1': {a: () => { let u = 0, c = 0; for (let b = 1; b <= 64; b++) { u += b; c += Math.ceil(b / 8) * 8; } return {p: (c - u) / c * 100, u, c}; }, tol: {p: .03}, d: {p: 1}},
 'shapes-2': {a: () => { const s = 1.27 / 127, q = x => { const v = x / s, f = Math.floor(v), r = v - f; return Math.max(-127, Math.min(127, Math.abs(r - .5) < 1e-9 ? (f % 2 === 0 ? f : f + 1) : Math.round(v))); };
@@ -135,13 +157,13 @@ const X = {
 'attention-2': {a: () => { const x = [1, 3, 2, 5], m = 5; return {l: x.reduce((s, v) => s + Math.exp(v - m), 0), al: Math.exp(3 - 5), l1: Math.exp(-2) + 1}; }, tol: {l: .002, al: .005}, d: {l: 4, al: 4, l1: 4}},
 'attention-3': {a: () => { const r = recT('gpu_attention', 'attention'), x = r && r.find(q => q.method === 'triton' && q.seq === 4096); if (!x) return null; const f = 16 * 4 * 4096 * 4096 * 64;
   return {t: f / (x.time_us * 1e-6) / 1e12, us: nf(x.time_us, 1), gf: nf(f / 1e9, 1), rt: nf(x.tflops, 1)}; }, tol: {t: .02}, d: {t: 1}},
-'attention-4': {a: () => { const b = 2048 / 128; return {k: b * (b + 1) / 2, p: b, all: b * b}; }, tol: {k: 0, p: 0}},
+'attention-4': {a: () => { const b = 4096 / 64; return {k: b * (b + 1) / 2, p: b, all: b * b}; }, tol: {k: 0, p: 0}},
 /* 15. compilers */
 'compilers-3': {a: () => { const r = recT('gpu_compilers', 'modes'); if (!r) return null; const e = r.find(q => q.mode === 'eager' && q.batch === 1), m = r.find(q => q.mode === 'max-autotune' && q.batch === 1);
   const ro = r.find(q => q.mode === 'reduce-overhead' && q.batch === 1), be = x => x.compile_s / ((e.steady_us - x.steady_us) * 1e-6);
   return {n: be(m), ro: be(ro), cs: nf(m.compile_s, 1), es: nf(e.steady_us, 1), ms: nf(m.steady_us, 1)}; }, tol: {n: .02}, d: {n: 0, ro: 0}},
 /* 16. workshop */
-'workshop-1': {tc: (g, err) => ({ok: !!err && err.line === 3, msg: err ? T(`The compiler stops: ${esc(err.message)}`, `Компилятор останавливается: ${esc(err.message)}`) : T('The program compiles: no error to find.', 'Программа компилируется: ошибки нет.')}), allowErr: true},
+'workshop-1': {tc: (g, err) => ({ok: !!err && err.line === 3, msg: err ? T(`The compiler stops: ${esc(err.message)}`, `Компилятор останавливается: ${esc(err.message)}`) : T('The program compiles, so there is no error to find.', 'Программа компилируется, значит, ошибки нет.')}), allowErr: true},
 'workshop-2': {tc: g => { const u = TC.cost(tidy(g)).bytes, f = TC.cost(full(g)).bytes; return {ok: f * 4 <= u, msg: T(`Bytes moved: ${nf(u)} unfused, ${nf(f)} after the whole pipeline: ${nf(u / f, 2)} times less (needed: at least 4).`, `Перемещается байт: ${nf(u)} без слияния, ${nf(f)} после всего конвейера: в ${nf(u / f, 2)} раза меньше (нужно не меньше чем в 4).`)}; }},
 'workshop-3': {tc: g => { const a = ops(TC.dce(TC.cse(TC.simplify(TC.fold(g).g).g).g).g), b = ops(TC.dce(TC.cse(TC.fold(TC.simplify(g).g).g).g).g);
   return {ok: a !== b, msg: T(`Operations left: ${a} with fold before simplify, ${b} with simplify before fold.`, `Осталось операций: ${a}, если свёртка перед упрощением, и ${b}, если упрощение перед свёрткой.`)}; }},
@@ -181,6 +203,7 @@ function lru(lines) {
 
 /* ---------- progress ---------- */
 const solved = id => !!store('ex.' + id);
+const shown = id => !!store('exshown.' + id);
 const all = [...document.querySelectorAll('.xp')];
 function progress() {
   const el = $('xProg'); if (!el) return;
@@ -188,17 +211,19 @@ function progress() {
   const per = chs.map(c => { const ps = all.filter(p => p.dataset.ch === c.slug); return {c, n: ps.length, k: ps.filter(p => solved(p.id.slice(2))).length}; });
   const k = all.filter(p => solved(p.id.slice(2))).length, done = per.filter(x => x.n && x.k === x.n).length;
   const pr = predStats();
-  el.innerHTML = `<div><b>${k} / ${all.length}</b>${S.ofAll}</div><div><b>${done} / ${per.filter(x => x.n).length}</b>${S.chDone}</div><div><b>${pr.m} / ${PRED.length}</b>${S.predMade}</div><div><b>${pr.r}</b>${S.predRight}</div>`;
+  const sh = all.filter(p => !solved(p.id.slice(2)) && shown(p.id.slice(2))).length;
+  el.innerHTML = `<div><b>${k} / ${all.length}</b>${S.ofAll}</div><div><b>${done} / ${per.filter(x => x.n).length}</b>${S.chDone}</div><div><b>${pr.m} / ${PRED.length}</b>${S.predMade}</div><div><b>${pr.r}</b>${S.predRight}</div>${sh ? `<div><b>${sh}</b>${S.shownN}</div>` : ''}`;
   const ti = $('xTiles');
   if (ti) ti.innerHTML = per.filter(x => x.n).map(x => `<li class="${x.k === x.n ? 'done' : ''}"><a href="#ex-${x.c.slug}"><span class="n">${x.c.n}</span><span class="t">${esc(x.c[lang][0])}</span><span class="st">${x.k} / ${x.n}</span></a></li>`).join('');
   const b = $('xBench'), w = store('workshop.ex');
   if (b) b.textContent = S.bench(Array.isArray(w) ? w.filter(Boolean).length : 0);
-  all.forEach(p => { p.classList.toggle('done', solved(p.id.slice(2))); const s = p.querySelector('.xh .st'); if (s) s.textContent = solved(p.id.slice(2)) ? '✓ ' + S.solved : ''; });
+  all.forEach(p => { const id = p.id.slice(2); p.classList.toggle('done', solved(id)); p.classList.toggle('shown', !solved(id) && shown(id)); const s = p.querySelector('.xh .st'); if (s) s.textContent = solved(id) ? '✓ ' + S.solved : shown(id) ? S.shown : ''; });
 }
-function mark(id, ok) { if (ok) store('ex.' + id, 1); progress(); }
+/* a right answer counts as solved unless the worked answer was opened before it */
+function mark(id, ok) { const counted = ok && (solved(id) || !shown(id)); if (counted) store('ex.' + id, 1); progress(); return counted; }
 
 /* ---------- values into the text ---------- */
-const fmtV = (v, d) => typeof v === 'number' ? nf(v, d ?? (Number.isInteger(v) ? 0 : 2)) : v;
+const fmtV = (v, d) => typeof v === 'number' ? nf(v, d ?? (Number.isInteger(v) ? 0 : 2)).replace(/^-/, '−') : v;
 function fill(id, def) {
   const vals = {...(def.a ? def.a() || {} : {}), ...(def.v ? def.v() || {} : {})};
   document.querySelectorAll(`[data-v^="${id}."]`).forEach(el => { const k = el.dataset.v.slice(id.length + 1); if (k in vals) el.innerHTML = fmtV(vals[k], (def.d || {})[k]); });
@@ -208,7 +233,16 @@ function fill(id, def) {
 function feedback(box, ok, html) {
   const f = box.querySelector('.fb'); f.hidden = false; f.className = 'fb ' + (ok === null ? '' : ok ? 'ok' : 'no');
   f.innerHTML = (ok === null ? '' : `<b>${ok ? G.t('right') : G.t('notQuite')}</b> `) + html;
+  const sa = f.querySelector('.sa'); if (sa) sa.onclick = () => showAnswer(box, true);
 }
+/* the worked answer: opening it before the problem is solved marks the problem as shown */
+const worked = box => [...box.querySelectorAll('details')].pop();
+function showAnswer(box, focus) {
+  const d = worked(box); if (!d) return;
+  d.open = true;
+  if (focus) { d.querySelector('summary').focus({preventScroll: true}); d.scrollIntoView({block: 'nearest', behavior: G.RM ? 'auto' : 'smooth'}); }
+}
+const hintLine = () => ` ${S.tryAgain} <button class="btn sm sa" type="button">${S.showAns}</button>.`;
 function setup(box, i) {
   const id = box.id.slice(2), def = X[id] || {}, k = box.dataset.k;
   const nr = box.closest('section').querySelectorAll('.xp');
@@ -220,17 +254,21 @@ function setup(box, i) {
   const anchor = box.querySelector('.xin, .opts, .tcw');
   anchor.after(act);
   safe(() => fill(id, def));
+  const wd = worked(box);
+  if (wd) wd.addEventListener('toggle', () => { if (wd.open && !solved(id) && !shown(id)) { store('exshown.' + id, 1); progress(); } });
   if (k === 'num') {
     const go = () => {
       const ans = def.a && def.a();
       if (!ans) { feedback(box, null, S.noRec); return; }
       const ins = [...box.querySelectorAll('input[data-f]')], vals = ins.map(num);
       if (vals.some(v => v === null)) { feedback(box, null, S.num); return; }
-      const res = ins.map((el, j) => { const f = el.dataset.f, t = (def.tol || {})[f] ?? .02; return {el, ok: near(vals[j], ans[f], t), v: fmtV(ans[f], (def.d || {})[f]), t}; });
-      res.forEach(r => r.el.classList.toggle('bad', !r.ok));
+      const res = ins.map((el, j) => { const f = el.dataset.f, t = (def.tol || {})[f] ?? .02; const alt = def.alt && def.alt[f] ? def.alt[f]() : []; return {el, ok: near(vals[j], ans[f], t) || alt.some(x => near(vals[j], x.v, x.tol)), hi: vals[j] > ans[f], t}; });
+      res.forEach(r => { r.el.classList.toggle('bad', !r.ok); r.el.setAttribute('aria-invalid', !r.ok); });
       const ok = res.every(r => r.ok);
-      feedback(box, ok, ok ? '' : res.map(r => `${esc(r.el.closest('label').querySelector('span').textContent)}: ${r.ok ? S.fieldOk : S.fieldNo(r.v)}${!r.ok && r.t ? ' ' + S.tol(nf(r.t * 100, r.t < .01 ? 1 : 0)) : ''}`).join('; ') + '.');
-      mark(id, ok);
+      // which field is off and in which direction; the value itself only in the worked answer
+      const lines = res.map(r => `${esc(r.el.closest('label').querySelector('span').textContent)}: ${r.ok ? S.fieldOk : (r.hi ? S.high : S.low) + (r.t ? ` (${S.tolNote(nf(r.t * 100, r.t < .01 ? 1 : 0))})` : '')}`).join('; ') + '.';
+      const counted = mark(id, ok);
+      feedback(box, ok, ok ? (counted ? '' : S.afterShown) : lines + hintLine());
     };
     act.querySelector('.btn').addEventListener('click', go);
     box.querySelectorAll('input[data-f]').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
@@ -242,8 +280,14 @@ function setup(box, i) {
       if (!right) { feedback(box, null, S.noRec); return; }
       const o = b.dataset.o;
       box.querySelectorAll('.opts .btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); x.classList.toggle('right', o === right && x === b); x.classList.toggle('wrong', x === b && o !== right); });
-      feedback(box, o === right, '');
-      mark(id, o === right);
+      // only the first choice counts, as for a Predict
+      let first = store('exmc.' + id);
+      if (first === null && !solved(id)) { first = o; if (!shown(id)) store('exmc.' + id, o); }
+      const letter = c => (box.querySelector(`.opts .btn[data-o="${c}"] b`) || {}).textContent || c.toUpperCase();
+      const counted = o === right && (solved(id) || (first === right && !shown(id)));
+      if (counted) store('ex.' + id, 1);
+      progress();
+      feedback(box, o === right, o !== right ? (solved(id) ? '' : `${S.mcWrong} <button class="btn sm sa" type="button">${S.showAns}</button>.`) : counted ? '' : shown(id) ? S.afterShown : S.mcFirst(letter(first)));
     });
   } else if (k === 'tc') {
     const ta = box.querySelector('textarea');
@@ -252,7 +296,8 @@ function setup(box, i) {
       try { g = TC.compile(ta.value); } catch (e) { err = e; }
       if (err && !def.allowErr) { feedback(box, false, S.parse(err.line, err.message)); return; }
       const r = def.tc(g, err);
-      feedback(box, r.ok, r.msg); mark(id, r.ok);
+      const counted = mark(id, r.ok);
+      feedback(box, r.ok, r.msg + (r.ok && !counted ? ' ' + S.afterShown : ''));
     });
   }
 }
@@ -261,9 +306,9 @@ function setup(box, i) {
 /* The list is generated from the pages' Predict blocks (id, data-right, question and options in both
    languages) and checked against them; regenerate it when a chapter's Predict changes. */
 /* PRED:BEGIN generated from site-src/pages/{en,ru}/*.html */
-const PRED = [{"ch": "index","id": "p-hook","right": "a","en": ["How much faster is the fused layer?",{"a": "hardly at all: nearly all the time goes into the matmul","b": "about 3 times: three kernels became one","c": "about 1.5 times: two of the three memory round trips are gone"}],"ru": ["Насколько быстрее слитый слой?",{"a": "почти не быстрее: почти всё время уходит на умножение матриц","b": "примерно в 3 раза: три ядра стали одним","c": "примерно в 1,5 раза: два из трёх обращений к памяти исчезли"}]},{"ch": "demands","id": "p-decode","right": "b","en": ["What limits the time of this product?",{"a": "Arithmetic: 33.5 million operations is the larger job","b": "Memory: every weight is read for just two operations","c": "Neither: on a GPU the two take about the same time"}],"ru": ["Что ограничивает время этого произведения?",{"a": "Арифметика: 33,5 миллиона операций — это бо́льшая работа","b": "Память: каждый вес читается ради всего двух операций","c": "Ни то ни другое: на видеокарте они занимают примерно одинаковое время"}]},{"ch": "capture","id": "p-trace","right": "b","en": ["What does the second call do?",{"a": "It raises an error: the input takes a path the trace never saw","b": "It returns a result computed as if the sum were still above 100, without any error","c": "It notices the new path, traces again and returns the right result","d": "It is right: the trace recorded both branches and selects one at run time"}],"ru": ["Что сделает второй вызов?",{"a": "Выдаст ошибку: вход идёт по пути, которого трасса не видела","b": "Вернёт результат, вычисленный так, будто сумма по-прежнему больше 100, без всякой ошибки","c": "Заметит новый путь, трассирует заново и вернёт верный результат","d": "Будет прав: трасса записала обе ветви и выбирает одну при выполнении"}]},{"ch": "toyc","id": "p-twice","right": "c","en": ["How many operations (blocks, not counting inputs) does the parser put in the graph?",{"a": "4: the parser sees the repeat and builds the layer once, then one add","b": "2: one layer and one add, because the two halves have the same text","c": "7: matmul, add and relu twice, then the final add"}],"ru": ["Сколько операций (блоков, не считая входов) парсер поместит в граф?",{"a": "4: парсер заметит повтор, построит слой один раз и добавит одно сложение","b": "2: один слой и одно сложение, ведь у двух половин одинаковый текст","c": "7: matmul, add и relu дважды, затем итоговое сложение"}]},{"ch": "passes","id": "p-exact","right": "c","en": ["Which one is exact in IEEE floating point for every float32 x, a, b, c?",{"a": "x × 0 → 0","b": "x − x → 0","c": "x × 1 → x","d": "(a + b) + c → a + (b + c)"}],"ru": ["Какое из них точно в IEEE-арифметике для любых float32 x, a, b, c?",{"a": "x × 0 → 0","b": "x − x → 0","c": "x × 1 → x","d": "(a + b) + c → a + (b + c)"}]},{"ch": "fusion","id": "p-softmax","right": "b","en": ["How many kernels are left after fusion?",{"a": "1: all five operations work on the same rows","b": "4: only the subtraction and the exponential merge","c": "2: one kernel per reduction"}],"ru": ["Сколько ядер останется после слияния?",{"a": "1: все пять операций работают с одними и теми же строками","b": "4: сливаются только вычитание и экспонента","c": "2: по ядру на редукцию"}]},{"ch": "schedules","id": "p-order","right": "b","en": ["At 256 × 256, in your browser, which order is fastest?",{"a": "i j k: the textbook order, one dot product per element of C","b": "i k j: the inner loop walks along rows of B and C","c": "j k i: the inner loop walks down columns of A and C"}],"ru": ["Какой порядок быстрее всего на 256 × 256 в вашем браузере?",{"a": "i j k: порядок из учебника, одно скалярное произведение на элемент C","b": "i k j: внутренний цикл идёт вдоль строк B и C","c": "j k i: внутренний цикл идёт вниз по столбцам A и C"}]},{"ch": "polyhedral","id": "p-swap","right": "c","en": ["Is it legal to make j the outer loop and i the inner one?",{"a": "yes: the two loops have constant bounds, so any order visits the same points","b": "yes: every value read comes from a row above or a column to the left, and both orders compute those first","c": "no: some point would read A[i-1][j+1] before it is written"}],"ru": ["Допустимо ли сделать j внешним циклом, а i — внутренним?",{"a": "да: у обоих циклов постоянные границы, поэтому любой порядок обходит те же точки","b": "да: каждое прочитанное значение берётся из строки выше или из столбца левее, а оба порядка вычисляют их раньше","c": "нет: какая-то точка прочитает A[i-1][j+1] раньше, чем его запишут"}]},{"ch": "polyhedral","id": "p-par","right": "a","en": ["In the 2-D prefix sum, as written (i outer, j inner), which loop may run in parallel?",{"a": "neither: each loop carries a dependence","b": "the inner j loop: points of one row only read the row above","c": "the outer i loop: rows are independent"}],"ru": ["Какой цикл двумерной префиксной суммы в исходной записи (i внешний, j внутренний) можно выполнять параллельно?",{"a": "никакой: каждый цикл переносит зависимость","b": "внутренний j: точки одной строки читают только строку выше","c": "внешний i: строки независимы"}]},{"ch": "matmul","id": "p-ikj","right": "c","en": ["How much faster is i, k, j on the same machine and size?",{"a": "About the same: the arithmetic is identical","b": "About twice as fast: fewer cache misses on B","c": "Tens of times faster"}],"ru": ["Во сколько раз быстрее i, k, j на той же машине и том же размере?",{"a": "Примерно так же: арифметика одинакова","b": "Примерно вдвое быстрее: меньше промахов кэша по B","c": "В десятки раз быстрее"}]},{"ch": "matmul","id": "p-peak","right": "b","en": ["What fraction of the 8-core 512-bit peak does it reach?",{"a": "Above 90 %: the micro-kernel keeps the FMA units busy","b": "About a third","c": "Below 5 %: memory bandwidth limits it"}],"ru": ["Какую долю 8-ядерного 512-битного пика она достигает?",{"a": "Больше 90 %: микроядро держит блоки FMA занятыми","b": "Около трети","c": "Меньше 5 %: её ограничивает пропускная способность памяти"}]},{"ch": "mlir","id": "p-llvmlines","right": "d","en": ["How many lines does the LLVM-dialect file of the same kernel have?",{"a": "About 30: each linalg op becomes one or two LLVM ops","b": "About 60: the three loop nests add their headers and branches","c": "About 150: loops, plus address arithmetic for every load and store","d": "About 500: loops, address arithmetic, memref descriptors and vectors unrolled row by row"}],"ru": ["Сколько строк в файле того же ядра на диалекте LLVM?",{"a": "Около 30: каждая операция linalg становится одной-двумя операциями LLVM","b": "Около 60: три гнезда циклов добавляют заголовки и переходы","c": "Около 150: циклы плюс адресная арифметика для каждой загрузки и записи","d": "Около 500: циклы, адресная арифметика, дескрипторы memref и векторы, развёрнутые построчно"}]},{"ch": "codegen","id": "p-refused","right": "c","en": ["Which loop did the vectoriser refuse even with -ffast-math?",{"a": "saxpy: x and y might overlap in memory","b": "dot: a sum cannot be split across lanes","c": "recurrence: each element needs the one before it"}],"ru": ["Какой цикл векторизатор отверг даже с -ffast-math?",{"a": "saxpy: x и y могут перекрываться в памяти","b": "dot: сумму нельзя разбить по дорожкам","c": "recurrence: каждому элементу нужен предыдущий"}]},{"ch": "codegen","id": "p-fast","right": "a","en": ["The two builds of dot on 4096 floats, both in the L1 cache. How much faster is the -ffast-math one?",{"a": "More than 10 times","b": "About 2 times: the loads dominate","c": "No faster: the loop was unrolled already"}],"ru": ["Две сборки dot на 4096 float, оба массива в кэше L1. Во сколько раз быстрее сборка с -ffast-math?",{"a": "Больше чем в 10 раз","b": "Примерно в 2 раза: доминируют загрузки","c": "Не быстрее: цикл уже был развёрнут"}]},{"ch": "gpu","id": "p-stages","right": "b","en": ["What happens when the kernel is launched?",{"a": "It fails: the stages do not fit in a Turing block's shared memory","b": "It runs: Triton allocates fewer buffers than num_stages asks for","c": "It runs: tl.dot keeps its operands in registers, so shared memory does not limit it"}],"ru": ["Что случится при запуске ядра?",{"a": "Ошибка: стадии не помещаются в разделяемую память блока Turing","b": "Запустится: Triton выделит меньше буферов, чем просит num_stages","c": "Запустится: tl.dot держит операнды в регистрах, разделяемая память его не ограничивает"}]},{"ch": "autotune","id": "p-grid","right": "b","en": ["On a budget of 32 measurements, which one usually ends with the faster kernel?",{"a": "The grid: it covers the space evenly, random points cluster and leave holes","b": "Random search: it tries more distinct values of the knobs that matter","c": "Neither: two blind searches with the same budget do equally well on average"}],"ru": ["Какая из них при бюджете в 32 замера обычно находит более быстрое ядро?",{"a": "Сетка: она покрывает пространство равномерно, а случайные точки скучиваются и оставляют дыры","b": "Случайный поиск: он пробует больше разных значений тех параметров, которые важны","c": "Ни одна: два слепых поиска с одинаковым бюджетом в среднем равны"}]},{"ch": "shapes","id": "p-buckets","right": "c","en": ["Over all requests, what fraction of the rows the server computes is padding?",{"a": "about half: on average a batch sits halfway up its bucket","b": "under 5 %: most batches are close to a power of two","c": "about a quarter"}],"ru": ["Какая доля всех вычисленных сервером строк — дополнение?",{"a": "около половины: в среднем пакет заполняет свою корзину наполовину","b": "меньше 5 %: большинство пакетов близки к степени двойки","c": "около четверти"}]},{"ch": "attention","id": "p-scores","right": "c","en": ["How much memory does S take?",{"a": "About 96 MiB: as much as Q, K and V together","b": "About 512 MiB: large, but it fits comfortably","c": "About 8 GiB, and the softmax needs a second matrix of the same size"}],"ru": ["Сколько памяти занимает S?",{"a": "Около 96 МиБ: столько же, сколько Q, K и V вместе","b": "Около 512 МиБ: много, но помещается с запасом","c": "Около 8 ГиБ, и softmax нужна вторая матрица того же размера"}]},{"ch": "compilers","id": "p-mm","right": "a","en": ["Which code computes the matrix product?",{"a": "cuBLAS, called as an \"extern kernel\"; a generated Triton kernel does what follows the product","b": "One Triton kernel that Inductor generates for the whole expression","c": "cuDNN, which fuses the matmul, bias and GELU in one call","d": "PyTorch's eager kernels: torch.compile leaves matmuls alone"}],"ru": ["Какой код вычисляет произведение матриц?",{"a": "cuBLAS, вызванный как «внешнее ядро»; то, что следует за произведением, делает порождённое ядро Triton","b": "Одно ядро Triton, которое Inductor порождает для всего выражения","c": "cuDNN, который сливает умножение, смещение и GELU в один вызов","d": "Ядра eager-режима PyTorch: torch.compile не трогает умножения"}]},{"ch": "workshop","id": "p-ln","right": "a","en": ["With all three fusion rules on, how many kernels does toyc emit for layer norm?",{"a": "6: fusion removes about half","b": "1: everything is per row, so everything fuses","c": "2: one kernel per mean, with the elementwise work around it"}],"ru": ["Сколько ядер выдаст toyc для нормализации слоя со всеми тремя правилами слияния?",{"a": "6: слияние убирает около половины","b": "1: всё построчно, значит, всё сливается","c": "2: по ядру на каждое среднее вместе с поэлементной работой вокруг"}]}];
+const PRED = [{"ch": "index","id": "p-hook","right": "a","en": ["How much faster is the fused layer?",{"a": "hardly at all: nearly all the time goes into the matmul","b": "about 3 times: three kernels became one","c": "about 1.5 times: two of the three memory round trips are gone"}],"ru": ["Насколько быстрее слитый слой?",{"a": "почти не быстрее: почти всё время уходит на умножение матриц","b": "примерно в 3 раза: три ядра стали одним","c": "примерно в 1,5 раза: два из трёх обращений к памяти исчезли"}]},{"ch": "demands","id": "p-decode","right": "b","en": ["What limits the time of this product?",{"a": "Arithmetic: 33.6 million operations is the larger job","b": "Memory: every weight is read for just two operations","c": "Neither: on a GPU the two take about the same time"}],"ru": ["Что ограничивает время этого произведения?",{"a": "Арифметика: 33,6 миллиона операций — это бо́льшая работа","b": "Память: каждый вес читается ради всего двух операций","c": "Ни то ни другое: на видеокарте они занимают примерно одинаковое время"}]},{"ch": "capture","id": "p-trace","right": "b","en": ["What does the second call do?",{"a": "It raises an error: the input takes a path the trace never saw","b": "It returns a result computed as if the sum were still above 100, without any error","c": "It notices the new path, traces again and returns the right result","d": "It returns the right result: the trace recorded both branches and selects one at run time"}],"ru": ["Что сделает второй вызов?",{"a": "Выдаст ошибку: вход идёт по пути, которого трасса не видела","b": "Вернёт результат, вычисленный так, будто сумма по-прежнему больше 100, без всякой ошибки","c": "Заметит новый путь, трассирует заново и вернёт верный результат","d": "Вернёт верный результат: трасса записала обе ветви и выбирает одну при выполнении"}]},{"ch": "toyc","id": "p-twice","right": "c","en": ["How many operations (nodes, not counting inputs) does the parser put in the graph?",{"a": "4: the parser sees the repeat and builds the layer once, then one add","b": "2: one layer and one add, because the two halves have the same text","c": "7: matmul, add and relu twice, then the final add","d": "8: those seven, plus a node that marks y as the output"}],"ru": ["Сколько операций (узлов, не считая входов) парсер поместит в граф?",{"a": "4: парсер заметит повтор, построит слой один раз и добавит одно сложение","b": "2: один слой и одно сложение, ведь у двух половин одинаковый текст","c": "7: matmul, add и relu дважды, затем итоговое сложение","d": "8: эти семь и ещё узел, отмечающий y как выход"}]},{"ch": "passes","id": "p-exact","right": "c","en": ["Which one is exact in IEEE floating point for every float32 x, a, b, c (a signalling NaN aside)?",{"a": "x × 0 → 0","b": "x − x → 0","c": "x × 1 → x","d": "(a + b) + c → a + (b + c)"}],"ru": ["Какое из них точно в IEEE-арифметике для любых float32 x, a, b, c (кроме сигнального NaN)?",{"a": "x × 0 → 0","b": "x − x → 0","c": "x × 1 → x","d": "(a + b) + c → a + (b + c)"}]},{"ch": "fusion","id": "p-softmax","right": "b","en": ["How many kernels are left after fusion?",{"a": "1: all five operations work on the same rows","b": "4: only the subtraction and the exponential merge","c": "2: one kernel per reduction","d": "3: the maximum; the subtraction, exponential and sum; the division","e": "5: no operation joins a kernel that holds a reduction"}],"ru": ["Сколько ядер останется после слияния?",{"a": "1: все пять операций работают с одними и теми же строками","b": "4: сливаются только вычитание и экспонента","c": "2: по ядру на редукцию","d": "3: максимум; вычитание, экспонента и сумма; деление","e": "5: ни одна операция не входит в ядро с редукцией"}]},{"ch": "schedules","id": "p-order","right": "b","en": ["At 256 × 256, in your browser, which order is fastest?",{"a": "i j k: the textbook order, one dot product per element of C","b": "i k j: the inner loop walks along rows of B and C","c": "j k i: the inner loop walks down columns of A and C"}],"ru": ["Какой порядок быстрее всего на 256 × 256 в вашем браузере?",{"a": "i j k: порядок из учебника, одно скалярное произведение на элемент C","b": "i k j: внутренний цикл идёт вдоль строк B и C","c": "j k i: внутренний цикл идёт вниз по столбцам A и C"}]},{"ch": "polyhedral","id": "p-swap","right": "c","en": ["Is it legal to make j the outer loop and i the inner one?",{"a": "yes: the two loops have constant bounds, so any order visits the same points","b": "yes: every value read comes from a row above or a column to the left, and both orders compute those first","c": "no: some point would read A[i-1][j+1] before it is written"}],"ru": ["Допустимо ли сделать j внешним циклом, а i — внутренним?",{"a": "да: у обоих циклов постоянные границы, поэтому любой порядок обходит те же точки","b": "да: каждое прочитанное значение берётся из строки выше или из столбца левее, а оба порядка вычисляют их раньше","c": "нет: какая-то точка прочитает A[i-1][j+1] раньше, чем его запишут"}]},{"ch": "polyhedral","id": "p-par","right": "a","en": ["In the 2-D prefix sum, as written (i outer, j inner), which loop may run in parallel?",{"a": "neither: each loop carries a dependence","b": "the inner j loop: points of one row only read the row above","c": "the outer i loop: rows are independent"}],"ru": ["Какой цикл двумерной префиксной суммы в исходной записи (i внешний, j внутренний) можно выполнять параллельно?",{"a": "никакой: каждый цикл переносит зависимость","b": "внутренний j: точки одной строки читают только строку выше","c": "внешний i: строки независимы"}]},{"ch": "matmul","id": "p-ikj","right": "c","en": ["How much faster is i, k, j on the same machine and size?",{"a": "About the same: the arithmetic is identical","b": "About twice as fast: fewer cache misses on B","c": "Tens of times faster: the new inner loop also becomes vector code","d": "Hundreds of times faster: no load misses the cache any more"}],"ru": ["Во сколько раз быстрее i, k, j на той же машине и том же размере?",{"a": "Примерно так же: арифметика одинакова","b": "Примерно вдвое быстрее: меньше промахов кэша по B","c": "В десятки раз быстрее: новый внутренний цикл ещё и векторизуется","d": "В сотни раз быстрее: ни одна загрузка больше не промахивается мимо кэша"}]},{"ch": "matmul","id": "p-peak","right": "b","en": ["What fraction of the 8-core 512-bit peak does it reach?",{"a": "Above 90 %: the micro-kernel keeps the FMA units busy","b": "About a third: the program cannot reach all of that peak","c": "Below 5 %: memory bandwidth limits it"}],"ru": ["Какую долю 8-ядерного 512-битного пика она достигает?",{"a": "Больше 90 %: микроядро держит устройства FMA занятыми","b": "Около трети: программа не может достичь всего этого пика","c": "Меньше 5 %: её ограничивает пропускная способность памяти"}]},{"ch": "mlir","id": "p-llvmlines","right": "d","en": ["How many lines does the LLVM-dialect file of the same kernel have?",{"a": "About 30: each linalg op becomes one or two LLVM ops","b": "About 60: the three loop nests add their headers and branches","c": "About 150: loops, plus address arithmetic for every load and store","d": "About 500: memref descriptors and vectors written out row by row","e": "About 2,000: every vector operation split into scalars"}],"ru": ["Сколько строк в файле того же ядра на диалекте LLVM?",{"a": "Около 30: каждая операция linalg становится одной-двумя операциями LLVM","b": "Около 60: три гнезда циклов добавляют заголовки и переходы","c": "Около 150: циклы плюс адресная арифметика для каждой загрузки и записи","d": "Около 500: дескрипторы memref и векторы, расписанные построчно","e": "Около 2000: каждая векторная операция разложена на скаляры"}]},{"ch": "codegen","id": "p-refused","right": "c","en": ["Which loop did the vectoriser refuse even with -ffast-math?",{"a": "saxpy: x and y might overlap in memory","b": "dot: a sum cannot be split across lanes","c": "recurrence: each element needs the one before it"}],"ru": ["Какой цикл векторизатор отверг даже с -ffast-math?",{"a": "saxpy: x и y могут перекрываться в памяти","b": "dot: сумму нельзя разбить по дорожкам","c": "recurrence: каждому элементу нужен предыдущий"}]},{"ch": "codegen","id": "p-fast","right": "a","en": ["The two builds of dot on 4096 floats, both in the L1 cache. How much faster is the -ffast-math one?",{"a": "10 to 50 times: 32 partial sums instead of one chain","b": "About 2 times: the loads dominate","c": "No faster: the loop was unrolled already","d": "More than 100 times: all 4096 additions run at once"}],"ru": ["Две сборки dot на 4096 float, оба массива в кэше L1. Во сколько раз быстрее сборка с -ffast-math?",{"a": "В 10–50 раз: 32 частичные суммы вместо одной цепочки","b": "Примерно в 2 раза: доминируют загрузки","c": "Не быстрее: цикл уже был развёрнут","d": "Больше чем в 100 раз: все 4096 сложений идут одновременно"}]},{"ch": "gpu","id": "p-stages","right": "b","en": ["What happens when the kernel is launched?",{"a": "It fails: the stages do not fit in a Turing block's shared memory","b": "It runs: Triton allocates fewer buffers than num_stages asks for","c": "It runs: tl.dot keeps its operands in registers, so shared memory does not limit it"}],"ru": ["Что случится при запуске ядра?",{"a": "Ошибка: стадии не помещаются в разделяемую память блока Turing","b": "Запустится: Triton выделит меньше буферов, чем просит num_stages","c": "Запустится: tl.dot держит операнды в регистрах, разделяемая память его не ограничивает"}]},{"ch": "autotune","id": "p-grid","right": "b","en": ["On a budget of 32 measurements, which one usually ends with the faster kernel?",{"a": "The grid: it covers the space evenly, random points cluster and leave holes","b": "Random search: it tries more distinct values of the knobs that matter","c": "Neither: two blind searches with the same budget do equally well on average"}],"ru": ["Какая из них при бюджете в 32 замера обычно находит более быстрое ядро?",{"a": "Сетка: она покрывает пространство равномерно, а случайные точки скучиваются и оставляют дыры","b": "Случайный поиск: он пробует больше разных значений тех параметров, которые важны","c": "Ни одна: два слепых поиска с одинаковым бюджетом в среднем равны"}]},{"ch": "shapes","id": "p-buckets","right": "c","en": ["Over all requests, what fraction of the rows the server computes is padding?",{"a": "about half: on average a batch fills half of its bucket","b": "under 5 %: most batches are close to a power of two","c": "about a quarter: most batches sit in the large buckets"}],"ru": ["Какая доля всех вычисленных сервером строк — дополнение?",{"a": "около половины: в среднем пакет заполняет свою корзину наполовину","b": "меньше 5 %: большинство пакетов близки к степени двойки","c": "около четверти: большинство пакетов попадает в большие корзины"}]},{"ch": "attention","id": "p-scores","right": "c","en": ["How much memory does S take?",{"a": "About 96 MiB: as much as Q, K and V together","b": "About 512 MiB: large, but it fits comfortably","c": "About 8 GiB, and the softmax needs a second matrix of the same size","d": "About 32 GiB: the scores are written in fp32, and P of the same size is alive beside S"}],"ru": ["Сколько памяти занимает S?",{"a": "Около 96 МиБ: столько же, сколько Q, K и V вместе","b": "Около 512 МиБ: много, но помещается с запасом","c": "Около 8 ГиБ, и softmax нужна вторая матрица того же размера","d": "Около 32 ГиБ: оценки записываются в fp32, а рядом с S живёт P того же размера"}]},{"ch": "compilers","id": "p-mm","right": "a","en": ["Which kernels run for gelu(x @ W + b)?",{"a": "A cuBLAS GEMM called through ATen as an \"extern kernel\", then one generated Triton kernel for the bias and GELU: Inductor keeps library matmuls by default","b": "One Triton kernel that Inductor generates for the whole expression: Triton can fuse the bias and GELU into its matmul","c": "One cuDNN call for the matmul, bias and GELU: cuDNN fuses such patterns itself","d": "PyTorch's eager kernels for all three operations: torch.compile falls back to eager when it meets a matmul"}],"ru": ["Какие ядра выполняются для gelu(x @ W + b)?",{"a": "GEMM из cuBLAS, вызванный через ATen как «внешнее ядро», и одно порождённое ядро Triton для смещения и GELU: Inductor по умолчанию оставляет умножения библиотеке","b": "Одно ядро Triton, которое Inductor порождает для всего выражения: Triton умеет слить смещение и GELU со своим умножением","c": "Один вызов cuDNN для умножения, смещения и GELU: cuDNN сам сливает такие шаблоны","d": "Ядра eager-режима PyTorch для всех трёх операций: встретив умножение матриц, torch.compile возвращается к eager"}]},{"ch": "workshop","id": "p-ln","right": "a","en": ["With all three fusion rules on, how many kernels does toyc emit for layer norm?",{"a": "6: fusion removes about half","b": "1: everything is per row, so everything fuses","c": "2: one kernel per mean, with the elementwise work around it","d": "9: one per operation before decomposition"}],"ru": ["Сколько ядер выдаст toyc для нормализации слоя со всеми тремя правилами слияния?",{"a": "6: слияние убирает около половины","b": "1: всё построчно, значит, всё сливается","c": "2: по ядру на каждое среднее вместе с поэлементной работой вокруг","d": "9: по одному на операцию до разложения"}]}];
 /* PRED:END */
-const pick = id => { try { return localStorage.getItem('cnn.pred.' + id); } catch (e) { return null; } };
+const pick = id => G.pget(id);
 function predStats() { let m = 0, r = 0; PRED.forEach(p => { const v = pick(p.id); if (v) { m++; if (v === p.right) r++; } }); return {m, r}; }
 function preds() {
   const el = $('pS'); if (!el) return;
@@ -281,14 +326,38 @@ function preds() {
   }
 }
 
+/* ---------- problems that give away a chapter's Predict ---------- */
+/* A problem with data-after="<predict id>" states that Predict's answer in its question (a recorded number, the
+   argument of the explanation). It stays folded behind a note until the Predict has an answer in this browser, or
+   until the reader opens it anyway; the note links to the Predict. */
+function lockAfter(box) {
+  const id = box.dataset.after; if (!id || G.answered(id)) return;
+  const c = (window.CHAPTERS || []).find(x => x.slug === box.dataset.ch), n = c ? c.n : '';
+  const note = document.createElement('p'); note.className = 'gated';
+  note.innerHTML = T(`This problem gives away the answer to <a href="${box.dataset.ch}.html#${id}">chapter ${n}'s Predict</a>. Answer it first, or`,
+    `Эта задача выдаёт ответ на <a href="${box.dataset.ch}.html#${id}">вопрос «Предскажите» главы ${n}</a>. Сначала ответьте на него или`) +
+    ` <button class="btn sm" type="button">${T('show the problem anyway', 'покажите задачу всё равно')}</button>`;
+  box.classList.add('locked');
+  box.querySelector('.xh').after(note);
+  note.querySelector('button').onclick = () => { box.classList.remove('locked'); note.remove(); box.querySelector('.q')?.setAttribute('tabindex', '-1'); box.querySelector('.q')?.focus({preventScroll: true}); };
+}
+
 /* ---------- start ---------- */
 all.forEach((b, i) => safe(() => setup(b, i)));
+all.forEach(b => safe(() => lockAfter(b)));
 safe(progress); safe(preds);
 const fg = $('xForget');
 if (fg) { fg.textContent = S.forget; fg.addEventListener('click', () => {
-  try { Object.keys(localStorage).filter(k => k.startsWith('cnn.pred.') || k.startsWith('cnn.ex.')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  const ids = all.map(p => p.id.slice(2)), w = store('workshop.ex');
+  const k = ids.filter(solved).length, sh = ids.filter(i => !solved(i) && shown(i)).length, wk = Array.isArray(w) ? w.filter(Boolean).length : 0;
+  if (!window.confirm(S.confirm(k, sh, predStats().m, wk))) return;
+  G.forget(['pred.', 'ex.', 'exshown.', 'exmc.', 'workshop.ex']);
   document.querySelectorAll('.xp .fb').forEach(f => { f.hidden = true; });
-  document.querySelectorAll('.xp .opts .btn').forEach(b => b.classList.remove('on', 'right', 'wrong'));
+  document.querySelectorAll('.xp .opts .btn').forEach(b => { b.classList.remove('on', 'right', 'wrong'); b.setAttribute('aria-pressed', 'false'); });
+  document.querySelectorAll('.xp input[data-f]').forEach(i => { i.value = ''; i.classList.remove('bad'); i.removeAttribute('aria-invalid'); });
+  document.querySelectorAll('.xp textarea').forEach(t => { t.value = t.defaultValue; });
+  document.querySelectorAll('.xp details').forEach(d => { d.open = false; });
   progress(); preds(); const m = $('xMsg'); if (m) { m.hidden = false; m.textContent = S.forgot; }
 }); }
+if (!G.storable()) { const p = document.createElement('p'); p.className = 'nostore'; p.setAttribute('role', 'note'); p.textContent = S.noStore; const at = $('xProg'); if (at) at.before(p); }
 }

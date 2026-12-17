@@ -51,6 +51,12 @@ table.stack th:last-child,table.stack td:last-child{padding-right:clamp(14px,1.8
 .mis td:nth-child(2){color:var(--mut)}
 .mis td:nth-child(2) b{color:var(--ink);font-weight:600}
 
+/* the answer key and the handout stay folded behind a summary: both state the answers of the Predicts */
+details.key{margin-top:18px}
+details.key>summary{cursor:pointer;color:var(--sky);font:500 14px/1.5 var(--mono);min-height:44px;padding-block:10px}
+details.key[open]>summary{margin-bottom:6px}
+details.key>p.m{margin:0 0 4px}
+
 /* the handout: one card of two columns, section titles as mono labels */
 #printHo{margin-bottom:16px}
 .ho{background:var(--card);border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);font-size:14px;line-height:1.5}
@@ -84,7 +90,8 @@ table.stack th:last-child,table.stack td:last-child{padding-right:clamp(14px,1.8
   .kv div,.kv b{color:#000!important}
   code,.obj .on,.plan td:first-child,.fmt h3,.ho h4{color:#000!important}
   body.print-ho main>:not(#handout),body.print-ho .ft,body.print-ho .pn-wrap,body.print-ho .pn{display:none}
-  body.print-ho #handout>.w>:not(.ho){display:none}
+  body.print-ho #handout>.w>:not(details.key){display:none}
+  body.print-ho details.key>summary{display:none}
   body.print-ho #handout{padding:0;background:#fff}
   .ho{background:#fff;color:#000;border-radius:0}
   body.print-ho .ho{padding:0;font-size:11px;line-height:1.4}

@@ -5,7 +5,7 @@
    linalg text (a generator of this chapter, on top of window.TC), a bufferisation widget, the
    tiles of the transform schedule, and the recorded timings. */
 {
-const {$, esc, nf, seg, safe, lang, rec, recMeta, bars, RM, hl} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, rec, recMeta, bars, RM, hl, t, pl, answered} = window.G, TC = window.TC;
 const ru = lang === 'ru';
 const REC = '09-mlir_pipeline';
 const ST = rec(REC, 'stages') || [], RUNS = rec(REC, 'runs') || [], ASM = rec(REC, 'asm') || [], META = recMeta(REC) || {};
@@ -13,36 +13,42 @@ const byName = Object.fromEntries(ST.map(s => [s.stage, s]));
 const DIAL = ['linalg', 'tensor', 'bufferization', 'memref', 'scf', 'affine', 'vector', 'arith', 'math', 'llvm'];
 const isMlir = s => s && /\.mlir$/.test(s.file);
 const other = s => isMlir(s) ? s.ops - DIAL.reduce((a, d) => a + (+s[d] || 0), 0) : 0;
+/* The Predict asks how long stage 10 is, so the counts of rungs 10 to 12 (and their IR) stay behind the
+   course's gate until it is answered or the reader opens them anyway. */
+const GATE = 'p-llvmlines';
+let peek = false;
+const gated = s => !peek && +s.stage.slice(0, 2) >= 10 && !answered(GATE);
+const MISSING = ru ? 'Запись не найдена.' : 'The record is missing.';
 const L = ru ? {
-  path: {naive: 'наивный путь', scheduled: 'путь с расписанием', both: 'общее начало', view: 'вид сбоку'},
-  from: s => `из ${s}`, lines: 'строк', ops: 'операций', ins: 'инструкций',
+  path: {naive: 'наивный путь', scheduled: 'путь с расписанием', both: 'общее начало', view: 'боковая ветвь'},
+  from: s => `из ${s}`, lines: 'строк', ops: 'операций', ins: 'инструкций', opsN: n => `${n} ${pl(n, 'операция', 'операции', 'операций')}`, hidden: 'число скрыто до ответа', lh: ['стадия', 'операции по диалектам', 'операций'],
   other: 'прочее', views: ['IR', 'Что изменилось'],
   diffH: (a, b) => `Изменения: ${a} → ${b}`,
   diffSum: (p, m, u) => `+${p} добавлено, −${m} удалено, ${u} без изменений. Синие строки появились, красные исчезли.`,
   noDiffFirst: 'Начало пути: kernel.mlir, прочитанный и напечатанный mlir-opt без проходов. Сравнивать не с чем.',
   noDiffLang: 'Это уже другой язык, построчное сравнение со стадией выше ничего не скажет; сравните на глаз.',
-  irCap: (n, f) => `${n} строк. Файл записи: ${f}.`,
+  irCap: (n, f) => `${n} ${pl(n, 'строка', 'строки', 'строк')}. Файл записи: ${f}.`,
   insNote: k => k === 'll' ? 'Инструкции LLVM IR: это уже не MLIR, диалектов нет.' : 'Инструкции x86: это уже не MLIR, диалектов нет.',
   first: 'исходный kernel.mlir, без проходов',
   sched: 'Расписание (transform-диалект), которое применил этот шаг:',
   desc: {
-    '01_linalg': 'Ядро в том виде, как оно написано: fill, именованный matmul и generic для смещения и relu, всё на тензорах (значениях). Ни циклов, ни памяти.',
-    '02_generic': 'Вид сбоку: --linalg-generalize-named-ops переписывает fill и matmul в linalg.generic, и становятся видны отображения индексов и итератор редукции, которые у них были неявно.',
-    '03_bufferized': 'Наивный путь. One-Shot Bufferize превращает тензоры в memref (буферы); каждая операция пишет на месте в %arg3, буфер результата.',
-    '04_loops': 'Наивный путь. --convert-linalg-to-loops: три гнезда scf.for со скалярными загрузками и сохранениями, тройной цикл из учебника.',
-    '04_affine': 'Вид сбоку: те же циклы как affine.for; границы и индексы в них аффинные функции переменных цикла, ровно то, что нужно полиэдральному анализу (глава 7).',
-    '05_tiled': 'Путь с расписанием. Transform-диалект режет эпилог на тайлы 8 × 32, вносит fill и matmul в те же циклы и режет k по 8. Всё ещё тензоры: срезы извлекаются и вставляются как значения.',
-    '06_vectorized': 'Тайлы фиксированного размера становятся векторными операциями: тайл matmul превращается в один vector.contract над vector<8x8> и vector<8x32>, смещение и relu работают с vector<8x32>.',
-    '07_outerproduct': 'vector.contract спускается в восемь vector.outerproduct: каждое умножает столбец блока A на строку блока B и прибавляет к аккумулятору 8 × 32.',
+    '01_linalg': 'Ядро в том виде, как оно написано: fill, именованный matmul и generic для смещения и relu, всё на тензорах (значениях). Циклов и памяти ещё нет.',
+    '02_generic': 'Боковая ветвь: --linalg-generalize-named-ops переписывает fill и matmul в linalg.generic, и становятся видны отображения индексов и итератор редукции, которые у них были неявно.',
+    '03_bufferized': 'Наивный путь. One-Shot Bufferize превращает тензоры в memref (буферы), и каждая операция пишет на месте в %arg3, буфер результата.',
+    '04_loops': 'Наивный путь. --convert-linalg-to-loops даёт три гнезда scf.for со скалярными загрузками и сохранениями, тройной цикл из учебника.',
+    '04_affine': 'Боковая ветвь: те же циклы как affine.for. Границы и индексы в них — аффинные функции переменных цикла, и такая форма нужна полиэдральному анализу (глава 7).',
+    '05_tiled': 'Путь с расписанием. Transform-диалект режет эпилог на тайлы 8 × 32, вносит fill и matmul в те же циклы и режет k по 8. Код всё ещё работает с тензорами, и срезы извлекаются и вставляются как значения.',
+    '06_vectorized': 'Тайлы фиксированного размера становятся векторными операциями. Тайл matmul превращается в один vector.contract над vector<8x8> и vector<8x32>, а смещение и relu работают с vector<8x32>.',
+    '07_outerproduct': 'vector.contract понижается до восьми vector.outerproduct. Каждое умножает столбец блока A на строку блока B и прибавляет к аккумулятору 8 × 32.',
     '08_vec_bufferized': 'One-Shot Bufferize на векторном коде: срезы тензоров становятся memref.subview матрицы C, передачи (transfer) читают и пишут память.',
-    '09_hoisted': 'Чтение и запись аккумулятора вынесены из цикла по k; он передаётся через iter_args как vector<8x32xf32>, то есть живёт в регистрах.',
-    '10_llvm_dialect': 'Всё спущено в диалект llvm: циклы стали блоками и переходами, memref стали дескрипторами (указатель, выровненный указатель, смещение, размеры, шаги), векторы стали массивами vector<32xf32>.',
+    '09_hoisted': 'Чтение и запись аккумулятора вынесены из цикла по k. Аккумулятор передаётся через iter_args как vector<8x32xf32> и живёт в регистрах.',
+    '10_llvm_dialect': 'Всё понижено до диалекта llvm. Циклы стали блоками и переходами, memref — дескрипторами (указатель, выровненный указатель, смещение, размеры, шаги), а векторы — массивами vector<32xf32>.',
     '11_llvm_ir': 'mlir-translate печатает диалект llvm как LLVM IR, вход оптимизатора и генератора кода самого LLVM.',
     '12_asm': 'llc -O3 под этот процессор: ассемблер x86 с 512-битными FMA (vfmadd231ps на регистрах zmm).',
   },
 } : {
-  path: {naive: 'naive path', scheduled: 'scheduled path', both: 'shared start', view: 'side view'},
-  from: s => `from ${s}`, lines: 'lines', ops: 'operations', ins: 'instructions',
+  path: {naive: 'naive path', scheduled: 'scheduled path', both: 'shared start', view: 'side branch'},
+  from: s => `from ${s}`, lines: 'lines', ops: 'operations', ins: 'instructions', opsN: n => `${n} ${n === 1 ? 'operation' : 'operations'}`, hidden: 'count hidden until you answer', lh: ['stage', 'operations by dialect', 'ops'],
   other: 'other', views: ['IR', 'What changed'],
   diffH: (a, b) => `Changes: ${a} → ${b}`,
   diffSum: (p, m, u) => `+${p} added, −${m} removed, ${u} unchanged. Blue lines appeared, red lines went away.`,
@@ -53,17 +59,17 @@ const L = ru ? {
   first: 'kernel.mlir as written, no passes',
   sched: 'The schedule (transform dialect) this step applied:',
   desc: {
-    '01_linalg': 'The kernel as written: a fill, a named matmul and a generic for the bias and the relu, all on tensors (values). No loops, no memory.',
-    '02_generic': 'A side view: --linalg-generalize-named-ops rewrites the fill and the matmul as linalg.generic, showing the indexing maps and the reduction iterator they carried implicitly.',
-    '03_bufferized': 'Naive path. One-Shot Bufferize turns tensors into memrefs (buffers); every op writes in place into %arg3, the result\'s buffer.',
-    '04_loops': 'Naive path. --convert-linalg-to-loops: three nests of scf.for with scalar loads and stores, the textbook triple loop.',
-    '04_affine': 'A side view: the same loops as affine.for, whose bounds and subscripts are affine functions of the loop variables, the form polyhedral analysis wants (chapter 7).',
-    '05_tiled': 'Scheduled path. The transform dialect tiles the epilogue into 8 × 32 tiles, fuses the fill and the matmul into the same loops, and tiles k by 8. Still tensors: slices are extracted and inserted as values.',
-    '06_vectorized': 'Fixed-size tiles become vector operations: the matmul tile is one vector.contract on vector<8x8> and vector<8x32>; the bias and the relu work on vector<8x32>.',
-    '07_outerproduct': 'vector.contract is lowered to eight vector.outerproduct ops: each multiplies a column of the A block by a row of the B block into the 8 × 32 accumulator.',
+    '01_linalg': 'The kernel as written: a fill, a named matmul and a generic for the bias and the relu, all on tensors (values). There are no loops and no memory yet.',
+    '02_generic': 'A side branch: --linalg-generalize-named-ops rewrites the fill and the matmul as linalg.generic, showing the indexing maps and the reduction iterator they carried implicitly.',
+    '03_bufferized': 'Naive path. One-Shot Bufferize turns tensors into memrefs (buffers), and every op writes in place into %arg3, the result\'s buffer.',
+    '04_loops': 'Naive path. --convert-linalg-to-loops produces three nests of scf.for with scalar loads and stores, the textbook triple loop.',
+    '04_affine': 'A side branch: the same loops as affine.for, whose bounds and subscripts are affine functions of the loop variables, the form polyhedral analysis wants (chapter 7).',
+    '05_tiled': 'Scheduled path. The transform dialect tiles the epilogue into 8 × 32 tiles, fuses the fill and the matmul into the same loops, and tiles k by 8. The code still works on tensors, and slices are extracted and inserted as values.',
+    '06_vectorized': 'Fixed-size tiles become vector operations. The matmul tile is one vector.contract on vector<8x8> and vector<8x32>, and the bias and the relu work on vector<8x32>.',
+    '07_outerproduct': 'vector.contract is lowered to eight vector.outerproduct ops. Each multiplies a column of the A block by a row of the B block into the 8 × 32 accumulator.',
     '08_vec_bufferized': 'One-Shot Bufferize on the vector code: tensor slices become memref.subview of C, and the transfers read and write memory.',
-    '09_hoisted': 'The accumulator\'s read and write move out of the k loop; it is carried through iter_args as a vector<8x32xf32>, in registers.',
-    '10_llvm_dialect': 'Everything lowered to the llvm dialect: loops are blocks and branches, memrefs are descriptors (pointer, aligned pointer, offset, sizes, strides), vectors are arrays of vector<32xf32>.',
+    '09_hoisted': 'The accumulator\'s read and write move out of the k loop. The accumulator is carried through iter_args as a vector<8x32xf32>, in registers.',
+    '10_llvm_dialect': 'Everything is lowered to the llvm dialect. Loops are blocks and branches, memrefs are descriptors (pointer, aligned pointer, offset, sizes, strides), and vectors are arrays of vector<32xf32>.',
     '11_llvm_ir': 'mlir-translate prints the llvm dialect as LLVM IR, the input of LLVM\'s own optimiser and code generator.',
     '12_asm': 'llc -O3 for this CPU: x86 assembly with 512-bit FMAs (vfmadd231ps on zmm registers).',
   },
@@ -78,13 +84,15 @@ let cur = ST.length ? ST[0].stage : null, view = 0;
 { const m = location.hash.match(/^#stage=(\w+?)(-diff)?$/); if (m && byName[m[1]]) { cur = m[1]; view = m[2] ? 1 : 0; } }
 const maxOps = Math.max(...ST.map(s => s.ops), 2);
 function ladder() {
-  $('hL').innerHTML = ST.map((s, i) => {
+  $('hL').innerHTML = `<div class="lh" aria-hidden="true"><span></span><span></span><span>${L.lh[0]}</span><span>${L.lh[1]}</span><span>${L.lh[2]}</span></div>` + ST.map((s, i) => {
     const w = Math.log(Math.max(s.ops, 1)) / Math.log(maxOps) * 100;
     const bar = segs(s).map(([d, c]) => `<i class="d-${d}" style="width:${(c / s.ops * 100).toFixed(2)}%"></i>`).join('');
-    return `<button type="button" data-s="${s.stage}" aria-pressed="${s.stage === cur}" class="${s.stage === cur ? 'on' : ''}" title="${esc(L.path[s.path] || s.path)}"><span class="pth ${s.path}"></span><span class="n">${s.stage.slice(0, 2)}</span><span>${esc(short(s.stage))}</span><span class="mb" style="width:${w.toFixed(1)}%">${bar}</span><span class="o">${s.ops}</span></button>`;
+    const q = gated(s);
+    return `<button type="button" data-s="${s.stage}" aria-pressed="${s.stage === cur}" class="${s.stage === cur ? 'on' : ''}" title="${esc(L.path[s.path] || s.path)}"><span class="pth ${s.path}"></span><span class="n">${s.stage.slice(0, 2)}</span><span>${esc(short(s.stage))}</span>`
+      + (q ? `<span class="mb q"></span><span class="o q" aria-label="${L.hidden}">?</span>` : `<span class="mb" style="width:${w.toFixed(1)}%">${bar}</span><span class="o" aria-label="${L.opsN(s.ops)}">${s.ops}</span>`) + '</button>';
   }).join('');
 }
-$('hL').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.s; safe(hero);
+$('hL').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur = b.dataset.s; safe(hero); $('hL').querySelector(`button[data-s="${cur}"]`)?.focus({preventScroll: true});
   if (innerWidth <= 900) document.querySelector('.hero .panel.mark').scrollIntoView({block: 'start', behavior: RM ? 'auto' : 'smooth'}); });
 function passesOf(cmd) {
   const t = cmd.split(' '), out = [];
@@ -93,8 +101,12 @@ function passesOf(cmd) {
 }
 const diffOK = s => isMlir(s) && byName[s.input] && isMlir(byName[s.input]);
 function hero() {
+  if (!ST.length) { $('hL').innerHTML = `<p class="m">${MISSING}</p>`; return; }
   const s = byName[cur]; if (!s) return;
   ladder();
+  const q = gated(s);
+  $('hGate').hidden = !q;
+  if (q) $('hGate').innerHTML = `<span>${t('gateNote', `<a href="#${GATE}">${esc(t('gatePredict'))}</a>`)}</span> <button class="btn sm" type="button">${esc(t('showAnyway'))}</button>`;
   $('hT').textContent = s.stage;
   $('hF').textContent = `${L.path[s.path] || s.path} · ${s.input === 'kernel.mlir' ? L.first : L.from(s.input)}`;
   $('hS').textContent = L.desc[s.stage] || '';
@@ -103,9 +115,11 @@ function hero() {
   document.querySelectorAll('#hIR .sch').forEach(el => { el.hidden = el.dataset.f !== sf; });
   // operations by dialect
   const sg = segs(s);
-  $('hB').innerHTML = sg.map(([d, c]) => `<i class="d-${d}" style="width:${(c / s.ops * 100).toFixed(2)}%" title="${d}: ${c}"></i>`).join('');
-  $('hB').setAttribute('aria-label', sg.map(([d, c]) => `${d === 'ins' ? L.ins : d === 'other' ? L.other : d} ${c}`).join(', '));
-  $('hG').innerHTML = isMlir(s) ? sg.map(([d, c]) => `<span><i class="sw d-${d}"></i>${d === 'other' ? L.other : d} ${c}</span>`).join('') + `<span>· ${L.ops} ${s.ops}</span>`
+  const dn = d => d === 'ins' ? L.ins : d === 'other' ? L.other : d;
+  $('hB').hidden = $('hG').hidden = q;
+  $('hB').innerHTML = q ? '' : sg.map(([d, c]) => `<i class="d-${d}" style="width:${(c / s.ops * 100).toFixed(2)}%" title="${dn(d)}: ${c}"></i>`).join('');
+  $('hB').setAttribute('aria-label', q ? L.hidden : sg.map(([d, c]) => `${dn(d)} ${c}`).join(', '));
+  $('hG').innerHTML = q ? '' : isMlir(s) ? sg.map(([d, c]) => `<span><i class="sw d-${d}"></i>${d === 'other' ? L.other : d} ${c}</span>`).join('') + `<span>· ${L.ops} ${s.ops}</span>`
     : `<span><i class="sw d-ins"></i>${s.ops} ${L.ins}</span><span>${L.insNote(s.file.endsWith('.ll') ? 'll' : 's')}</span>`;
   // IR or diff
   const can = diffOK(s);
@@ -113,8 +127,10 @@ function hero() {
   seg($('hV'), L.views, view, i => { view = i; safe(hero); });
   $('hV').children[1].disabled = !can;
   $('hN').parentElement.hidden = !(can && view === 1);
-  document.querySelectorAll('#hIR .stg').forEach(el => { el.hidden = view === 1 || el.dataset.s !== cur; });
-  $('hD').hidden = view !== 1;
+  document.querySelectorAll('#hIR .stg').forEach(el => { el.hidden = q || view === 1 || el.dataset.s !== cur; });
+  $('hD').hidden = q || view !== 1;
+  if (q) { $('hV').hidden = true; $('hN').parentElement.hidden = true; $('hC').textContent = ''; return; }
+  $('hV').hidden = false;
   if (view === 1) diff(byName[s.input], s);
   else $('hC').textContent = !can && s.input !== 'kernel.mlir' && !isMlir(s) ? L.noDiffLang + ' ' + L.irCap(s.lines, s.file) : s.input === 'kernel.mlir' ? L.noDiffFirst + ' ' + L.irCap(s.lines, s.file) : L.irCap(s.lines, s.file);
 }
@@ -136,12 +152,14 @@ function diff(a, b) {
   $('hC').textContent = L.diffSum(p, q, u);
 }
 $('hN').addEventListener('change', () => safe(hero));
+$('hGate').addEventListener('click', e => { if (!e.target.closest('button')) return; peek = true; safe(hero); });
+document.addEventListener('predicted', e => { if (e.detail === GATE) safe(hero); });
 safe(hero);
 
 /* predict: lines and arguments of the LLVM-dialect stage */
 safe(() => {
   const a = byName['01_linalg'], b = byName['10_llvm_dialect'];
-  if (!a || !b) return;
+  if (!a || !b) { document.querySelectorAll('.rL1').forEach(el => { el.textContent = '?'; }); return; }
   document.querySelectorAll('.rL1').forEach(el => { el.textContent = a.lines; });
   $('pL1').textContent = a.lines; $('pL2').textContent = b.lines; $('pLx').textContent = Math.round(b.lines / a.lines);
   const sig = (stageText('10_llvm_dialect').match(/llvm\.func @relu_mm\(([^)]*)\)/) || [])[1] || '';
@@ -151,36 +169,36 @@ safe(() => {
 /* ---------- what each level shows ---------- */
 const LV = ru ? ['linalg на тензорах', 'linalg на memref', 'циклы scf', 'vector', 'диалект llvm', 'ассемблер'] : ['linalg on tensors', 'linalg on memrefs', 'scf loops', 'vector', 'llvm dialect', 'assembly'];
 const KR = ru ? [
-  ['Это умножение матриц', 'yyppnn', 'linalg.matmul говорит это одним словом. В циклах проход должен узнать узор из загрузок, умножения и сложения (распознавание идиом); после векторизации это vector.contract (стадия 06) или внешние произведения, ещё узнаваемые; в LLVM остаются только fmuladd.', 'Нужно: вызову библиотеки, тайлингу, специфичному для matmul, матричным блокам.'],
-  ['Какое измерение редуцируется', 'yyppnn', 'Это говорят iterator_types. В циклах анализ зависимостей должен показать, что все итерации по k читают и пишут один и тот же элемент C (глава 7). Ниже это просто цепочка сложений.', 'Нужно: распараллеливанию, тайлингу редукций, split-k.'],
-  ['Где каждое значение лежит в памяти', 'nyyyyy', 'У тензоров нет адреса: это решает буферизация. Начиная с memref, каждая операция называет свой буфер.', 'Нужно: обновлению на месте, выносу из цикла, планированию памяти (глава 13).'],
-  ['Порядок циклов и размеры тайлов', 'nnyyyy', 'В linalg этого ещё нет: у операции есть пространство итераций, но не порядок циклов. Тайлинг записывает их как scf.for с шагами.', 'Нужно: модели локальности, автотюнингу (глава 12).'],
-  ['Ширина векторов и блок регистров', 'nnnyyy', 'vector<8x32xf32> фиксирует регистровый блок; LLVM выбирает инструкции; в ассемблере видны имена регистров.', 'Нужно: распределению регистров, выбору инструкций.'],
+  ['Это умножение матриц', 'yyppnn', 'linalg.matmul сообщает это одним словом. В циклах проход должен узнать узор из загрузок, умножения и сложения (распознавание идиом). После векторизации это vector.contract (стадия 06) или внешние произведения, которые ещё можно узнать. В LLVM остаются только fmuladd.', 'Нужно: вызову библиотеки, тайлингу, специфичному для matmul, матричным блокам.'],
+  ['Какое измерение редуцируется', 'yyppnn', 'Это видно из iterator_types. В циклах анализ зависимостей должен показать, что все итерации по k читают и пишут один и тот же элемент C (глава 7). Ниже это просто цепочка сложений.', 'Нужно: распараллеливанию, тайлингу редукций, split-k.'],
+  ['Где каждое значение лежит в памяти', 'nyyyyy', 'У тензоров нет адреса, и где они лежат, решает буферизация. Начиная с memref, каждая операция называет свой буфер.', 'Нужно: обновлению на месте, выносу из цикла, планированию памяти (глава 13).'],
+  ['Порядок циклов и размеры тайлов', 'nnyyyy', 'В linalg они ещё не решены. У операции есть пространство итераций, но нет порядка циклов. Тайлинг записывает их как scf.for с шагами.', 'Нужно: модели локальности, автотюнингу (глава 12).'],
+  ['Ширина векторов и блок регистров', 'nnnyyy', 'vector<8x32xf32> фиксирует регистровый блок. LLVM выбирает инструкции, а в ассемблере видны имена регистров.', 'Нужно: распределению регистров, выбору инструкций.'],
   ['Какие машинные инструкции', 'nnnnpy', 'В диалекте llvm операции и встроенные функции не зависят от машины (llvm.intr.fmuladd); llc выбирает vfmadd231ps на регистрах zmm для своего процессора.', 'Нужно: планированию инструкций, модели производительности ядра.'],
 ] : [
-  ['This is a matrix product', 'yyppnn', 'linalg.matmul says it in one word. In loops a pass must recognise the pattern of loads, a multiply and an add (idiom recognition); after vectorisation it is a vector.contract (stage 06) or outer products, still recognisable; in LLVM only fmuladd intrinsics are left.', 'Needed by: a library call, matmul-specific tiling, matrix units.'],
+  ['This is a matrix product', 'yyppnn', 'linalg.matmul says it in one word. In loops a pass must recognise the pattern of loads, a multiply and an add (idiom recognition). After vectorisation it is a vector.contract (stage 06) or outer products, which are still recognisable. In LLVM only fmuladd intrinsics are left.', 'Needed by: a library call, matmul-specific tiling, matrix units.'],
   ['Which dimension is a reduction', 'yyppnn', 'iterator_types say it. In loops, dependence analysis has to show that every iteration of k reads and writes the same element of C (chapter 7). Lower down it is a chain of adds.', 'Needed by: parallelisation, tiling a reduction, split-k.'],
-  ['Where each value lives in memory', 'nyyyyy', 'Tensors have no address: bufferisation decides. From memrefs on, every op names its buffer.', 'Needed by: in-place updates, hoisting, memory planning (chapter 13).'],
-  ['Loop order and tile sizes', 'nnyyyy', 'Not decided in linalg: the op has an iteration space, not a loop order. Tiling writes them down as scf.for loops with steps.', 'Needed by: a locality model, autotuning (chapter 12).'],
-  ['Vector width and register blocks', 'nnnyyy', 'vector<8x32xf32> fixes the register block; LLVM picks the instructions; the assembly names the registers.', 'Needed by: register allocation, instruction selection.'],
+  ['Where each value lives in memory', 'nyyyyy', 'Tensors have no address, and bufferisation decides where they live. From memrefs on, every op names its buffer.', 'Needed by: in-place updates, hoisting, memory planning (chapter 13).'],
+  ['Loop order and tile sizes', 'nnyyyy', 'Linalg has not decided them yet. The op has an iteration space but no loop order. Tiling writes them down as scf.for loops with steps.', 'Needed by: a locality model, autotuning (chapter 12).'],
+  ['Vector width and register blocks', 'nnnyyy', 'vector<8x32xf32> fixes the register block. LLVM picks the instructions, and the assembly names the registers.', 'Needed by: register allocation, instruction selection.'],
   ['Which machine instructions', 'nnnnpy', 'The llvm dialect has target-neutral operations and intrinsics (llvm.intr.fmuladd); llc picks vfmadd231ps on zmm registers for its CPU.', 'Needed by: instruction scheduling, a performance model of the kernel.'],
 ];
 let kr = 1;
 function kgrid() {
   const C = {y: 'yes', p: 'part', n: 'no'}, W = ru ? {y: 'явно', p: 'анализом', n: 'нет'} : {y: 'explicit', p: 'by analysis', n: 'no'};
   $('kT').querySelector('thead').innerHTML = `<tr><th>${ru ? 'Факт' : 'Fact'}</th>${LV.map(l => `<th>${l}</th>`).join('')}</tr>`;
-  $('kT').querySelector('tbody').innerHTML = KR.map((r, i) => `<tr class="${i === kr ? 'on' : ''}" data-i="${i}" tabindex="0" aria-selected="${i === kr}"><td>${r[0]}</td>${[...r[1]].map((c, j) => `<td><span class="kc ${C[c]}" title="${LV[j]}: ${W[c]}" aria-label="${LV[j]}: ${W[c]}"></span></td>`).join('')}</tr>`).join('');
+  $('kT').querySelector('tbody').innerHTML = KR.map((r, i) => `<tr class="${i === kr ? 'on' : ''}" data-i="${i}"><td><button type="button" class="kb" data-i="${i}" aria-pressed="${i === kr}">${r[0]}</button></td>${[...r[1]].map((c, j) => `<td><span class="kc ${C[c]}" title="${LV[j]}: ${W[c]}" aria-label="${LV[j]}: ${W[c]}"></span></td>`).join('')}</tr>`).join('');
   const r = KR[kr];
   $('kD').innerHTML = `<b>${r[0]}</b><p style="margin:6px 0">${esc(r[2])}</p><p class="m" style="margin:0">${esc(r[3])}</p>`;
 }
-const kpick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; kr = +tr.dataset.i; kgrid(); };
+const kpick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const kb = !!e.target.closest('.kb'); kr = +tr.dataset.i; kgrid(); if (kb) $('kT').querySelector(`.kb[data-i="${kr}"]`)?.focus(); };
 $('kT').addEventListener('click', kpick);
-$('kT').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kpick(e); } });
 safe(kgrid);
 
 /* ---------- dialects across the stages ---------- */
 safe(() => {
   const ms = ST.filter(isMlir), rows = [...usedD, 'other'];
+  if (!ms.length) { $('lfT').innerHTML = `<p class="m">${MISSING}</p>`; return; }
   const val = (s, d) => d === 'other' ? other(s) : +s[d] || 0;
   const mx = Math.max(...ms.flatMap(s => rows.map(d => val(s, d))), 1);
   $('lfT').innerHTML = `<table><thead><tr><th style="writing-mode:horizontal-tb;transform:none"></th>${ms.map(s => `<th>${s.stage}</th>`).join('')}</tr></thead><tbody>`
@@ -198,33 +216,33 @@ const AN = [
   ['linalg.yield %4 : f32', 'yield'], ['\n', null], ['}', 'region'], [' ', null], ['-> tensor<256x256xf32>', 'type'],
 ];
 const AD = ru ? {
-  alias: ['Псевдонимы атрибутов', 'Принтер выносит повторяющиеся атрибуты в начало файла и даёт им имена (#map, #map1). Это чистая запись: #map и есть affine_map<(d0, d1) -> (d1)>.'],
-  result: ['Результат', 'SSA-значение, которое определяет операция. На тензорах generic возвращает новый тензор; после буферизации (стадия 03) результата нет, операция пишет в буфер.'],
-  name: ['Имя операции', 'диалект.операция. Диалект linalg задаёт её смысл, верификатор и печатную форму; mlir-opt без этого диалекта прочитал бы её только в общей записи.'],
-  maps: ['Атрибут: отображения индексов', 'По одному affine_map на операнд: из индексов цикла (d0, d1) в индексы элемента. Смещение читается по (d1), то есть один и тот же элемент для всех строк: это и есть broadcast. Атрибуты известны при компиляции и хранятся в операции, а не вычисляются.'],
-  iters: ['Атрибут: типы итераторов', 'Оба измерения parallel: разные (d0, d1) пишут разные элементы результата, их можно выполнять в любом порядке и параллельно.'],
+  alias: ['Псевдонимы атрибутов', 'Принтер выносит повторяющиеся атрибуты в начало файла и даёт им имена (#map, #map1). Это только запись, и #map обозначает affine_map<(d0, d1) -> (d1)>.'],
+  result: ['Результат', 'SSA-значение, которое определяет операция. На тензорах generic возвращает новый тензор. После буферизации (стадия 03) результата нет, и операция пишет в буфер.'],
+  name: ['Имя операции', 'диалект.операция. Диалект linalg задаёт её смысл, верификатор и печатную форму. Без этого диалекта mlir-opt прочитал бы её только в общей записи.'],
+  maps: ['Атрибут: отображения индексов', 'По одному affine_map на операнд: из индексов цикла (d0, d1) в индексы элемента. Смещение читается по (d1), один и тот же элемент для всех строк, и так выражается расширение формы (broadcast). Атрибуты известны при компиляции и хранятся в операции, а не вычисляются.'],
+  iters: ['Атрибут: типы итераторов', 'Оба измерения parallel. Разные (d0, d1) пишут разные элементы результата, и их можно выполнять в любом порядке и параллельно.'],
   ins: ['Входные операнды', 'Значения, которые читает операция, с их типами. Тензор смещения tensor<256xf32>.'],
-  outs: ['Выходной операнд (назначение)', 'Тензор, из которого строится результат: его форма и начальные значения. Здесь это результат matmul, и тело читает его как %out. Это стиль передачи назначения: при буферизации результат может занять буфер этого операнда.'],
-  region: ['Регион', 'Операция содержит регион, то есть вложенный код. У generic один регион с одним блоком: что сделать с одним элементом.'],
-  block: ['Блок и его аргументы', 'Блок начинается меткой ^bb0 и аргументами: по одному скаляру на операнд (%in из смещения, %out из назначения). Так тело получает элементы, не зная о циклах.'],
-  body: ['Операция другого диалекта', 'Внутри тела работают операции arith над f32. Диалекты свободно смешиваются в одном модуле: linalg описывает обход, arith описывает арифметику.'],
+  outs: ['Выходной операнд (назначение)', 'Тензор, из которого строится результат: его форма и начальные значения. Здесь это результат matmul, и тело читает его как %out. В стиле передачи назначения результат при буферизации может занять буфер этого операнда.'],
+  region: ['Регион', 'Операция содержит регион с вложенным кодом. У generic один регион с одним блоком, который описывает, что сделать с одним элементом.'],
+  block: ['Блок и его аргументы', 'Блок начинается меткой ^bb0 и аргументами, по одному скаляру на операнд (%in из смещения, %out из назначения). Через них тело получает элементы, не зная о циклах.'],
+  body: ['Операция другого диалекта', 'Внутри тела работают операции arith над f32. Диалекты свободно смешиваются в одном модуле, и linalg описывает обход, а arith — арифметику.'],
   capture: ['Значение снаружи региона', '%cst определён выше, в функции. Регион generic не изолирован от окружения и может читать внешние значения; регион func.func изолирован.'],
   yield: ['Терминатор', 'Каждый блок кончается терминатором. linalg.yield отдаёт значение элемента результата.'],
-  type: ['Тип результата', 'tensor<256x256xf32>: форма и тип элемента известны статически. Типы тоже определяются диалектами: tensor, memref и vector — встроенные типы (builtin), !llvm.ptr — тип диалекта llvm.'],
+  type: ['Тип результата', 'В tensor<256x256xf32> форма и тип элемента известны статически. Типы тоже определяются диалектами. tensor, memref и vector — встроенные типы (builtin), а !llvm.ptr — тип диалекта llvm.'],
 } : {
-  alias: ['Attribute aliases', 'The printer moves repeated attributes to the top of the file and names them (#map, #map1). It is only notation: #map is affine_map<(d0, d1) -> (d1)>.'],
-  result: ['Result', 'The SSA value the operation defines. On tensors the generic returns a new tensor; after bufferisation (stage 03) it has no result and writes into a buffer instead.'],
-  name: ['Operation name', 'dialect.operation. The linalg dialect defines its meaning, its verifier and its pretty form; an mlir-opt without that dialect could read it only in the generic syntax.'],
-  maps: ['Attribute: indexing maps', 'One affine_map per operand, from the loop indices (d0, d1) to the element\'s indices. The bias is read at (d1), the same element for every row: that is the broadcast. Attributes are compile-time data stored in the operation, not computed.'],
-  iters: ['Attribute: iterator types', 'Both dimensions are parallel: different (d0, d1) write different elements of the result, so they may run in any order, or at once.'],
+  alias: ['Attribute aliases', 'The printer moves repeated attributes to the top of the file and names them (#map, #map1). This is notation only, and #map stands for affine_map<(d0, d1) -> (d1)>.'],
+  result: ['Result', 'The SSA value the operation defines. On tensors the generic returns a new tensor. After bufferisation (stage 03) it has no result and writes into a buffer instead.'],
+  name: ['Operation name', 'dialect.operation. The linalg dialect defines its meaning, its verifier and its pretty form. An mlir-opt without that dialect could read it only in the generic syntax.'],
+  maps: ['Attribute: indexing maps', 'One affine_map per operand, from the loop indices (d0, d1) to the element\'s indices. The bias is read at (d1), the same element for every row, and this is the broadcast. Attributes are compile-time data stored in the operation, not computed.'],
+  iters: ['Attribute: iterator types', 'Both dimensions are parallel. Different (d0, d1) write different elements of the result, so they may run in any order, or at once.'],
   ins: ['Input operands', 'The values the operation reads, with their types. The bias is a tensor<256xf32>.'],
-  outs: ['Output operand (destination)', 'The tensor the result is built from: its shape and initial values. Here it is the matmul\'s result, which the body reads as %out. This is destination-passing style: bufferisation may give the result this operand\'s buffer.'],
-  region: ['Region', 'The operation holds a region, nested code. A generic has one region with one block: what to do with one element.'],
-  block: ['Block and its arguments', 'A block starts with a label, ^bb0, and arguments: one scalar per operand (%in from the bias, %out from the destination). That is how the body receives elements without knowing about loops.'],
-  body: ['An operation of another dialect', 'The body uses arith operations on f32. Dialects mix freely in one module: linalg describes the traversal, arith the arithmetic.'],
+  outs: ['Output operand (destination)', 'The tensor the result is built from: its shape and initial values. Here it is the matmul\'s result, which the body reads as %out. In destination-passing style, bufferisation may give the result this operand\'s buffer.'],
+  region: ['Region', 'The operation holds a region, nested code. A generic has one region with one block, which says what to do with one element.'],
+  block: ['Block and its arguments', 'A block starts with a label, ^bb0, and arguments, one scalar per operand (%in from the bias, %out from the destination). Through them the body receives elements without knowing about loops.'],
+  body: ['An operation of another dialect', 'The body uses arith operations on f32. Dialects mix freely in one module, with linalg describing the traversal and arith the arithmetic.'],
   capture: ['A value from outside the region', '%cst is defined above, in the function. A generic\'s region is not isolated from above and may read outer values; the region of a func.func is isolated.'],
   yield: ['Terminator', 'Every block ends with a terminator. linalg.yield hands back the value of the result\'s element.'],
-  type: ['Result type', 'tensor<256x256xf32>: shape and element type are static. Types come from dialects too: tensor, memref and vector are builtin types, !llvm.ptr belongs to the llvm dialect.'],
+  type: ['Result type', 'In tensor<256x256xf32> the shape and the element type are static. Types come from dialects too. tensor, memref and vector are builtin types, and !llvm.ptr belongs to the llvm dialect.'],
 };
 let an = 'maps';
 function anatomy() {
@@ -266,8 +284,8 @@ function ixDraw() {
   }).join('');
   const red = o.it.map((t, i) => t === 'reduction' ? 'd' + i : null).filter(Boolean);
   $('ixC').innerHTML = `<span class="it">${o.it.map((t, i) => `<span class="${t === 'reduction' ? 'r' : 'p'}">d${i}=${d[i]}</span>`).join(' ')}</span> · <code>${esc(o.body)}</code><br>` + (red.length
-    ? (ru ? `Вдоль ${red.join(', ')} все итерации пишут в один и тот же элемент выхода (синий): это редукция. Её нельзя раздать потокам без отдельного сложения частичных сумм.` : `Along ${red.join(', ')} every iteration writes the same output element (blue): a reduction. It cannot be split across threads without combining partial results.`)
-    : (ru ? 'Все измерения параллельные: каждая точка пространства пишет свой элемент выхода. Жёлтым показано, что читается.' : 'Every dimension is parallel: each point of the space writes its own output element. Yellow is what is read.'));
+    ? (ru ? `Вдоль ${red.join(', ')} все итерации пишут в один и тот же элемент выхода (синий), поэтому это измерение — редукция. Её нельзя раздать потокам без отдельного сложения частичных сумм.` : `Along ${red.join(', ')} every iteration writes the same output element (blue), so the dimension is a reduction. It cannot be split across threads without combining partial results.`)
+    : (ru ? 'Все измерения параллельные, потому что каждая точка пространства пишет свой элемент выхода. Жёлтым показано, что читается.' : 'Every dimension is parallel, because each point of the space writes its own output element. Yellow is what is read.'));
 }
 function step() { const R = IX[ixo].it.length; for (let i = R - 1; i >= 0; i--) { if (ixd[i] < 3) { ixd[i]++; break; } ixd[i] = 0; } ixDraw(); }
 function stop() { if (timer) { clearInterval(timer); timer = null; } $('ixP').textContent = ru ? 'Пуск' : 'Play'; }
@@ -421,14 +439,14 @@ output o`];
 let tcFuse = 0;
 $('tcS').value = TCP[0];
 seg($('tcP'), ru ? ['Полносвязный слой', 'Двухслойная сеть', 'Нормализация слоя', 'Голова внимания'] : ['Dense layer', 'Two-layer MLP', 'Layer norm', 'Attention head'], 0, i => { $('tcS').value = TCP[i]; safe(tcRun); });
-seg($('tcF'), ru ? ['без слияния', 'со слиянием (TC.fuse)'] : ['unfused', 'fused (TC.fuse)'], 0, i => { tcFuse = i; safe(tcRun); });
+seg($('tcF'), ru ? ['без слияния', 'со слиянием'] : ['unfused', 'fused'], 0, i => { tcFuse = i; safe(tcRun); });
 function tcRun() {
   let g;
   try { g = TC.compile($('tcS').value); $('tcE').textContent = ''; }
   catch (e) { $('tcE').textContent = e.message; return; }
   const r = toLinalg(TC, g, {fuse: tcFuse === 1});
   $('tcO').textContent = r.text;
-  $('tcK').innerHTML = [[r.stats.generic, 'linalg.generic'], [r.stats.matmul, 'linalg.matmul'], [r.stats.fill, 'linalg.fill'], [r.stats.transpose, 'linalg.transpose'], [r.text.split('\n').length, ru ? 'строк' : 'lines']]
+  $('tcK').innerHTML = [[r.stats.generic, 'linalg.generic'], [r.stats.matmul, 'linalg.matmul'], [r.stats.fill, 'linalg.fill'], [r.stats.transpose, 'linalg.transpose'], [r.text.split('\n').length, ru ? pl(r.text.split('\n').length, 'строка', 'строки', 'строк') : 'lines']]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
 }
 $('tcS').addEventListener('input', () => safe(tcRun));
@@ -464,15 +482,15 @@ function bzDraw() {
   $('bzV').innerHTML = row('%0 fill', b.fill) + row('%1 matmul', b.mm) + row('%2 generic', b.gen, b.copy ? `<span class="cp">${ru ? 'копия из' : 'copy of'} ${b.copy[0]}</span>` : '')
     + `<div class="r"><span>return</span><div class="bf">${rets.map(r => `<span class="${cls(map[r])}">${r} → ${map[r]}</span>`).join('')}</div></div>`;
   const C = ru ? [
-    'Никто не читает старые значения: все три операции пишут на месте в буфер %C (%arg3), как в записанной стадии 03.',
-    'Исходный %C ещё нужен, значит fill не может затереть его буфер: он получает новый. Копировать не нужно, потому что fill не читает своё назначение.',
-    'Результат matmul нужен и после generic, а generic читает своё назначение (%out): ему дают новый буфер и сначала копируют туда результат matmul.',
-    'Обе причины сразу: новый буфер для fill и matmul, ещё один с копией для generic. Три буфера вместо одного.',
+    'Никто не читает старые значения, поэтому все три операции пишут на месте в буфер %C (%arg3), как в записанной стадии 03.',
+    'Исходный %C ещё нужен, поэтому fill не может затереть его буфер и получает новый. Копировать не нужно, потому что fill не читает своё назначение.',
+    'Результат matmul нужен и после generic, а generic читает своё назначение (%out). Поэтому generic получает новый буфер, и туда сначала копируется результат matmul.',
+    'Действуют обе причины сразу. fill и matmul получают новый буфер, а generic — ещё один, с копией, и буферов становится три вместо одного.',
   ] : [
-    'Nobody reads the old values: all three ops write in place into %C\'s buffer (%arg3), as in the recorded stage 03.',
-    'The original %C is still needed, so the fill may not overwrite its buffer: it gets a new one. No copy, because the fill does not read its destination.',
-    'The matmul result is needed after the generic, and the generic reads its destination (%out): it gets a new buffer, and the matmul result is copied into it first.',
-    'Both reasons at once: a new buffer for the fill and the matmul, another one with a copy for the generic. Three buffers instead of one.',
+    'Nobody reads the old values, so all three ops write in place into %C\'s buffer (%arg3), as in the recorded stage 03.',
+    'The original %C is still needed, so the fill may not overwrite its buffer and gets a new one. No copy is needed, because the fill does not read its destination.',
+    'The matmul result is needed after the generic, and the generic reads its destination (%out). The generic therefore gets a new buffer, and the matmul result is copied into it first.',
+    'Both reasons apply at once. The fill and the matmul get a new buffer, and the generic gets another one with a copy, so there are three buffers instead of one.',
   ];
   $('bzC').textContent = C[bz];
 }
@@ -529,11 +547,11 @@ function tiles() {
     svg.querySelector('[data-c]')?.focus();
   };
   $('tlKo').textContent = kk;
-  $('tlV').innerHTML = [[256, ru ? 'тайлов 8 × 32 в C' : '8 × 32 tiles in C'], [32, ru ? 'шагов k по 8 на тайл' : 'k steps of 8 per tile'], [8 * 8 * 2, ru ? 'FMA на zmm за шаг k' : 'zmm FMAs per k step'], [16, ru ? 'регистров zmm под аккумулятор' : 'zmm registers hold the accumulator']]
+  $('tlV').innerHTML = [[256, ru ? 'тайлов 8 × 32 в C' : '8 × 32 tiles in C'], [32, ru ? 'шагов k по 8 на тайл' : 'k steps of 8 per tile'], [8 * 8 * 2, ru ? 'FMA на 512-битных регистрах zmm за шаг k' : 'FMAs on 512-bit zmm registers per k step'], [16, ru ? 'регистров zmm под аккумулятор' : 'zmm registers hold the accumulator']]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   $('tlC').innerHTML = `<span class="tag mod">${ru ? 'модель' : 'model'}</span> ` + (ru
-    ? `Шаг k = ${kk}: блок A [${ti * 8}:${ti * 8 + 8}, ${K}:${K + 8}] (8 × 8) и блок B [${K}:${K + 8}, ${tj * 32}:${tj * 32 + 32}] (8 × 32) дают восемь внешних произведений. Каждое добавляет к аккумулятору 8 строк по 32 числа; строка из 32 float это два 512-битных регистра по 16 чисел, отсюда 8 × 8 × 2 = 128 FMA за шаг и 8 × 2 = 16 регистров под аккумулятор. Нажмите на C, чтобы выбрать другой тайл.`
-    : `k step ${kk}: the A block [${ti * 8}:${ti * 8 + 8}, ${K}:${K + 8}] (8 × 8) and the B block [${K}:${K + 8}, ${tj * 32}:${tj * 32 + 32}] (8 × 32) make eight outer products. Each adds 8 rows of 32 numbers to the accumulator; a row of 32 floats is two 512-bit registers of 16, hence 8 × 8 × 2 = 128 FMAs per step and 8 × 2 = 16 registers for the accumulator. Click C to pick another tile.`);
+    ? `Шаг k = ${kk}: блок A [${ti * 8}:${ti * 8 + 8}, ${K}:${K + 8}] (8 × 8) и блок B [${K}:${K + 8}, ${tj * 32}:${tj * 32 + 32}] (8 × 32) дают восемь внешних произведений. Каждое добавляет к аккумулятору 8 строк по 32 числа. Строка из 32 float занимает два 512-битных регистра по 16 чисел, отсюда 8 × 8 × 2 = 128 FMA за шаг и 8 × 2 = 16 регистров под аккумулятор. Нажмите на C, чтобы выбрать другой тайл.`
+    : `k step ${kk}: the A block [${ti * 8}:${ti * 8 + 8}, ${K}:${K + 8}] (8 × 8) and the B block [${K}:${K + 8}, ${tj * 32}:${tj * 32 + 32}] (8 × 32) make eight outer products. Each adds 8 rows of 32 numbers to the accumulator. A row of 32 floats fills two 512-bit registers of 16, hence 8 × 8 × 2 = 128 FMAs per step and 8 × 2 = 16 registers for the accumulator. Click C to pick another tile.`);
 }
 $('tlK').addEventListener('input', e => { kk = +e.target.value; safe(tiles); });
 new ResizeObserver(() => safe(tiles)).observe($('tlF'));
@@ -541,22 +559,22 @@ safe(tiles);
 
 /* ---------- recorded runs ---------- */
 safe(() => {
-  if (!RUNS.length) return;
+  if (!RUNS.length) { $('rcB').innerHTML = `<p class="m">${MISSING}</p>`; return; }
   const name = ru ? {naive_loops: 'наивные циклы', tiled_vectorized: 'тайлы + векторы', tiled_vectorized_hoisted: 'тайлы + векторы + вынос'} : {naive_loops: 'naive loops', tiled_vectorized: 'tiled + vectorised', tiled_vectorized_hoisted: 'tiled + vectorised + hoisted'};
   bars($('rcB'), RUNS.map(r => ({label: name[r.variant] || r.variant, value: r.gflops, text: nf(r.gflops, r.gflops < 10 ? 2 : 1), cls: r.variant === 'naive_loops' ? '' : 'lo'})));
   const R = Object.fromEntries(RUNS.map(r => [r.variant, r]));
-  const a = R.naive_loops, b = R.tiled_vectorized, c = R.tiled_vectorized_hoisted;
+  const a = R.naive_loops, b = R.tiled_vectorized, c = R.tiled_vectorized_hoisted, allOk = [a, b, c].every(r => r.status === "ok");
   $('rcC').innerHTML = `<span class="tag rec">${ru ? 'записано' : 'recorded'}</span> ` + (ru
-    ? `${a.reps} вызовов на одном ядре, одно измерение (не медиана). Мс на вызов: ${[a, b, c].map(r => nf(r.ms_per_call, 3)).join(', ')}. Контрольная сумма совпадает с numpy до ${Number(c.rel_err).toExponential(1)} во всех трёх (${[a, b, c].map(r => r.status).join(', ')}).`
-    : `${a.reps} calls on one core, one run (not a median). Milliseconds per call: ${[a, b, c].map(r => nf(r.ms_per_call, 3)).join(', ')}. The checksum agrees with numpy to ${Number(c.rel_err).toExponential(1)} in all three (${[a, b, c].map(r => r.status).join(', ')}).`);
-  const asm = ASM[0] || {};
+    ? `${nf(a.reps)} ${pl(+a.reps, 'вызов', 'вызова', 'вызовов')} на одном ядре процессора, одно измерение (не медиана). Мс на вызов: ${[a, b, c].map(r => nf(r.ms_per_call, 3)).join('; ')}. Контрольная сумма совпадает с numpy до ${Number(c.rel_err).toExponential(1).replace('.', ',')} во всех трёх${allOk ? '' : ` (${[a, b, c].map(r => r.status).join(', ')})`}.`
+    : `${a.reps} calls on one core, one run (not a median). Milliseconds per call: ${[a, b, c].map(r => nf(r.ms_per_call, 3)).join(', ')}. The checksum agrees with numpy to ${Number(c.rel_err).toExponential(1)} in all three${allOk ? '' : ` (${[a, b, c].map(r => r.status).join(', ')})`}.`);
+  const asm = ASM[0] || {}, zOnly = +asm.fma_ymm === 0 && +asm.fma_xmm === 0;
   $('rcK').innerHTML = [['×' + nf(b.gflops / a.gflops, 0), ru ? 'тайлы и векторы против наивных циклов' : 'tiled and vectorised over naive'], ['×' + nf(c.gflops / b.gflops, 2), ru ? 'вынос аккумулятора' : 'hoisting the accumulator'], [asm.fma_zmm ?? '–', ru ? 'FMA на zmm в ассемблере' : 'zmm FMAs in the assembly']]
     .map(x => `<div><b>${x[0]}</b>${x[1]}</div>`).join('');
   $('rcM').textContent = ru
-    ? `mlir-opt: ${(META.mlir_opt_version || '').replace(/\.$/, '')}; llc -mcpu=${META.llc_host_cpu || ''}; запуск: ${META.runner || ''}.`
+    ? `mlir-opt: ${(META.mlir_opt_version || '').replace(/\.$/, '')}; llc -mcpu=${META.llc_host_cpu || ''}; запуск: ${(META.runner || '').replace(/pinned to CPU (\d+)/, 'привязан к процессору $1')}.`
     : `mlir-opt: ${(META.mlir_opt_version || '').replace(/\.$/, '')}; llc -mcpu=${META.llc_host_cpu || ''}; run: ${META.runner || ''}.`;
   $('rcF').innerHTML = ru
-    ? `Модель тайла выше даёт 8 × 8 × 2 = 128 FMA на шаг k; в записанном ассемблере функции <code>relu_mm</code> их <b>${asm.fma_zmm}</b> на zmm, ${asm.fma_ymm} на ymm и ${asm.fma_xmm} на xmm <span class="tag rec">записано</span>: весь шаг k развёрнут, один экземпляр. Код, который выполнил JIT в замерах, не сохранялся; что он делает тот же выбор, видно лишь косвенно, по скорости.`
-    : `The tile model above gives 8 × 8 × 2 = 128 FMAs per k step; the recorded assembly of <code>relu_mm</code> has <b>${asm.fma_zmm}</b> on zmm, ${asm.fma_ymm} on ymm and ${asm.fma_xmm} on xmm <span class="tag rec">recorded</span>: one k step, fully unrolled, once. The code the JIT ran in the timings was not dumped; that it makes the same choice is inferred only from its speed.`;
+    ? `Модель тайла выше даёт 8 × 8 × 2 = 128 FMA на шаг k. В записанном ассемблере функции <code>relu_mm</code> их <b>${asm.fma_zmm}</b>, ${zOnly ? 'все на 512-битных регистрах zmm' : `на 512-битных регистрах zmm, ${asm.fma_ymm} на ymm и ${asm.fma_xmm} на xmm`}. Весь шаг k развёрнут и встречается один раз <span class="tag rec">записано</span>. Код, который выполнил JIT в замерах, не сохранялся; что он делает тот же выбор, видно лишь косвенно, по скорости.`
+    : `The tile model above gives 8 × 8 × 2 = 128 FMAs per k step. The recorded assembly of <code>relu_mm</code> contains <b>${asm.fma_zmm}</b> FMAs, ${zOnly ? 'all on 512-bit zmm registers' : `on 512-bit zmm registers, with ${asm.fma_ymm} on ymm and ${asm.fma_xmm} on xmm`}. That is one k step, fully unrolled, and it appears once <span class="tag rec">recorded</span>. The code the JIT ran in the timings was not dumped; that it makes the same choice is inferred only from its speed.`;
 });
 }

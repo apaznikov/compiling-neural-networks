@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Упражнения · Компиляция нейросетей</title>
-<meta name="description" content="Задачи к каждой главе с проверкой на странице: числа по формулам, по игрушечному компилятору и по записанным прогонам, вопросы с выбором ответа и программы для игрушечного компилятора; а также все ваши прогнозы из глав.">
+<meta name="description" content="Задачи к каждой главе с проверкой на странице: числа по формулам, по игрушечному компилятору и по записанным прогонам, вопросы с выбором ответа и программы для игрушечного компилятора; а также все ваши предсказания из глав.">
 <link rel="alternate" hreflang="en" href="../exercises.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -13,8 +13,8 @@
 </head>
 <body>
 <a class="skip" href="#main">Перейти к содержанию</a>
-<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../exercises.html" hreflang="en">EN</a> · RU</span></div></header>
-<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#ex-demands">1. Что нейросеть требует от компьютера</a><a href="#ex-capture">2. От модели к графу</a><a href="#ex-toyc">3. Игрушечный компилятор: язык и IR</a><a href="#ex-passes">4. Проходы по графу</a><a href="#ex-fusion">5. Слияние операций</a><a href="#ex-schedules">6. Циклы и расписания</a><a href="#ex-polyhedral">7. Полиэдральный взгляд</a><a href="#ex-matmul">8. Умножение матриц на процессоре</a><a href="#ex-mlir">9. Тензорные IR и MLIR</a><a href="#ex-codegen">10. Генерация кода</a><a href="#ex-gpu">11. Генерация кода для GPU</a><a href="#ex-autotune">12. Автотюнинг и поиск</a><a href="#ex-shapes">13. Формы, квантизация и память</a><a href="#ex-attention">14. Внимание как задача компилятора</a><a href="#ex-compilers">15. Настоящие компиляторы рядом</a><a href="#ex-workshop">16. Соберите свой</a><a href="#predictions">Ваши прогнозы</a></div></nav>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="Главы"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a></nav><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Словарь</a><a href="instructors.html" class="lang">Преподавателям</a><span class="lang"><a href="../exercises.html" hreflang="en">EN</a> · RU</span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#ex-demands">1. Что нейросеть требует от компьютера</a><a href="#ex-capture">2. От модели к графу</a><a href="#ex-toyc">3. Игрушечный компилятор: язык и IR</a><a href="#ex-passes">4. Проходы по графу</a><a href="#ex-fusion">5. Слияние операций</a><a href="#ex-schedules">6. Циклы и расписания</a><a href="#ex-polyhedral">7. Полиэдральный взгляд</a><a href="#ex-matmul">8. Умножение матриц на процессоре</a><a href="#ex-mlir">9. Тензорные IR и MLIR</a><a href="#ex-codegen">10. Генерация кода</a><a href="#ex-gpu">11. Генерация кода для GPU</a><a href="#ex-autotune">12. Автотюнинг и поиск</a><a href="#ex-shapes">13. Формы, квантизация и память</a><a href="#ex-attention">14. Внимание как задача компилятора</a><a href="#ex-compilers">15. Настоящие компиляторы рядом</a><a href="#ex-workshop">16. Соберите свой</a><a href="#predictions">Ваши предсказания</a></div></nav>
 <main id="main">
 
 <style>
@@ -30,6 +30,8 @@
 #xBench:empty{display:none}
 .panel>.row{margin-top:16px;gap:10px 14px}
 #xMsg{margin:0;padding:8px 12px}
+/* storage blocked: one line above the figures says that progress lasts only for this visit */
+.nostore{margin:0 0 12px;padding:10px 14px;border:1px dashed var(--edge);border-radius:10px;font-size:14.5px;color:var(--mut)}
 
 /* the chapter listing: "%3 A toy compiler  1 / 4", the number in the hue of the chapter map */
 .tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr));gap:2px 24px;font:14px/1.4 var(--sans)}
@@ -82,10 +84,18 @@
 .xp .opts{margin:4px 0 0}
 .xp .opts code{background:none;border:0;padding:0}
 
+/* a problem whose question gives away a Predict stays folded behind its note; one whose worked answer was opened
+   before it was solved says so in grey instead of the mint tick */
+.xp.locked>:not(.xh):not(.gated){display:none}
+.xp.shown .xh .st{color:var(--mut)}
+.fb .sa{min-height:34px;margin-left:4px;padding:4px 12px}
+@media(pointer:coarse){.fb .sa{min-height:44px}}
+
 /* hint and worked answer: hairline-separated disclosures at the foot of the card */
 .xp details{margin-top:12px;border-top:1px solid var(--ln2);padding-top:8px}
 .xp details+details{margin-top:8px}
-.xp details summary{min-height:28px;display:list-item}
+.xp details summary{min-height:32px;display:list-item}
+@media(pointer:coarse){.xp details summary{min-height:44px;padding-block:10px}.xin input,.tcw textarea{font-size:16px}}
 .xp details[open] summary{margin-bottom:4px}
 .xp details p{margin:6px 0 8px}
 .xp .run{margin:10px 0}
@@ -118,13 +128,14 @@
  .tiles a{grid-template-columns:3.4ch minmax(0,1fr) auto}
 }
 @media print{.kv div,.kv b{color:#000!important}.act,.tcw,.xin,.opts .btn:not(.right),#xForget{display:none}.xp,.pt{background:#fff;break-inside:avoid}.chs a{color:inherit}}
+pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 
 <header class="band hero">
 <div class="w">
 <div class="eyebrow">Практика</div>
 <h1>Упражнения</h1>
-<p class="lead">Три-четыре задачи к каждой главе, от прямого расчёта до небольшого проекта. Каждый ответ проверяется на этой странице: числа вычисляются по формуле, игрушечным компилятором или по записанным прогонам, а программы, которые вы пишете, компилирует игрушечный компилятор и проверяет требуемое свойство. У каждой задачи есть подсказка и разобранный ответ. Ваш прогресс остаётся в этом браузере.</p>
+<p class="lead">По четыре задачи к каждой главе, от прямого расчёта до небольшого проекта. Каждый ответ проверяется на этой странице. Числа вычисляются по формуле, игрушечным компилятором или по записанным прогонам, а программы, которые вы пишете, компилирует игрушечный компилятор и проверяет требуемое свойство. У каждой задачи есть подсказка и разобранный ответ. Задача засчитывается как решённая, если ответить на неё до того, как открыть разобранный ответ; в задачах с выбором засчитывается только первый выбор. Ваш прогресс остаётся в этом браузере.</p>
 <div class="panel mark">
   <div class="kv" id="xProg"></div>
   <ul class="tiles" id="xTiles"></ul>
@@ -132,7 +143,7 @@
   <div class="row"><button class="btn" id="xForget" type="button">Забыть мои ответы</button><div class="fb" id="xMsg" hidden role="status"></div></div>
   <noscript><p class="noscript">Задачам нужен JavaScript, чтобы проверять ответы и показывать значения в разобранных ответах.</p></noscript>
 </div>
-<p class="cap">Жёлтые штрихи рядом с номером задачи обозначают её уровень: один — прямой расчёт, два — шаг рассуждения, три — небольшой проект или вывод. <a href="#predictions">Прогнозы</a>, которые вы сделали в главах, собраны в конце.</p>
+<p class="cap">Закрашенные штрихи рядом с номером задачи обозначают её уровень: один — прямой расчёт, два — шаг рассуждения, три — небольшой проект или вывод. <a href="#predictions">Предсказания</a>, которые вы сделали в главах, собраны в конце.</p>
 </div>
 </header>
 
@@ -144,33 +155,33 @@
 <div class="xg">
 
 <div class="xp" id="x-demands-1" data-ch="demands" data-k="num" data-lv="1">
-<p class="q">Полносвязный слой умножает x[64, 1024] на W[1024, 4096] в fp32, по 4 байта на число. Посчитайте его флопы и его арифметическую интенсивность при наименьшем трафике: каждый вход читается один раз, выход пишется один раз.</p>
-<div class="xin"><label><span>Флопы, в GFLOP</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label><label><span>Интенсивность, флоп/байт</span><input type="text" inputmode="decimal" data-f="i" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Умножение и сложение на каждое слагаемое: 2·M·K·N флопов. Байты: 4·(M·K + K·N + M·N). См. <a href="demands.html#costs">главу 1, сколько стоит один слой</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>2 · 64 · 1024 · 4096 = <span data-v="demands-1.f"></span> GFLOP. Байтов 4 · (64·1024 + 1024·4096 + 64·4096) = <span data-v="demands-1.b"></span> МБ, почти всё — веса. Интенсивность <span data-v="demands-1.i"></span> флопа на байт <span class="tag mod">модель</span>: близко к M/2 = 32, как у любого слоя, чей трафик — в основном его веса, ведь каждый 4-байтный вес даёт одно умножение-сложение на строку.</p></details>
+<p class="q">Полносвязный слой умножает x[64, 1024] на W[1024, 4096] в fp32, по 4 байта на число. Посчитайте его флопы и его арифметическую интенсивность при наименьшем трафике: каждый вход читается один раз, выход пишется один раз.</p>
+<div class="xin"><label><span>Флопы, в ГФЛОП</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label><label><span>Интенсивность, ФЛОП на байт</span><input type="text" inputmode="decimal" data-f="i" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Умножение и сложение на каждое слагаемое: 2·M·K·N флопов. Байты: 4·(M·K + K·N + M·N). См. главу 1, раздел <a href="demands.html#costs">«Сколько стоит один слой: флопы и байты»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>2 · 64 · 1024 · 4096 = <span data-v="demands-1.f"></span> ГФЛОП. Байтов 4 · (64·1024 + 1024·4096 + 64·4096) = <span data-v="demands-1.b"></span> МБ, почти всё — веса. Интенсивность <span data-v="demands-1.i"></span> флопа на байт <span class="tag mod">модель</span>, близко к M/2 = 32, как у любого слоя, чей трафик — в основном его веса, ведь каждый 4-байтный вес даёт одно умножение-сложение на строку.</p></details>
 </div>
 
 <div class="xp" id="x-demands-2" data-ch="demands" data-k="num" data-lv="1">
-<p class="q">Запустим этот слой на устройстве с пиком P = 100 TFLOP/s и пропускной способностью памяти B = 2 ТБ/с. Где гребень его крыши и какой максимум может достичь слой?</p>
-<div class="xin"><label><span>Гребень, флоп/байт</span><input type="text" inputmode="decimal" data-f="r" autocomplete="off"></label><label><span>Достижимо, TFLOP/s</span><input type="text" inputmode="decimal" data-f="a" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Гребень — это P / B. Достижимо = min(P, I · B), где I — интенсивность из задачи 1.1 (<a href="demands.html#roofline">модель крыши</a>).</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Гребень = 100·10¹² / 2·10¹² = <span data-v="demands-2.r"></span> флопов на байт. Слой с интенсивностью <span data-v="demands-1.i"></span> левее него: достижимо I · B = <span data-v="demands-2.a"></span> TFLOP/s, упор в память, около 60 % пика. Раз его интенсивность примерно M/2, пакет немногим больше сотни строк вывел бы его на плоскую крышу.</p></details>
+<p class="q">Запустим этот слой на устройстве с пиком P = 100 ТФЛОП/с и пропускной способностью памяти B = 2 ТБ/с. Где точка излома его модели roofline и какой максимум может достичь слой?</p>
+<div class="xin"><label><span>Точка излома, ФЛОП на байт</span><input type="text" inputmode="decimal" data-f="r" autocomplete="off"></label><label><span>Достижимо, ТФЛОП/с</span><input type="text" inputmode="decimal" data-f="a" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Точка излома — это P / B. Достижимо = min(P, I · B), где I — интенсивность из задачи 1.1 (см. раздел <a href="demands.html#roofline">«Две стены: модель roofline»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Точка излома = 100·10¹² / 2·10¹² = <span data-v="demands-2.r"></span> флопов на байт. Слой с интенсивностью <span data-v="demands-1.i"></span> левее него, поэтому достижимо I · B = <span data-v="demands-2.a"></span> ТФЛОП/с, упор в память, около 60 % пика. Раз его интенсивность примерно M/2, пакет немногим больше сотни строк вывел бы его на горизонтальный участок модели.</p></details>
 </div>
 
 <div class="xp" id="x-demands-3" data-ch="demands" data-k="num" data-lv="3">
-<p class="q">Языковая модель декодирует по одному токену на последовательность. Полносвязный слой в bf16 [T, 4096] @ [4096, 4096] (2 байта на число) работает на видеокарте с гребнем в 300 флопов на байт. При каком наименьшем числе токенов T в пакете слой достигает гребня?</p>
+<p class="q">Языковая модель декодирует по одному токену на последовательность. Полносвязный слой в bf16 [T, 4096] @ [4096, 4096] (2 байта на число) работает на видеокарте с точкой излома в 300 флопов на байт. При каком наименьшем числе токенов T в пакете слой достигает точки излома?</p>
 <div class="xin"><label><span>Токенов T</span><input type="text" inputmode="numeric" data-f="t" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Интенсивность = 2·T·d² / (s·(2·T·d + d²)) (<a href="demands.html#batch">размер пакета, вывод и обучение</a>). При s = 2 это T·d / (2T + d). Решите «интенсивность ≥ 300» и округлите вверх.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Интенсивность = 2·T·d² / (s·(2·T·d + d²)) (раздел <a href="demands.html#batch">«Размер пакета, инференс и обучение»</a>). При s = 2 это T·d / (2T + d). Решите «интенсивность ≥ 300» и округлите вверх.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>T·d ≥ 300·(2T + d) даёт T ≥ 300·d / (d − 600) = 351,5, то есть T = <span data-v="demands-3.t"></span>: интенсивность <span data-v="demands-3.i1"></span> на токен раньше и <span data-v="demands-3.i2"></span> здесь <span class="tag mod">модель</span>. Серверу нужно собрать около 350 последовательностей в пакет, прежде чем умножения на веса перестанут ждать память, а умножения внимания, чья интенсивность не растёт с пакетом, не перестанут никогда.</p></details>
 </div>
 
 <div class="xp" id="x-demands-4" data-ch="demands" data-k="tc" data-lv="2">
-<p class="q">Напишите игрушечную программу, чья арифметическая интенсивность, подсчитанная <code>TC.cost</code> с одним ядром на операцию (после разложения), не меньше 16 флопов на байт.</p>
+<p class="q">Напишите игрушечную программу, чья арифметическая интенсивность, подсчитанная моделью стоимости игрушечного компилятора с одним ядром на операцию (после разложения), не меньше 16 флопов на байт.</p>
 <div class="tcw"><label class="lbl" for="t-demands-4">Ваша программа</label><textarea id="t-demands-4" spellcheck="false" autocomplete="off" autocapitalize="off">input x[64, 64]
 y = relu(x)
 output y</textarea></div>
-<details class="reveal"><summary>Подсказка</summary><p>Поэлементная операция делает около одного флопа на 8 байт. Интенсивность с размером растёт только у умножения матриц: n × n на n × n — это 2n³ флопов на 12n² байт, n/6 флопа на байт. Всё остальное в программе её разбавляет.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Одно умножение матриц 128 × 128 даёт 128/6 ≈ 21 флоп на байт. Добавьте смещение и relu без слияния — и она падает примерно до 9: каждое поэлементное ядро читает и пишет всё произведение. Либо оставьте умножение одно, либо сделайте его больше.</p>
+<details class="reveal"><summary>Подсказка</summary><p>Поэлементная операция делает около одного флопа на 8 байт. Интенсивность с размером растёт только у умножения матриц, ведь n × n на n × n — это 2n³ флопов на 12n² байт, n/6 флопа на байт. Всё остальное в программе её разбавляет.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Одно умножение матриц 128 × 128 даёт 128/6 ≈ 21 флоп на байт. Добавьте смещение и relu без слияния — и она падает примерно до 9, потому что каждое поэлементное ядро читает и пишет всё произведение. Либо оставьте умножение одно, либо сделайте его больше.</p>
 <div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">128</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0">y = x @ W
@@ -197,12 +208,12 @@ output y</textarea></div>
 </span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> y * <span class="n">2</span>
 </span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y - <span class="n">1</span></span></code></pre></div>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>FX записывает граф с обеими ветками и выбором между ними</button>
-<button class="btn" type="button" data-o="b"><b>B</b>FX записывает ветку, выбранную для случайного входа</button>
+<button class="btn" type="button" data-o="a"><b>A</b>FX записывает граф с обеими ветвями и выбором между ними</button>
+<button class="btn" type="button" data-o="b"><b>B</b>FX записывает ветвь, выбранную для случайного входа</button>
 <button class="btn" type="button" data-o="c"><b>C</b>FX выдаёт ошибку: сравнение возвращает Proxy, а if нужен bool Python</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Что хранит Proxy? См. <a href="capture.html#knows">что знает подставное значение</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>C. Proxy не хранит ни значений, ни форм, поэтому <code>y.sum() &gt; 0</code> — снова Proxy, а <code>if</code> требует от него bool, которого тот дать не может. FX не запускает никакого входа, так что B невозможно; чтобы сохранить обе ветки, программист должен написать <code>torch.where</code> или <code>torch.cond</code>. Запись:</p>
+<details class="reveal"><summary>Подсказка</summary><p>Что хранит Proxy? См. раздел <a href="capture.html#knows">«Что знает подставное значение»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>C. Proxy не хранит ни значений, ни форм, поэтому <code>y.sum() &gt; 0</code> — снова Proxy, а <code>if</code> требует от него bool, которого тот дать не может. FX не запускает никакого входа, так что B невозможно; чтобы сохранить обе ветви, программист должен написать <code>torch.where</code> или <code>torch.cond</code>. Запись:</p>
 <div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_fx_branch.txt">исходная запись: gpu_capture_fx_branch.txt</a></div><pre><code>symbolic_trace(branchy) failed:
 torch.fx.proxy.TraceError: symbolically traced variables cannot be used as inputs to control flow</code></pre></div></details>
 </div>
@@ -219,8 +230,8 @@ torch.fx.proxy.TraceError: symbolically traced variables cannot be used as input
 <button class="btn" type="button" data-o="b"><b>B</b>Два: один до суммы, один для деления</button>
 <button class="btn" type="button" data-o="c"><b>C</b>Три: один разрыв на <code>.item()</code>, другой на print</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Разрыв графа заканчивает граф и выполняет инструкцию в Python. Открыт ли граф, когда выполняется print? См. <a href="capture.html#dynamo">чтение байткода</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>B. <code>.item()</code> нужен float Python: первый граф заканчивается суммой, и Python вызывает <code>.item()</code>. print тоже выполняется в Python, но граф в этот момент не открыт, так что второго разрыва нет. Второй граф делит на число, которое Dynamo вписал как константу, охраняемую по значению <span class="tag rec">записано</span>:</p>
+<details class="reveal"><summary>Подсказка</summary><p>Разрыв графа заканчивает граф и выполняет инструкцию в Python. Открыт ли граф, когда выполняется print? См. раздел <a href="capture.html#dynamo">«Чтение байткода: TorchDynamo»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>B. <code>.item()</code> нужен float Python, поэтому первый граф заканчивается суммой, и Python вызывает <code>.item()</code>. print тоже выполняется в Python, но граф в этот момент не открыт, так что второго разрыва нет. Второй граф делит на число, которое Dynamo вписал как константу с охранным условием на значение <span class="tag rec">записано</span>:</p>
 <div class="run"><div class="rh"><span><span class="tag rec">записано</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_explain.txt">исходная запись: gpu_capture_explain.txt</a></div><pre><code>=== torch._dynamo.<span class="f">explain</span>(with_item)
 Graph Count: <span class="n">2</span>
 Graph Break Count: <span class="n">1</span>
@@ -249,19 +260,19 @@ Guards: <span class="n">15</span>
 <div class="xp" id="x-capture-3" data-ch="capture" data-k="num" data-lv="2">
 <p class="q">Записанный прогон вызывает <code>torch.compile(fn)</code>, где <code>fn = gelu(x @ w + b)</code>, с размерами пакета 4, 8, 16, 7, 33, 8 именно в этом порядке. Сколько из шести вызовов скомпилировали новый граф с настройками по умолчанию и сколько с <code>dynamic=False</code>?</p>
 <div class="xin"><label><span>По умолчанию</span><input type="text" inputmode="numeric" data-f="d" autocomplete="off"></label><label><span>dynamic=False</span><input type="text" inputmode="numeric" data-f="s" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>По умолчанию первый вызов специализирует все размеры; первое нарушение охраны по размеру перекомпилирует с этим измерением символьным, под охраной диапазона. <code>dynamic=False</code>: каждый новый размер — новая запись, до предела кэша в 8. См. <a href="capture.html#guards">охраны</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>По умолчанию: <span data-v="capture-3.d"></span>. Вызов с 4 компилирует статический граф; 8 нарушает его охрану по размеру и компилирует граф с символьным пакетом (2 ≤ размер), который обслуживает 16, 7, 33 и 8. <code>dynamic=False</code>: <span data-v="capture-3.s"></span>, по одному на каждый различный размер; вторая 8 находит свою запись. С <code>mark_dynamic</code> пакет символьный с первого вызова: <span data-v="capture-3.m"></span> <span class="tag rec">записано</span>. Компиляция в записи каждый раз занимала больше секунды, вызовы из кэша — доли миллисекунды.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>По умолчанию первый вызов специализирует все размеры; первое нарушение охранного условия (guard) на размер перекомпилирует с этим измерением символьным, с охранным условием на диапазон. <code>dynamic=False</code>: каждый новый размер — новая запись, до предела кэша в 8. См. раздел <a href="capture.html#guards">«Охранные условия: можно ли повторно использовать граф из кэша?»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>По умолчанию: <span data-v="capture-3.d"></span>. Вызов с 4 компилирует статический граф; 8 нарушает его охранное условие на размер и компилирует граф с символьным пакетом (2 ≤ размер), который обслуживает 16, 7, 33 и 8. <code>dynamic=False</code>: <span data-v="capture-3.s"></span>, по одному на каждый различный размер; вторая 8 находит свою запись. С <code>mark_dynamic</code> пакет символьный с первого вызова: <span data-v="capture-3.m"></span> <span class="tag rec">записано</span>. Компиляция в записи каждый раз занимала больше секунды, вызовы из кэша — доли миллисекунды.</p></details>
 </div>
 
 <div class="xp" id="x-capture-4" data-ch="capture" data-k="mc" data-lv="3" data-right="a">
 <p class="q">Модель начинается с <code>if x.shape[0] &gt; 16: x = x[:16]</code> и экспортируется через <code>torch.export</code>, пакет объявлен как <code>Dim("batch", min=2, max=64)</code>. Что делает экспорт?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>Сообщает о нарушении ограничения: ветвление по размеру идёт по-разному в объявленном диапазоне</button>
-<button class="btn" type="button" data-o="b"><b>B</b>Экспортирует ветку, выбранную для примерного входа, и записывает это как допущение</button>
+<button class="btn" type="button" data-o="b"><b>B</b>Экспортирует ветвь, выбранную для примерного входа, и записывает это как допущение</button>
 <button class="btn" type="button" data-o="c"><b>C</b>Сам превращает if в <code>torch.cond</code></button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Экспорту некуда отступить в Python, и программа, которую он пишет, должна быть верна для всех принимаемых размеров. См. <a href="capture.html#export">экспорт: один граф или ошибка</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>A. Условие ложно для пакетов от 2 до 16 и истинно от 17 до 64. Экспорт проверяет каждое решение по символьному размеру на всём объявленном диапазоне, и решение, которое меняется, — нарушение ограничения, о котором он сообщает с предложением исправления. Исправления: объявить диапазон по одну сторону от 16 или экспортировать два случая по отдельности. B делает <code>torch.jit.trace</code>, ничего не сообщая; для C программист должен сам написать <code>torch.cond</code>.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Экспорту некуда отступить в Python, и программа, которую он пишет, должна быть верна для всех принимаемых размеров. См. раздел <a href="capture.html#export">«Экспорт: один граф или ошибка»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>A. Условие ложно для пакетов от 2 до 16 и истинно от 17 до 64. Экспорт проверяет каждое решение по символьному размеру на всём объявленном диапазоне, и решение, которое меняется, — нарушение ограничения, о котором он сообщает с предложением исправления. Исправить это можно, объявив диапазон по одну сторону от 16 или экспортировав два случая по отдельности. B делает <code>torch.jit.trace</code>, ничего не сообщая; для C программист должен написать <code>torch.cond</code>.</p></details>
 </div>
 
 </div>
@@ -278,15 +289,15 @@ Guards: <span class="n">15</span>
 <div class="xp" id="x-toyc-1" data-ch="toyc" data-k="num" data-lv="1">
 <p class="q">В игрушечном языке <code>input a[64, 1]</code> и <code>input b[256]</code>. Какова форма <code>a + b</code>?</p>
 <div class="xin"><label><span>Строк</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>Столбцов</span><input type="text" inputmode="numeric" data-f="c" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Формы выравниваются справа; измерение длины 1 или отсутствующее растягивается. См. <a href="toyc.html#shapes">формы проверяются до запуска</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>[<span data-v="toyc-1.r"></span>, <span data-v="toyc-1.c"></span>], вычислено <code>TC.compile</code> на этой странице. b выравнивается по последней оси и повторяется по 64 строкам; ось длины 1 у a растягивается на 256 столбцов. Элемент (i, j) равен a[i] + b[j]: внешняя сумма, и ни один операнд не копируется.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Формы выравниваются справа; измерение длины 1 или отсутствующее растягивается. См. раздел <a href="toyc.html#shapes">«Формы проверяются до запуска»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>[<span data-v="toyc-1.r"></span>, <span data-v="toyc-1.c"></span>], вычислено игрушечным компилятором на этой странице. b выравнивается по последней оси и повторяется по 64 строкам; ось длины 1 у a растягивается на 256 столбцов. Элемент (i, j) равен a[i] + b[j], и получается внешняя сумма без копирования операндов.</p></details>
 </div>
 
 <div class="xp" id="x-toyc-2" data-ch="toyc" data-k="num" data-lv="1">
 <p class="q">При <code>x[64, 128]</code>, <code>W[128, 256]</code> и <code>b[256]</code> сколько узлов-операций (не входов и не параметров) строит игрушечный компилятор для <code>y = sigmoid(x @ W + b) + tanh(x @ W + b)</code>?</p>
 <div class="xin"><label><span>Операций</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Замечает ли парсер повтор? См. <a href="toyc.html#predict">прогноз главы</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="toyc-2.n"></span>: умножение и сложение дважды, затем sigmoid, tanh и последнее сложение. Парсер переводит; найти повторённое <code>x @ W + b</code> — дело устранения общих подвыражений, прохода главы 4.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Замечает ли парсер повтор? См. <a href="toyc.html#predict">вопрос «Предскажите» главы</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="toyc-2.n"></span>: умножение и сложение дважды, затем sigmoid, tanh и последнее сложение. Парсер переводит; найти повторённое <code>x @ W + b</code> — дело устранения общих подвыражений, прохода главы 4.</p></details>
 </div>
 
 <div class="xp" id="x-toyc-3" data-ch="toyc" data-k="num" data-lv="2">
@@ -298,7 +309,7 @@ Guards: <span class="n">15</span>
 </span><span class="ln" style="--i:0">y = h + b
 </span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Строка</span><input type="text" inputmode="numeric" data-f="l" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Форма каждого узла вычисляется при его создании, а трансляция выравнивает формы справа.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Форма каждого узла вычисляется при его создании, а расширение форм (broadcasting) выравнивает формы справа.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>Строка <span data-v="toyc-3.l"></span>: <code><span data-v="toyc-3.m"></span></code>. h имеет форму [64, 256]; b формы [64] выравнивается по последней оси, 256, и они различаются, причём ни одна не равна 1. Объявить b[64] в строке 3 законно; ошибочно только его использование. Смещение на строку объявляют как [64, 1].</p></details>
 </div>
 
@@ -307,11 +318,11 @@ Guards: <span class="n">15</span>
 <div class="tcw"><label class="lbl" for="t-toyc-4">Ваша программа</label><textarea id="t-toyc-4" spellcheck="false" autocomplete="off" autocapitalize="off">input x[32, 64]
 y = x * 2
 output y</textarea></div>
-<details class="reveal"><summary>Подсказка</summary><p>Редукция сохраняет свою ось длиной 1, поэтому её результат транслируется обратно на тензор, из которого получен.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Редукция сохраняет свою ось длиной 1, поэтому при расширении форм её результат растягивается обратно до тензора, из которого получен.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">32</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0">m = <span class="f">max</span>(x, axis=<span class="n">1</span>)
 </span><span class="ln" style="--i:0">s = <span class="f">sum</span>(<span class="f">exp</span>(x - m), axis=<span class="n">1</span>)
-</span><span class="ln" style="--i:0"><span class="k">output</span> s</span></code></pre></div><p><code>x - m</code> — это [32, 64] минус [32, 1]; сумма сохраняет свою ось, [32, 1]. Это log-sum-exp каждой строки без логарифма.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> s</span></code></pre></div><p><code>x - m</code> — это [32, 64] минус [32, 1]; сумма сохраняет свою ось, [32, 1]. Это log-sum-exp каждой строки без логарифма.</p></details>
 </div>
 
 </div>
@@ -326,15 +337,15 @@ output y</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-passes-1" data-ch="passes" data-k="mc" data-lv="2" data-right="b">
-<p class="q">Игрушечный упрощатель переписывает <code>x + 0</code> в <code>x</code>. Для каких значений float32 стороны различаются?</p>
+<p class="q">Проход упрощения игрушечного компилятора переписывает <code>x + 0</code> в <code>x</code>. Для каких значений float32 стороны различаются?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>Ни для каких: прибавление нуля никогда не меняет число</button>
 <button class="btn" type="button" data-o="b"><b>B</b>Только для x = −0: −0 + 0 даёт +0</button>
 <button class="btn" type="button" data-o="c"><b>C</b>Для NaN и бесконечностей</button>
 <button class="btn" type="button" data-o="d"><b>D</b>Для субнормальных чисел, которые сложение сбрасывает в ноль</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Пройдите правила IEEE для особых значений. Их перебирает <a href="passes.html#ieee">проверка тождеств</a> главы 4.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>B. При округлении к ближайшему (−0) + (+0) = +0, так что переписывание меняет знак нуля. NaN + 0 — это NaN, ∞ + 0 — это ∞, как и x; сложение по IEEE не сбрасывает субнормальные числа (это делает только режим flush-to-zero). <code>x − 0</code> → <code>x</code> точно для любого x, включая −0. LLVM применяет <code>x + 0.0</code> → <code>x</code> только с флагом nsz; игрушечный компилятор, как и большинство тензорных компиляторов, знаком нуля пренебрегает.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Пройдите правила IEEE для особых значений. Их перебирает раздел <a href="passes.html#ieee">«Какие тождества верны в плавающей точке»</a> главы 4.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>B. При округлении к ближайшему (−0) + (+0) = +0, так что переписывание меняет знак нуля. NaN + 0 — это NaN, ∞ + 0 — это ∞, как и x; сложение по IEEE не сбрасывает субнормальные числа (это делает только режим flush-to-zero). <code>x − 0</code> → <code>x</code> точно для любого x, включая −0. LLVM применяет <code>x + 0.0</code> → <code>x</code> только с флагом nsz; игрушечный компилятор, как и большинство тензорных компиляторов, знаком нуля пренебрегает.</p></details>
 </div>
 
 <div class="xp" id="x-passes-2" data-ch="passes" data-k="num" data-lv="1">
@@ -348,15 +359,15 @@ output y</textarea></div>
 </span><span class="ln" style="--i:0">y = u + h
 </span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Повторов</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>Осталось операций</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>CSE обходит узлы по порядку, поэтому, когда произведение слито, у сложения над ним тоже совпадает ключ. См. <a href="passes.html#cse">CSE</a> и <a href="passes.html#dce">DCE</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>CSE находит <span data-v="passes-2.r"></span>: второе умножение, сложение и relu повторяют первые и сливаются снизу вверх за один обход. Затем DCE удаляет их и <code>tanh(h)</code>, который не читает ни один выход: из <span data-v="passes-2.s"></span> операций остаётся <span data-v="passes-2.n"></span> (умножение, сложение, relu, mul, сложение), подсчитано <code>TC.cse</code> и <code>TC.dce</code> на этой странице.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>CSE обходит узлы по порядку, поэтому, когда произведение слито, у сложения над ним тоже совпадает ключ. См. разделы <a href="passes.html#cse">«Устранение общих подвыражений»</a> и <a href="passes.html#dce">«Мёртвый код и разложение»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>CSE находит <span data-v="passes-2.r"></span>, потому что второе умножение, сложение и relu повторяют первые и сливаются снизу вверх за один обход. Затем DCE удаляет их и <code>tanh(h)</code>, который не читает ни один выход, и из <span data-v="passes-2.s"></span> операций остаётся <span data-v="passes-2.n"></span> (умножение, сложение, relu, mul, сложение), подсчитано проходами CSE и DCE игрушечного компилятора на этой странице.</p></details>
 </div>
 
 <div class="xp" id="x-passes-3" data-ch="passes" data-k="num" data-lv="2">
 <p class="q">При <code>input x[64, 64]</code> и <code>y = x * (3 - 2) + (4 / 2 - 2)</code> сколько операций остаётся после свёртки, упрощения, CSE и DCE?</p>
 <div class="xin"><label><span>Осталось операций</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Свёртка создаёт константы, которые нужны упрощению. См. <a href="passes.html#fold">свёртка констант и алгебраическое упрощение</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="passes-3.n"></span>. Свёртка вычисляет 3 − 2 = 1, 4 / 2 = 2 и 2 − 2 = 0 (свёрток: <span data-v="passes-3.f"></span>). Упрощение видит x × 1 и перенаправляет его пользователей на x; сложение теперь читает x и константу 0, и x + 0 тоже становится x. DCE удаляет остальное: выход — это сам вход.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Свёртка создаёт константы, которые нужны упрощению. См. раздел <a href="passes.html#fold">«Свёртка констант и алгебраическое упрощение»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="passes-3.n"></span>. Свёртка вычисляет 3 − 2 = 1, 4 / 2 = 2 и 2 − 2 = 0 (свёрток: <span data-v="passes-3.f"></span>). Упрощение видит x × 1 и перенаправляет его пользователей на x; сложение теперь читает x и константу 0, и x + 0 тоже становится x. DCE удаляет остальное, и выход совпадает со входом.</p></details>
 </div>
 
 <div class="xp" id="x-passes-4" data-ch="passes" data-k="tc" data-lv="3">
@@ -371,7 +382,7 @@ output y</textarea></div>
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
 </span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
-</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Обе версии сливают второе умножение. Только сортирующая видит, что у <code>b + x @ W</code> те же операнды, что у <code>x @ W + b</code>, и тогда relu над ним тоже повторяется: три слияния против одного. Сортировка — дешёвая каноническая форма; каноникализация MLIR, например, переносит константы вправо в коммутативных операциях, чтобы больше шаблонов совпадало.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Обе версии сливают второе умножение. Только сортирующая видит, что у <code>b + x @ W</code> те же операнды, что у <code>x @ W + b</code>, и тогда relu над ним тоже повторяется, так что объединений три против одного. Сортировка — дешёвая каноническая форма. Каноникализация MLIR, например, переносит константы вправо в коммутативных операциях, чтобы больше шаблонов совпадало.</p></details>
 </div>
 
 </div>
@@ -388,8 +399,8 @@ output y</textarea></div>
 <div class="xp" id="x-fusion-1" data-ch="fusion" data-k="num" data-lv="1">
 <p class="q">Цепочка из четырёх поэлементных операций над 2²⁴ числами float32. Сколько МиБ проходит через память без слияния, по ядру на операцию, и со слиянием в одно ядро?</p>
 <div class="xin"><label><span>Без слияния, МиБ</span><input type="text" inputmode="decimal" data-f="u" autocomplete="off"></label><label><span>Со слиянием, МиБ</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>2²⁴ чисел float — это 64 МиБ. Каждое ядро читает свой вход и пишет свой выход один раз.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Без слияния каждое ядро читает и пишет по 64 МиБ: 4 × 128 = <span data-v="fusion-1.u"></span> МиБ. Со слиянием одно чтение и одна запись, <span data-v="fusion-1.f"></span> МиБ. При 2 ТБ/с это около 0,27 мс против 0,07 мс <span class="tag mod">модель</span>; арифметика, несколько операций на элемент, почти не важна ни там, ни там (<a href="fusion.html#why">почему слияние окупается</a>).</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>2²⁴ чисел float — это 64 МиБ. Каждое ядро читает свой вход и пишет свой выход один раз.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Без слияния каждое ядро читает и пишет по 64 МиБ: 4 × 128 = <span data-v="fusion-1.u"></span> МиБ. Со слиянием одно чтение и одна запись, <span data-v="fusion-1.f"></span> МиБ. При 2 ТБ/с это около 0,27 мс против 0,07 мс <span class="tag mod">модель</span>; арифметика, несколько операций на элемент, почти не важна ни там, ни там (см. раздел <a href="fusion.html#why">«Почему слияние окупается»</a>).</p></details>
 </div>
 
 <div class="xp" id="x-fusion-2" data-ch="fusion" data-k="num" data-lv="2">
@@ -404,8 +415,8 @@ output y</textarea></div>
 </span><span class="ln" style="--i:0">y = <span class="f">softmax</span>(z, axis=<span class="n">1</span>)
 </span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Все правила</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Без эпилога</span><input type="text" inputmode="numeric" data-f="e" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Умножение матриц начинает ядро, и к нему присоединяются его поэлементные пользователи; softmax — прогноз главы. См. <a href="fusion.html#kinds">пять видов слияния</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="fusion-2.k"></span> со всеми правилами: <code>x @ W1</code> со смещением и relu, <code>h @ W2</code> со смещением и softmax в четырёх (максимум; вычитание с экспонентой; сумма; деление). Без правила эпилога каждое сложение со смещением начинает своё ядро, а relu всё равно к нему присоединяется: <span data-v="fusion-2.e"></span>. Подсчитано <code>TC.fuse</code> на этой странице.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Умножение матриц начинает ядро, и к нему присоединяются его поэлементные пользователи; softmax — вопрос «Предскажите» этой главы. См. раздел <a href="fusion.html#kinds">«Пять видов слияния»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="fusion-2.k"></span> со всеми правилами: <code>x @ W1</code> со смещением и relu, <code>h @ W2</code> со смещением и softmax в четырёх: максимум, вычитание с экспонентой, сумма и деление. Без правила эпилога каждое сложение со смещением начинает своё ядро, а relu всё равно к нему присоединяется: <span data-v="fusion-2.e"></span>. Подсчитано проходом слияния игрушечного компилятора на этой странице.</p></details>
 </div>
 
 <div class="xp" id="x-fusion-3" data-ch="fusion" data-k="mc" data-lv="1" data-right="c">
@@ -415,8 +426,8 @@ output y</textarea></div>
 <button class="btn" type="button" data-o="b"><b>B</b>Сгенерированное ядро считает в float64</button>
 <button class="btn" type="button" data-o="c"><b>C</b>Постоянные затраты скомпилированного вызова больше, чем время этого маленького ядра</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Сравните число ядер. Что остаётся сэкономить компилятору? См. <a href="fusion.html#recorded">записанный раздел</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>C. Библиотечный softmax — уже одно ядро, сливать нечего, и профилировщик в обоих случаях насчитывает одно ядро. Скомпилированный вызов добавляет работу на процессоре при каждом вызове (проверку охран, выполнение сгенерированной обёртки, запуск ядра), а записанные времена включают стоимость запуска каждого вызова. На самой большой форме они различаются на несколько процентов. Компилятор стоит звать на то, что он может слить.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Сравните число ядер. Что остаётся сэкономить компилятору? См. раздел <a href="fusion.html#recorded">«Записано: TorchInductor на настоящей видеокарте»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>C. Библиотечный softmax — уже одно ядро, сливать нечего, и профилировщик в обоих случаях насчитывает одно ядро. Скомпилированный вызов добавляет работу на процессоре при каждом вызове (проверку охранных условий, выполнение сгенерированной обёртки, запуск ядра), а записанные времена включают стоимость запуска каждого вызова. На самой большой форме они различаются на несколько процентов. Компилятор стоит применять там, где есть что слить.</p></details>
 </div>
 
 <div class="xp" id="x-fusion-4" data-ch="fusion" data-k="tc" data-lv="3">
@@ -433,7 +444,7 @@ output h</textarea></div>
 </span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
 </span><span class="ln" style="--i:0">t = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">2</span>), axis=<span class="n">1</span>)
 </span><span class="ln" style="--i:0"><span class="k">output</span> h
-</span><span class="ln" style="--i:0"><span class="k">output</span> t</span></code></pre></div><p>Два ядра: умножение со смещением и relu и сумма с <code>exp(x * 2)</code> в качестве пролога. Без поэлементного правила своё ядро нужно и relu, и экспоненте (4). Без пролога сумма стоит отдельно (3). Без эпилога сложение со смещением начинает ядро (3). Правила независимы, потому что применяются к разным рёбрам.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> t</span></code></pre></div><p>У этой программы два ядра: умножение со смещением и relu и сумма с <code>exp(x * 2)</code> в качестве пролога. Без поэлементного правила своё ядро нужно и relu, и экспоненте (4). Без пролога сумма стоит отдельно (3). Без эпилога сложение со смещением начинает ядро (3). Правила независимы, потому что применяются к разным рёбрам.</p></details>
 </div>
 
 </div>
@@ -448,29 +459,29 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-schedules-1" data-ch="schedules" data-k="num" data-lv="1">
-<p class="q">Умножение матриц, разбитое на тайлы T по всем трём циклам, работает одновременно с тремя блоками T × T из float32. При каком наибольшем T три блока вместе помещаются в кэш L1 на 32 КиБ?</p>
+<p class="q">Умножение матриц, разбитое на тайлы T по всем трём циклам, работает одновременно с тремя блоками T × T из float32. При каком наибольшем T три блока вместе помещаются в кэш L1 на 32 КиБ?</p>
 <div class="xin"><label><span>T</span><input type="text" inputmode="numeric" data-f="t" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>3 · T² · 4 байта ≤ 32 768. См. <a href="schedules.html#tiling">тайлинг</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>T² ≤ 2730,7, значит T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> байт). На практике берут кратное ширине вектора, здесь 32, и оставляют запас: настоящий кэш наборно-ассоциативный, и в нём живут и другие данные.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>3 · T² · 4 байта ≤ 32 768. См. раздел <a href="schedules.html#tiling">«Тайлинг: блок, который помещается, и цена мелких блоков»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>T² ≤ 2730,7, значит T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> байт). На практике берут кратное ширине вектора, здесь 32, и оставляют запас, потому что настоящий кэш наборно-ассоциативный и в нём живут и другие данные.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-2" data-ch="schedules" data-k="mc" data-lv="1" data-right="c">
-<p class="q"><code>C(i, j) += A(i, k) * B(k, j)</code> получает расписание в нотации Halide и выполняется на восьми потоках. Какая одна директива делает результат неверным?</p>
+<p class="q"><code>C(i, j) += A(i, k) * B(k, j)</code> получает расписание в нотации Halide. Какая директива сделала бы результат неверным, если бы её выполнили как написано на восьми потоках?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b><code>C.parallel(i)</code></button>
 <button class="btn" type="button" data-o="b"><b>B</b><code>C.unroll(k)</code></button>
 <button class="btn" type="button" data-o="c"><b>C</b><code>C.parallel(k)</code></button>
 <button class="btn" type="button" data-o="d"><b>D</b><code>C.reorder(j, k, i)</code>, чтобы j стал внутренним</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Какие итерации пишут один и тот же элемент? См. <a href="schedules.html#think">«Подумайте»</a> главы 6.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>C. Каждая итерация k обновляет один и тот же C[i][j]: два потока могут прочитать одно старое значение, и одна сумма потеряется. Итерации i пишут разные строки; раскрутка сохраняет порядок сложений; reorder в порядке аргументов Halide делает j внутренним, что меняет порядок циклов, но не порядок сложений для каждого элемента. Halide отказывается распараллеливать переменную редукции, если обновление не объявлено атомарным.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Какие итерации пишут один и тот же элемент? См. раздел <a href="schedules.html#think">«Подумайте»</a> главы 6.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>C. Каждая итерация k обновляет один и тот же C[i][j], поэтому два потока могут прочитать одно старое значение, и одна сумма потеряется. Итерации i пишут разные строки, а развёртка сохраняет порядок сложений. reorder в порядке аргументов Halide делает j внутренним, что меняет порядок циклов, но не порядок сложений для каждого элемента. Halide отказывается распараллеливать переменную редукции, если обновление не объявлено атомарным.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-3" data-ch="schedules" data-k="num" data-lv="3">
-<p class="q">Матрица 32 × 32 из float32, хранящаяся по строкам, читается по столбцам: <code>for j, for i: read M[i][j]</code>. Кэш полностью ассоциативный, LRU, строки по 64 байта. Сколько из 1024 чтений промахиваются при 1 КиБ кэша (16 строк) и при 2 КиБ (32 строки)?</p>
-<div class="xin"><label><span>Промахов, 1 КиБ</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>Промахов, 2 КиБ</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Строка матрицы — 128 байт, две строки кэша. Чтение попадает ровно тогда, когда его расстояние повторного использования, число различных строк кэша, затронутых с прошлого чтения той же строки, меньше числа строк кэша (<a href="schedules.html#locality">локальность, измеренная расстоянием повторного использования</a>).</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Столбец j читает по одной строке кэша в каждой из 32 строк матрицы. Столбцу j + 1 нужны те же 32 строки кэша (при j &lt; 15; затем вторые строки кэша каждой строки матрицы), и к каждой он возвращается через 31 другую: расстояние 31. При 16 строках промахивается каждое чтение: <span data-v="schedules-3.a"></span>. При 32 строках промахивается только первое чтение каждой из 64 строк: <span data-v="schedules-3.b"></span>. Оба числа дала симуляция LRU на этой странице <span class="tag mod">модель</span>. Одна гистограмма расстояний даёт промахи для всех размеров кэша сразу.</p></details>
+<p class="q">Матрица 32 × 32 из float32, хранящаяся по строкам, читается по столбцам: <code>for j, for i: read M[i][j]</code>. Кэш полностью ассоциативный, LRU, строки по 64 байта. Сколько из 1024 чтений промахиваются при 1 КиБ кэша (16 строк) и при 2 КиБ (32 строки)?</p>
+<div class="xin"><label><span>Промахов, 1 КиБ</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>Промахов, 2 КиБ</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Строка матрицы — 128 байт, две строки кэша. Чтение попадает тогда и только тогда, когда его расстояние повторного использования, число различных строк кэша, затронутых с прошлого чтения той же строки кэша, меньше числа строк в кэше (см. раздел <a href="schedules.html#locality">«Локальность, измеренная расстоянием повторного использования»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Столбец j читает по одной строке кэша в каждой из 32 строк матрицы. Столбцу j + 1 нужны те же 32 строки кэша (при j &lt; 15; затем вторые строки кэша каждой строки матрицы), и к каждой он возвращается через 31 другую, а значит, расстояние повторного использования равно 31. При 16 строках промахивается каждое чтение: <span data-v="schedules-3.a"></span>. При 32 строках промахивается только первое чтение каждой из 64 строк: <span data-v="schedules-3.b"></span>. Оба числа дала симуляция LRU на этой странице <span class="tag mod">модель</span>. Одна гистограмма расстояний даёт промахи для всех размеров кэша сразу.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-4" data-ch="schedules" data-k="mc" data-lv="2">
@@ -481,8 +492,8 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b>T = 128</button>
 <button class="btn" type="button" data-o="d"><b>D</b>T = 512</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Две цены тянут в разные стороны: строки ореола, которые каждый тайл вычисляет заново, и размер буфера bx, который должен оставаться в кэше. См. <a href="schedules.html#compute-at">производитель и потребитель</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="schedules-4.best"></span>, <span data-v="schedules-4.ms"></span> мс. Все тайлы, в мс: <span data-v="schedules-4.t"></span>; вычисление всего bx заранее (root_rows) заняло <span data-v="schedules-4.rr"></span> мс, встраивание — <span data-v="schedules-4.il"></span> мс <span class="tag rec">записано</span>. Мелкие тайлы на каждые T строк заново вычисляют две строки ореола bx и крутят короткие внутренние циклы; крупным нужен буфер, который уже не остаётся в самом быстром кэше. Запись показывает времена, а не их причины.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Две цены тянут в разные стороны: граничные строки, которые каждый тайл вычисляет заново, и размер буфера bx, который должен оставаться в кэше. См. раздел <a href="schedules.html#compute-at">«Производитель и потребитель: где вычислять bx»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="schedules-4.best"></span>, <span data-v="schedules-4.ms"></span> мс. Все тайлы, в мс: <span data-v="schedules-4.t"></span>; вычисление всего bx заранее (root_rows) заняло <span data-v="schedules-4.rr"></span> мс, встраивание — <span data-v="schedules-4.il"></span> мс <span class="tag rec">записано</span>. Причин этих времён запись не показывает, их разбирает <a href="schedules.html#recorded">глава 6</a>. Граничные строки не объясняют, почему мелкие тайлы медленные: тайлы по 16 вычисляют заново вдвое меньше граничных строк, чем тайлы по 8, и всё равно намного медленнее тайлов по 32. Подходят оба других объяснения из главы: короткие внутренние циклы и строки тайла, которые соперничают за одни и те же наборы кэша. Крупным тайлам нужен буфер bx, который может уже не остаться в самом быстром кэше.</p></details>
 </div>
 
 </div>
@@ -499,8 +510,8 @@ output h</textarea></div>
 <div class="xp" id="x-polyhedral-1" data-ch="polyhedral" data-k="num" data-lv="1">
 <p class="q">Сколько итераций выполняет <code>for (i = 0; i &lt; N; i++) for (j = 0; j &lt;= i; j++)</code> при N = 100?</p>
 <div class="xin"><label><span>Точек</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>В строке i ровно i + 1 точек. См. <a href="polyhedral.html#domains">области итераций</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Σ (i + 1) по i = 0 … N − 1 = N(N + 1)/2 = <span data-v="polyhedral-1.n"></span>. Число целых точек в аффинной области — многочлен от N (в общем случае квазимногочлен): так полиэдральный инструмент считает работу, не перебирая её.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>В строке i ровно i + 1 точек. См. раздел <a href="polyhedral.html#domains">«Области итераций — многогранники»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Σ (i + 1) по i = 0 … N − 1 = N(N + 1)/2 = <span data-v="polyhedral-1.n"></span>. Число целых точек в аффинной области — многочлен от N (в общем случае квазимногочлен), и так полиэдральный инструмент считает работу, не перебирая её.</p></details>
 </div>
 
 <div class="xp" id="x-polyhedral-2" data-ch="polyhedral" data-k="mc" data-lv="1" data-right="b">
@@ -510,27 +521,27 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="b"><b>B</b>анти: запись после чтения</button>
 <button class="btn" type="button" data-o="c"><b>C</b>выходная: запись после записи</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Какой доступ идёт первым в исходном порядке? См. <a href="polyhedral.html#dependences">зависимости</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>B, антизависимость. Сначала читается старое значение; запись, которая не должна его обогнать, идёт позже, на расстоянии (1, −1). Она возникает из повторного использования памяти: запись результатов в новый массив её снимает, а истинную зависимость никакое переименование не снимет.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Какой доступ идёт первым в исходном порядке? См. раздел <a href="polyhedral.html#dependences">«Зависимости: истинные, антизависимости и зависимости по выходу»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>B, антизависимость. Сначала читается старое значение; запись, которая не должна его обогнать, идёт позже, на расстоянии (1, −1). Она возникает из повторного использования памяти. Запись результатов в новый массив её снимает, а истинную зависимость никакое переименование не снимет.</p></details>
 </div>
 
 <div class="xp" id="x-polyhedral-3" data-ch="polyhedral" data-k="num" data-lv="2">
 <p class="q">У гнезда циклов векторы расстояний (1, −2), (1, 0) и (2, −3). Скос (i, j) → (i, f·i + j) прибавляет ко второй компоненте первую, умноженную на f. При каком наименьшем целом f все компоненты становятся неотрицательными, чтобы полосу можно было разбить на тайлы?</p>
 <div class="xin"><label><span>f</span><input type="text" inputmode="numeric" data-f="f" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Каждому расстоянию (d₁, d₂) нужно f·d₁ + d₂ ≥ 0. См. <a href="polyhedral.html#skewing">почему тайлингу трафарета нужен скос</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Три условия: f ≥ 2, f ≥ 0 и f ≥ 1,5, значит f = <span data-v="polyhedral-3.f"></span>. Расстояния становятся (1, 0), (1, 2) и (2, 1): все компоненты неотрицательны, полоса полностью переставляема, и прямоугольные тайлы в скошенных координатах допустимы.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Каждому расстоянию (d₁, d₂) нужно f·d₁ + d₂ ≥ 0. См. раздел <a href="polyhedral.html#skewing">«Почему для тайлинга трафарета нужен скос»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Три условия: f ≥ 2, f ≥ 0 и f ≥ 1,5, значит f = <span data-v="polyhedral-3.f"></span>. Расстояния становятся (1, 0), (1, 2) и (2, 1). Все компоненты неотрицательны, поэтому полоса полностью переставляема, и прямоугольные тайлы в скошенных координатах допустимы.</p></details>
 </div>
 
 <div class="xp" id="x-polyhedral-4" data-ch="polyhedral" data-k="mc" data-lv="3" data-right="c">
-<p class="q">У трафарета из прогноза главы 7 расстояния (1, −1) и (0, 1). Какое новое расписание T, применяемое как (c₁, c₂) = T · (i, j), допустимо?</p>
+<p class="q">У трафарета (stencil) из вопроса «Предскажите» главы 7 расстояния (1, −1) и (0, 1). Какое новое расписание T, применяемое как (c₁, c₂) = T · (i, j), допустимо?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>[[0, 1], [1, 0]]: перестановка</button>
 <button class="btn" type="button" data-o="b"><b>B</b>[[1, 0], [0, −1]]: обращение внутреннего цикла</button>
 <button class="btn" type="button" data-o="c"><b>C</b>[[1, 1], [1, 0]]: волновые фронты c₁ = i + j</button>
 <button class="btn" type="button" data-o="d"><b>D</b>[[−1, 0], [0, 1]]: обращение внешнего цикла</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Допустимо, когда T · d лексикографически положительно для каждого расстояния d (<a href="polyhedral.html#legality">допустимость</a>).</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>C. T · d для каждого расстояния, ✓ — лексикографически положительно:<br><span data-v="polyhedral-4.t"></span><br>Волновой фронт оставляет обе зависимости направленными вперёд; каждое из остальных преобразований разворачивает хотя бы одну назад. Попробуйте любое из них в <a href="polyhedral.html">главной картинке главы</a>.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Допустимо, когда T · d лексикографически положительно для каждого расстояния d (см. раздел <a href="polyhedral.html#legality">«Допустимость: каждая стрелка должна указывать вперёд»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>C. T · d для каждого расстояния, ✓ — лексикографически положительно:<br><span data-v="polyhedral-4.t"></span><br>Волновой фронт оставляет обе зависимости направленными вперёд; каждое из остальных преобразований разворачивает хотя бы одну назад. Попробуйте любое из них в виджете в начале <a href="polyhedral.html">главы 7</a>.</p></details>
 </div>
 
 </div>
@@ -545,31 +556,31 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-matmul-1" data-ch="matmul" data-k="num" data-lv="1">
-<p class="q">Одно ядро на 3,0 ГГц с AVX-512 (16 дорожек float32) и двумя блоками FMA. Каков его пик в float32?</p>
-<div class="xin"><label><span>GFLOP/s</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Частота × дорожки × 2 флопа на FMA × число блоков FMA (<a href="matmul.html#peak">насколько близко к пику?</a>).</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>3,0 × 16 × 2 × 2 = <span data-v="matmul-1.p"></span> GFLOP/s <span class="tag mod">модель</span>, то же произведение, что в модели пика записи.</p></details>
+<p class="q">Одно ядро на 3,0 ГГц с AVX-512 (16 дорожек float32) и двумя блоками FMA. Каков его пик в float32?</p>
+<div class="xin"><label><span>ГФЛОП/с</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Частота × дорожки × 2 флопа на FMA × число устройств FMA (см. раздел <a href="matmul.html#peak">«Прежде чем читать дальше: насколько близко к пику?»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>3,0 × 16 × 2 × 2 = <span data-v="matmul-1.p"></span> ГФЛОП/с <span class="tag mod">модель</span>, то же произведение, что в модели пика записи.</p></details>
 </div>
 
 <div class="xp" id="x-matmul-2" data-ch="matmul" data-k="num" data-lv="2">
 <p class="q">У AVX2 16 векторных регистров по 8 чисел float. Микроядро держит в регистрах блок C размером MR × NR при NR = 24 числа (три вектора), и ему нужен ещё один регистр на каждый вектор B и один для размноженного элемента A. Каково наибольшее MR?</p>
 <div class="xin"><label><span>MR</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Считайте: MR · 3 аккумуляторов + 3 + 1 ≤ 16. См. <a href="matmul.html#ukernel">микроядро</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>MR · 3 + 4 ≤ 16 даёт MR = <span data-v="matmul-2.m"></span>: блок 4 × 24, 12 аккумуляторов, столько же, сколько у записанного 6 × 16. Двенадцать независимых цепочек — больше восьми, которые нужны двум блокам FMA с задержкой около 4 тактов.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Считайте: MR · 3 аккумуляторов + 3 + 1 ≤ 16. См. раздел <a href="matmul.html#ukernel">«Микроядро: блок C в регистрах»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>MR · 3 + 4 ≤ 16 даёт MR = <span data-v="matmul-2.m"></span>, блок 4 × 24 с 12 аккумуляторами, столько же, сколько у записанного 6 × 16. Двенадцать независимых цепочек — больше восьми, которые нужны двум блокам FMA с задержкой около 4 тактов.</p></details>
 </div>
 
 <div class="xp" id="x-matmul-3" data-ch="matmul" data-k="num" data-lv="2">
-<p class="q">Микроядро из MR = 8 строк на NR = 24 числа загружает MR + NR чисел на шаг k и выполняет 2 · MR · NR флопов. Какова его интенсивность между L1 и регистрами?</p>
+<p class="q">Микроядро из MR = 8 строк на NR = 24 числа загружает MR + NR чисел на шаг k и выполняет 2 · MR · NR флопов. Какова его интенсивность между L1 и регистрами?</p>
 <div class="xin"><label><span>Флоп/байт</span><input type="text" inputmode="decimal" data-f="i" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>4 байта на число float. См. <a href="matmul.html#roofline">каждая версия на модели крыши</a>.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>4 байта на число float. См. раздел <a href="matmul.html#roofline">«Каждая версия на модели roofline»</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>2 · 8 · 24 / (4 · (8 + 24)) = <span data-v="matmul-3.i"></span> флопа на байт, против около 2,2 у 6 × 16 и 1/6 у внутреннего цикла, который на каждое умножение-сложение загружает B и C и сохраняет C. Больший блок загружает меньше байт на флоп, пока хватает регистров.</p></details>
 </div>
 
-<div class="xp" id="x-matmul-4" data-ch="matmul" data-k="num" data-lv="3">
-<p class="q"><span class="tag rec">записано</span> При n = 2048 <code>ukr_avx2_omp</code> на 8 ядрах достигает <span data-v="matmul-4.g"></span> GFLOP/s. Он использует 256-битные FMA (8 дорожек), у каждого ядра два блока FMA, а модель пика в записи берёт частоту <span data-v="matmul-4.ghz"></span> ГГц. Какой процент своего собственного потолка он достигает?</p>
+<div class="xp" id="x-matmul-4" data-ch="matmul" data-k="num" data-lv="3" data-after="p-peak">
+<p class="q"><span class="tag rec">записано</span> При n = 2048 <code>ukr_avx2_omp</code> на 8 ядрах достигает <span data-v="matmul-4.g"></span> ГФЛОП/с. Он использует 256-битные FMA (8 дорожек), у каждого ядра процессора два устройства FMA, а модель пика в записи берёт частоту <span data-v="matmul-4.ghz"></span> ГГц. Какой процент своего собственного потолка он достигает?</p>
 <div class="xin"><label><span>Процент</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Его собственный потолок — 256-битный на 8 ядрах, а не 512-битный пик, который у процессора тоже есть.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Потолок: 8 × <span data-v="matmul-4.ghz"></span> × 8 × 2 × 2 = <span data-v="matmul-4.pk"></span> GFLOP/s; <span data-v="matmul-4.g"></span> от него — это <span data-v="matmul-4.f"></span> %. От 512-битного пика вышло бы вдвое меньше. Остаток разрыва — частота, которая под векторной нагрузкой на всех ядрах ниже максимальной, взятой в модели, и работа вокруг микроядра: упаковка, края, барьеры.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Его собственный потолок — 256-битный на 8 ядрах, а не 512-битный пик, который у процессора тоже есть.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Потолок: 8 × <span data-v="matmul-4.ghz"></span> × 8 × 2 × 2 = <span data-v="matmul-4.pk"></span> ГФЛОП/с; <span data-v="matmul-4.g"></span> от него — это <span data-v="matmul-4.f"></span> %. От 512-битного пика вышло бы вдвое меньше. Остаток разрыва — частота, которая под векторной нагрузкой на всех ядрах ниже максимальной, взятой в модели, и работа вокруг микроядра: упаковка, обработка краёв и барьеры.</p></details>
 </div>
 
 </div>
@@ -591,24 +602,24 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b>parallel, parallel, reduction</button>
 <button class="btn" type="button" data-o="d"><b>D</b>reduction, reduction, parallel</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Измерение параллельное, если разные его значения пишут разные элементы выхода. См. <a href="mlir.html#structured">структурированные операции</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>C. d0 и d1 выбирают элемент C; d2 — это k суммы, и все его значения накапливаются в один и тот же элемент. Отображения: (d0, d2) для A, (d2, d1) для B и (d0, d1) для C, как в записанном боковом виде 02_generic.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Измерение параллельное, если разные его значения пишут разные элементы выхода. См. раздел <a href="mlir.html#structured">«Структурированные операции: отображения индексов и типы итераторов»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>C. d0 и d1 выбирают элемент C; d2 — это k суммы, и все его значения накапливаются в один и тот же элемент. Отображения: (d0, d2) для A, (d2, d1) для B и (d0, d1) для C, как в записанной боковой ветви 02_generic.</p></details>
 </div>
 
 <div class="xp" id="x-mlir-2" data-ch="mlir" data-k="mc" data-lv="2" data-right="a">
-<p class="q">В форме linalg для <code>h = x @ W + b</code> с x[64, 128], W[128, 256] и b[256] сложение со смещением — это <code>linalg.generic</code> по (d0, d1) для результата [64, 256]. Каково отображение индексов для b?</p>
+<p class="q">В форме linalg для <code>h = x @ W + b</code> с x[64, 128], W[128, 256] и b[256] сложение со смещением — это <code>linalg.generic</code> по (d0, d1) для результата [64, 256]. Каково отображение индексов для b?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>(d0, d1) → (d1)</button>
 <button class="btn" type="button" data-o="b"><b>B</b>(d0, d1) → (d0)</button>
 <button class="btn" type="button" data-o="c"><b>C</b>(d0, d1) → (d0, d1)</button>
 <button class="btn" type="button" data-o="d"><b>D</b>(d0, d1) → (d1, d0)</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>От какого индекса результата зависит элемент b? См. <a href="mlir.html#from-toyc">граф игрушечного компилятора на linalg</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>A. У b по одному элементу на столбец, одинаковому для всех строк. В linalg трансляция — это отображение, которое отбрасывает измерение; статистика по строкам формы [64, 1] читалась бы как (d0, d1) → (d0, 0).</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>От какого индекса результата зависит элемент b? См. раздел <a href="mlir.html#from-toyc">«Граф игрушечного компилятора, записанный в linalg»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>A. У b по одному элементу на столбец, одинаковому для всех строк. В linalg расширение форм — это отображение, которое отбрасывает измерение; статистика по строкам формы [64, 1] читалась бы как (d0, d1) → (d0, 0).</p></details>
 </div>
 
 <div class="xp" id="x-mlir-3" data-ch="mlir" data-k="num" data-lv="2">
-<p class="q">В диалекте LLVM memref ранга r передаётся полями своего дескриптора: выделенный указатель, выровненный указатель, смещение, r размеров и r шагов. Сколько аргументов принимает записанная <code>relu_mm</code>, если A, B и C — 256 × 256, а смещение — 256?</p>
+<p class="q">В диалекте LLVM memref ранга r передаётся полями своего дескриптора: выделенный указатель, выровненный указатель, смещение, r размеров и r шагов. Сколько аргументов принимает записанная <code>relu_mm</code>, если A, B и C — 256 × 256, а смещение — 256?</p>
 <div class="xin"><label><span>Аргументов</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>3 + 2r полей на memref.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>3 · (3 + 2·2) + (3 + 2·1) = <span data-v="mlir-3.n"></span>. Записанная сигнатура этапа 10:</p>
@@ -616,10 +627,10 @@ output h</textarea></div>
 </div>
 
 <div class="xp" id="x-mlir-4" data-ch="mlir" data-k="num" data-lv="3">
-<p class="q">Ядро по расписанию держит в регистрах тайл C размером 8 × 32 из float32. Каждый шаг k — внешнее произведение: 8 значений A на строку из 32 значений B, прибавленное к тайлу. Сколько 512-битных регистров (по 16 чисел float) занимает тайл и сколько инструкций FMA нужно на 8 шагов одного тайла по k?</p>
+<p class="q">Ядро по расписанию держит в регистрах тайл C размером 8 × 32 из float32. Каждый шаг k — внешнее произведение: 8 значений A на строку из 32 значений B, прибавленное к тайлу. Сколько 512-битных регистров (по 16 чисел float) занимает тайл и сколько инструкций FMA нужно на 8 шагов одного тайла по k?</p>
 <div class="xin"><label><span>Регистров</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>FMA</span><input type="text" inputmode="numeric" data-f="f" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Одно внешнее произведение обновляет каждый регистр тайла один раз, с одним размноженным элементом A.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>8 строк × 32 числа / 16 = <span data-v="mlir-4.r"></span> регистров (zmm8 — zmm23 в записанном ассемблере). Одно внешнее произведение — одна FMA на регистр, 16; восемь произведений дают <span data-v="mlir-4.f"></span>. Запись насчитывает <span data-v="mlir-4.z"></span> FMA над zmm в скомпилированной функции <span class="tag rec">записано</span> (<a href="mlir.html#recorded">глава 9, записанное</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>8 строк × 32 числа / 16 = <span data-v="mlir-4.r"></span> регистров (zmm8 — zmm23 в записанном ассемблере). Одно внешнее произведение — одна FMA на регистр, 16; восемь произведений дают <span data-v="mlir-4.f"></span>. Запись насчитывает <span data-v="mlir-4.z"></span> FMA над zmm в скомпилированной функции <span class="tag rec">записано</span> (глава 9, раздел <a href="mlir.html#recorded">«Записано: одно ядро, три понижения, замеры»</a>).</p></details>
 </div>
 
 </div>
@@ -636,22 +647,22 @@ output h</textarea></div>
 <div class="xp" id="x-codegen-1" data-ch="codegen" data-k="num" data-lv="1">
 <p class="q">Векторизатор циклов выбрал ширину 8 и чередование 4 для цикла по n = 1000 числам float. Сколько итераций выполняет векторный цикл и сколько элементов остаётся на хвост?</p>
 <div class="xin"><label><span>Векторных итераций</span><input type="text" inputmode="numeric" data-f="v" autocomplete="off"></label><label><span>Осталось</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Одна векторная итерация обрабатывает ширина × чередование элементов (<a href="codegen.html#asm">чтение записанного ассемблера</a>).</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>8 × 4 = 32 элемента за итерацию: ⌊1000 / 32⌋ = <span data-v="codegen-1.v"></span> итерации покрывают 992, и <span data-v="codegen-1.r"></span> остаются хвостовому циклу. С масками AVX-512 хвост может быть одной итерацией под маской.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Одна векторная итерация обрабатывает ширина × чередование элементов (см. раздел <a href="codegen.html#asm">«Чтение записанного ассемблера»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>За итерацию обрабатывается 8 × 4 = 32 элемента, поэтому число итераций ⌊1000 / 32⌋ = <span data-v="codegen-1.v"></span>, они покрывают 992 элемента; остаток, <span data-v="codegen-1.r"></span>, достаётся хвостовому циклу. С масками AVX-512 хвост может быть одной итерацией под маской.</p></details>
 </div>
 
 <div class="xp" id="x-codegen-2" data-ch="codegen" data-k="num" data-lv="2">
 <p class="q"><code>for (i = 3; i &lt; n; i++) a[i] = a[i-3] * s;</code> Какую наибольшую ширину вектора, степень двойки, может взять векторизатор для этого цикла?</p>
 <div class="xin"><label><span>Ширина</span><input type="text" inputmode="numeric" data-f="v" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Группа из VF итераций безопасна, когда ни одна итерация в ней не читает того, что пишет другая из группы. См. <a href="codegen.html#legal">когда векторизация допустима</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Расстояние зависимости 3, значит VF ≤ 3, и наибольшая степень двойки — <span data-v="codegen-2.v"></span>. LLVM вычисляет эту наибольшую безопасную ширину по расстоянию; при расстоянии 1, как в записанной рекурренции, безопасной ширины нет.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Группа из VF итераций безопасна, когда ни одна итерация в ней не читает того, что пишет другая из группы. См. раздел <a href="codegen.html#legal">«Когда векторизация допустима»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Расстояние зависимости 3, значит VF ≤ 3, и наибольшая степень двойки — <span data-v="codegen-2.v"></span>. LLVM вычисляет эту наибольшую безопасную ширину по расстоянию; при расстоянии 1, как в записанной рекурренции, безопасной ширины нет.</p></details>
 </div>
 
 <div class="xp" id="x-codegen-3" data-ch="codegen" data-k="num" data-lv="2">
-<p class="q">Скалярное произведение n = 4096 чисел, задержка FMA 4 такта, два блока FMA. Модель: такты = max(n / (дорожки · аккумуляторы) · задержка, n / (дорожки · 2)). Во сколько раз 4 аккумулятора по 8 дорожек быстрее одного скалярного аккумулятора?</p>
+<p class="q">Скалярное произведение n = 4096 чисел, задержка FMA 4 такта, два устройства FMA. Модель: такты = max(n / (дорожки · аккумуляторы) · задержка, n / (дорожки · 2)). Во сколько раз 4 аккумулятора по 8 дорожек быстрее одного скалярного аккумулятора?</p>
 <div class="xin"><label><span>Ускорение</span><input type="text" inputmode="decimal" data-f="s" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Первое слагаемое — длина самой длинной цепочки зависимостей, второе — пропускная способность блоков. См. <a href="codegen.html#reduce">сумма, задержка и -ffast-math</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Скалярно: max(4096 · 4, 2048) = <span data-v="codegen-3.c1"></span> тактов, упор в задержку. Восемь дорожек × четыре аккумулятора: max(128 · 4, 256) = <span data-v="codegen-3.c2"></span>, в <span data-v="codegen-3.s"></span> раза меньше <span class="tag mod">модель</span>. В записи сборка dot с <code>-ffast-math</code> в <span data-v="codegen-3.r"></span> раза быстрее сборки по умолчанию <span class="tag rec">записано</span>; модель не учитывает загрузки, цикл и итоговую горизонтальную сумму.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Первое слагаемое — длина самой длинной цепочки зависимостей, второе — пропускная способность блоков. См. раздел <a href="codegen.html#reduce">«Сумма, задержка и -ffast-math»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Скалярно число тактов max(4096 · 4, 2048) = <span data-v="codegen-3.c1"></span>, упор в задержку. Восемь дорожек × четыре аккумулятора: max(128 · 4, 256) = <span data-v="codegen-3.c2"></span>, в <span data-v="codegen-3.s"></span> раза меньше <span class="tag mod">модель</span>. В записи сборка dot с <code>-ffast-math</code> в <span data-v="codegen-3.r"></span> раза быстрее сборки по умолчанию <span class="tag rec">записано</span>; модель не учитывает загрузки, цикл и итоговую горизонтальную сумму.</p></details>
 </div>
 
 <div class="xp" id="x-codegen-4" data-ch="codegen" data-k="mc" data-lv="2" data-right="c">
@@ -677,24 +688,24 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-gpu-1" data-ch="gpu" data-k="num" data-lv="1">
-<p class="q">Умножение матриц на Triton при n = 4096 с BLOCK_M = BLOCK_N = 128. Сколько программ в сетке и, если на каждый из 68 SM видеокарты 2080 Ti помещается одна программа, сколько волн?</p>
+<p class="q">Умножение матриц на Triton при n = 4096 с BLOCK_M = BLOCK_N = 128. Сколько программ в сетке и, если на каждый из 68 SM видеокарты 2080 Ti помещается одна программа, сколько волн, если считать последнюю, неполную, за волну?</p>
 <div class="xin"><label><span>Программ</span><input type="text" inputmode="numeric" data-f="p" autocomplete="off"></label><label><span>Волн</span><input type="text" inputmode="numeric" data-f="w" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Волна — по одной программе на каждом SM; последняя может быть неполной. См. <a href="gpu.html">главную картинку главы</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>(4096 / 128)² = <span data-v="gpu-1.p"></span> программы; ⌈1024 / 68⌉ = <span data-v="gpu-1.w"></span> волн, и в последней всего 4 программы, пока 64 SM простаивают. Размеры тайлов выбирают с оглядкой на число SM.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Волна — по одной программе на каждом SM; последняя может быть неполной. См. сетку в виджете в начале <a href="gpu.html">главы 11</a>: там видна и дробная часть.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>(4096 / 128)² = <span data-v="gpu-1.p"></span> программы; ⌈1024 / 68⌉ = <span data-v="gpu-1.w"></span> волн, и в последней всего 4 программы, пока 64 SM простаивают. Если считать волны дробью, как виджет в начале главы 11, это 1024 / 68 ≈ 15,1, и проверка примет оба ответа. Размеры тайлов выбирают с оглядкой на число SM.</p></details>
 </div>
 
 <div class="xp" id="x-gpu-2" data-ch="gpu" data-k="num" data-lv="2">
-<p class="q">BLOCK_M = BLOCK_N = 128, BLOCK_K = 64, fp16. Сколько разделяемой памяти занимает одна стадия (тайл A и тайл B) и сколько стадий помещается в 64 КиБ, доступные блоку на Turing?</p>
+<p class="q">BLOCK_M = BLOCK_N = 128, BLOCK_K = 64, fp16. Сколько разделяемой памяти занимает одна стадия (тайл A и тайл B) и сколько стадий помещается в 64 КиБ, доступные блоку на Turing?</p>
 <div class="xin"><label><span>Одна стадия, КиБ</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Стадий помещается</span><input type="text" inputmode="numeric" data-f="s" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>2 байта на значение fp16. См. <a href="gpu.html#pipelining">разделяемая память и программная конвейеризация</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>(128·64 + 64·128) · 2 байта = <span data-v="gpu-2.k"></span> КиБ; помещается стадий: <span data-v="gpu-2.s"></span>. Это конфигурация из прогноза главы 11: Triton 3.2 не конвейеризует на sm_75, поэтому выделил по одному буферу на операнд, что бы ни говорил num_stages.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>2 байта на значение fp16. См. раздел <a href="gpu.html#pipelining">«Разделяемая память и программная конвейеризация»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>(128·64 + 64·128) · 2 байта = <span data-v="gpu-2.k"></span> КиБ; число стадий, которые помещаются, — <span data-v="gpu-2.s"></span>. Это конфигурация из вопроса «Предскажите» главы 11: Triton 3.2 не конвейеризует на sm_75, поэтому выделил по одному буферу на операнд, что бы ни говорил num_stages.</p></details>
 </div>
 
 <div class="xp" id="x-gpu-3" data-ch="gpu" data-k="num" data-lv="2">
 <p class="q">Аккумулятор fp32 тайла 128 × 128 равномерно распределён по потокам программы, по 32 на варп. Сколько регистров аккумулятора держит каждый поток при num_warps = 4 и при num_warps = 2?</p>
-<div class="xin"><label><span>4 варпа</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>2 варпа</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
+<div class="xin"><label><span>4 варпа</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>2 варпа</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>На этой видеокарте у потока может быть не больше 255 регистров.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>128·128 / (4·32) = <span data-v="gpu-3.a"></span>; при 2 варпах <span data-v="gpu-3.b"></span>, больше 255, допустимых для потока, ещё до адресов и операндов, так что ptxas вытесняет значения в локальную память. Это самая медленная конфигурация в записи автотюнинга главы 11.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>128·128 / (4·32) = <span data-v="gpu-3.a"></span>; при 2 варпах <span data-v="gpu-3.b"></span>, больше 255 регистров, допустимых для потока, ещё до адресов и операндов, поэтому аккумулятор не может оставаться в регистрах. В записи автотюнинга главы 11 каждая 2-варповая конфигурация этого тайла вытесняет значения в локальную память (spill), и самая медленная конфигурация записи — одна из них <span class="tag rec">записано</span>.</p></details>
 </div>
 
 <div class="xp" id="x-gpu-4" data-ch="gpu" data-k="mc" data-lv="2" data-right="b">
@@ -704,8 +715,8 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="b"><b>B</b>В слитые умножения-сложения на обычных ядрах</button>
 <button class="btn" type="button" data-o="c"><b>C</b>В вызов cuBLAS</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>Когда появился TF32? См. <a href="gpu.html#tensor">тензорные ядра</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>B. Тензорные ядра с TF32 появились в Ampere; на Turing <code>tl.dot</code> в fp32 — это FFMA на ядрах CUDA. Записанные умножения в fp32 у Triton и cuBLAS оба работают около пика карты в fp32, примерно 13,4 TFLOP/s, в несколько раз ниже fp16 на тензорных ядрах.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Когда появился TF32? См. раздел <a href="gpu.html#tensor">«Тензорные ядра: во что превращается tl.dot»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>B. Тензорные ядра с TF32 появились в Ampere; на Turing <code>tl.dot</code> в fp32 — это FFMA на ядрах CUDA. При n = 4096 записанные умножения в fp32 дают <span data-v="gpu-4.t"></span> ТФЛОП/с у Triton и <span data-v="gpu-4.c"></span> у cuBLAS <span class="tag rec">записано</span> при пике в fp32 около 13,4 ТФЛОП/с: cuBLAS близок к нему, Triton достигает <span data-v="gpu-4.p"></span> %, и оба в несколько раз ниже fp16 на тензорных ядрах.</p></details>
 </div>
 
 </div>
@@ -720,31 +731,31 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-autotune-1" data-ch="autotune" data-k="num" data-lv="1">
-<p class="q">Пространство главы 12: по 6 значений каждого из трёх размеров тайла, 6 порядков циклов и 4 коэффициента раскрутки. Сколько конфигураций?</p>
+<p class="q">Пространство главы 12: по 6 значений каждого из трёх размеров тайла, 6 порядков циклов и 4 коэффициента развёртки. Сколько конфигураций?</p>
 <div class="xin"><label><span>Конфигураций</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Независимые ручки перемножаются.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>6³ · 6 · 4 = <span data-v="autotune-1.n"></span>. По десятой доле секунды на измерение — меньше девяти минут: маленькое нарочно. Пространство с тайлами на нескольких уровнях для каждого цикла больше на много порядков (<a href="autotune.html#exhaust">почему не перепробовать всё</a>).</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Числа значений независимых параметров перемножаются.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>6³ · 6 · 4 = <span data-v="autotune-1.n"></span>. По десятой доле секунды на измерение — меньше девяти минут, и пространство нарочно сделано маленьким. Пространство с тайлами на нескольких уровнях для каждого цикла больше на много порядков (см. раздел <a href="autotune.html#exhaust">«Почему не перебрать всё»</a>).</p></details>
 </div>
 
 <div class="xp" id="x-autotune-2" data-ch="autotune" data-k="num" data-lv="2">
-<p class="q">Настройка ядра занимает 30 минут и экономит 0,2 мс на вызов. Через сколько вызовов она окупится?</p>
+<p class="q">Настройка ядра занимает 30 минут и экономит 0,2 мс на вызов. Через сколько вызовов она окупится?</p>
 <div class="xin"><label><span>Вызовов</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Время настройки, делённое на время, сэкономленное за вызов (<a href="autotune.html#cost">сколько стоит настройка</a>).</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>1800 с / 0,0002 с = <span data-v="autotune-2.n"></span> вызовов. Модель, которая обслуживает запросы весь день, набирает их быстро; форма, встреченная один раз в исследовательском скрипте, — никогда, поэтому тюнеры ведут журналы и используют их повторно.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Время настройки, делённое на время, сэкономленное за вызов (см. раздел <a href="autotune.html#cost">«Сколько стоит настройка»</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>1800 с / 0,0002 с = <span data-v="autotune-2.n"></span> вызовов. Модель, которая обслуживает запросы весь день, набирает их быстро; форма, встреченная один раз в исследовательском скрипте, — никогда, поэтому тюнеры ведут журналы и используют их повторно.</p></details>
 </div>
 
-<div class="xp" id="x-autotune-3" data-ch="autotune" data-k="num" data-lv="3">
-<p class="q">Важны только две ручки из пяти, у каждой 6 значений: 36 сочетаний. Сетка по 2 значения на ручку тратит 32 измерения и видит 4 из этих сочетаний. Сколько различных сочетаний двух ручек видят в среднем 32 случайные конфигурации?</p>
-<div class="xin"><label><span>Ожидаемо сочетаний</span><input type="text" inputmode="decimal" data-f="n" autocomplete="off"></label></div>
+<div class="xp" id="x-autotune-3" data-ch="autotune" data-k="num" data-lv="3" data-after="p-grid">
+<p class="q">Важны только два параметра из пяти, у каждого 6 значений: 36 сочетаний. Сетка по 2 значения на параметр тратит 32 измерения и видит 4 из этих сочетаний. Сколько различных сочетаний двух параметров видят в среднем 32 случайные конфигурации?</p>
+<div class="xin"><label><span>Ожидаемое число сочетаний</span><input type="text" inputmode="decimal" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Конкретное сочетание не попадает в одну случайную выборку с вероятностью 35/36.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>36 · (1 − (35/36)³²) = <span data-v="autotune-3.n"></span> против 4 у сетки. Это довод статьи «Random Search for Hyper-Parameter Optimization» и <a href="autotune.html#predict">прогноз</a> главы 12.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>36 · (1 − (35/36)³²) = <span data-v="autotune-3.n"></span> против 4 у сетки. Это довод статьи «Random Search for Hyper-Parameter Optimization» и <a href="autotune.html#predict">вопрос «Предскажите»</a> главы 12.</p></details>
 </div>
 
 <div class="xp" id="x-autotune-4" data-ch="autotune" data-k="num" data-lv="2">
-<p class="q">На Turing Triton 3.2 выделяет по одному буферу разделяемой памяти на операнд. Сколько байт нужно конфигурации в fp16 с BLOCK_M = 128, BLOCK_N = 256 и BLOCK_K = 128?</p>
+<p class="q">Конфигурация fp16: BLOCK_M = 128, BLOCK_N = 256, BLOCK_K = 128. Сколько байт занимает одна стадия (тайл A и тайл B)?</p>
 <div class="xin"><label><span>Байт</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Тайл A — BLOCK_M × BLOCK_K, тайл B — BLOCK_K × BLOCK_N.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>(128·128 + 128·256) · 2 = <span data-v="autotune-4.b"></span> байт, больше 65 536, доступных блоку. Записанный прогон этой конфигурации остановился с <span class="tag rec">записано</span> <code><span data-v="autotune-4.s"></span></code>. Автотюнер должен ловить такие точки и идти дальше.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Тайл A — BLOCK_M × BLOCK_K, тайл B — BLOCK_K × BLOCK_N.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>(128·128 + 128·256) · 2 = <span data-v="autotune-4.b"></span> байт, больше 65 536, доступных блоку. Не помещается даже одна стадия, что бы ни просил num_stages. Записанный прогон этой конфигурации остановился с такой ошибкой <span class="tag rec">записано</span>:</p><pre class="msg"><span data-v="autotune-4.s"></span></pre><p>Автотюнер должен ловить такие точки и идти дальше.</p></details>
 </div>
 
 </div>
@@ -759,31 +770,31 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-shapes-1" data-ch="shapes" data-k="num" data-lv="2">
-<p class="q">Пакеты всех размеров от 1 до 64 приходят одинаково часто. Сервер компилирует по версии на каждое кратное 8 (8, 16, …, 64) и дополняет каждый пакет до ближайшего. Какой процент вычисляемых строк — дополнение?</p>
+<p class="q">Пакеты всех размеров от 1 до 64 приходят одинаково часто. Сервер компилирует по версии на каждое кратное 8 (8, 16, …, 64) и дополняет каждый пакет до ближайшего. Какой процент вычисляемых строк — дополнение?</p>
 <div class="xin"><label><span>Дополнение, %</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Просуммируйте полезные и вычисляемые строки по 64 размерам. См. <a href="shapes.html#predict">прогноз главы</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Полезных строк <span data-v="shapes-1.u"></span>, вычисляемых <span data-v="shapes-1.c"></span>: дополнение <span data-v="shapes-1.p"></span> %, за 8 компиляций. Степеням двойки нужно было 7 компиляций, и они тратили впустую около четверти: в крупных корзинах лежит большинство пакетов, и важен именно их шаг.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Просуммируйте полезные и вычисляемые строки по 64 размерам. См. <a href="shapes.html#predict">вопрос «Предскажите» главы</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Полезных строк <span data-v="shapes-1.u"></span>, вычисляемых <span data-v="shapes-1.c"></span>: дополнение <span data-v="shapes-1.p"></span> %, за 8 компиляций. Степеням двойки нужно было 7 компиляций, и они тратили впустую около четверти. В крупных корзинах лежит большинство пакетов, поэтому потери определяет их шаг.</p></details>
 </div>
 
 <div class="xp" id="x-shapes-2" data-ch="shapes" data-k="num" data-lv="1">
 <p class="q">Веса 0,5, −1,27 и 0,031 квантуются в int8, симметрично, с одним масштабом на тензор: s = max|w| / 127, q = round(w / s). Во что превращаются 0,031 и −1,27?</p>
-<div class="xin"><label><span>q для 0,031</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>q для −1,27</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>См. <a href="shapes.html#quant">восьмибитные целые</a>.</p></details>
+<div class="xin"><label><span>q для 0,031</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>q для −1,27</span><input type="text" inputmode="text" data-f="b" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>См. раздел <a href="shapes.html#quant">«Восьмибитные целые: масштаб и нулевая точка»</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>s = 1,27 / 127 = <span data-v="shapes-2.s"></span>. 0,031 / s = 3,1 → <span data-v="shapes-2.a"></span>; −1,27 / s → <span data-v="shapes-2.b"></span>. После деквантования 0,031 возвращается как 0,03, ошибка <span data-v="shapes-2.e"></span>, тридцатая часть значения, тогда как 0,5 (50 шагов) почти точно. Больше всего теряют малые веса рядом с большим, поэтому веса получают масштаб на канал.</p></details>
 </div>
 
 <div class="xp" id="x-shapes-3" data-ch="shapes" data-k="num" data-lv="2">
-<p class="q">У fp8 e4m3 4 бита порядка со смещением 7 и 3 бита мантиссы. Старший порядок тоже хранит числа, кроме комбинации со всеми единичными битами мантиссы, которая означает NaN. Каково наибольшее конечное значение?</p>
+<p class="q">У fp8 e4m3 4 бита порядка со смещением 7 и 3 бита мантиссы. Старший порядок тоже хранит числа, кроме комбинации со всеми единичными битами мантиссы, которая означает NaN. Каково наибольшее конечное значение?</p>
 <div class="xin"><label><span>Наибольшее значение</span><input type="text" inputmode="decimal" data-f="m" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Значение = 1.mmm₂ × 2^(e − 7). См. <a href="shapes.html#formats">форматы с плавающей точкой короче 32 бит</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>Поле порядка 15 даёт 2⁸ = 256; наибольшая мантисса, которая не NaN, — 1.110₂ = 1,75: <span data-v="shapes-3.m"></span>. fp16 доходит до 65 504, bf16 — примерно до 3,4 · 10³⁸: тензору в e4m3 нужен масштаб, чтобы привести значения в диапазон.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Значение = 1.mmm₂ × 2^(e − 7). См. раздел <a href="shapes.html#formats">«Форматы с плавающей точкой короче 32 бит»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Поле порядка 15 даёт 2⁸ = 256; наибольшая мантисса, которая не NaN, — 1,110₂ = 1,75: <span data-v="shapes-3.m"></span>. fp16 доходит до 65 504, bf16 — примерно до 3,4 · 10³⁸. Тензору в e4m3 нужен масштаб, чтобы привести значения в диапазон.</p></details>
 </div>
 
 <div class="xp" id="x-shapes-4" data-ch="shapes" data-k="num" data-lv="2">
 <p class="q">Контрольные точки в сети из L = 64 слоёв: сохраняется каждая k-я активация, остальные активации отрезка пересчитываются во время обратного прохода. Память ≈ ⌈L / k⌉ + k активаций. При каком k она наименьшая и сколько это активаций?</p>
 <div class="xin"><label><span>k</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Активаций</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>См. <a href="shapes.html#train">обучение: активации и контрольные точки</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>⌈64 / k⌉ + k наименьшее при k = <span data-v="shapes-4.k"></span>: <span data-v="shapes-4.m"></span> активаций вместо 64, правило √L из статьи «Training Deep Nets with Sublinear Memory Cost», ценой примерно одного лишнего прямого прохода.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>См. раздел <a href="shapes.html#train">«Обучение: активации и контрольные точки»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>⌈64 / k⌉ + k наименьшее при k = <span data-v="shapes-4.k"></span>, и тогда хранится <span data-v="shapes-4.m"></span> активаций вместо 64. Это правило √L из статьи «Training Deep Nets with Sublinear Memory Cost», ценой примерно одного лишнего прямого прохода.</p></details>
 </div>
 
 </div>
@@ -801,28 +812,28 @@ output h</textarea></div>
 <p class="q">16 голов, длина последовательности 8192, fp16. Сколько МиБ занимает матрица оценок S?</p>
 <div class="xin"><label><span>МиБ</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Одна оценка на пару позиций, на каждую голову.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>16 · 8192² · 2 байта = <span data-v="attention-1.m"></span> МиБ. Выход softmax P — вторая матрица того же размера, живая одновременно с первой: записанная наивная версия на этой длине дошла до пика <span data-v="attention-1.pk"></span> МиБ <span class="tag rec">записано</span>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>16 · 8192² · 2 байта = <span data-v="attention-1.m"></span> МиБ. Выход softmax P — вторая матрица того же размера, живая одновременно с первой. Записанная наивная версия на этой длине дошла до пика <span data-v="attention-1.pk"></span> МиБ <span class="tag rec">записано</span>.</p></details>
 </div>
 
 <div class="xp" id="x-attention-2" data-ch="attention" data-k="num" data-lv="2">
-<p class="q">Онлайн-softmax по строке 1, 3, 2, 5 блоками по два. После первого блока m = 3 и l = e⁻² + 1. Какой множитель α масштабирует l на втором блоке и чему равно l в конце?</p>
+<p class="q">Онлайн softmax по строке 1, 3, 2, 5 блоками по два. После первого блока m = 3 и l = e⁻² + 1. Какой множитель α масштабирует l на втором блоке и чему равно l в конце?</p>
 <div class="xin"><label><span>α</span><input type="text" inputmode="decimal" data-f="al" autocomplete="off"></label><label><span>Итоговое l</span><input type="text" inputmode="decimal" data-f="l" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>α = exp(m − m′); l′ = l · α + Σ exp(xⱼ − m′) по новому блоку (<a href="attention.html#online">онлайн-softmax, вывод</a>).</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>α = exp(m − m′); l′ = l · α + Σ exp(xⱼ − m′) по новому блоку (раздел <a href="attention.html#online">«Онлайн softmax: вывод формулы»</a>).</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>Второй блок поднимает максимум до 5: α = exp(3 − 5) = <span data-v="attention-2.al"></span>. l = <span data-v="attention-2.l1"></span> · α + e⁻³ + e⁰ = <span data-v="attention-2.l"></span>, то же, что Σ exp(xⱼ − 5) по всей строке.</p></details>
 </div>
 
 <div class="xp" id="x-attention-3" data-ch="attention" data-k="num" data-lv="2">
 <p class="q"><span class="tag rec">записано</span> Внимание делает 4·S²·d флопов на голову. Записанное ядро на Triton заняло <span data-v="attention-3.us"></span> мкс при S = 4096, 16 головах и d = 64. Какая это скорость?</p>
-<div class="xin"><label><span>TFLOP/s</span><input type="text" inputmode="decimal" data-f="t" autocomplete="off"></label></div>
+<div class="xin"><label><span>ТФЛОП/с</span><input type="text" inputmode="decimal" data-f="t" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Два умножения по 2·S²·d на голову.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>16 · 4 · 4096² · 64 = <span data-v="attention-3.gf"></span> GFLOP за <span data-v="attention-3.us"></span> мкс: <span data-v="attention-3.t"></span> TFLOP/s. В собственном столбце записи — <span data-v="attention-3.rt"></span>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>16 · 4 · 4096² · 64 = <span data-v="attention-3.gf"></span> ГФЛОП за <span data-v="attention-3.us"></span> мкс: <span data-v="attention-3.t"></span> ТФЛОП/с. В собственном столбце записи — <span data-v="attention-3.rt"></span>.</p></details>
 </div>
 
 <div class="xp" id="x-attention-4" data-ch="attention" data-k="num" data-lv="3">
-<p class="q">Каузальное внимание при S = 2048 блоками 128 × 128. Сколько блоков вычисляет слитое ядро и сколько из них должны вычислять маску поэлементно?</p>
+<p class="q">Причинное внимание при S = 4096 блоками 64 × 64. Сколько блоков вычисляет слитое ядро и сколько из них должны вычислять маску поэлементно?</p>
 <div class="xin"><label><span>Вычисляется блоков</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>С маской</span><input type="text" inputmode="numeric" data-f="p" autocomplete="off"></label></div>
-<details class="reveal"><summary>Подсказка</summary><p>Блок выше диагонали не видит ни одного ключа, блок ниже — все. См. <a href="attention.html#think">«Подумайте»</a> главы.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>16 × 16 = 256 блоков. Блоки выше диагонали пропускаются, ниже — обходятся без маски: вычисляется 16 · 17 / 2 = <span data-v="attention-4.k"></span>, и только <span data-v="attention-4.p"></span> на диагонали применяют маску. Блочная маска FlexAttention в <a href="attention.html#compilers">главе 14</a> даёт то же число.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Блок выше диагонали не видит ни одного ключа, блок ниже — все. См. раздел <a href="attention.html#think">«Подумайте»</a> главы.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>64 × 64 = <span data-v="attention-4.all"></span> блоков. Блоки выше диагонали пропускаются, ниже — обходятся без маски, поэтому вычисляется 64 · 65 / 2 = <span data-v="attention-4.k"></span>, и только <span data-v="attention-4.p"></span> на диагонали применяют маску. Блочная маска FlexAttention в <a href="attention.html#compilers">главе 14</a> считает свои блоки так же.</p></details>
 </div>
 
 </div>
@@ -837,7 +848,7 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-compilers-1" data-ch="compilers" data-k="mc" data-lv="1" data-right="d">
-<p class="q">Что из этого — язык ядер со своим компилятором, без собственного захвата графа и проходов по графу?</p>
+<p class="q">Что из этого — язык ядер со своим компилятором, без собственного захвата графа и проходов по графу?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>XLA</button>
 <button class="btn" type="button" data-o="b"><b>B</b>TVM</button>
@@ -845,7 +856,7 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="d"><b>D</b>Triton</button>
 </div>
 <details class="reveal"><summary>Подсказка</summary><p>Посмотрите на форму строк на <a href="compilers.html">карте главы</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>D. Программа на Triton — одно ядро; Triton отвечает за раскладки, разделяемую память и генерацию кода, нижнюю половину конвейера. XLA, TVM и IREE принимают модель целиком, начиная с графа.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>D. Программа на Triton — одно ядро; Triton отвечает за раскладки, разделяемую память и генерацию кода, нижнюю половину конвейера. XLA, TVM и IREE принимают модель целиком, начиная с графа.</p></details>
 </div>
 
 <div class="xp" id="x-compilers-2" data-ch="compilers" data-k="mc" data-lv="2" data-right="a">
@@ -855,15 +866,15 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="b"><b>B</b>Да: обе поддерживаются и соединены ребром</button>
 <button class="btn" type="button" data-o="c"><b>C</b>Да, если среда выполнения скопирует результат A на хост и обратно</button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>См. <a href="compilers.html#partition">разбиение на разделы</a>: слияние не должно создавать цикл.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>A. {A, C} → B → {A, C} — цикл: объединённая область не может начаться раньше B, а B — раньше неё. A и C становятся двумя разделами с B между ними на запасном пути: две передачи, а на отдельном ускорителе — две копии.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>См. раздел <a href="compilers.html#partition">«Разбиение: кто выполняет какую операцию»</a>: слияние не должно создавать цикл.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>A. {A, C} → B → {A, C} — цикл, потому что объединённая область не может начаться раньше B, а B — раньше неё. A и C становятся двумя разделами с B между ними на запасном пути. Получаются две передачи, а на отдельном ускорителе две копии.</p></details>
 </div>
 
 <div class="xp" id="x-compilers-3" data-ch="compilers" data-k="num" data-lv="2">
-<p class="q"><span class="tag rec">записано</span> Блок трансформера при пакете 1 × 64 токена: с <code>mode="max-autotune"</code> он компилировался <span data-v="compilers-3.cs"></span> с и работает <span data-v="compilers-3.ms"></span> мкс; без компиляции — <span data-v="compilers-3.es"></span> мкс. Через сколько вызовов компиляция окупится?</p>
+<p class="q"><span class="tag rec">записано</span> Блок трансформера при пакете 1 × 64 токена: с <code>mode="max-autotune"</code> он компилировался <span data-v="compilers-3.cs"></span> с и работает <span data-v="compilers-3.ms"></span> мкс; без компиляции — <span data-v="compilers-3.es"></span> мкс. Через сколько вызовов компиляция окупится?</p>
 <div class="xin"><label><span>Вызовов</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Время компиляции, делённое на время, сэкономленное за вызов.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="compilers-3.cs"></span> с / ((<span data-v="compilers-3.es"></span> − <span data-v="compilers-3.ms"></span>) мкс) = <span data-v="compilers-3.n"></span> вызовов. <code>reduce-overhead</code>, здесь почти такой же быстрый и куда быстрее компилирующийся, окупается через <span data-v="compilers-3.ro"></span> вызовов. Режим по умолчанию на этой маленькой форме почти ничего не даёт; <code>reduce-overhead</code> выигрывает, воспроизводя ядра блока одним CUDA graph, что снимает большую часть стоимости запусков (<a href="compilers.html#recorded">глава 15, записанное</a>).</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p><span data-v="compilers-3.cs"></span> с / ((<span data-v="compilers-3.es"></span> − <span data-v="compilers-3.ms"></span>) мкс) = <span data-v="compilers-3.n"></span> вызовов. <code>reduce-overhead</code>, здесь почти такой же быстрый и куда быстрее компилирующийся, окупается через <span data-v="compilers-3.ro"></span> вызовов. Режим по умолчанию на этой маленькой форме почти ничего не даёт; <code>reduce-overhead</code> выигрывает, воспроизводя ядра блока одним CUDA graph, что снимает большую часть стоимости запусков (глава 15, раздел <a href="compilers.html#recorded">«Записано: torch.compile на GPU»</a>).</p></details>
 </div>
 
 <div class="xp" id="x-compilers-4" data-ch="compilers" data-k="mc" data-lv="1" data-right="b">
@@ -874,8 +885,8 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b><code>mlir-opt --mlir-print-ir-after-all</code></button>
 <button class="btn" type="button" data-o="d"><b>D</b><code>trtexec --dumpLayerInfo</code></button>
 </div>
-<details class="reveal"><summary>Подсказка</summary><p>См. <a href="compilers.html#dumps">как заглянуть внутрь каждого</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>B печатает сгенерированную Inductor обёртку с её ядрами на Triton (или C++). A сбрасывает HLO из XLA, C печатает MLIR после каждого прохода конвейера <code>mlir-opt</code>, D перечисляет слои движка TensorRT.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>См. раздел <a href="compilers.html#dumps">«Как заглянуть внутрь каждого»</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>B печатает сгенерированную Inductor обёртку с её ядрами на Triton (или C++). A выгружает HLO из XLA, C печатает MLIR после каждого прохода конвейера <code>mlir-opt</code>, D перечисляет слои движка TensorRT.</p></details>
 </div>
 
 </div>
@@ -899,18 +910,18 @@ output z</textarea></div>
 <details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">8</span>]
 </span><span class="ln" style="--i:0"><span class="k">input</span> y[<span class="n">8</span>, <span class="n">4</span>]
 </span><span class="ln" style="--i:0">z = x + y
-</span><span class="ln" style="--i:0"><span class="k">output</span> z</span></code></pre></div><p>[4, 8] и [8, 4] не транслируются друг на друга: компилятор останавливается на строке 3, когда никаких данных ещё нет. Подошли бы и опечатка в имени, и неизвестная функция.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> z</span></code></pre></div><p>[4, 8] и [8, 4] несовместимы при расширении форм, поэтому компилятор останавливается на строке 3, когда никаких данных ещё нет. Подошли бы и опечатка в имени, и неизвестная функция.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-2" data-ch="workshop" data-k="tc" data-lv="2">
-<p class="q">Напишите программу, для которой весь конвейер перемещает не больше четверти байт, которые переместило бы одно ядро на операцию (оба числа по <code>TC.cost</code>).</p>
+<p class="q">Напишите программу, для которой весь конвейер перемещает не больше четверти байт, которые переместило бы одно ядро на операцию (оба числа по модели стоимости игрушечного компилятора).</p>
 <div class="tcw"><label class="lbl" for="t-workshop-2">Ваша программа</label><textarea id="t-workshop-2" spellcheck="false" autocomplete="off" autocapitalize="off">input x[256, 256]
 y = relu(x)
 output y</textarea></div>
-<details class="reveal"><summary>Подсказка</summary><p>Каждая операция в цепочке поэлементных добавляет чтение и запись без слияния и ничего — со слиянием.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Каждая операция в цепочке поэлементных добавляет чтение и запись без слияния и ничего — со слиянием.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">256</span>]
 </span><span class="ln" style="--i:0">y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">exp</span>(<span class="f">relu</span>(x * <span class="n">2</span> + <span class="n">1</span>) - <span class="n">3</span>)))
-</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Семь поэлементных операций: без слияния семь чтений и семь записей тензора, со слиянием по одному. Отношение растёт с длиной цепочки и падает с каждой редукцией или умножением матриц, которые её прерывают.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Семь поэлементных операций без слияния дают семь чтений и семь записей тензора, а со слиянием по одному. Отношение растёт с длиной цепочки и падает с каждой редукцией или умножением матриц, которые её прерывают.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-3" data-ch="workshop" data-k="tc" data-lv="3">
@@ -918,10 +929,10 @@ output y</textarea></div>
 <div class="tcw"><label class="lbl" for="t-workshop-3">Ваша программа</label><textarea id="t-workshop-3" spellcheck="false" autocomplete="off" autocapitalize="off">input x[64, 64]
 y = x * 1
 output y</textarea></div>
-<details class="reveal"><summary>Подсказка</summary><p>Упрощению нужна константа, которую создаёт только свёртка.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Упрощению нужна константа, которую создаёт только свёртка. См. главу 4, раздел <a href="passes.html#order">«Порядок и неподвижные точки»</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0">y = x * (<span class="n">2</span> - <span class="n">1</span>)
-</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Если сначала свёртка, 2 − 1 становится 1, и упрощение убирает x × 1: операций не остаётся. Если сначала упрощение, ему нечего делать, затем свёртка создаёт 1, и умножение уже никто не убирает: остаётся одна операция. Это задача о порядке фаз в двух проходах; компиляторы отвечают на неё, повторяя группы проходов до неподвижной точки (<a href="workshop.html#think">глава 16, «Подумайте»</a>).</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Если сначала свёртка, 2 − 1 становится 1, и упрощение убирает x × 1, так что операций не остаётся. Если сначала упрощение, ему нечего делать, затем свёртка создаёт 1, и умножение уже никто не убирает, поэтому остаётся одна операция. Задача о порядке фаз видна здесь на двух проходах. Компиляторы решают её, повторяя группы проходов, пока граф не перестанет меняться (см. раздел <a href="workshop.html#think">«Подумайте»</a>).</p></details>
 </div>
 
 <div class="xp" id="x-workshop-4" data-ch="workshop" data-k="tc" data-lv="2">
@@ -931,7 +942,7 @@ param W[128, 64]
 param b[64]
 h = relu(x @ W + b)
 output h</textarea></div>
-<details class="reveal"><summary>Подсказка</summary><p>Редукция берёт пролог только из ядра без умножения матриц. Узел, читающий результаты двух ядер, начинает своё ядро, когда одно из них — редукция.</p></details>
+<details class="reveal"><summary>Подсказка</summary><p>Редукция берёт пролог только из ядра без умножения матриц. Узел, читающий результаты двух ядер, начинает своё ядро, когда одно из них — редукция. Эти правила разобраны в главе 5, в разделе <a href="fusion.html#kinds">«Пять видов слияния»</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><div class="codebox"><div class="bar"><span>одно из решений</span><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
@@ -947,16 +958,16 @@ output h</textarea></div>
 
 <section class="band">
 <div class="w">
-<h2 id="predictions">Ваши прогнозы</h2>
+<h2 id="predictions">Ваши предсказания</h2>
 <p>Каждая глава просит предсказать результат, прежде чем его показать. Ответы, которые вы дали, хранятся в этом браузере; здесь они стоят рядом с верными. Вопрос ведёт обратно в его главу.</p>
 <div id="pS" role="status"></div>
 </div>
 </section>
 
 </main>
-<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="workshop.html"><span>Назад</span>Соберите свой</a><a class="nx" href="instructors.html"><span>Дальше</span>Преподавателям</a></div></nav>
-<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p><p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://apaznikov.github.io/memory-safety-in-hardware/ru/">Безопасность памяти в аппаратуре</a> · <a href="https://apaznikov.github.io/#teaching">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p></div></footer>
-<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "записано на {0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "repo": "Исходники, программы и прогоны", "previewNote": "Прежний дизайн курса: печатный стиль.", "previewLink": "Курс в текущем дизайне", "moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.", "courseNames": {"gpu-from-the-inside": "GPU изнутри", "memory-safety-in-hardware": "Безопасность памяти в аппаратуре"}};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<nav class="band pn-wrap" aria-label="Предыдущая и следующая глава"><div class="w pn"><a href="workshop.html"><span>Назад</span>Соберите свой</a><a class="nx" href="glossary.html"><span>Дальше</span>Словарь</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p><p class="fnav"><a href="exercises.html">Упражнения</a> · <a href="glossary.html">Словарь</a> · <a href="instructors.html">Преподавателям</a></p><p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/">Безопасность памяти с аппаратными мандатами</a> · <a href="https://apaznikov.github.io/teaching/">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Словарь", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "{0}, {1}", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "repo": "Исходники, программы и прогоны", "previewNote": "Прежний дизайн курса: печатный стиль.", "previewLink": "Курс в текущем дизайне", "moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.", "courseNames": {"gpu-from-the-inside": "GPU изнутри", "memory-safety-in-hardware": "Безопасность памяти с аппаратными мандатами"}, "notQuiteIs": "Не совсем: верный ответ — {0}.", "firstAnswer": "Ваш первый ответ, он и засчитан: {0}.", "gateNote": "Здесь виден ответ на {0}; сначала ответьте на него.", "gatePredict": "вопрос «Предскажите»", "showAnyway": "Показать всё равно", "navPages": "Предыдущая и следующая глава", "navChapters": "Главы"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="../data.js"></script>
 <script src="../js/common.js"></script>
 <script src="../js/toyc.js"></script><script src="../js/exercises.js"></script>

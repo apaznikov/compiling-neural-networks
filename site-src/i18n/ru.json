@@ -19,7 +19,7 @@
 "notQuite": "Не совсем.",
 "source": "исходник",
 "rawRecord": "исходная запись",
-"recordedOn": "записано на {0}, {1}",
+"recordedOn": "{0}, {1}",
 "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.",
 "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.",
 "unnamedGPU": "безымянная видеокарта",
@@ -32,5 +32,16 @@
 "repo": "Исходники, программы и прогоны",
 "previewNote": "Прежний дизайн курса: печатный стиль.",
 "previewLink": "Курс в текущем дизайне",
-"moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.","courseNames": {"gpu-from-the-inside": "GPU изнутри", "memory-safety-in-hardware": "Безопасность памяти в аппаратуре"}
+"moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.",
+"courseNames": {
+"gpu-from-the-inside": "GPU изнутри",
+"memory-safety-in-hardware": "Безопасность памяти с аппаратными мандатами"
+},
+"notQuiteIs": "Не совсем: верный ответ — {0}.",
+"firstAnswer": "Ваш первый ответ, он и засчитан: {0}.",
+"gateNote": "Здесь виден ответ на {0}; сначала ответьте на него.",
+"gatePredict": "вопрос «Предскажите»",
+"showAnyway": "Показать всё равно",
+"navPages": "Предыдущая и следующая глава",
+"navChapters": "Главы"
 }

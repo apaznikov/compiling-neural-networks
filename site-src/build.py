@@ -21,14 +21,19 @@ import shutil
 import subprocess
 import sys
 
+import contents
+import gates
 from highlight import WRAP, highlight, wrap_lines
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "site-src"
-OUT = pathlib.Path(os.environ["OUT_DIR"]).resolve() if os.environ.get("OUT_DIR") else ROOT / "docs"
+# The site is built into a temporary folder beside its destination, checked there, and swapped in only when every
+# check has passed: a refused build leaves the published folder exactly as it was.
+FINAL = pathlib.Path(os.environ["OUT_DIR"]).resolve() if os.environ.get("OUT_DIR") else ROOT / "docs"
+OUT = FINAL.with_name("." + FINAL.name + "-build")
 REPO = "https://github.com/apaznikov/compiling-neural-networks"
 LANGS = ["en", "ru"]
-EXTRA = ["exercises", "instructors", "glossary"]
+EXTRA = ["exercises", "glossary", "instructors"]
 # The course is built in the "SSA notebook" design: css/notebook.css is the stylesheet and
 # css/notebook/<page>.css replaces each page's own <style>. STYLE=site builds the earlier print
 # design from css/site.css and the pages' own <style>. A default build of docs/ also builds the
@@ -54,19 +59,20 @@ PARTIAL = os.environ.get("PARTIAL") == "1"  # skip missing pages while chapters 
 # The footer's line to the author's other courses and homepage. The same list is in every course's
 # build.py (gpu-from-the-inside, compiling-neural-networks, memory-safety-in-hardware): a new course
 # goes into all of them, with its name in i18n "courseNames". The homepage's Teaching section is the
-# full list.
+# full list (HOME + teaching/).
 HOME = "https://apaznikov.github.io/"
-COURSES = [("gpu-from-the-inside", "GPU from the inside"),
-           ("compiling-neural-networks", "Compiling neural networks"),
-           ("memory-safety-in-hardware", "Memory safety in hardware")]
+COURSES = [("gpu-from-the-inside", HOME + "gpu-from-the-inside/", "GPU from the inside"),
+           ("compiling-neural-networks", HOME + "compiling-neural-networks/", "Compiling neural networks"),
+           ("memory-safety-in-hardware", "https://edu.kisp-lab.org/memory-safety-in-hardware/",
+            "Memory Safety with Hardware Capabilities")]
 ME = "compiling-neural-networks"
 
 
 def more_courses(T, lang):
     sub = "ru/" if lang == "ru" else ""
     names = T.get("courseNames", {})
-    links = " · ".join(f'<a href="{HOME}{slug}/{sub}">{names.get(slug, en)}</a>' for slug, en in COURSES if slug != ME)
-    return '<p class="more">' + T["moreCourses"].format(links=links, all=HOME + "#teaching", home=HOME) + "</p>"
+    links = " · ".join(f'<a href="{url}{sub}">{names.get(slug, en)}</a>' for slug, url, en in COURSES if slug != ME)
+    return '<p class="more">' + T["moreCourses"].format(links=links, all=HOME + "teaching/", home=HOME) + "</p>"
 
 
 def fail(msg):
@@ -120,6 +126,8 @@ def slice_lines(text, spec):
     out = []
     for part in spec.split(","):
         a, _, b = part.partition("-")
+        if not 1 <= int(a) <= int(b or a) <= len(lines):
+            raise ValueError(f"lines {part} are outside the file's {len(lines)} lines")
         out += lines[int(a) - 1:int(b or a)]
     return "\n".join(out)
 
@@ -149,7 +157,11 @@ def expand(body, T, page):
         if not p.exists():
             fail(f"{page}: codefile {a['src']} missing")
             return ""
-        code = slice_lines(p.read_text(), a.get("lines"))
+        try:
+            code = slice_lines(p.read_text(), a.get("lines"))
+        except ValueError as e:
+            fail(f"{page}: codefile {a['src']}: {e}")
+            return ""
         label = a["src"] + (f' · {a["lines"]}' if a.get("lines") else "")
         href = f'{REPO}/blob/main/{a["src"]}' + (f'#L{a["lines"].split("-")[0]}' if a.get("lines") else "")
         return codebox(code, a.get("lang", "c"), label, href, T)
@@ -169,7 +181,11 @@ def expand(body, T, page):
         if not p.exists():
             fail(f"{page}: runlog {src} missing")
             return ""
-        text = slice_lines(p.read_text(), a.get("lines"))
+        try:
+            text = slice_lines(p.read_text(), a.get("lines"))
+        except ValueError as e:
+            fail(f"{page}: runlog {src}: {e}")
+            return ""
         meta, _ = parse_tsv(p) if p.suffix == ".tsv" else ({}, {})
         dev = meta.get("device", a.get("device", ""))
         date = src.split("/")[1]
@@ -224,7 +240,7 @@ def build_lang(lang, chapters):
         next_ = order[i + 1] if i + 1 < len(order) else None
         pn = ""
         if prev_ or next_:
-            pn = '<nav class="band pn-wrap" aria-label="pages"><div class="w pn">'
+            pn = f'<nav class="band pn-wrap" aria-label="{T.get("navPages", "pages")}"><div class="w pn">'
             pn += f'<a href="{prev_}.html"><span>{T["prev"]}</span>{html.escape(titles[prev_])}</a>' if prev_ else "<span></span>"
             pn += f'<a class="nx" href="{next_}.html"><span>{T["next"]}</span>{html.escape(titles[next_])}</a>' if next_ else ""
             pn += "</div></nav>"
@@ -248,13 +264,13 @@ def build_lang(lang, chapters):
 </head>
 <body>
 {banner}<a class="skip" href="#main">{T["skip"]}</a>
-<header class="top"><div class="w"><a class="brand" href="index.html">{T["site"]}</a><nav class="strip" aria-label="chapters">{strip}</nav><a href="exercises.html" class="lang">{T["exercises"]}</a><a href="glossary.html" class="lang">{T["glossary"]}</a><a href="instructors.html" class="lang">{T["instructors"]}</a>{langsw}</div></header>
+<header class="top"><div class="w"><a class="brand" href="index.html">{T["site"]}</a><nav class="strip" aria-label="{T.get("navChapters", "chapters")}">{strip}</nav><a href="exercises.html" class="lang">{T["exercises"]}</a><a href="glossary.html" class="lang">{T["glossary"]}</a><a href="instructors.html" class="lang">{T["instructors"]}</a>{langsw}</div></header>
 {toc(body, T)}
 <main id="main">
 {body}
 </main>
 {pn}
-<footer class="band ft"><div class="w"><p>{T["footer"]}</p><p>{T["license"]} <a href="{REPO}">{T["repo"]}</a>.</p>{more_courses(T, lang)}</div></footer>
+<footer class="band ft"><div class="w"><p>{T["footer"]}</p><p>{T["license"]} <a href="{REPO}">{T["repo"]}</a>.</p><p class="fnav"><a href="exercises.html">{T["exercises"]}</a> · <a href="glossary.html">{T["glossary"]}</a> · <a href="instructors.html">{T["instructors"]}</a></p>{more_courses(T, lang)}</div></footer>
 <script>window.I18N={json.dumps({k: T[k] for k in T}, ensure_ascii=False)};window.CHAPTERS={json.dumps(chapters, ensure_ascii=False)};</script>
 <script src="{pre}data.js"></script>
 <script src="{pre}js/common.js"></script>
@@ -298,13 +314,27 @@ def restyle_text():
         out.write_text(text.replace(old, new))
 
 
+def swap():
+    """Replace FINAL with the checked build; a CNAME file carries over."""
+    keep = ["CNAME"]
+    for name in keep:
+        if (FINAL / name).exists() and not (OUT / name).exists():
+            shutil.move(str(FINAL / name), str(OUT / name))
+    old = FINAL.with_name("." + FINAL.name + "-old")
+    if old.exists():
+        shutil.rmtree(old)
+    if FINAL.exists():
+        FINAL.rename(old)
+    OUT.rename(FINAL)
+    if old.exists():
+        shutil.rmtree(old)
+
+
 def main():
     chapters = json.loads((SRC / "chapters.json").read_text())
     if OUT.exists():
-        for p in OUT.iterdir():
-            if p.name not in (".nojekyll", "CNAME") and not (p.name == "preview" and not PREVIEW):
-                shutil.rmtree(p) if p.is_dir() else p.unlink()
-    OUT.mkdir(exist_ok=True)
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
     (OUT / ".nojekyll").write_text("")
     # another design is a stylesheet of its own: site.css is not part of it
     (OUT / "site.css").write_text((SRC / "css" / f"{STYLE}.css").read_text())
@@ -314,6 +344,9 @@ def main():
         build_lang(lang, chapters)
     if STYLE != "site":
         restyle_text()
+    # Russian typography after the rewording tables (they match the plain text)
+    for f in (OUT / "ru").glob("*.html"):
+        f.write_text(gates.ru_typography(f.read_text()))
     en = {p.name for p in (SRC / "pages/en").glob("*.html")}
     ru = {p.name for p in (SRC / "pages/ru").glob("*.html")}
     if en != ru and not PARTIAL:
@@ -323,13 +356,40 @@ def main():
                          capture_output=True, text=True)
     if chk.returncode and not PARTIAL and (SRC / "js" / "exercises.js").exists():
         fail("js/exercises.js: the Predict list is out of date; run python3 site-src/tools/gen_pred.py .")
+    for w in chk.stderr.splitlines():  # gen_pred's warnings (ids or answers that differ between languages) refuse too
+        if w.startswith("warning") and not PARTIAL:
+            fail("gen_pred: " + w)
+    if not PREVIEW:
+        # the toy compiler's recorded parity run must show agreement on every comparison
+        par = latest_run() / "toyc_parity.tsv" if latest_run() else None
+        if par and par.exists():
+            r = subprocess.run([sys.executable, str(ROOT / "programs" / "toyc" / "parity.py"), "--check-tsv", str(par)],
+                               capture_output=True, text=True)
+            if r.returncode == 1:
+                fail(f"{par.relative_to(ROOT)}: the parity record shows a disagreement: {r.stdout.strip()[-300:]}")
+    if not PREVIEW:
+        contents.apply(OUT, chapters)  # minutes under each chapter's title and the contents table on the front page
+    # checks over everything the build wrote (after restyle_text): leaks in every file, links and anchors,
+    # scripts, Predict ids and answers in both languages, and the published run's checksums and exit statuses
+    errors.extend(gates.check_site(OUT, LEAKS, gates.js_string_ids(SRC / "js")))
+    if not PREVIEW:
+        errors.extend(gates.check_records(latest_run()))
+    if not _local.exists() and not PREVIEW:
+        print("note: no .leak-patterns file; only the generic leak patterns ran", file=sys.stderr)
     if errors:
         print("build refused:\n  " + "\n  ".join(errors), file=sys.stderr)
+        shutil.rmtree(OUT, ignore_errors=True)
         sys.exit(1)
-    print(f"built {len(en)} pages x {len(LANGS)} languages into {OUT}/", flush=True)
     if not PREVIEW and not os.environ.get("OUT_DIR"):
+        # the print design builds (and is checked) inside the temporary folder, before anything is swapped in
         env = dict(os.environ, STYLE="site", PREVIEW="1", OUT_DIR=str(OUT / "preview"))
-        sys.exit(subprocess.run([sys.executable, __file__], env=env).returncode)
+        rc = subprocess.run([sys.executable, __file__], env=env).returncode
+        if rc:
+            print("build refused: the preview design did not build", file=sys.stderr)
+            shutil.rmtree(OUT, ignore_errors=True)
+            sys.exit(rc)
+    swap()
+    print(f"built {len(en)} pages x {len(LANGS)} languages into {FINAL}/", flush=True)
 
 
 if __name__ == "__main__":

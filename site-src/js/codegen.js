@@ -5,7 +5,7 @@
    vector and matrix instruction sets. The pseudo-assembly generator is this chapter's own, built on
    TC.compile, TC.fuse and TC.kernels; toyc.js has no machine-code back end. */
 {
-const {$, esc, nf, seg, safe, lang, RM, bars} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, RM, bars, t, answered} = window.G, TC = window.TC;
 const ru = lang === 'ru';
 // the notebook design (docs/preview) draws the figures as rounded marks without black frames
 const NB = document.documentElement.dataset.style === 'notebook';
@@ -13,6 +13,13 @@ const rec = (b, k) => { const r = (window.G.rec('10-codegen_bench_' + b, 'kernel
 const BUILDS = ['scalar', 'sse2', 'native', 'fastmath'], KERNELS = ['saxpy', 'dot', 'ukr4x4', 'recurrence'];
 const PK = window.G.rec('08-matmul_matmul', 'peak_model') || [];
 const GHZ = PK.length ? PK[0].ghz : 4.6;
+const MISSING = ru ? 'Запись не найдена.' : 'The record is missing.';
+const NS = ru ? 'нс' : 'ns';
+const dec = s => ru ? String(s).replace('.', ',') : String(s);
+/* The recorded bars of the latency model answer the Predict p-fast beside them: they stay hidden until it is
+   answered, or until the reader opens them anyway. */
+let peek = false;
+const showRec = () => peek || answered('p-fast');
 
 const L = ru ? {
   pre: ['saxpy', 'relu(x·w + b)', 'масштаб и сдвиг', 'сигмоида'],
@@ -23,22 +30,23 @@ const L = ru ? {
   needElt: 'Нужна одна поэлементная операция над одномерными тензорами одной длины (или числами формы [1]).',
   phaseV: (i, n) => `векторная итерация ${i} из ${n}`, phaseR: (i, n) => `остаток: элемент ${i} из ${n}`, phaseM: 'последняя итерация с маской', phaseDone: 'цикл завершён', phase0: 'нажмите «Пуск» или «Шаг»',
   vecL: (w, t) => `Векторный цикл: ${w} элементов за итерацию (${t})`,
-  maskOnly: 'Маски есть в AVX-512 (и предикаты в SVE); для SSE2 и AVX2 остаток — скалярный цикл.',
+  maskOnly: 'Маски есть в AVX-512, предикаты — в SVE. В SSE2 и AVX2 остаток обрабатывает скалярный цикл.',
   lane: 'дорожка',
-  dCap: (d, w, ok, m) => ok ? `d = ${d} ≥ VF = ${w}: каждое значение, которое читает группа, записано предыдущей группой. Векторизовать можно. Наибольшая безопасная ширина-степень двойки: ${m}.` : `d = ${d} < VF = ${w}: красные дорожки читают элементы, которые эта же векторная итерация ещё только вычисляет. Нельзя.${m ? ` Безопасна ширина до ${m}.` : ' Безопасной ширины нет: d = 1, как в recurrence.'}`,
+  dCap: (d, w, ok, m) => ok ? `d = ${d} ≥ VF = ${w}: каждое значение, которое читает группа, записано предыдущей группой. Векторизовать можно. Наибольшая безопасная ширина, равная степени двойки, — ${m}.` : `d = ${d} < VF = ${w}: красные дорожки читают элементы, которые эта же векторная итерация ещё только вычисляет. Нельзя.${m ? ` Безопасна ширина до ${m}.` : ' При d = 1, как в recurrence, безопасной ширины нет.'}`,
   done: 'вычислено раньше', same: 'вычисляется в этой же итерации', reads: 'читает a[i − d]', writes: 'пишет a[i]',
-  lCap: (k, w, ns) => `${k} цепоч${k === 1 ? 'ка' : k < 5 ? 'ки' : 'ек'} по ${w} дорож${w === 1 ? 'ке' : w < 5 ? 'ки' : 'ек'}: модель даёт ${ns} нс на вызов при ${nf(GHZ, 1)} ГГц (максимальная частота из записи главы 8), если на такт не больше двух FMA и двух загрузок.`,
+  lCap: (k, w, ns) => `${k} ${window.G.pl(k, 'цепочка', 'цепочки', 'цепочек')} по ${w} ${window.G.pl(w, 'дорожке', 'дорожки', 'дорожек')}: модель даёт ${ns} нс на вызов при ${nf(GHZ, 1)} ГГц (максимальная частота из записи главы 8), если на такт выполняется не больше двух FMA и двух векторных загрузок (допущение модели).`,
+  gate: `Записанные полосы отвечают на <a href="#p-fast">вопрос «Предскажите»</a> в этом разделе, поэтому сначала ответьте на него.`,
   model: 'модель', recB: b => `запись: ${b}`,
   seq: 'сумма по порядку (float32)', par: '32 частичные суммы (float32)', diff: 'разница',
-  rCap: 'Сумма 4096 произведений входов из bench.c, посчитанная в браузере двумя порядками с округлением до float32 после каждой операции. Обе честные; порядок разный.',
-  sse: (a, b, ca, cb) => `Запись показывает и неожиданное: sse2-сборка dot (${a} нс на элемент) быстрее native (${b} нс), хотя обе скалярные. При модельной частоте это около ${ca} и ${cb} такта на элемент. Native сливает умножение и сложение в одну FMA, sse2 делает mulss и отдельный addss, и в цепочке стоит только сложение. Вероятная причина, по README записи, — у отдельного сложения задержка меньше, чем у FMA; задержки в этой записи не измерялись, так что это гипотеза.`,
+  rCap: 'Сумма 4096 произведений входов из bench.c, посчитанная в браузере двумя порядками с округлением до float32 после каждой операции. Обе суммы корректно округлены на каждом шаге и различаются только порядком сложения.',
+  sse: (a, b, ca, cb) => `Один результат в записи оказался неожиданным. Сборка sse2 функции dot (${a} нс на элемент) быстрее сборки native (${b} нс), хотя обе скалярные. При модельной частоте это около ${ca} и ${cb} такта на элемент. Native сливает умножение и сложение в одну FMA, а sse2 выполняет mulss и отдельный addss, поэтому в цепочке стоит только сложение. README записи предполагает, что у отдельного сложения задержка меньше, чем у FMA, но задержек запись не измеряла.`,
   exPick: 'Выберите строку листинга.',
-  bCap: 'нс на элемент (для ukr4x4 — на шаг k), медиана 7 серий; синие — лучшая сборка для ядра.',
+  bCap: 'нс на элемент (для ukr4x4 — на шаг k), медиана 7 серий. Синим отмечена лучшая сборка для каждого ядра.',
   kern: {saxpy: 'saxpy', dot: 'dot', ukr4x4: 'ukr4x4', recurrence: 'recurrence'},
   sw: ['скалярно', '4 дорожки', '8 дорожек'], sCol: ' Один цвет — клетки, которые вычисляет одна векторная FMA.',
-  sFma: 'FMA за шаг k', sShuf: 'загрузок и перестановок за шаг', sAcc: 'регистров-накопителей',
+  sFma: 'FMA за шаг k', sShuf: 'загрузок и перестановок за шаг', sAcc: 'регистров-аккумуляторов',
   sCap: ['Каждое из 16 умножений-сложений — отдельная скалярная инструкция.', 'Строка i блока — один регистр из 4: b[0..3] загружается как есть, a[i] размножается (broadcast) на все дорожки. Четыре FMA за шаг.', 'Две строки блока в одном регистре из 8, как в записанном ассемблере: b[0..3] дублируется в обе половины (vbroadcastf128), a[i] и a[i+1] раскладываются как [a0 a0 a0 a0 a1 a1 a1 a1] (vpermps). Две FMA за шаг.'],
-  uCap: 'ukr4x4, GFLOP/s по сборкам. Без векторизации (scalar) — 16 скалярных FMA за шаг; native — упаковка SLP из ассемблера выше; fastmath векторизует и сам цикл по k.',
+  uCap: 'ukr4x4, ГФЛОП/с по сборкам. Сборка scalar, без векторизации, выполняет 16 скалярных FMA за шаг. Сборка native использует упаковку по две строки C на регистр из ассемблера выше. Сборка fastmath векторизует ещё и цикл по k.',
   gReg: 'регистров на значение', gIns: 'инструкций на одну fmuladd', gUse: 'дорожек занято',
   gCap: (n, w, r) => n >= w ? `<${n} x float> не помещается в регистр из ${w}: легализация типов делит значение на ${r} регистр${r === 1 ? '' : r < 5 ? 'а' : 'ов'}, и каждая операция над ним становится ${r} машинн${r === 1 ? 'ой инструкцией' : 'ыми инструкциями'}.` : `<${n} x float> уже регистра: значение расширяется до ${w} дорожек, лишние не используются.`,
   zH: ['набор', 'ширина', 'float32 на регистр', 'регистры', 'особенности'],
@@ -51,10 +59,10 @@ const L = ru ? {
     ['RVV (RISC-V)', 'задаёт реализация', 'VLEN / 32 × LMUL', '32 v', 'длина задаётся vsetvli'],
     ['AMX (x86)', 'тайл до 16 × 64 байт', 'тайл 16 × 16 float32', '8 тайлов tmm', 'TDPBF16PS, TDPBSSD: умножение тайлов'],
     ['SME (AArch64)', 'SVL/8 × SVL/8 байт, массив ZA', 'тайл SVL/32 × SVL/32', 'ZA + регистры SVE', 'FMOPA: внешнее произведение в тайл'],
-    ['Тензорные ядра (GPU)', 'на варп', 'фрагменты по потокам', 'регистры потоков', 'mma.sync m16n8k16 и др.'],
+    ['Тензорные ядра (GPU)', 'на варп', 'фрагменты по потокам', 'регистры потоков', 'mma.sync: m16n8k8 на sm_75, m16n8k16 с sm_80'],
   ],
-  zB: [['скалярная FMA', 2], ['SSE2 mulps или addps', 4], ['NEON fmla, 4 дорожки', 8], ['AVX2 vfmadd…ps ymm', 16], ['AVX-512 vfmadd…ps zmm', 32], ['SME FMOPA fp32, SVL = 512', 512], ['тензорное ядро, mma m16n8k16 fp16 (варп)', 4096], ['AMX TDPBF16PS, полные тайлы', 16384]],
-  zCap: 'Флопы = 2 × умножений-сложений, по формам из документации: 16 × 16 × 32 bf16-пар для полного тайла AMX, внешнее произведение 16 × 16 для SME при SVL = 512 бит, 16 × 8 × 16 для mma.sync. Пропускная способность за такт — другой вопрос: это работа одной инструкции.',
+  zB: [['скалярная FMA', 2], ['SSE2 mulps или addps', 4], ['NEON fmla, 4 дорожки', 8], ['AVX2 vfmadd…ps ymm', 16], ['AVX-512 vfmadd…ps zmm', 32], ['SME FMOPA fp32, SVL = 512', 512], ['тензорное ядро, mma m16n8k16 fp16, sm_80+ (варп)', 4096], ['AMX TDPBF16PS, полные тайлы', 16384]],
+  zCap: 'Флопы = 2 × число умножений-сложений; формы взяты из документации: 16 × 16 × 32 bf16-пар для полного тайла AMX, внешнее произведение 16 × 16 для SME при SVL = 512 бит, 16 × 8 × 16 для mma.sync на sm_80 и новее (на sm_75 — 16 × 8 × 8). Это работа одной инструкции, а не число таких инструкций, которое ядро выдаёт за такт.',
 } : {
   pre: ['saxpy', 'relu(x·w + b)', 'scale and shift', 'sigmoid'],
   tgt: ['SSE2: 4 floats', 'AVX2: 8 floats', 'AVX-512: 16 floats'],
@@ -64,22 +72,23 @@ const L = ru ? {
   needElt: 'This needs a single elementwise kernel over 1-D tensors of one length (or numbers of shape [1]).',
   phaseV: (i, n) => `vector iteration ${i} of ${n}`, phaseR: (i, n) => `remainder: element ${i} of ${n}`, phaseM: 'the last iteration, masked', phaseDone: 'the loop is done', phase0: 'press Play or Step',
   vecL: (w, t) => `Vectorised loop: ${w} elements per iteration (${t})`,
-  maskOnly: 'Masks exist in AVX-512 (and predicates in SVE); with SSE2 and AVX2 the tail is a scalar loop.',
+  maskOnly: 'AVX-512 has masks, and SVE has predicates. With SSE2 and AVX2 the tail is a scalar loop.',
   lane: 'lane',
-  dCap: (d, w, ok, m) => ok ? `d = ${d} ≥ VF = ${w}: every value the group reads was written by an earlier group. Vectorising is legal. The largest safe power-of-two width: ${m}.` : `d = ${d} < VF = ${w}: the red lanes read elements this same vector iteration is still computing. Not legal.${m ? ` Widths up to ${m} are safe.` : ' No width is safe: d = 1, as in recurrence.'}`,
+  dCap: (d, w, ok, m) => ok ? `d = ${d} ≥ VF = ${w}: every value the group reads was written by an earlier group. Vectorising is legal. The largest safe width that is a power of two is ${m}.` : `d = ${d} < VF = ${w}: the red lanes read elements this same vector iteration is still computing. Not legal.${m ? ` Widths up to ${m} are safe.` : ' No width is safe at d = 1, as in recurrence.'}`,
   done: 'computed earlier', same: 'computed in this same iteration', reads: 'reads a[i − d]', writes: 'writes a[i]',
-  lCap: (k, w, ns) => `${k} chain${k === 1 ? '' : 's'} of ${w} lane${w === 1 ? '' : 's'}: the model gives ${ns} ns per call at ${nf(GHZ, 1)} GHz (the maximum clock in chapter 8's record), with at most two FMAs and two loads per cycle.`,
+  lCap: (k, w, ns) => `${k} chain${k === 1 ? '' : 's'} of ${w} lane${w === 1 ? '' : 's'}: the model gives ${ns} ns per call at ${nf(GHZ, 1)} GHz (the maximum clock in chapter 8's record), assuming at most two FMAs and two vector loads per cycle.`,
+  gate: `The recorded bars answer <a href="#p-fast">the Predict</a> in this section, so answer it first.`,
   model: 'model', recB: b => `recorded: ${b}`,
   seq: 'sum in order (float32)', par: '32 partial sums (float32)', diff: 'difference',
-  rCap: 'The sum of the 4096 products of bench.c\'s inputs, computed in your browser in two orders, rounding to float32 after each operation. Both are honest; the order differs.',
-  sse: (a, b, ca, cb) => `The record also shows a surprise: the sse2 build of dot (${a} ns per element) is faster than the native one (${b} ns), though both are scalar. At the model clock that is about ${ca} and ${cb} cycles per element. Native fuses the multiply and add into one FMA; sse2 does a mulss and a separate addss, and only the add is on the chain. The record's README gives the likely reason, a shorter latency for the separate add than for the FMA; latencies were not measured in this record, so it stays a hypothesis.`,
+  rCap: 'The sum of the 4096 products of bench.c\'s inputs, computed in your browser in two orders, rounding to float32 after each operation. Both sums are rounded correctly at every step. They differ only in the order of the additions.',
+  sse: (a, b, ca, cb) => `One recorded result is unexpected. The sse2 build of dot (${a} ns per element) is faster than the native build (${b} ns), although both are scalar. At the model clock that is about ${ca} and ${cb} cycles per element. Native fuses the multiply and add into one FMA, while sse2 does a mulss and a separate addss, so only the add is on the chain. The record's README suggests a shorter latency for the separate add than for the FMA, but the record measured no latencies.`,
   exPick: 'Pick a line of the listing.',
-  bCap: 'ns per element (per k step for ukr4x4), median of 7 batches; blue: the best build for the kernel.',
+  bCap: 'ns per element (per k step for ukr4x4), median of 7 batches. Blue marks the best build for each kernel.',
   kern: {saxpy: 'saxpy', dot: 'dot', ukr4x4: 'ukr4x4', recurrence: 'recurrence'},
   sw: ['scalar', '4 lanes', '8 lanes'], sCol: ' One colour marks the cells one vector FMA computes.',
   sFma: 'FMAs per k step', sShuf: 'loads and shuffles per step', sAcc: 'accumulator registers',
   sCap: ['Each of the 16 multiply-adds is its own scalar instruction.', 'Row i of the block is one register of 4: b[0..3] is loaded as it is, a[i] is broadcast to every lane. Four FMAs per step.', 'Two rows of the block in one register of 8, as in the recorded assembly: b[0..3] is duplicated into both halves (vbroadcastf128), a[i] and a[i+1] are spread as [a0 a0 a0 a0 a1 a1 a1 a1] (vpermps). Two FMAs per step.'],
-  uCap: 'ukr4x4, GFLOP/s per build. Without vectorisation (scalar), 16 scalar FMAs per step; native, the SLP packing in the assembly above; fastmath also vectorises the k loop itself.',
+  uCap: 'ukr4x4, GFLOP/s per build. The scalar build, without vectorisation, does 16 scalar FMAs per step. The native build uses the two-rows-per-register packing in the assembly above. The fastmath build also vectorises the k loop.',
   gReg: 'registers per value', gIns: 'instructions per fmuladd', gUse: 'lanes in use',
   gCap: (n, w, r) => n >= w ? `<${n} x float> does not fit a register of ${w}: type legalisation splits the value into ${r} register${r === 1 ? '' : 's'}, and every operation on it becomes ${r} machine instruction${r === 1 ? '' : 's'}.` : `<${n} x float> is narrower than a register: the value is widened to ${w} lanes, and the extra ones go unused.`,
   zH: ['set', 'width', 'float32 per register', 'registers', 'notes'],
@@ -92,10 +101,10 @@ const L = ru ? {
     ['RVV (RISC-V)', 'set by the implementation', 'VLEN / 32 × LMUL', '32 v', 'length set by vsetvli'],
     ['AMX (x86)', 'tile up to 16 × 64 bytes', 'tile of 16 × 16 float32', '8 tiles tmm', 'TDPBF16PS, TDPBSSD: tile multiply'],
     ['SME (AArch64)', 'SVL/8 × SVL/8 bytes, the ZA array', 'tile SVL/32 × SVL/32', 'ZA + SVE registers', 'FMOPA: outer product into a tile'],
-    ['Tensor cores (GPU)', 'per warp', 'fragments spread over threads', 'thread registers', 'mma.sync m16n8k16 and others'],
+    ['Tensor cores (GPU)', 'per warp', 'fragments spread over threads', 'thread registers', 'mma.sync: m16n8k8 on sm_75, m16n8k16 from sm_80'],
   ],
-  zB: [['scalar FMA', 2], ['SSE2 mulps or addps', 4], ['NEON fmla, 4 lanes', 8], ['AVX2 vfmadd…ps ymm', 16], ['AVX-512 vfmadd…ps zmm', 32], ['SME FMOPA fp32, SVL = 512', 512], ['tensor core, mma m16n8k16 fp16 (warp)', 4096], ['AMX TDPBF16PS, full tiles', 16384]],
-  zCap: 'Flops = 2 × multiply-adds, from the documented shapes: 16 × 16 × 32 bf16 pairs for a full AMX tile, a 16 × 16 outer product for SME at SVL = 512 bits, 16 × 8 × 16 for mma.sync. Throughput per cycle is another matter: this is the work of one instruction.',
+  zB: [['scalar FMA', 2], ['SSE2 mulps or addps', 4], ['NEON fmla, 4 lanes', 8], ['AVX2 vfmadd…ps ymm', 16], ['AVX-512 vfmadd…ps zmm', 32], ['SME FMOPA fp32, SVL = 512', 512], ['tensor core, mma m16n8k16 fp16, sm_80+ (warp)', 4096], ['AMX TDPBF16PS, full tiles', 16384]],
+  zCap: 'FLOPs = 2 × multiply-adds, from the documented shapes: 16 × 16 × 32 bf16 pairs for a full AMX tile, a 16 × 16 outer product for SME at SVL = 512 bits, 16 × 8 × 16 for mma.sync on sm_80 and later (16 × 8 × 8 on sm_75). This counts the work of one instruction, not how many such instructions a core issues per cycle.',
 };
 
 /* ---------- the vectoriser ---------- */
@@ -322,9 +331,8 @@ safe(build);
 /* ---------- recorded numbers in prose ---------- */
 safe(() => {
   const a = rec('native', 'dot'), b = rec('fastmath', 'dot');
+  if (!a || !b) { ['fNat', 'fFast', 'fX'].forEach(id => { $(id).textContent = '?'; }); $('fX').closest('p').insertAdjacentHTML('beforeend', ` <span class="m">${MISSING}</span>`); return; }
   $('fNat').textContent = nf(a.ns_per_call, 0); $('fFast').textContent = nf(b.ns_per_call, 0); $('fX').textContent = nf(a.ns_per_call / b.ns_per_call, 0);
-  const asm = (window.G.rec('09-mlir_pipeline', 'asm') || [])[0];
-  $('iF').textContent = asm ? asm.fma_zmm : '?';
 });
 
 /* ---------- dependence distance ---------- */
@@ -370,7 +378,10 @@ function lat() {
   const fig = $('lF'), svg = $('lG'), W = fig.clientWidth, H = fig.clientHeight;
   if (!W) return;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const items = [{l: L.model, v: ns, m: true}, ...BUILDS.map(b => ({l: L.recB(b), v: rec(b, 'dot') ? rec(b, 'dot').ns_per_call : 0, b}))];
+  const shown = showRec();
+  $('lGate').hidden = shown;
+  if (!shown && !$('lGate').innerHTML) $('lGate').innerHTML = `<span>${L.gate}</span> <button class="btn sm" type="button">${esc(t('showAnyway'))}</button>`;
+  const items = [{l: L.model, v: ns, m: true}, ...BUILDS.map(b => ({l: L.recB(b), v: shown && rec(b, 'dot') ? rec(b, 'dot').ns_per_call : 0, b, hid: !shown}))];
   // the label column is as wide as the longest label, so a wider font never pushes one past the edge
   svg.innerHTML = items.map(i => `<text font-size="14">${esc(i.l)}</text>`).join('');
   const lw0 = Math.max(...[...svg.children].map(t => t.getComputedTextLength()));
@@ -380,13 +391,16 @@ function lat() {
     const y = 5 + i * rh, bw = Math.max(2, it.v / mx * (x1 - lx)), bh = Math.min(24, rh - 8);
     o += `<text x="${lx - 8}" y="${y + bh / 2 + 5}" text-anchor="end" font-size="14">${esc(it.l)}</text>`;
     // the model's bar is an outline with a faint fill, the recorded ones solid; both rounded
+    if (it.hid) { o += `<text class="ax" x="${lx + 6}" y="${y + bh / 2 + 5}">?</text>`; return; }
     if (NB) o += it.m ? `<rect x="${lx + .75}" y="${y + .75}" width="${bw - 1.5}" height="${bh - 1.5}" rx="4" fill="color-mix(in srgb,var(--y) 22%,transparent)" stroke="var(--y)" stroke-width="1.5" stroke-dasharray="5 3"/>`
       : `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${it.b === 'fastmath' ? 'var(--b)' : 'var(--r)'}"/>`;
     else o += it.m ? `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" fill="var(--y)" stroke="var(--ln)" stroke-width="2" stroke-dasharray="6 3"/>` : `<rect x="${lx}" y="${y}" width="${bw}" height="${bh}" fill="${it.b === 'fastmath' ? 'var(--b)' : 'var(--r)'}" stroke="var(--ln)" stroke-width="2"/>`;
-    o += `<text class="ax" x="${lx + bw + 6}" y="${y + bh / 2 + 5}">${nf(it.v, 0)} ns</text>`;
+    o += `<text class="ax" x="${lx + bw + 6}" y="${y + bh / 2 + 5}">${it.v ? nf(it.v, 0) + ' ' + NS : (ru ? 'нет записи' : 'no record')}</text>`;
   });
   svg.innerHTML = o;
 }
+$('lGate').addEventListener('click', e => { if (!e.target.closest('button')) return; peek = true; safe(lat); });
+document.addEventListener('predicted', e => { if (e.detail === 'p-fast') safe(lat); });
 new ResizeObserver(() => safe(lat)).observe($('lF'));
 document.fonts.ready.then(() => safe(lat));
 safe(lat);
@@ -398,19 +412,22 @@ safe(() => {
   const q = [0, 1, 2, 3].map(a => { const r = new Float32Array(8); for (let l = 0; l < 8; l++) r[l] = p[a * 8 + l]; return r; });
   const v = new Float32Array(8); for (let l = 0; l < 8; l++) v[l] = f(f(q[0][l] + q[1][l]) + f(q[2][l] + q[3][l]));
   const t = f(f(f(v[0] + v[4]) + f(v[2] + v[6])) + f(f(v[1] + v[5]) + f(v[3] + v[7])));
-  $('rK').innerHTML = [[s.toPrecision(9), L.seq], [t.toPrecision(9), L.par], [Math.abs(s - t).toExponential(1), L.diff]].map(a => `<div><b style="font-size:20px">${a[0]}</b>${a[1]}</div>`).join('');
+  $('rK').innerHTML = [[dec(s.toPrecision(9)), L.seq], [dec(t.toPrecision(9)), L.par], [dec(Math.abs(s - t).toExponential(1)), L.diff]].map(a => `<div><b style="font-size:20px">${a[0]}</b>${a[1]}</div>`).join('');
   $('rCap').innerHTML = `<span class="tag mod">${L.model}</span> ` + esc(L.rCap);
   const a = rec('sse2', 'dot'), b = rec('native', 'dot');
-  $('sseCap').innerHTML = `<span class="tag rec">${ru ? "записано" : "recorded"}</span> ` + esc(L.sse(nf(a.ns_per_element, 2), nf(b.ns_per_element, 2), nf(a.ns_per_element * GHZ, 1), nf(b.ns_per_element * GHZ, 1)));
+  if (!a || !b) { $('sseCap').textContent = MISSING; return; }
+  const [s1, ...rest] = L.sse(nf(a.ns_per_element, 2), nf(b.ns_per_element, 2), nf(a.ns_per_element * GHZ, 1), nf(b.ns_per_element * GHZ, 1)).split(/(?<=scalar\.|скалярные\.) /);
+  $('sseCap').innerHTML = esc(s1) + ` <span class="tag rec">${ru ? 'записано' : 'recorded'}</span> ` + esc(rest.join(' '));
 });
 
 /* ---------- recorded kernels × builds ---------- */
 safe(() => {
   const el = $('bB');
+  if (!KERNELS.some(k => BUILDS.some(b => rec(b, k)))) { el.innerHTML = `<p class="m">${MISSING}</p>`; return; }
   el.innerHTML = KERNELS.map(k => `<div class="lbl" style="margin-top:10px">${esc(L.kern[k])}</div><div id="bB_${k}"></div>`).join('');
   KERNELS.forEach(k => {
     const rs = BUILDS.map(b => ({b, r: rec(b, k)})).filter(x => x.r), best = Math.min(...rs.map(x => x.r.ns_per_element));
-    bars($('bB_' + k), rs.map(x => ({label: x.b, value: x.r.ns_per_element, text: nf(x.r.ns_per_element, 3) + ' ns', cls: x.r.ns_per_element === best ? 'lo' : ''})));
+    bars($('bB_' + k), rs.map(x => ({label: x.b, value: x.r.ns_per_element, text: nf(x.r.ns_per_element, 3) + ' ' + NS, cls: x.r.ns_per_element === best ? 'lo' : ''})));
   });
   $('bCap').textContent = L.bCap;
 });
@@ -444,9 +461,15 @@ function exSetup() {
   document.querySelectorAll('#exL > div').forEach(div => {
     const code = div.querySelector('pre code'); if (!code || code.dataset.split) return;
     code.dataset.split = '1';
-    code.innerHTML = code.innerHTML.split('\n').map((h, i) => `<span data-l="${i + 1}" tabindex="0">${h || ' '}</span>`).join('');
-    code.addEventListener('click', e => { const s = e.target.closest('span[data-l]'); if (s) exPick(div.dataset.f, +s.dataset.l, code); });
-    code.addEventListener('keydown', e => { if (e.key === 'Enter') { const s = e.target.closest('span[data-l]'); if (s) exPick(div.dataset.f, +s.dataset.l, code); } });
+    code.innerHTML = code.innerHTML.split('\n').map((h, i) => `<span data-l="${i + 1}" role="button" tabindex="${i ? -1 : 0}">${h || ' '}</span>`).join('');
+    code.setAttribute('aria-label', ru ? 'Строки листинга: стрелки вверх и вниз переходят по строкам, Enter или пробел объясняет строку' : 'Lines of the listing: the up and down arrows move between lines, Enter or Space explains one');
+    const go = s => { code.querySelectorAll('span[data-l]').forEach(x => { x.tabIndex = x === s ? 0 : -1; }); s.focus(); };
+    code.addEventListener('click', e => { const s = e.target.closest('span[data-l]'); if (s) { go(s); exPick(div.dataset.f, +s.dataset.l, code); } });
+    code.addEventListener('keydown', e => {
+      const s = e.target.closest('span[data-l]'); if (!s) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); exPick(div.dataset.f, +s.dataset.l, code); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const n = e.key === 'ArrowDown' ? s.nextElementSibling : s.previousElementSibling; if (n && n.dataset.l) { e.preventDefault(); go(n); } }
+    });
   });
 }
 function exPick(f, ln, code) {

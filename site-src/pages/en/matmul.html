@@ -35,7 +35,7 @@
 <div class="hg">
 <div>
 <h1>Matmul on a CPU</h1>
-<p class="lead">Every tensor compiler meets this loop nest first: three loops and one multiply-add. The same arithmetic runs hundreds to thousands of times faster (depending on the size) once the loops are reordered, tiled to the caches, fed from packed buffers, kept in registers, written in vector instructions and spread over cores. Run the ladder: each step is timed in your browser and set beside the same step in C on a recorded machine.</p>
+<p class="lead">Every tensor compiler meets this loop nest first, with three loops and one multiply-add. The same arithmetic runs tens to over a thousand times faster, depending on the size, once the loops are reordered, tiled to the caches, fed from packed buffers, kept in registers, written in vector instructions and spread over cores. On the recorded machine the last step is <span class="num" id="hX256"></span> times faster than the first at n = 256 and <span class="num" id="hX1024"></span> times faster at n = 1024. <span class="tag rec">recorded</span> Run the ladder. Each step is timed in your browser and set beside the same step in C on a recorded machine.</p>
 <div class="lbl" style="margin-top:18px">Matrix size n (n × n float32)</div>
 <div class="row" id="hN"></div>
 <div class="row" style="margin-top:12px"><button class="btn pri" id="hRun" type="button">Run the ladder</button></div>
@@ -44,7 +44,7 @@
 </div>
 <div>
 <div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="GFLOP/s of each version on a logarithmic scale: recorded C in blue, your browser in red, peak lines of the recorded processor"></svg></div>
-<div class="leg"><span><i style="background:var(--b)"></i>C, recorded <span class="tag rec">recorded</span></span><span><i style="background:var(--r)"></i>JavaScript and WebAssembly, your browser <span class="tag live">live, your browser</span></span><span><i style="background:none;border:2px dashed var(--yt)"></i>not measured yet</span></div>
+<div class="leg"><span><i style="background:var(--b)"></i>C, recorded <span class="tag rec">recorded</span></span><span><i style="background:var(--r)"></i>JavaScript and WebAssembly, your browser <span class="tag live">live, your browser</span></span><span id="hNot"><i style="background:none;border:2px dashed var(--yt)"></i>not measured yet</span></div>
 </div>
 <div class="scroll" style="margin-top:14px"><table class="stack" id="hT"></table></div>
 <p class="cap" id="hCap"></p>
@@ -57,10 +57,10 @@
 <div class="w g2">
 <div>
 <h2 id="predict">Before reading on: swap two loops</h2>
-<p>The first two versions do exactly the same multiplications and additions. Only the order of the loops differs: <code>i, j, k</code> computes one element of C at a time; <code>i, k, j</code> adds one row of B, scaled, into a row of C.</p>
+<p>The first two versions do the same multiplications and additions. Only the order of the loops differs. <code>i, j, k</code> computes one element of C at a time, while <code>i, k, j</code> adds one row of B, scaled, into a row of C.</p>
 <pre data-lang="c" data-label="the two inner loops">for (i) for (j) for (k)  C[i][j] += A[i][k] * B[k][j];   // naive
 for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
-<p>On the recorded machine, with n = 1024 and one core, the naive order takes <span class="num" id="pNaive"></span> ms.</p>
+<p>On the recorded machine, with n = 1024 and one core, the naive order takes <span class="num" id="pNaive"></span> ms<span id="pRuns"></span>.</p>
 </div>
 <div class="co predict" id="p-ikj" data-right="c">
   <div class="h">Predict</div>
@@ -68,9 +68,10 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
   <div class="opts">
     <button class="btn" data-o="a"><b>A</b>About the same: the arithmetic is identical</button>
     <button class="btn" data-o="b"><b>B</b>About twice as fast: fewer cache misses on B</button>
-    <button class="btn" data-o="c"><b>C</b>Tens of times faster</button>
+    <button class="btn" data-o="c"><b>C</b>Tens of times faster: the new inner loop also becomes vector code</button>
+    <button class="btn" data-o="d"><b>D</b>Hundreds of times faster: no load misses the cache any more</button>
   </div>
-  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">recorded</span> <code>ikj</code> takes <span class="num" id="pIkj"></span> ms, <span class="num" id="pX"></span> times less. Two things change at once. The inner loop of <code>i, j, k</code> walks down a column of B, touching a new cache line on every step, and at n = 1024 those lines are 4 KiB apart, so they compete for the same few cache sets. And its sum is one long chain of dependent additions, which the compiler may not reorder. The inner loop of <code>i, k, j</code> streams along rows, with no chain, so the compiler turns it into vector instructions. Your browser shows the first effect only: the JavaScript JIT does not vectorise either loop.</p></div>
+  <div class="ans" hidden><p><b class="verdict"></b> <code>ikj</code> takes <span class="num" id="pIkj"></span> ms, <span class="num" id="pX"></span> times less. <span class="tag rec">recorded</span> Two things change at once. The inner loop of <code>i, j, k</code> walks down a column of B, touching a new cache line on every step, and at n = 1024 those lines are 4 KiB apart, so they compete for the same few cache sets. Its sum is also one long chain of dependent additions, which the compiler may not reorder. The inner loop of <code>i, k, j</code> streams along rows, with no chain, so the compiler turns it into vector instructions. At n = 1024 your browser shows the cache effect. The JavaScript JIT vectorises neither loop, so the vector part of the second effect is missing. At n = 256 the matrices may fit in your L2 cache, and the two orders may tie.</p></div>
 </div>
 </div>
 </section>
@@ -79,8 +80,8 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="order">Loop order: which matrix is walked how</h2>
-<p>Memory moves in cache lines of 64 bytes, 16 floats. A loop whose innermost index runs along a row uses all 16 floats of each line it loads; one that runs down a column uses one float per line and throws the rest away. In a matmul each matrix is indexed by two of the three loop variables, so the innermost loop decides, for each of A, B and C, whether it is read along a row, down a column, or not at all (the element stays in a register).</p>
-<p>Pick an order and play it on 8 × 8 matrices. The cells the current innermost loop touches are marked; the table counts the cache lines one inner iteration loads in the model of 16 floats per line.</p>
+<p>In a matmul each matrix is indexed by two of the three loop variables, so the innermost loop decides, for each of A, B and C, whether it is read along a row, down a column, or not at all, when the element stays in a register. Chapter 6 explains, through cache lines and reuse distance, why that decides the speed (<a href="schedules.html#locality">Locality, counted as reuse distance</a>). This section shows the six orders of the matmul side by side.</p>
+<p>Pick an order and play it on 8 × 8 matrices. The cells that the current innermost loop touches are marked. The table counts the cache lines that one inner iteration loads, in a model with 16 floats per line.</p>
 <codefile src="programs/08-matmul/matmul.c" lines="56-74" lang="c"/>
 </div>
 <div>
@@ -104,9 +105,9 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="blocking">Cache blocking and packing</h2>
-<p>With a good loop order, B is still read once per row of A: n times in all. When B does not fit in a cache, every pass streams it from the next level down. Blocking (tiling) cuts the loops into tiles so that a piece of B stays in cache while many rows of A use it. The recorded run shows when it matters: at n = 1024 a 4 MiB B no longer fits the <span class="num" id="bL2"></span> MiB L2, and <code>ikj</code> drops from <span class="num" id="bIkj512"></span> to <span class="num" id="bIkj1024"></span> GFLOP/s, while the blocked version holds <span class="num" id="bBl1024"></span>. <span class="tag rec">recorded</span></p>
-<p>Packing copies a tile into a contiguous buffer, in the order the inner loop will read it. The copy costs O(n²) and the tile is then read O(n) times: consecutive addresses, no cache-set conflicts at power-of-two strides, fewer TLB pages, zero padding at the edges so the kernel never checks bounds.</p>
-<p>The fast versions use the loop structure of GotoBLAS and BLIS: five loops around a micro-kernel, with three block sizes chosen per processor. A panel of B, <code>KC × NC</code>, is packed for the L3; a block of A, <code>MC × KC</code>, for the L2; a micro-panel of B, <code>KC × NR</code>, stays in the L1 while the micro-kernel sweeps <code>MR</code> rows at a time. Move the sliders: the bars compare each footprint with the caches of the recorded processor.</p>
+<p>With a good loop order, B is still read once per row of A, n times in all. When B does not fit in a cache, every pass streams it from the next level down. Blocking (tiling) cuts the loops into tiles so that a piece of B stays in cache while many rows of A use it. The recorded run shows when it matters. At n = 1024 a 4 MiB B no longer fits the <span class="num" id="bL2"></span> MiB L2, and <code>ikj</code> drops from <span class="num" id="bIkj512"></span> to <span class="num" id="bIkj1024"></span> GFLOP/s, while the blocked version holds <span class="num" id="bBl1024"></span>. <span class="tag rec">recorded</span></p>
+<p>Packing copies a tile into a contiguous buffer, in the order the inner loop will read it. The copy costs O(n²) and the tile is then read O(n) times, each time with consecutive addresses, no cache-set conflicts at power-of-two strides and fewer TLB pages. Zero padding at the edges means the kernel never checks bounds.</p>
+<p>The fast versions use the loop structure of GotoBLAS and BLIS: five loops around a micro-kernel, with three block sizes chosen per processor. A panel of B, <code>KC × NC</code>, is packed for the L3, and a block of A, <code>MC × KC</code>, for the L2. A micro-panel of B, <code>KC × NR</code>, stays in the L1 while the micro-kernel sweeps <code>MR</code> rows at a time. As you move the sliders, the bars compare each footprint with the caches of the recorded processor.</p>
 <codefile src="programs/08-matmul/matmul.c" lines="171-191" lang="c"/>
 </div>
 <div>
@@ -130,8 +131,8 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="ukernel">The micro-kernel: a block of C in registers</h2>
-<p>Inside all the blocking, the work is done by a micro-kernel: an <code>MR × NR</code> block of C stays in vector registers for the whole <code>k</code> loop. At each step it loads one row of the packed B micro-panel (<code>NR</code> floats, a few vector loads), broadcasts each of the <code>MR</code> values of A to a full register, and issues <code>MR × NR / lanes</code> fused multiply-adds. Every loaded value is used several times, so the loads no longer limit the speed; only the FMA units do.</p>
-<p>The register file sets the block. With AVX2 there are 16 vector registers of 8 floats: a 6 × 16 block takes 12 accumulators, plus 2 for B and 1 for the broadcast, 15 in all. One more row would need 17, and the compiler would spill accumulators to memory. Each accumulator is updated once per step, so there must also be enough of them to cover the FMA latency: with two FMA units and a latency of about 4 cycles, at least 8 independent chains.</p>
+<p>Inside all the blocking, a micro-kernel does the work. It keeps an <code>MR × NR</code> block of C in vector registers for the whole <code>k</code> loop. At each step it loads one row of the packed B micro-panel, <code>NR</code> floats in a few vector loads, broadcasts each of the <code>MR</code> values of A to a full register, and issues <code>MR × NR / lanes</code> fused multiply-adds. Every loaded value is used several times, so only the FMA units limit the speed and the loads no longer do.</p>
+<p>The register file sets the block. With AVX2 there are 16 vector registers of 8 floats. A 6 × 16 block takes 12 accumulators, plus 2 for B and 1 for the broadcast, 15 in all. One more row would need 17, and the compiler would spill accumulators to memory. Each accumulator is updated once per step, so there must also be enough of them to cover the FMA latency. With two FMA units and a latency of about 4 cycles, as on the recorded Sapphire Rapids core and most current x86 cores, that takes at least 8 independent chains.</p>
 <codefile src="programs/08-matmul/matmul.c" lines="140-154" lang="c"/>
 </div>
 <div>
@@ -153,7 +154,7 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="peak">Before reading on: how close to the peak?</h2>
-<p>The peak of a core is a product: clock × lanes × 2 flops per FMA × FMA units. The recorded processor is a <span id="kCpu"></span>; its peak, as the record models it at the maximum clock of <span class="num" id="kGhz"></span> GHz, is <span class="num" id="kP1"></span> GFLOP/s per core with 256-bit FMAs and <span class="num" id="kP8"></span> GFLOP/s on 8 cores with 512-bit ones. <span class="tag mod">model</span></p>
+<p>The peak of a core is a product: clock × lanes × 2 FLOPs per FMA × FMA units. For the recorded processor (<span id="kCpu"></span>) the record models it at the maximum clock of <span class="num" id="kGhz"></span> GHz: <span class="num" id="kP1"></span> GFLOP/s per core with 256-bit FMAs and <span class="num" id="kP8"></span> GFLOP/s on 8 cores with 512-bit ones. <span class="tag mod">model</span></p>
 <p>The best recorded version uses 256-bit FMAs on 8 cores, at n = 2048.</p>
 </div>
 <div class="co predict" id="p-peak" data-right="b">
@@ -161,10 +162,10 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
   <p>What fraction of the 8-core 512-bit peak does it reach?</p>
   <div class="opts">
     <button class="btn" data-o="a"><b>A</b>Above 90 %: the micro-kernel keeps the FMA units busy</button>
-    <button class="btn" data-o="b"><b>B</b>About a third</button>
+    <button class="btn" data-o="b"><b>B</b>About a third: the program cannot reach all of that peak</button>
     <button class="btn" data-o="c"><b>C</b>Below 5 %: memory bandwidth limits it</button>
   </div>
-  <div class="ans" hidden><p><b class="verdict"></b> <span class="tag rec">recorded</span> <span class="num" id="kBest"></span> GFLOP/s, <span class="num" id="kFr"></span> of that peak. Half of the gap is by construction: the program uses 256-bit FMAs, so its own ceiling is the 256-bit one, and against it the run reaches <span class="num" id="kFr2"></span>. The rest is the clock (under an all-core vector load it runs below the maximum the model uses; the record did not fix it) and the work around the micro-kernel: packing, the edges, the barriers. Matmul is not memory-bound once it is blocked: at n = 2048 it does about 2n/3 ≈ 1365 flops per float read from memory if the blocking were perfect, far above what any memory system needs (a model: 2n³ flops over 3n² floats).</p></div>
+  <div class="ans" hidden><p><b class="verdict"></b> The best version reaches <span class="num" id="kBest"></span> GFLOP/s, <span class="num" id="kFr"></span> of that peak. <span class="tag rec">recorded</span> Half of that peak is out of reach by construction. The program uses 256-bit FMAs, so its own ceiling is the 256-bit one, half the 512-bit peak, and against it the run reaches <span class="num" id="kFr2"></span>. The rest of the gap comes from the clock and from the work around the micro-kernel: packing, the edges and the barriers. Under an all-core vector load the clock runs below the maximum the model uses, and the record did not fix it. Matmul is not memory-bound once it is blocked. With perfect blocking at n = 2048 it would do about 2n/3 ≈ 1365 FLOPs per float read from memory, far above what any memory system needs; the model divides 2n³ FLOPs by 3n² floats.</p></div>
 </div>
 </div>
 </section>
@@ -173,17 +174,17 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="roofline">Each version on a roofline</h2>
-<p>A roofline puts a kernel at its arithmetic intensity (flops per byte moved) and draws two ceilings: the compute peak, and the bandwidth times the intensity. Here the bytes are those between the L1 cache and the registers, the traffic the inner loops generate, so the model tells which versions are limited by loads and stores rather than by arithmetic.</p>
-<p>The <code>ikj</code>, blocked and packed inner loops load B, load C and store C for every multiply-add: 12 bytes per 2 flops. The micro-kernel loads <code>MR + NR</code> floats per <code>2 · MR · NR</code> flops: with 6 × 16, about 2.2 flops per byte, above the ridge, so only the FMA units limit it. The naive loop sits far below its roof: neither ceiling binds it; a chain of dependent adds and a cache miss per step do.</p>
-<p>The L1 bandwidth is a model parameter, not a recorded figure: set it to what your processor's optimisation manual gives.</p>
+<p>A roofline puts a kernel at its arithmetic intensity (FLOP per byte moved) and draws two ceilings: the compute peak, and the bandwidth times the intensity. In this model the bytes are those between the L1 cache and the registers, the traffic the inner loops generate, so the model tells which versions are limited by loads and stores rather than by arithmetic.</p>
+<p>The <code>ikj</code>, blocked and packed inner loops load B, load C and store C for every multiply-add, which is 12 bytes per 2 FLOPs. The micro-kernel loads <code>MR + NR</code> floats per <code>2 · MR · NR</code> FLOPs. With 6 × 16 that is about 2.2 FLOP per byte, to the right of the ridge, so only the FMA units limit it. The naive loop sits far below both ceilings. What limits it is a chain of dependent additions and a cache miss on every step.</p>
+<p>The L1 bandwidth is a model parameter rather than a recorded figure. Set it to the value in your processor's optimisation manual.</p>
 </div>
 <div>
 <div class="lbl">Size n</div>
 <div class="row" id="rfN"></div>
 <div class="sl" style="margin-top:10px"><label for="rfBW">L1 ↔ register bytes per cycle per core</label><output id="rfBWo"></output></div>
 <input type="range" id="rfBW" min="16" max="192" step="16" value="64">
-<div class="panel" style="margin-top:10px"><div class="fig" id="rfF"><svg id="rfG" role="img" aria-label="Roofline: GFLOP/s against flops per byte, both logarithmic, with each recorded version as a point"></svg></div></div>
-<p class="cap"><span class="tag rec">recorded</span> points from the run; <span class="tag mod">model</span> intensities and the bandwidth roof.</p>
+<div class="panel" style="margin-top:10px"><div class="fig" id="rfF"><svg id="rfG" role="img" aria-label="Roofline: GFLOP/s against FLOP per byte, both logarithmic, with each recorded version as a point"></svg></div></div>
+<p class="cap">The points are the run's rates. <span class="tag rec">recorded</span> Their intensities and the bandwidth roof come from the model. <span class="tag mod">model</span></p>
 </div>
 </div>
 </section>
@@ -192,9 +193,9 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="threads">Threads: more cores, same kernel</h2>
-<p>The last step splits the micro-tiles between cores. In the recorded program all threads first pack the shared B panel and A slice together, then each takes a static share of the <code>(ir, jr)</code> micro-tiles; a barrier separates the phases. Eight threads ran on eight physical cores, pinned.</p>
-<p>The speed-up depends on how much work there is per barrier. At n = 2048 the eight threads are <span class="num" id="tX2048"></span> times faster than one; at n = 256 only <span class="num" id="tX256"></span> times, because the packing and the barriers cost about as much as the arithmetic. <span class="tag rec">recorded</span></p>
-<p>In the browser, the ladder's last step runs the WebAssembly kernel in Web Workers, each on a band of rows of C. Workers share no memory here (shared memory needs a cross-origin-isolated page), so each one packs its own copy of B, and its band of C is copied back. Your machine reports <span class="num" id="tHC"></span> logical processors; the ladder uses <span class="num" id="tW"></span> workers.</p>
+<p>The last step splits the micro-tiles between cores. In the recorded program all threads first pack the shared B panel and A slice together, then each takes a static share of the <code>(ir, jr)</code> micro-tiles, and a barrier separates the phases. Eight threads ran pinned to eight physical cores.</p>
+<p>The speed-up depends on how much work there is per barrier. At n = 2048 the eight threads are <span class="num" id="tX2048"></span> times faster than one. At n = 256 they are only <span class="num" id="tX256"></span> times faster, because the packing and the barriers cost about as much as the arithmetic. <span class="tag rec">recorded</span></p>
+<p>In the browser, the ladder's last step runs the WebAssembly kernel in Web Workers, each on a band of rows of C. Here the workers share no memory, since shared memory needs a cross-origin-isolated page, so each one packs its own copy of B, and its band of C is copied back. Your machine reports <span class="num" id="tHC"></span> logical processors, and the ladder uses <span class="num" id="tW"></span> workers.</p>
 <codefile src="programs/08-matmul/matmul.c" lines="195-224" lang="c"/>
 </div>
 <div>
@@ -209,8 +210,8 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="recorded">The recorded run</h2>
-<p>One program, <code>programs/08-matmul/matmul.c</code>, holds all seven versions; it was built with <code>clang -O3 -march=native -fopenmp</code> and run pinned to eight idle cores. Each version is timed as the median of up to seven runs after a warm-up, and checked against a float64 reference on eight rows. Slow versions are skipped at the next size when they would take too long.</p>
-<p>Two remarks the record makes on itself: the clock was not fixed (the frequency governor was left as it was, with turbo), so the peak lines are a model at the maximum clock; and the plain-C micro-kernel, <code>ukr_c</code>, comes within a few percent of the intrinsics version because clang vectorises it to the same 256-bit FMAs. Neither C version uses the 512-bit units.</p>
+<p>One program, <code>programs/08-matmul/matmul.c</code>, holds all seven versions. It was built with <code>clang -O3 -march=native -fopenmp</code> and run pinned to eight idle cores. Each version is timed as the median of up to seven runs after a warm-up, and checked against a float64 reference on eight rows. Slow versions are skipped at the next size when they would take too long.</p>
+<p>Two things are noted in the record. First, the clock was not fixed. The frequency governor was left as it was, with turbo, so the peak lines are a model at the maximum clock. Second, the plain-C micro-kernel, <code>ukr_c</code>, comes within a few percent of the intrinsics version because clang vectorises it to the same 256-bit FMAs. Neither C version uses the 512-bit units.</p>
 <codefile src="programs/08-matmul/matmul.c" lines="128-138" lang="c"/>
 <runlog src="runs/latest/08-matmul_matmul.tsv"/>
 </div>
@@ -228,16 +229,17 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div>
 <h2 id="think">Think it through</h2>
 <div class="co think">
-<div class="h">Think it through</div>
 <p>The micro-kernel's block is 6 × 16 for AVX2. Your compiler gets a new target with 32 vector registers of 16 floats (AVX-512). Which block would you try first, and what else in the blocking has to change?</p>
-<details class="reveal"><summary>Answer</summary><p>With 32 registers, something like 14 × 32 (2 vectors of 16): 28 accumulators, 2 for B, 1 broadcast, 31 in all; or 8 × 48 (3 vectors), 24 + 3 + 1 = 28. Both keep at least 8 independent FMA chains and load few bytes per flop. Then the caches: the B micro-panel is now <code>KC × 32</code> floats, so KC must shrink or the panel no longer fits beside A's micro-panel in the L1; MC and NC follow from the L2 and L3 in the same way. This is why libraries carry a table of block sizes per processor, and why compilers that generate the kernel tune them (chapter 12) or derive them from a cache model, as BLIS's analytical model does.</p></details>
+<details class="reveal"><summary>Answer</summary><p>With 32 registers, try something like 14 × 32, 2 vectors of 16. It takes 28 accumulators, 2 registers for B and 1 for the broadcast, 31 in all. Another option is 8 × 48, 3 vectors, with 24 + 3 + 1 = 28. Both keep at least 8 independent FMA chains and load few bytes per flop. The caches come next. The B micro-panel is now <code>KC × 32</code> floats, so KC must shrink, or the panel no longer fits beside A's micro-panel in the L1. MC and NC follow from the L2 and L3 in the same way. For this reason libraries carry a table of block sizes per processor, and compilers that generate the kernel tune them (chapter 12) or derive them from a cache model, as BLIS's analytical model does.</p></details>
 </div>
 </div>
 <div>
 <h2 id="real">In real libraries and compilers</h2>
-<p><b>The layered approach.</b> The structure used here comes from GotoBLAS, described in "Anatomy of High-Performance Matrix Multiplication", and was made into a framework by BLIS ("BLIS: A Framework for Rapidly Instantiating BLAS Functionality"): five loops in portable C, packing routines, and one small micro-kernel written per processor. "Analytical Modeling Is Enough for High-Performance BLIS" derives the block sizes from cache and register parameters instead of searching. OpenBLAS, the continuation of GotoBLAS, ships hand-written assembly kernels for each processor family it supports.</p>
-<p><b>oneDNN</b>, which PyTorch and TensorFlow use for many CPU operations, generates its matmul and convolution kernels at run time, with a just-in-time assembler, for the instruction set it finds (AVX2, AVX-512, AMX), as its documentation describes.</p>
-<p><b>What compilers do by themselves.</b> Given the three loops, clang at <code>-O3</code> vectorises an inner loop that streams along rows, as in <code>ikj</code> (chapter 10 shows the loop vectoriser's remarks), but by default it does not tile for caches, pack, or build a register block from a plain triple loop. LLVM's polyhedral optimiser Polly, when it is enabled, tiles loop nests and has a pattern-based optimisation that gives a recognised matmul the BLIS structure. Tensor compilers either call a library for large matmuls or generate the BLIS structure themselves from a schedule: TVM's schedules tile and can <code>tensorize</code> the inner block into a hand-written intrinsic; IREE's CPU path packs operands into tiled layouts (<code>linalg.mmt4d</code>) and can call small micro-kernels; MLIR's transform dialect expresses the tiling and vectorisation that chapter 9 runs. The GPU course builds the same ladder for a GPU: <a href="https://apaznikov.github.io/gpu-from-the-inside/matmul.html">GPU from the inside, matmul</a>.</p>
+<h3>Libraries: the layered approach</h3>
+<p>The structure used here comes from GotoBLAS, described in the paper <i>Anatomy of High-Performance Matrix Multiplication</i>, and was made into a framework by BLIS (<i>BLIS: A Framework for Rapidly Instantiating BLAS Functionality</i>): five loops in portable C, packing routines, and one small micro-kernel written per processor. The paper <i>Analytical Modeling Is Enough for High-Performance BLIS</i> derives the block sizes from cache and register parameters instead of searching. OpenBLAS, the continuation of GotoBLAS, ships hand-written assembly kernels for each processor family it supports.</p>
+<p>oneDNN, which PyTorch and TensorFlow use for many CPU operations, generates its matmul and convolution kernels at run time, with a just-in-time assembler, for the instruction set it finds, such as AVX2, AVX-512 or AMX, as its documentation describes.</p>
+<h3>What a C compiler does by itself</h3>
+<p>Given the three loops, clang at <code>-O3</code> vectorises an inner loop that streams along rows, as in <code>ikj</code>; chapter 10 shows the loop vectoriser's remarks. By default it does not tile for caches, pack or build a register block from a plain triple loop. LLVM's polyhedral optimiser Polly, when it is enabled, tiles loop nests and has a pattern-based optimisation that gives a recognised matmul the BLIS structure. Tensor compilers either call a library for large matmuls or generate the BLIS structure themselves from a schedule. TVM's schedules tile and can <code>tensorize</code> the inner block into a hand-written intrinsic. IREE's CPU path packs operands into tiled layouts with <code>linalg.mmt4d</code> and can call small micro-kernels. MLIR's transform dialect expresses the tiling and vectorisation that chapter 9 runs. The companion GPU course builds the same ladder for a GPU in <a href="https://apaznikov.github.io/gpu-from-the-inside/matmul.html"><i>GPU from the inside</i>, chapter "Matrix multiply"</a>.</p>
 </div>
 </div>
 </section>

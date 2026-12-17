@@ -7,37 +7,40 @@
    - an offset-based memory planner (in order or largest first, with in-place reuse) over TC.kernels,
      and a search for the kernel order with the lowest peak. */
 {
-const {$, esc, nf, seg, safe, lang, hl} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, hl, pl} = window.G, TC = window.TC;
 // the notebook design preview draws some figures in its own language (outlined, mono labels)
 const NB = document.documentElement.dataset.style === 'notebook';
 const ru = lang === 'ru', TM = ru ? 'модель' : 'model', TL = ru ? 'вживую, ваш браузер' : 'live, your browser';
 const L = ru ? {
   presets: ['Полносвязный слой', 'MLP', 'Голова внимания', 'Нормализация слоя'],
-  kv: ['компиляция', 'чисел зависят от символа', 'наибольшее расхождение', 'охрана'],
-  ok: (s, n) => `Скомпилировано один раз для любого ${s}; ${n} чисел в коде — выражения от ${s}.`,
+  kv: ['компиляция', n => pl(n, 'число зависит от символа', 'числа зависят от символа', 'чисел зависят от символа'), 'наибольшее расхождение', n => pl(n, 'охранное условие', 'охранных условия', 'охранных условий')],
+  ok: (s, n) => `Скомпилировано один раз для любого ${s}; ${n} ${pl(n, 'число', 'числа', 'чисел')} в коде — выражения от ${s}.`,
   noSym: 'В квадратных скобках нет символьного измерения. Напишите, например, x[B, 128].',
-  twoSym: 'Эта демонстрация поддерживает одно символьное измерение.', poly: 'Код зависит от символа не как многочлен степени до 2.', struct: 'Структура кода меняется вместе с размером: такую программу придётся специализировать.',
-  run: s => `Запуск с ${s} =`, cmp: (s, v, d) => `Общий код при ${s} = ${v} против кода, специализированного для ${s} = ${v}, и интерпретатора: расхождение ${d}.`,
+  twoSym: 'Эта демонстрация поддерживает одно символьное измерение.', poly: 'Код зависит от символа не как многочлен степени до 2.', struct: 'Структура кода меняется вместе с размером, поэтому такую программу придётся специализировать.',
+  run: s => `Запуск с ${s} =`, cmp: (s, v, d) => `Общий код при ${s} = ${v} в сравнении с кодом, специализированным для ${s} = ${v}, и с интерпретатором: расхождение ${d}.`,
   guards: (s, lim) => [`${s} ≥ 2: при размере 1 toyc генерирует другой код (тензор из одного элемента читается как скаляр), поэтому 1 надо специализировать или проверять`, `${s} ≤ ${lim}: иначе наибольший индекс не помещается в 32-битное целое кода на C или WGSL`],
-  dist: ['равномерно 1–64', 'обычно 32', 'растущие длины'], strat: ['специализировать каждый размер', 'автоматически динамический', 'корзины степеней двойки', 'дополнять до 64', 'символьный с начала'],
+  dist: ['равномерно 1–64', 'обычно 32', 'растущие длины'], strat: ['специализировать каждый размер', 'automatic dynamic', 'корзины степеней двойки', 'дополнять до 64', 'символьный с начала'],
   sth: ['стратегия', 'компиляций', 'доля дополнения', 'время'], req: 'запросы по порядку', compile: 'компиляция', pad: 'дополнение', rows: 'полезные строки',
   bits: 'бит', gran: ['на тензор', 'на канал (строку)'], sch: ['симметрично', 'асимметрично'], outl: 'Выброс в строке 3',
-  qkv: ['SQNR', 'наибольшая ошибка', 'средняя относит. ошибка'], qth: ['строка', 'масштаб', 'нулевая точка', 'наиб. ошибка'],
-  mth: ['выход', 'float', 'int32 акк.', 'q выхода', 'деквант.', 'ошибка'],
-  formats: ['формат', 'бит', 'порядок', 'мантисса', 'наибольшее', 'наим. нормальное', 'наим. субнормальное', 'шаг у 1', 'бесконечность'],
-  conv: ['формат', 'ближайшее', 'относит. ошибка', 'биты: знак | порядок | мантисса'], ovf: 'переполнение', nan: 'NaN (или 448 при насыщающем преобразовании)', yes: 'есть', no: 'нет',
+  qkv: ['SQNR', 'наибольшая ошибка', 'средняя относительная ошибка'], qth: ['строка', 'масштаб', 'нулевая точка', 'наибольшая ошибка'],
+  mth: ['выход', 'float', 'int32-аккумулятор', 'q выхода', 'после деквантования', 'ошибка'],
+  formats: ['формат', 'бит', 'порядок', 'мантисса', 'наибольшее', 'наименьшее нормальное', 'наименьшее субнормальное', 'шаг у 1', 'бесконечность'],
+  conv: ['формат', 'ближайшее', 'относительная ошибка', 'биты: знак | порядок | мантисса'], ovf: 'переполнение', nan: 'NaN (или 448 при насыщающем преобразовании)', yes: 'есть', no: 'нет',
   planP: ['MLP', 'Голова внимания', 'Нормализация слоя', 'Три ветви'], reuse: ['без повторного использования', 'по порядку', 'сначала крупные'], fusion: 'слияние', inplace: 'на месте',
-  pkv: ['без планирования', 'арена', 'пик живых данных', 'TC.plan'], step: 'ядро', peak: 'пик', arena: 'арена',
+  pkv: ['без планирования', 'арена', 'пик живых данных', 'план игрушечного компилятора'], step: 'ядро', peak: 'пик', arena: 'арена',
   ord: ['как написано', 'сначала вглубь', 'лучший порядок (перебор)'], peakOf: p => `пик ${p}`,
-  ck: (m, o, k, L) => `Хранится ${m} активаций слоёв из ${L}; пересчёт: ${o} % к шагу обучения при k = ${k}.`,
+  ck: (m, o, k, L) => `Хранится ${m} ${pl(m, 'активация слоя', 'активации слоёв', 'активаций слоёв')} из ${L}; пересчёт: ${o} % к шагу обучения при k = ${k}.`,
+  hov: n => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}. Наведите курсор на столбец, коснитесь его или передвиньте ползунок, чтобы увидеть, что живо на этом шаге.`,
+  ordCap: 'Байты живых значений после каждого ядра, float32, по временам жизни значений. Пик выделен красным.',
+  noRec: 'Записи gpu_recompiles в этой сборке нет, поэтому в разделе нет чисел.',
   mem: 'память, активаций', over: 'пересчёт, % шага',
 } : {
   presets: ['Dense layer', 'MLP', 'Attention head', 'Layer norm'],
-  kv: ['compilation', 'numbers depend on the symbol', 'largest difference', 'guards'],
+  kv: ['compilation', n => n === 1 ? 'number depends on the symbol' : 'numbers depend on the symbol', 'largest difference', n => n === 1 ? 'guard' : 'guards'],
   ok: (s, n) => `Compiled once for every ${s}; ${n} numbers in the code are expressions in ${s}.`,
   noSym: 'No symbolic dimension between square brackets. Write, for example, x[B, 128].',
-  twoSym: 'This demonstration handles one symbolic dimension.', poly: 'The code does not depend on the symbol as a polynomial of degree up to 2.', struct: 'The structure of the code changes with the size: such a program has to be specialised.',
-  run: s => `Run with ${s} =`, cmp: (s, v, d) => `The shared code at ${s} = ${v}, against code specialised for ${s} = ${v} and the interpreter: difference ${d}.`,
+  twoSym: 'This demonstration handles one symbolic dimension.', poly: 'The code does not depend on the symbol as a polynomial of degree up to 2.', struct: 'The structure of the code changes with the size, so this program has to be specialised.',
+  run: s => `Run with ${s} =`, cmp: (s, v, d) => `The shared code at ${s} = ${v} compared with the code specialised for ${s} = ${v} and with the interpreter: the difference is ${d}.`,
   guards: (s, lim) => [`${s} ≥ 2: at size 1 toyc generates different code (a one-element tensor is read as a scalar), so 1 has to be specialised or checked`, `${s} ≤ ${lim}: beyond it the largest index does not fit a 32-bit integer in C or WGSL code`],
   dist: ['uniform 1–64', 'mostly 32', 'growing lengths'], strat: ['specialise every size', 'automatic dynamic', 'power-of-two buckets', 'pad to 64', 'symbolic from the start'],
   sth: ['strategy', 'compilations', 'padding', 'time'], req: 'requests in order', compile: 'compilation', pad: 'padding', rows: 'useful rows',
@@ -47,14 +50,20 @@ const L = ru ? {
   formats: ['format', 'bits', 'exponent', 'mantissa', 'largest', 'smallest normal', 'smallest subnormal', 'step near 1', 'infinity'],
   conv: ['format', 'nearest', 'relative error', 'bits: sign | exponent | mantissa'], ovf: 'overflow', nan: 'NaN (or 448 in a saturating conversion)', yes: 'yes', no: 'no',
   planP: ['MLP', 'Attention head', 'Layer norm', 'Three branches'], reuse: ['no reuse', 'in order', 'largest first'], fusion: 'fusion', inplace: 'in place',
-  pkv: ['unplanned', 'arena', 'peak of live data', 'TC.plan'], step: 'kernel', peak: 'peak', arena: 'arena',
+  pkv: ['unplanned', 'arena', 'peak of live data', 'toy compiler\'s plan'], step: 'kernel', peak: 'peak', arena: 'arena',
   ord: ['as written', 'depth first', 'best order (search)'], peakOf: p => `peak ${p}`,
   ck: (m, o, k, L) => `${m} layer activations of ${L} are stored; recomputation adds ${o} % to a training step at k = ${k}.`,
+  hov: n => `${n} kernels. Point at or tap a column, or use the slider, to see what is live at that step.`,
+  ordCap: 'Bytes of live values after each kernel, float32, from the values\' lifetimes. The peak is red.',
+  noRec: 'The record gpu_recompiles is missing from this build, so this section has no numbers.',
   mem: 'memory, activations', over: 'recompute, % of a step',
 };
 const MB = b => b >= 1 << 20 ? nf(b / (1 << 20), 2) + (ru ? ' МиБ' : ' MiB') : b >= 1024 ? nf(b / 1024, 0) + (ru ? ' КиБ' : ' KiB') : nf(b) + (ru ? ' Б' : ' B');
 const rne = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };   // round half to even
 const kvs = (el, a) => { el.innerHTML = a.map(x => `<div><b>${x[0]}</b>${x[1]}</div>`).join(''); };
+// small and large numbers: 3.8e-6 in English, 3,8 · 10⁻⁶ in Russian (decimal comma, no e-notation)
+const SUP = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+const fe = (v, d = 1) => { if (!ru) return v.toExponential(d); const [m, e] = v.toExponential(d).split('e'); return +e === 0 ? nf(+m, d) : `${nf(+m, d)} · 10${String(+e).replace(/./g, c => SUP[c])}`; };
 
 /* ---------- hero: one compilation for every batch ---------- */
 const PRE = [
@@ -143,7 +152,8 @@ function heroBuild() {
   $('hCode').innerHTML = `<code>${SY.html}</code>`;
   $('hRl').textContent = L.run(SY.s);
   $('hG').innerHTML = L.guards(SY.s, nf(SY.lim)).map(x => `<li>${esc(x)}</li>`).join('');
-  $('symL').innerHTML = [...new Map(SY.exprs.map(x => [x.e, x])).values()].map(x => `<code>${esc(x.e)}</code>`).join(' ');
+  const ex = [...new Map(SY.exprs.map(x => [x.e, x])).values()].map(x => `<code>${esc(x.e)}</code>`);
+  $('symL').innerHTML = ex.length > 1 ? ex.slice(0, -1).join(', ') + (ru ? ' и ' : ' and ') + ex[ex.length - 1] : ex.join('');
   heroRun();
 }
 function heroRun() {
@@ -152,8 +162,8 @@ function heroRun() {
   const g = TC.compile(subst(src.value, SY.s, v)), inp = TC.sample(g, 3), ins = g.nodes.filter(n => n.op === 'input' || n.op === 'param').map(n => inp[n.name]);
   const ref = TC.run(g, inp), got = SY.fn(v, ...ins), spec = TC.compileJS(prepare(g)).fn(...ins);
   const d = Math.max(TC.maxDiff(ref, got), TC.maxDiff(spec, got));
-  kvs($('hK'), [['1', L.kv[0]], [SY.exprs.length, L.kv[1]], [d.toExponential(1), L.kv[2]], [2, L.kv[3]]]);
-  $('hC').innerHTML = `<span class="tag live">${TL}</span> ` + esc(L.cmp(SY.s, v, d.toExponential(1)));
+  kvs($('hK'), [['1', L.kv[0]], [SY.exprs.length, L.kv[1](SY.exprs.length)], [fe(d), L.kv[2]], [2, L.kv[3](2)]]);
+  $('hC').innerHTML = `<span class="tag live">${TL}</span> ` + esc(L.cmp(SY.s, v, fe(d)));
 }
 src.addEventListener('input', () => safe(heroBuild));
 $('hR').addEventListener('input', () => safe(heroRun));
@@ -240,7 +250,7 @@ function quantW() {
   const sw = W.flat().reduce((a, v) => a + v * v, 0), se = E.flat().reduce((a, v) => a + v * v, 0);
   const rel = W.flat().reduce((a, v, k) => a + (Math.abs(v) > 1e-9 ? E.flat()[k] / Math.abs(v) : 0), 0) / (R * C);
   kvs($('qK'), [[nf(10 * Math.log10(sw / se), 1) + ' dB', L.qkv[0]], [nf(em, 4), L.qkv[1]], [nf(100 * rel, 1) + ' %', L.qkv[2]]]);
-  $('qT').innerHTML = `<thead><tr>${L.qth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + P.map((p, i) => `<tr><td data-l="${L.qth[0]}">${i + 1}</td><td class="n" data-l="${L.qth[1]}">${p.s.toExponential(2)}</td><td class="n" data-l="${L.qth[2]}">${p.z}</td><td class="n" data-l="${L.qth[3]}">${nf(Math.max(...E[i]), 4)}</td></tr>`).join('') + '</tbody>';
+  $('qT').innerHTML = `<thead><tr>${L.qth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + P.map((p, i) => `<tr><td data-l="${L.qth[0]}">${i + 1}</td><td class="n" data-l="${L.qth[1]}">${fe(p.s, 2)}</td><td class="n" data-l="${L.qth[2]}">${p.z}</td><td class="n" data-l="${L.qth[3]}">${nf(Math.max(...E[i]), 4)}</td></tr>`).join('') + '</tbody>';
   intMM(W);
 }
 seg($('qG'), L.gran, qg, i => { qg = i; safe(quantW); });
@@ -265,12 +275,12 @@ function intMM(W) {
     const qy = Math.max(py.lo, Math.min(py.hi, q0 + py.z));
     return {acc, M, M0, sh, qy, yd: deq(qy, py), y: y[i]};
   });
-  $('mT').innerHTML = `<thead><tr>${L.mth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + out.map((o, i) => `<tr class="${i === mr ? 'sel' : ''}" data-i="${i}" tabindex="0"><td data-l="${L.mth[0]}">y${i + 1}</td><td class="n" data-l="${L.mth[1]}">${nf(o.y, 4)}</td><td class="n" data-l="${L.mth[2]}">${o.acc}</td><td class="n" data-l="${L.mth[3]}">${o.qy}</td><td class="n" data-l="${L.mth[4]}">${nf(o.yd, 4)}</td><td class="n" data-l="${L.mth[5]}">${nf(Math.abs(o.yd - o.y), 4)}</td></tr>`).join('') + '</tbody>';
+  $('mT').innerHTML = `<thead><tr>${L.mth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + out.map((o, i) => `<tr class="${i === mr ? 'sel' : ''}" data-i="${i}" tabindex="0" role="button" aria-pressed="${i === mr}"><td data-l="${L.mth[0]}">y${i + 1}</td><td class="n" data-l="${L.mth[1]}">${nf(o.y, 4)}</td><td class="n" data-l="${L.mth[2]}">${o.acc}</td><td class="n" data-l="${L.mth[3]}">${o.qy}</td><td class="n" data-l="${L.mth[4]}">${nf(o.yd, 4)}</td><td class="n" data-l="${L.mth[5]}">${nf(Math.abs(o.yd - o.y), 4)}</td></tr>`).join('') + '</tbody>';
   $('mT').onclick = e => { const tr = e.target.closest('tr[data-i]'); if (tr) { mr = +tr.dataset.i; intMM(W); } };
   $('mT').onkeydown = e => { const tr = e.target.closest('tr[data-i]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); mr = +tr.dataset.i; intMM(W); $('mT').querySelector(`tr[data-i="${mr}"]`)?.focus(); } };
   const o = out[mr];
   $('mS').textContent = ru
-    ? `y${mr + 1}: acc = Σ qw[${mr + 1}][j] · (qx[j] ${px.z < 0 ? '+ ' + (-px.z) : '− ' + px.z}) = ${o.acc}   (int32)\nM = s_w · s_x / s_y = ${o.M.toExponential(4)} ≈ ${o.M0} · 2^−${o.sh}\nq_y = round(acc · ${o.M0} / 2^${o.sh}) + ${py.z} = ${o.qy}\ny ≈ s_y · (q_y − z_y) = ${nf(o.yd, 4)}   (float: ${nf(o.y, 4)})`
+    ? `y${mr + 1}: acc = Σ qw[${mr + 1}][j] · (qx[j] ${px.z < 0 ? '+ ' + (-px.z) : '− ' + px.z}) = ${o.acc}   (int32)\nM = s_w · s_x / s_y = ${fe(o.M, 4)} ≈ ${o.M0} · 2^−${o.sh}\nq_y = round(acc · ${o.M0} / 2^${o.sh}) + ${py.z} = ${o.qy}\ny ≈ s_y · (q_y − z_y) = ${nf(o.yd, 4)}   (float: ${nf(o.y, 4)})`
     : `y${mr + 1}: acc = Σ qw[${mr + 1}][j] · (qx[j] ${px.z < 0 ? '+ ' + (-px.z) : '− ' + px.z}) = ${o.acc}   (int32)\nM = s_w · s_x / s_y = ${o.M.toExponential(4)} ≈ ${o.M0} · 2^−${o.sh}\nq_y = round(acc · ${o.M0} / 2^${o.sh}) + ${py.z} = ${o.qy}\ny ≈ s_y · (q_y − z_y) = ${nf(o.yd, 4)}   (float: ${nf(o.y, 4)})`;
 }
 function overflow() {
@@ -278,8 +288,8 @@ function overflow() {
   $('mKv').textContent = nf(K);
   const bits = Math.ceil(Math.log2(worst + 1)) + 1;
   $('mO').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(ru
-    ? `Худший случай |acc| ≤ K · 127 · 255 = ${nf(worst)}: нужно ${bits} бит со знаком. ${bits <= 16 ? 'Хватает int16.' : bits <= 32 ? 'int16 переполнится, int32 хватает.' : 'Переполнится даже int32: суммируют блоками или в int64.'}`
-    : `Worst case |acc| ≤ K · 127 · 255 = ${nf(worst)}: ${bits} signed bits. ${bits <= 16 ? 'int16 suffices.' : bits <= 32 ? 'int16 would overflow, int32 suffices.' : 'Even int32 overflows: accumulate in blocks or in int64.'}`);
+    ? `Худший случай |acc| ≤ K · 127 · 255 = ${nf(worst)}: нужно ${bits} бит со знаком. ${bits <= 16 ? 'Хватает int16.' : bits <= 32 ? 'int16 переполнится, int32 хватает.' : 'Переполнится даже int32, поэтому суммируют блоками или в int64.'}`
+    : `Worst case |acc| ≤ K · 127 · 255 = ${nf(worst)}: ${bits} signed bits. ${bits <= 16 ? 'int16 suffices.' : bits <= 32 ? 'int16 would overflow, int32 suffices.' : 'Even int32 overflows, so accumulate in blocks or in int64.'}`);
 }
 $('mK').addEventListener('input', () => safe(overflow));
 safe(quantW); safe(overflow);
@@ -307,19 +317,20 @@ function bitsOf(v, f) {
   else if (a > 0) { const e = Math.floor(Math.log2(a)); if (e < f.emin) { ex = 0; ma = Math.round(a / 2 ** (f.emin - f.M)); } else { ex = e + f.bias; ma = Math.round((a / 2 ** e - 1) * 2 ** f.M); } }
   return [String(sg), ex.toString(2).padStart(f.E, '0'), ma.toString(2).padStart(f.M, '0')];
 }
-const sci = v => v === 0 ? '0' : Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3 ? v.toExponential(3).replace('e', ' · 10^').replace('^+', '^') : String(+v.toPrecision(6));
+// table values: a power of ten in superscript, the decimal separator of the page's language
+const sci = v => { if (v === 0) return '0'; if (Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3) { const [m, e] = v.toExponential(3).split('e'); return `${nf(+m, 3)} · 10${String(+e).replace(/./g, c => SUP[c])}`; } return Number(v.toPrecision(6)).toLocaleString(ru ? 'ru-RU' : 'en-US', {maximumFractionDigits: 10}); };
 safe(() => {
   $('fT').innerHTML = `<thead><tr>${L.formats.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + FMT.map(f => `<tr><td data-l="${L.formats[0]}"><b>${f.n}</b></td><td class="n" data-l="${L.formats[1]}">${1 + f.E + f.M}</td><td class="n" data-l="${L.formats[2]}">${f.E}</td><td class="n" data-l="${L.formats[3]}">${f.M}</td><td class="n" data-l="${L.formats[4]}">${sci(f.max)}</td><td class="n" data-l="${L.formats[5]}">${sci(2 ** f.emin)}</td><td class="n" data-l="${L.formats[6]}">${sci(2 ** (f.emin - f.M))}</td><td class="n" data-l="${L.formats[7]}">${sci(2 ** -f.M)}</td><td class="n" data-l="${L.formats[8]}">${f.inf ? L.yes : L.no}</td></tr>`).join('')
     + `<tr><td data-l="${L.formats[0]}"><b>int8</b></td><td class="n" data-l="${L.formats[1]}">8</td><td class="n" data-l="${L.formats[2]}">—</td><td class="n" data-l="${L.formats[3]}">—</td><td class="n" data-l="${L.formats[4]}">127 · s</td><td class="n" data-l="${L.formats[5]}">—</td><td class="n" data-l="${L.formats[6]}">—</td><td class="n" data-l="${L.formats[7]}">s</td><td class="n" data-l="${L.formats[8]}">${L.no}</td></tr></tbody>`;
 });
 function convert() {
-  const x = parseFloat($('fx').value.replace(',', '.'));
+  const x = parseFloat($('fx').value.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.').replace('\u2212', '-'));
   if (!isFinite(x)) { $('fC').innerHTML = ''; return; }
   $('fC').innerHTML = `<thead><tr>${L.conv.map((h, i) => `<th${i === 1 || i === 2 ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>` + FMT.map(f => {
     const v = roundTo(x, f), b = bitsOf(v, f);
     const shown = isNaN(v) ? L.nan : !isFinite(v) ? (v > 0 ? '+∞ (' : '−∞ (') + L.ovf + ')' : sci(v);
     const rel = isFinite(v) && x !== 0 ? Math.abs(v - x) / Math.abs(x) : NaN;
-    return `<tr><td data-l="${L.conv[0]}"><b>${f.n}</b></td><td class="n" data-l="${L.conv[1]}">${esc(shown)}</td><td class="n" data-l="${L.conv[2]}">${isNaN(rel) ? '—' : rel === 0 ? '0' : rel.toExponential(1)}</td><td data-l="${L.conv[3]}">${b ? `<span class="bits"><i class="sg">${b[0]}</i><i class="ex">${b[1]}</i><i class="ma">${b[2]}</i></span>` : '—'}</td></tr>`;
+    return `<tr><td data-l="${L.conv[0]}"><b>${f.n}</b></td><td class="n" data-l="${L.conv[1]}">${esc(shown)}</td><td class="n" data-l="${L.conv[2]}">${isNaN(rel) ? '—' : rel === 0 ? '0' : fe(rel)}</td><td data-l="${L.conv[3]}">${b ? `<span class="bits"><i class="sg">${b[0]}</i><i class="ex">${b[1]}</i><i class="ma">${b[2]}</i></span>` : '—'}</td></tr>`;
   }).join('') + '</tbody>';
 }
 $('fx').addEventListener('input', () => safe(convert));
@@ -396,6 +407,7 @@ function planDraw() {
   const g0 = TC.decompose(TC.compile(PLAN[pp])).g, g = pf ? TC.fuse(g0).g : TC.unfused(g0);
   const P = planMem(g, pr, pi), tp = TC.plan(g);
   kvs($('mK2'), [[MB(P.naive), L.pkv[0]], [MB(P.arena), L.pkv[1]], [MB(P.peak), L.pkv[2]], [MB(tp.planned), L.pkv[3]]]);
+  const hs = $('mH'); if (+hs.max !== P.n) hs.max = P.n; hs.value = hov + 1; $('mHv').textContent = hov >= 0 ? `${hov + 1} / ${P.n}` : '—';
   const svg = $('mG'), W = svg.clientWidth || 600, H = svg.clientHeight || 340, pl = 66, prr = 12, pt = 12, pb = 46;
   const top = Math.max(P.arena, P.peak) * 1.05 || 1, cw = (W - pl - prr) / P.n;
   const X = t => pl + t * cw, Y = b => H - pb - b / top * (H - pt - pb);
@@ -408,7 +420,7 @@ function planDraw() {
     if (NB) {
       const c = v.out ? 'var(--y)' : 'var(--b)';
       s += `<g><title>${esc(v.label)}: ${MB(v.size)}, ${L.step} ${v.def + 1}–${v.last + 1}</title><rect x="${x}" y="${y + 1.5}" width="${Math.max(2, w)}" height="${Math.max(1, h - 3)}" rx="${h > 10 && w > 10 ? 4 : 0}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="${h > 6 ? 1.25 : 0}"/>`;
-      if (h > 22 && w > v.label.length * 8 + 12) s += `<text x="${x + 6}" y="${y + 18}" font-size="13" font-weight="500" fill="${c}" style="font-family:var(--mono)">${esc(v.label)}</text>`;
+      if (h > 22 && w > v.label.length * 8 + 12) s += `<text class="${v.out ? 'ply' : 'plb'}" x="${x + 6}" y="${y + 18}" font-size="13" font-weight="500" fill="${c}" style="font-family:var(--mono)">${esc(v.label)}</text>`;
       s += '</g>';
       return;
     }
@@ -422,12 +434,15 @@ function planDraw() {
   s += `<text class="ax" x="${(pl + W) / 2}" y="${H - 8}" text-anchor="middle">${L.step}</text>`;
   svg.innerHTML = s;
   svg.onmousemove = e => { const r = svg.getBoundingClientRect(), t = Math.floor((e.clientX - r.left - pl) / cw); if (t !== hov && t >= 0 && t < P.n) { hov = t; planDraw(); } };
-  svg.onmouseleave = () => { hov = -1; planDraw(); };
+  svg.onclick = svg.onmousemove;   // a tap picks the column too
+  // a tap ends with a synthetic mouseleave: only a real mouse leaving clears the pick
+  svg.onmouseleave = null; svg.onpointerleave = e => { if (e.pointerType === 'mouse') { hov = -1; planDraw(); } };
   const t = hov >= 0 ? hov : null;
-  $('mC').textContent = t === null
-    ? (ru ? `${P.n} ядер. Наведите на столбец, чтобы увидеть, что живо на этом шаге.` : `${P.n} kernels. Point at a column to see what is live at that step.`)
-    : `${L.step} ${t + 1}: ${P.ks[P.ord[t]].nodes.map(n => g.nodes[n].op).join(' → ')}; ${ru ? 'живы' : 'live'}: ${P.vals.filter(v => v.def <= t && t <= v.last).map(v => v.label).join(', ')}`;
+  $('mC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(t === null
+    ? L.hov(P.n)
+    : `${L.step} ${t + 1}: ${P.ks[P.ord[t]].nodes.map(n => g.nodes[n].op).join(' → ')}; ${ru ? 'живы' : 'live'}: ${P.vals.filter(v => v.def <= t && t <= v.last).map(v => v.label).join(', ')}`);
 }
+$('mH').addEventListener('input', () => { hov = +$('mH').value - 1; safe(planDraw); });
 seg($('mP'), L.planP, pp, i => { pp = i; hov = -1; safe(planDraw); });
 seg($('mR'), L.reuse, pr, i => { pr = i; safe(planDraw); });
 const tog = (id, get, set, label) => { const b = $(id); b.textContent = label; b.classList.toggle('on', get()); b.setAttribute('aria-pressed', get()); b.onclick = () => { set(!get()); b.classList.toggle('on', get()); b.setAttribute('aria-pressed', get()); safe(planDraw); }; };
@@ -463,7 +478,7 @@ safe(() => {
   const best = bestOrder(g);
   const rows = [asWritten, depth, best].map(o => ({o, ...peakOf(g, o)}));
   const mx = Math.max(...rows.flatMap(r => r.prof));
-  $('oG').innerHTML = rows.map((r, k) => `<div class="ord"><div class="lbl">${L.ord[k]} · <b>${L.peakOf(MB(r.peak))}</b></div><div class="prof">${r.prof.map((v, t) => `<span title="${esc(op(r.o[t]))}: ${MB(v)}" style="height:${(100 * v / mx).toFixed(1)}%" class="${v === r.peak ? 'pk' : ''}"></span>`).join('')}</div><div class="seq">${r.o.map(i => esc(op(i))).join(' · ')}</div></div>`).join('');
+  $('oG').innerHTML = rows.map((r, k) => `<div class="ord"><div class="lbl">${L.ord[k]} · <b>${L.peakOf(MB(r.peak))}</b></div><div class="prof">${r.prof.map((v, t) => `<span title="${esc(op(r.o[t]))}: ${MB(v)}" style="height:${(100 * v / mx).toFixed(1)}%" class="${v === r.peak ? 'pk' : ''}"></span>`).join('')}</div><div class="seq">${r.o.map(i => esc(op(i))).join(' · ')}</div></div>`).join('') + `<p class="cap"><span class="tag mod">${TM}</span> ${esc(L.ordCap)}</p>`;
 });
 
 /* ---------- training: checkpointing ---------- */
@@ -491,6 +506,9 @@ new ResizeObserver(() => safe(ckpt)).observe($('cF'));
 /* ---------- recorded: torch.compile and new batch sizes (runs/<date>/gpu_recompiles.tsv) ---------- */
 safe(() => {
   const rows = G.rec('gpu_recompiles', 'calls'), meta = G.recMeta('gpu_recompiles') || {};
+  if (!rows) { $('rSum').textContent = L.noRec; $('rSeq').textContent = '—'; $('rDev').textContent = '—'; }
+  const sy = symbolic('input x[B, 256]\nparam w[256, 512]\nparam b[512]\ny = gelu(x @ w + b)\noutput y');
+  $('rLim').innerHTML = sy.err ? '—' : `<b>${sy.s} ≤ ${nf(sy.lim)}</b> <span class="tag mod">${TM}</span>`;
   if (!rows) return;
   const sets = [...new Set(rows.map(r => r.setting))];
   const NAME = {default: ru ? 'по умолчанию' : 'default', static: 'dynamic=False', mark_dynamic: 'mark_dynamic'};
@@ -498,15 +516,14 @@ safe(() => {
   $('rSeq').textContent = rows.filter(r => r.setting === sets[0]).map(r => r.batch).join(', ');
   $('rCalls').innerHTML = sets.map(st => {
     const rs = rows.filter(r => r.setting === st), gr = Math.max(...rs.map(r => r.graphs_so_far));
-    return `<div class="calls"><b>${esc(NAME[st] || st)}</b>${rs.map(r => `<span class="${r.recompiled ? 'rc' : ''}" title="${nf(r.call_ms, r.call_ms < 10 ? 2 : 0)} ms">${r.batch}</span>`).join('')}<em>${gr} ${ru ? (gr === 1 ? 'граф' : gr < 5 ? 'графа' : 'графов') : gr === 1 ? 'graph' : 'graphs'}</em></div>`;
+    return `<div class="calls"><b>${esc(NAME[st] || st)}</b>${rs.map(r => `<span class="${r.recompiled ? 'rc' : ''}" title="${nf(r.call_ms, r.call_ms < 10 ? 2 : 0)} ${ru ? 'мс' : 'ms'}">${r.batch}</span>`).join('')}<em>${gr} ${ru ? pl(gr, 'граф', 'графа', 'графов') : gr === 1 ? 'graph' : 'graphs'}</em></div>`;
   }).join('');
   const comp = rows.filter(r => r.recompiled), warm = rows.filter(r => !r.recompiled);
-  const med = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+  // the median of an even count is the mean of the two middle values
+  const med = a => { const b = a.slice().sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
   const cm = med(comp.map(r => r.call_ms)), wm = med(warm.map(r => r.call_ms));
   $('rSum').innerHTML = `<span class="tag rec">${ru ? 'записано' : 'recorded'}</span> ` + esc(ru
-    ? `Компиляция занимает около ${nf(cm / 1000, 1)} с (медиана ${comp.length} компиляций), вызов уже скомпилированного графа — около ${nf(wm, 2)} мс: в ${nf(cm / wm, 0)} раз меньше. Поэтому ${NAME.static} с пятью графами платит пять раз, а символьный граф — один или два.`
-    : `A compilation takes about ${nf(cm / 1000, 1)} s (median of ${comp.length} compilations), a call to a compiled graph about ${nf(wm, 2)} ms: ${nf(cm / wm, 0)} times less. So dynamic=False, with five graphs, pays five times, and a symbolic graph once or twice.`);
-  const sy = symbolic('input x[B, 256]\nparam w[256, 512]\nparam b[512]\ny = gelu(x @ w + b)\noutput y');
-  $('rLim').innerHTML = sy.err ? '—' : `<b>${sy.s} ≤ ${nf(sy.lim)}</b> <span class="tag mod">${TM}</span>`;
+    ? `Компиляция занимает около ${nf(cm / 1000, 1)} с (медиана ${comp.length} компиляций), а вызов уже скомпилированного графа — около ${nf(wm, 2)} мс, в ${nf(cm / wm, 0)} ${pl(Math.round(cm / wm), 'раз', 'раза', 'раз')} меньше. Поэтому с пятью графами ${NAME.static} платит за компиляцию пять раз, а символьный граф — один или два.`
+    : `A compilation takes about ${nf(cm / 1000, 1)} s (median of ${comp.length} compilations), and a call to a compiled graph about ${nf(wm, 2)} ms, ${nf(cm / wm, 0)} times less. So with five graphs, dynamic=False pays the compilation cost five times, and a symbolic graph once or twice.`);
 });
 }

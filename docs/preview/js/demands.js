@@ -3,7 +3,7 @@
    in a table, batch size against intensity, the few-ops picture with the toy compiler's own block,
    and a live roofline of the reader's browser with the toy compiler's kernels placed on it. */
 {
-const {$, esc, nf, seg, safe, lang, timeCPU} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, timeCPU, pl} = window.G, TC = window.TC;
 const ru = lang === 'ru';
 // the notebook design preview draws markers as outlined pills with mono numbers; the print design keeps its blocks
 const NB = document.documentElement.dataset.style === 'notebook';
@@ -17,6 +17,16 @@ function si(v, unit, d) {
   let k = 0; while (Math.abs(v) >= 999.5 && k < PFX.length - 1) { v /= 1000; k++; }
   return nf(v, d ?? (v < 10 ? 2 : v < 100 ? 1 : 0)) + ' ' + PFX[k] + unit;
 }
+// a count of elements in Russian prose takes words (тыс., млн, млрд); axis ticks keep the short prefixes
+const PFXN = ['', 'тыс.', 'млн', 'млрд', 'трлн'];
+function siN(v) {
+  if (!ru) return si(v, '');
+  let k = 0; while (Math.abs(v) >= 999.5 && k < PFXN.length - 1) { v /= 1000; k++; }
+  return nf(v, v < 10 ? 2 : v < 100 ? 1 : 0) + (k ? ' ' + PFXN[k] : '');
+}
+// a model number's tag, at the end of the caption it qualifies
+const MOD = `<span class="tag mod">${ru ? 'модель' : 'model'}</span>`;
+const capM = (el, text) => { el.innerHTML = esc(text) + ' ' + MOD; };
 const fF = v => si(v, U.fl), fB = v => si(v, U.b), fR = v => si(v, U.rate), fBW = v => si(v, U.bw);
 function fT(s) {
   if (!isFinite(s)) return '—';
@@ -30,79 +40,81 @@ const fI = v => v < 0.1 ? nf(v, 3) : v < 10 ? nf(v, 2) : nf(v, v < 100 ? 1 : 0);
 const L = ru ? {
   modes: ['Предзаполнение (промпт)', 'Декодирование (1 токен)', 'Шаг обучения'],
   devs: ['Процессор', 'Видеокарта', 'Ваш браузер'],
-  devNote: ['32-ядерный серверный процессор, fp32: около 4 TFLOP/s и 0,3 ТБ/с', 'видеокарта для центров обработки данных, bf16 на матричных блоках: около 1000 TFLOP/s и 3,3 ТБ/с', 'ваш браузер, один поток JavaScript, измерено ниже, в разделе «Roofline вашего браузера»'],
+  devNote: ['условный 32-ядерный серверный процессор, fp32: около 4 ТФЛОП/с и 0,3 ТБ/с', 'видеокарта для центров обработки данных поколения Hopper (H100 SXM), bf16 на матричных блоках: около 1000 ТФЛОП/с и 3,3 ТБ/с', 'ваш браузер, один поток JavaScript, измерено ниже, в разделе «Roofline вашего браузера»'],
   ops: ['Нормализация слоя', 'Проекция QKV', 'Оценки Q·Kᵀ', 'Softmax', 'P·V', 'Выходная проекция', 'Остаточное сложение', 'Нормализация слоя', 'FFN вверх', 'GELU', 'FFN вниз', 'Остаточное сложение'],
   short: ['LN', 'QKV', 'QKᵀ', 'softmax', 'PV', 'out', 'add', 'LN', 'up', 'GELU', 'down', 'add'],
   kFl: 'операций с плавающей точкой', kB: 'байт через память', kT: 'время блока', kMem: 'времени в операциях, упирающихся в память',
   kAct: 'активаций хранится для обратного прохода',
-  cap: (m, n, sh, top) => `${m}: ${n} из 12 операций упираются в память и занимают ${sh} времени блока. Дольше всех: ${top}.`,
-  axX: 'арифметическая интенсивность, ФЛОП на байт', axXs: 'ФЛОП на байт', axY: 'достижимо, ФЛОП/с', ridge: 'гребень',
+  cap: (m, n, sh, top) => `${m}: ${n} из 12 операций упираются в память и занимают ${sh} времени блока. Дольше всех выполняются ${top}.`,
+  capGate: m => `${m}: в какую стену упираются эти операции, спрашивает <a href="#p-decode">вопрос «Предскажите»</a> выше; итог появится, когда вы на него ответите.`, decodeWait: 'Режим Decode — это случай из вопроса «Предскажите» выше: все графики страницы показали бы ответ. Сначала ответьте на вопрос.', gateKv: 'после ответа на вопрос выше',
+  axX: 'арифметическая интенсивность, ФЛОП на байт', axXs: 'ФЛОП на байт', axY: 'достижимо, ФЛОП/с', ridge: 'точка излома',
   memR: 'упор в память', cmpR: 'упор в вычисления',
-  th: ['', 'операция', 'ФЛОП', 'байты', 'ФЛОП/байт', 'время', 'стена', 'доля времени'],
+  th: ['', 'операция', 'ФЛОП', 'байты', 'ФЛОП/байт', 'время', 'упор в', 'доля времени'],
   mem: 'память', cmp: 'вычисления',
   needMeasure: 'Сначала измерьте браузер в разделе «Roofline вашего браузера».',
   tsPre: ['Матрица весов 7B-модели', 'Пакет изображений', 'Кэш KV, 32 слоя, 4096 токенов', 'Активации слоя'],
   tsTypes: ['fp32', 'bf16', 'int8 / fp8'], tsEl: 'элементов', tsBy: 'байт', tsBad: 'Введите размеры через запятую, например 4096, 4096.',
-  levels: [['Кэш L1 ядра процессора', 48 * 1024, '48 КиБ'], ['Разделяемая память блока на GPU', 227 * 1024, '227 КиБ'], ['Кэш L2 ядра процессора', 2 * 1024 * 1024, '2 МиБ'], ['Кэш L2 видеокарты или L3 процессора', 50 * 1024 * 1024, '50 МиБ'], ['Память видеокарты', 80e9, '80 ГБ'], ['Оперативная память сервера', 1e12, '1 ТБ']],
+  levels: [['Кэш L1 ядра процессора', 48 * 1024, '48 КиБ'], ['Разделяемая память блока на GPU (H100; на Turing 64 КиБ)', 227 * 1024, '227 КиБ'], ['Кэш L2 ядра процессора', 2 * 1024 * 1024, '2 МиБ'], ['Кэш L2 видеокарты (H100)', 50 * 1024 * 1024, '50 МиБ'], ['Память видеокарты (H100)', 80e9, '80 ГБ'], ['Оперативная память сервера', 1e12, '1 ТБ']],
   fits: 'помещается', nofit: 'не помещается',
-  tsCap: (b, lv) => lv ? `Тензор в ${b} помещается целиком начиная с уровня «${lv}». Размеры уровней — типичные «около», не данные конкретного изделия.` : `Тензор в ${b} не помещается даже в память одного сервера.`,
+  tsCap: (b, lv) => lv ? `Тензор в ${b} помещается целиком начиная с уровня «${lv}».` : `Тензор в ${b} не помещается даже в память одного сервера.`,
   layers: ['Полносвязный', 'Свёртка (im2col)', 'Внимание', 'Нормализация слоя', 'Softmax', 'Эмбеддинг'],
   p: {M: 'M (строки x)', K: 'K', N: 'N (выходы)', Nb: 'пакет N', C: 'каналы C', H: 'высота H', W: 'ширина W', Co: 'фильтры Cout', k: 'ядро k', st: 'шаг', B: 'пакет B', Ls: 'длина L', h: 'головы h', dh: 'размер головы', R: 'строки', Cn: 'столбцы', V: 'словарь V', d: 'ширина d', T: 'токенов'},
   lcFl: 'ФЛОП', lcBy: 'байт минимум', lcI: 'ФЛОП на байт',
-  lcRidge: (i, c, g) => `Интенсивность ${fI(i)}: на модели процессора (гребень ${fI(c)}) — ${i >= c ? 'упор в вычисления' : 'упор в память'}, на модели видеокарты (гребень ${fI(g)}) — ${i >= g ? 'упор в вычисления' : 'упор в память'}.`,
-  toy: (f, b, r) => `Игрушечный компилятор, по ядру на операцию: ${f}, ${b} через память (×${r} к минимуму: промежуточные значения ходят через память).`,
+  lcRidge: (i, c, g) => `Интенсивность ${fI(i)}: на модели процессора (точка излома ${fI(c)}) — ${i >= c ? 'упор в вычисления' : 'упор в память'}, на модели видеокарты (точка излома ${fI(g)}) — ${i >= g ? 'упор в вычисления' : 'упор в память'}.`,
+  toy: (f, b, r) => `Игрушечный компилятор, по ядру на операцию: ${f}, ${b} через память (×${r} к минимуму), потому что промежуточные значения ходят через память.`,
   toyNo: 'У игрушечного компилятора нет свёрток и выборки по индексам, поэтому для этого слоя проверки нет.',
   attnFused: (b) => `Без материализации матрицы оценок (слитое внимание): ${b}.`,
-  rlKv: ['гребень, ФЛОП/байт', 'достижимо', 'доля пика', 'стена'],
-  btKv: ['токенов до гребня процессора', 'токенов до гребня видеокарты'],
-  btCap: (d) => `Плотный слой d × d при d = ${d}, bf16 на видеокарте и fp32 на процессоре (s — байт на элемент). Внимание при декодировании не зависит от пакета.`,
-  btDense: 'плотный слой', btAttn: 'внимание при декодировании', btX: 'токенов за шаг', btY: 'ФЛОП на байт',
-  foRows: ['операции', 'ФЛОП', 'время'], foCap: (n, s, a, x) => `${n} из 12 операций упираются в память; они делают ${s} всех ФЛОП, но занимают ${a} времени. Если бы они ничего не стоили, блок ускорился бы не более чем в ${x} раза.`,
+  rlKv: ['точка излома, ФЛОП/байт', 'достижимо', 'доля пика', 'упор в'],
+  btKv: ['токенов до точки излома процессора', 'токенов до точки излома видеокарты'],
+  btCap: (d) => `Полносвязный слой d × d при d = ${d}, bf16 на видеокарте и fp32 на процессоре (s — байт на элемент). Внимание при декодировании не зависит от пакета.`,
+  btDense: 'полносвязный слой', btAttn: 'внимание при декодировании', btX: 'токенов за шаг', btY: 'ФЛОП на байт',
+  foRows: ['операции', 'ФЛОП', 'время'], foCap: (n, s, a, x) => `${n} из 12 операций упираются в память. Они делают ${s} всех ФЛОП, но занимают ${a} времени. Если бы они ничего не стоили, блок ускорился бы не более чем в ${x} раза.`,
   foTh: ['вид ядер', 'ядер', 'ФЛОП', 'байты', 'время'], foKinds: {matmul: 'умножение матриц', reduce: 'редукция', elementwise: 'поэлементное'},
-  foTCap: (n, m) => `${n} ядер, из них ${m} — умножения матриц. Время — модель процессора из раздела о roofline (fp32: игрушечный компилятор считает 4 байта на элемент). Размеры игрушечные, 128 токенов и d = 256: на модели видеокарты даже умножения упёрлись бы в память.`,
+  foTCap: (n, m) => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}, из них ${m} — умножения матриц. Время рассчитано по модели процессора из раздела о roofline. Это fp32, потому что игрушечный компилятор считает 4 байта на элемент. Размеры игрушечные, 128 токенов и d = 256, поэтому на модели видеокарты даже умножения упёрлись бы в память.`,
   lvRun: 'Измерить этот браузер', lvRunning: 'Измеряю…',
-  lvKv: ['пропускная способность памяти', 'то же из кэша', 'умножений-сложений', 'гребень, ФЛОП/байт'],
-  lvCap: (r) => `Измерено: один поток JavaScript, float32 в памяти, арифметика в float64. Ядра игрушечного компилятора: ${r}.`,
-  lvTry: 'Нажмите «Измерить»: это займёт пару секунд. Пунктир — модель процессора из раздела о roofline.',
+  lvKv: ['пропускная способность памяти', 'то же из кэша', 'умножений-сложений', 'точка излома, ФЛОП/байт'],
+  lvCap: (r) => `Измерено: один поток JavaScript, float32 в памяти, арифметика в float64. Ядра игрушечного компилятора (в скобках — доля от потолка roofline при их интенсивности): ${r}.`,
+  lvTry: 'Нажмите «Измерить», измерение займёт пару секунд. Пунктир — модель процессора из раздела о roofline.',
   kn: ['matmul 128³', 'relu 1M', 'softmax 256×1024', 'layer norm 256×1024'],
   pfx: 'достигнуто',
 } : {
   modes: ['Prefill (a prompt)', 'Decode (1 token)', 'Training step'],
   devs: ['CPU', 'GPU', 'Your browser'],
-  devNote: ['a 32-core server CPU, fp32: about 4 TFLOP/s and 0.3 TB/s', 'a data-centre GPU, bf16 on matrix units: about 1000 TFLOP/s and 3.3 TB/s', 'your browser, one JavaScript thread, measured below in "Your browser\'s roofline"'],
+  devNote: ['an illustrative 32-core server CPU, fp32: about 4 TFLOP/s and 0.3 TB/s', 'a data-centre GPU of the Hopper generation (H100 SXM), bf16 on matrix units: about 1000 TFLOP/s and 3.3 TB/s', 'your browser, one JavaScript thread, measured below in "Your browser\'s roofline"'],
   ops: ['Layer norm', 'QKV projection', 'Scores Q·Kᵀ', 'Softmax', 'P·V', 'Output projection', 'Residual add', 'Layer norm', 'FFN up', 'GELU', 'FFN down', 'Residual add'],
   short: ['LN', 'QKV', 'QKᵀ', 'softmax', 'PV', 'out', 'add', 'LN', 'up', 'GELU', 'down', 'add'],
   kFl: 'floating-point operations', kB: 'bytes through memory', kT: 'time of one block', kMem: 'of the time in memory-bound operations',
   kAct: 'of activations kept for backward',
-  cap: (m, n, sh, top) => `${m}: ${n} of 12 operations are memory-bound and take ${sh} of the block's time. The longest: ${top}.`,
+  cap: (m, n, sh, top) => `${m}: ${n} of 12 operations are memory-bound and take ${sh} of the block's time. The longest are ${top}.`,
+  capGate: m => `${m}: which wall these operations hit is what <a href="#p-decode">the Predict</a> above asks; the count appears once you have answered it.`, decodeWait: 'Decode is the case the Predict above asks about: every chart on this page would show the answer. Answer it first.', gateKv: 'after you answer the Predict above',
   axX: 'arithmetic intensity, FLOP per byte', axXs: 'FLOP per byte', axY: 'attainable, FLOP/s', ridge: 'ridge',
   memR: 'memory-bound', cmpR: 'compute-bound',
-  th: ['', 'operation', 'FLOPs', 'bytes', 'FLOP/byte', 'time', 'wall', 'share of time'],
+  th: ['', 'operation', 'FLOPs', 'bytes', 'FLOP/byte', 'time', 'bound by', 'share of time'],
   mem: 'memory', cmp: 'compute',
   needMeasure: 'Measure the browser first, in "Your browser\'s roofline".',
   tsPre: ['A weight matrix of a 7B model', 'An image batch', 'KV cache, 32 layers, 4096 tokens', 'One layer\'s activations'],
   tsTypes: ['fp32', 'bf16', 'int8 / fp8'], tsEl: 'elements', tsBy: 'bytes', tsBad: 'Type sizes separated by commas, for example 4096, 4096.',
-  levels: [['CPU core L1 cache', 48 * 1024, '48 KiB'], ['GPU shared memory of one block', 227 * 1024, '227 KiB'], ['CPU core L2 cache', 2 * 1024 * 1024, '2 MiB'], ['GPU L2 or CPU L3 cache', 50 * 1024 * 1024, '50 MiB'], ['GPU memory', 80e9, '80 GB'], ['Server main memory', 1e12, '1 TB']],
+  levels: [['CPU core L1 cache', 48 * 1024, '48 KiB'], ['GPU shared memory of one block (H100; 64 KiB on Turing)', 227 * 1024, '227 KiB'], ['CPU core L2 cache', 2 * 1024 * 1024, '2 MiB'], ['GPU L2 cache (H100)', 50 * 1024 * 1024, '50 MiB'], ['GPU memory (H100)', 80e9, '80 GB'], ['Server main memory', 1e12, '1 TB']],
   fits: 'fits', nofit: 'does not fit',
-  tsCap: (b, lv) => lv ? `A tensor of ${b} first fits whole in the level "${lv}". Level sizes are typical "about" figures, not one product's data.` : `A tensor of ${b} does not fit even in one server's memory.`,
+  tsCap: (b, lv) => lv ? `A tensor of ${b} first fits whole in the level "${lv}".` : `A tensor of ${b} does not fit even in one server's memory.`,
   layers: ['Dense', 'Conv (im2col)', 'Attention', 'Layer norm', 'Softmax', 'Embedding'],
   p: {M: 'M (rows of x)', K: 'K', N: 'N (outputs)', Nb: 'batch N', C: 'channels C', H: 'height H', W: 'width W', Co: 'filters Cout', k: 'kernel k', st: 'stride', B: 'batch B', Ls: 'length L', h: 'heads h', dh: 'head size', R: 'rows', Cn: 'columns', V: 'vocabulary V', d: 'width d', T: 'tokens'},
   lcFl: 'FLOPs', lcBy: 'bytes at least', lcI: 'FLOP per byte',
   lcRidge: (i, c, g) => `Intensity ${fI(i)}: on the CPU model (ridge ${fI(c)}) ${i >= c ? 'compute-bound' : 'memory-bound'}, on the GPU model (ridge ${fI(g)}) ${i >= g ? 'compute-bound' : 'memory-bound'}.`,
-  toy: (f, b, r) => `Toy compiler, one kernel per operation: ${f}, ${b} through memory (×${r} the minimum: intermediate values go through memory).`,
+  toy: (f, b, r) => `Toy compiler, one kernel per operation: ${f}, ${b} through memory (×${r} the minimum), because intermediate values go through memory.`,
   toyNo: 'The toy compiler has no convolution and no indexed lookup, so this layer has no check.',
   attnFused: (b) => `Without materialising the score matrix (fused attention): ${b}.`,
-  rlKv: ['ridge, FLOP/byte', 'attainable', 'of the peak', 'wall'],
+  rlKv: ['ridge, FLOP/byte', 'attainable', 'of the peak', 'bound by'],
   btKv: ['tokens to reach the CPU ridge', 'tokens to reach the GPU ridge'],
   btCap: (d) => `A dense layer d × d with d = ${d}, bf16 on the GPU and fp32 on the CPU (s is bytes per element). Decode attention does not depend on the batch.`,
   btDense: 'dense layer', btAttn: 'decode attention', btX: 'tokens per step', btY: 'FLOP per byte',
-  foRows: ['operations', 'FLOPs', 'time'], foCap: (n, s, a, x) => `${n} of 12 operations are memory-bound; they do ${s} of the FLOPs but take ${a} of the time. If they cost nothing, the block would be at most ${x} times faster.`,
+  foRows: ['operations', 'FLOPs', 'time'], foCap: (n, s, a, x) => `${n} of 12 operations are memory-bound. They do ${s} of the FLOPs but take ${a} of the time. If they cost nothing, the block would be at most ${x} times faster.`,
   foTh: ['kind of kernel', 'kernels', 'FLOPs', 'bytes', 'time'], foKinds: {matmul: 'matrix product', reduce: 'reduction', elementwise: 'elementwise'},
-  foTCap: (n, m) => `${n} kernels, ${m} of them matrix products. Time on the CPU model of the roofline section (fp32: the toy compiler counts 4 bytes per element). The sizes are toy ones, 128 tokens and d = 256: on the GPU model even the products would be memory-bound.`,
+  foTCap: (n, m) => `${n} kernels, ${m} of them matrix products. Times are for the CPU model of the roofline section. They are in fp32 because the toy compiler counts 4 bytes per element. The sizes are toy ones, 128 tokens and d = 256, so on the GPU model even the products would be memory-bound.`,
   lvRun: 'Measure this browser', lvRunning: 'Measuring…',
   lvKv: ['memory bandwidth', 'the same from cache', 'multiply-adds', 'ridge, FLOP/byte'],
-  lvCap: (r) => `Measured: one JavaScript thread, float32 in memory, float64 arithmetic. The toy compiler's kernels: ${r}.`,
-  lvTry: 'Press Measure: it takes a couple of seconds. The dashed line is the CPU model of the roofline section.',
+  lvCap: (r) => `Measured: one JavaScript thread, float32 in memory, float64 arithmetic. The toy compiler's kernels (in brackets, the share of the roof at their intensity): ${r}.`,
+  lvTry: 'Press Measure, which takes a couple of seconds. The dashed line is the CPU model of the roofline section.',
   kn: ['matmul 128³', 'relu 1M', 'softmax 256×1024', 'layer norm 256×1024'],
   pfx: 'reached',
 };
@@ -126,7 +138,7 @@ function roof(svg, o) {
   for (let e = Math.ceil(lg(x0)); e <= lg(x1); e++) {
     const x = X(10 ** e);
     s += `<line x1="${x}" y1="${m.t}" x2="${x}" y2="${H - m.b}" stroke="var(--ln2)" stroke-width="1"/>`;
-    if (W > 420 || e % 2 === 0) s += `<text class="ax" x="${x}" y="${H - m.b + 18}" text-anchor="middle">${e >= 3 ? '10' + '⁰¹²³⁴⁵⁶⁷⁸⁹'[e] : e >= 0 ? 10 ** e : (10 ** e).toFixed(-e)}</text>`;
+    if (W > 420 || e % 2 === 0) s += `<text class="ax" x="${x}" y="${H - m.b + 18}" text-anchor="middle">${e >= 3 ? '10' + '⁰¹²³⁴⁵⁶⁷⁸⁹'[e] : e >= 0 ? 10 ** e : nf(10 ** e, -e)}</text>`;
   }
   for (let e = Math.ceil(lg(y0)); e <= lg(y1); e++) {
     const y = Y(10 ** e);
@@ -155,7 +167,7 @@ function roof(svg, o) {
     if (r.label) s += `<text class="lb" x="${W - m.r - 6}" y="${Y(cl(r.P, y0, y1)) - 7}" font-size="13" text-anchor="end" fill="${r.color || 'var(--ink)'}">${esc(r.label)}</text>`;
   }
   /* Markers. Operations that land on the same spot share one marker that names all of them
-     ("2 · 9 · 11"), so a pile-up never runs off the chart; a marker that still collides with
+     ("2, 9, 11"), so a pile-up never runs off the chart; a marker that still collides with
      another is moved down, with a leader line to a dot at its true position. */
   const sz = o.big ? 24 : 20, cw = NB ? 7.8 : 8;
   const raw = (o.pts || []).map(p => ({...p, px: X(cl(p.I, x0, x1)), ry: Y(cl(p.perf, y0, y1))})).sort((a, b) => a.px - b.px || a.ry - b.ry);
@@ -165,7 +177,7 @@ function roof(svg, o) {
     if (q) { q.ns.push(p.n); q.titles.push(p.title || p.txt); continue; }
     pts.push({...p, px0: p.px, ns: p.n !== undefined ? [p.n] : [], titles: [p.title || p.txt]});
   }
-  pts.forEach(p => { p.n = p.ns.length ? p.ns.sort((a, b) => a - b).join('·') : undefined; p.w = p.n !== undefined ? Math.max(NB ? sz + 8 : sz, String(p.n).length * cw + (NB ? 18 : 10)) : sz; });
+  pts.forEach(p => { p.n = p.ns.length ? p.ns.sort((a, b) => a - b).join(', ') : undefined; p.w = p.n !== undefined ? Math.max(NB ? sz + 8 : sz, String(p.n).length * cw + (NB ? 18 : 10)) : sz; });
   const placed = [];
   for (const p of pts) {
     let py = p.ry; const lo = H - m.b - p.w / 2;
@@ -249,30 +261,45 @@ function hero() {
   $('hBar').innerHTML = b.ops.map(o => { const w = o.t / b.t * 100; return `<i class="${o.cb ? 'cb' : ''}" style="width:${w}%" title="${o.i + 1}. ${esc(o.name)}: ${fT(o.t)}">${w * bw / 100 >= String(o.i + 1).length * 8 + 8 ? o.i + 1 : ''}</i>`; }).join('');
   $('hLg').innerHTML = b.ops.map(o => `<span><b>${o.i + 1}</b>${esc(o.name)}</span>`).join('');
   const mem = b.ops.filter(o => !o.cb), memT = mem.reduce((a, o) => a + o.t, 0) / b.t;
-  const kv = [[fF(b.ops.reduce((a, o) => a + o.F, 0)), L.kFl], [fB(b.ops.reduce((a, o) => a + o.By, 0)), L.kB], [fT(b.t), L.kT], [nf(memT * 100, 0) + '%', L.kMem]];
+  // decode is the Predict's own case (p-decode): its verdict and its memory-bound share wait for an answer
+  const gq = S.mode === 1 && !G.answered('p-decode');
+  const kv = [[fF(b.ops.reduce((a, o) => a + o.F, 0)), L.kFl], [fB(b.ops.reduce((a, o) => a + o.By, 0)), L.kB], [fT(b.t), L.kT], gq ? ['—', `${L.kMem} (${L.gateKv})`] : [nf(memT * 100, 0) + '%', L.kMem]];
   if (S.mode === 2) kv.splice(3, 0, [fB(b.act), L.kAct]);
   $('hKv').innerHTML = kv.map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
   const top = b.ops.slice().sort((x, y) => y.t - x.t).slice(0, 2).map(o => `${o.name} (${nf(o.t / b.t * 100, 0)}%)`).join(ru ? ' и ' : ' and ');
-  $('hCap').textContent = L.cap(L.modes[S.mode], mem.length, nf(memT * 100, 0) + '%', top) + ' ' + (ru ? 'Устройство: ' : 'Device: ') + L.devNote[di] + '.';
+  const dn = ' ' + (ru ? 'Устройство: ' : 'Device: ') + L.devNote[di] + '.';
+  if (gq) $('hCap').innerHTML = L.capGate(esc(L.modes[S.mode])) + esc(dn);
+  else $('hCap').textContent = L.cap(L.modes[S.mode], mem.length, nf(memT * 100, 0) + '%', top) + dn;
   $('hBo').textContent = 2 ** S.B; $('hLo').textContent = nf(2 ** S.L);
   blockTable(b, di); few(b);
 }
-function renderModes() {
-  seg($('hMode'), L.modes, S.mode, i => { S.mode = i; renderModes(); safe(hero); });
-  seg($('bkMode'), L.modes, S.mode, i => { S.mode = i; renderModes(); safe(hero); });
-}
-function renderDevs() {
-  const on = i => { if (i === 2 && !browser) { $('hCap').textContent = L.needMeasure; renderDevs(); return; } S.dev = i; renderDevs(); safe(hero); };
-  seg($('hDev'), L.devs, S.dev, on); seg($('bkDev'), L.devs, S.dev, on);
-  [$('hDev'), $('bkDev')].forEach(el => { el.children[2].disabled = !browser; });
-}
-renderModes(); renderDevs();
+/* The mode and device keys appear twice (hero and table). A pick updates both groups in place, so the
+   button the reader pressed keeps keyboard focus (rebuilding them dropped focus to the page). */
+const syncSeg = (el, cur) => [...el.children].forEach((c, i) => { c.classList.toggle('on', i === cur); c.setAttribute('aria-pressed', i === cur); });
+/* Decode is the Predict's own case (p-decode): every chart on the page would answer it, so the mode waits for an
+   answer or for "Show anyway"; the note replaces the caption until then. */
+let peekDecode = false;
+const modePick = i => {
+  if (i === 1 && !peekDecode && !G.answered('p-decode')) {
+    syncSeg($('hMode'), S.mode); syncSeg($('bkMode'), S.mode);
+    $('hCap').innerHTML = `<span>${L.decodeWait}</span> <button class="btn" type="button" id="decPeek">${G.t('showAnyway')}</button>`;
+    $('decPeek').onclick = () => { peekDecode = true; modePick(1); };
+    return;
+  }
+  S.mode = i; syncSeg($('hMode'), i); syncSeg($('bkMode'), i); safe(hero);
+};
+seg($('hMode'), L.modes, S.mode, modePick); seg($('bkMode'), L.modes, S.mode, modePick);
+const devPick = i => { if (i === 2 && !browser) { $('hCap').textContent = L.needMeasure; i = S.dev; } S.dev = i; syncSeg($('hDev'), i); syncSeg($('bkDev'), i); safe(hero); };
+seg($('hDev'), L.devs, S.dev, devPick); seg($('bkDev'), L.devs, S.dev, devPick);
+function renderDevs() { [$('hDev'), $('bkDev')].forEach(el => { el.children[2].disabled = !browser; }); }
+renderDevs();
 seg($('hD'), DS.map(String), DS.indexOf(S.d), i => { S.d = DS[i]; safe(hero); });
 $('hB').addEventListener('input', e => { S.B = +e.target.value; safe(hero); });
 $('hL').addEventListener('input', e => { S.L = +e.target.value; safe(hero); });
+document.addEventListener('predicted', e => { if (e.detail === 'p-decode') safe(hero); });
 
 /* ---------- predict numbers ---------- */
-safe(() => { const F = 2 * 4096 * 4096, By = 2 * 4096 * 4096, tc = F / 1e15, tm = By / 3.3e12; $('pC').textContent = fT(tc); $('pM').textContent = fT(tm); $('pR').textContent = nf(tm / tc, 0); });
+safe(() => { const F = 2 * 4096 * 4096, By = 2 * 4096 * 4096, tc = F / 1e15, tm = By / 3.3e12; $('pC').textContent = fT(tc); $('pM').textContent = fT(tm); const r = Math.round(tm / tc); $('pR').textContent = nf(r, 0) + (ru ? ' ' + pl(r, 'раз', 'раза', 'раз') : ''); });
 
 /* ---------- tensors ---------- */
 const TSP = [['4096, 11008', 1], ['32, 3, 224, 224', 0], ['32, 2, 4096, 4096', 1], ['16384, 4096', 1]];
@@ -284,10 +311,10 @@ function tensors() {
   const d = $('tsS').value.split(',').map(x => x.trim()).filter(Boolean).map(Number);
   if (!d.length || d.some(x => !Number.isInteger(x) || x < 1) || d.length > 6) { $('tsKv').innerHTML = ''; $('tsL').innerHTML = ''; $('tsC').textContent = L.tsBad; return; }
   const n = d.reduce((a, b) => a * b, 1), b = n * [4, 2, 1][tsT];
-  $('tsKv').innerHTML = `<div><b>${fB(b)}</b>${L.tsBy}</div><div><b>${si(n, '')}</b>${L.tsEl}</div>`;
+  $('tsKv').innerHTML = `<div><b>${fB(b)}</b>${L.tsBy}</div><div><b>${siN(n)}</b>${L.tsEl}</div>`;
   let first = null;
   $('tsL').innerHTML = L.levels.map(([nm, sz, szt]) => { const f = b <= sz; if (f && !first) first = nm; return `<div class="${f ? 'fit' : ''}"><span>${esc(nm)} · ${ru ? 'около' : 'about'} ${szt}</span><span>${f ? L.fits : L.nofit}</span></div>`; }).join('');
-  $('tsC').textContent = L.tsCap(fB(b), first);
+  capM($('tsC'), L.tsCap(fB(b), first));
 }
 safe(tensors);
 
@@ -345,7 +372,7 @@ function layer() {
     const g = TC.unfused(TC.decompose(TC.compile(toy)).g), c = TC.cost(g), sc = s / 4;
     toyTxt = L.toy(fF(c.flops), fB(c.bytes * sc), nf(c.bytes * sc / By, 1));
   });
-  $('lcC').textContent = extra + L.lcRidge(I, DEV[0].P / DEV[0].BW, DEV[1].P / DEV[1].BW) + ' ' + toyTxt;
+  capM($('lcC'), extra + L.lcRidge(I, DEV[0].P / DEV[0].BW, DEV[1].P / DEV[1].BW) + ' ' + toyTxt);
 }
 lcParams(); safe(layer);
 
@@ -382,7 +409,7 @@ function batch() {
   let s = '';
   // the last tick ends at the edge rather than running past it
   for (let e = 0; e <= 4; e++) { const x = X(10 ** e), end = x + 26 > W; s += `<line x1="${x}" y1="${m.t}" x2="${x}" y2="${H - m.b}" stroke="var(--ln2)"/><text class="ax" x="${end ? W - 2 : x}" y="${H - m.b + 18}" text-anchor="${end ? 'end' : 'middle'}">${nf(10 ** e)}</text>`; }
-  for (let e = -1; e <= 4; e++) { const y = Y(10 ** e); s += `<line x1="${m.l}" y1="${y}" x2="${W - m.r}" y2="${y}" stroke="var(--ln2)"/><text class="ax" x="${m.l - 6}" y="${y + 4}" text-anchor="end">${e >= 0 ? nf(10 ** e) : '0.1'}</text>`; }
+  for (let e = -1; e <= 4; e++) { const y = Y(10 ** e); s += `<line x1="${m.l}" y1="${y}" x2="${W - m.r}" y2="${y}" stroke="var(--ln2)"/><text class="ax" x="${m.l - 6}" y="${y + 4}" text-anchor="end">${e >= 0 ? nf(10 ** e) : nf(0.1, 1)}</text>`; }
   s += `<text class="ax" x="${(m.l + W - m.r) / 2}" y="${H - 8}" text-anchor="middle">${L.btX}</text>`;
   s += `<text class="ax" transform="translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle">${L.btY}</text>`;
   const cross = [];
@@ -411,7 +438,7 @@ function batch() {
   svg.innerHTML = s + labs;
   $('btK').innerHTML = legend;
   $('btKv').innerHTML = cross.map((T, k) => `<div><b>${T ? nf(T) : '> ' + nf(1 << 20)}</b>${L.btKv[k]}</div>`).join('');
-  $('btC').textContent = L.btCap(nf(d));
+  capM($('btC'), L.btCap(nf(d)));
 }
 
 /* ---------- few ops, much time ---------- */
@@ -423,7 +450,7 @@ function few(b) {
     return `<div><span class="lbl">${L.foRows[k]}</span><div class="stk"><i style="width:${mb * 100}%">${mb > .14 ? nf(mb * 100, 0) + '%' : ''}</i><i class="cb" style="width:${(1 - mb) * 100}%">${1 - mb > .14 ? nf((1 - mb) * 100, 0) + '%' : ''}</i></div></div>`;
   }).join('');
   const fs = mem.reduce((a, o) => a + o.F, 0) / F, ts = mem.reduce((a, o) => a + o.t, 0) / b.t;
-  $('foC').textContent = L.foCap(mem.length, nf(fs * 100, 1) + '%', nf(ts * 100, 1) + '%', ts > 0.999 ? '∞' : nf(1 / (1 - ts), 1));
+  capM($('foC'), L.foCap(mem.length, nf(fs * 100, 1) + '%', nf(ts * 100, 1) + '%', ts > 0.999 ? '∞' : nf(1 / (1 - ts), 1)));
 }
 const TOYBLOCK = `input x[128, 256]
 param g1[256]

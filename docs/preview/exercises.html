@@ -14,7 +14,7 @@
 <body>
 <div class="pv">Earlier design of the course: the print style. <a href="../exercises.html">The course in its current design</a></div>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/exercises.html" hreflang="ru">RU</a></span></div></header>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="Chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/exercises.html" hreflang="ru">RU</a></span></div></header>
 <nav class="toc" aria-label="On this page"><div class="w"><a href="#ex-demands">1. What a network asks of a computer</a><a href="#ex-capture">2. From model to graph</a><a href="#ex-toyc">3. A toy compiler: language and IR</a><a href="#ex-passes">4. Graph passes</a><a href="#ex-fusion">5. Fusion</a><a href="#ex-schedules">6. Loops and schedules</a><a href="#ex-polyhedral">7. The polyhedral view</a><a href="#ex-matmul">8. Matmul on a CPU</a><a href="#ex-mlir">9. Tensor IRs and MLIR</a><a href="#ex-codegen">10. Code generation</a><a href="#ex-gpu">11. GPU code generation</a><a href="#ex-autotune">12. Autotuning and search</a><a href="#ex-shapes">13. Shapes, quantisation and memory</a><a href="#ex-attention">14. Attention as a compiler problem</a><a href="#ex-compilers">15. Real compilers side by side</a><a href="#ex-workshop">16. Build your own</a><a href="#predictions">Your predictions</a></div></nav>
 <main id="main">
 
@@ -55,15 +55,23 @@
 .pt td{vertical-align:top}.pt .pk{min-width:12em}
 .pt tr.ok td:first-child{box-shadow:inset 6px 0 0 var(--b);padding-left:14px}.pt tr.no td:first-child{box-shadow:inset 6px 0 0 var(--r);padding-left:14px}
 #xMsg{margin:0}
+/* a problem whose question gives away a Predict stays folded behind its note; one whose answer was shown is marked */
+.xp.locked>:not(.xh):not(.gated){display:none}
+.xp.shown .xh .st{color:var(--mut)}
+.nostore{margin:0 0 12px;padding:10px 14px;border:var(--rule2) dashed var(--ln);font-size:15px}
+.fb .sa{min-height:36px;margin-left:4px}
+.xp details summary{min-height:40px}
+@media(pointer:coarse){.xp details summary{min-height:44px;padding-block:10px}.fb .sa{min-height:44px}.xin input,.tcw textarea{font-size:16px}}
 @media(max-width:600px){.xin input{width:100%}.xin label{width:100%}.pt .pk{min-width:0}.pt tr.ok td:first-child,.pt tr.no td:first-child{box-shadow:none;padding-left:8em}.pt tr.ok,.pt tr.no{box-shadow:inset 6px 0 0 var(--b);padding-left:10px}.pt tr.no{box-shadow:inset 6px 0 0 var(--r)}}
 @media print{.act,.tcw,.xin,.opts .btn:not(.right){display:none}.xp{break-inside:avoid}}
+pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 
 <header class="band hero">
 <div class="w">
 <div class="eyebrow">Practice</div>
 <h1>Exercises</h1>
-<p class="lead">Three to four problems for each chapter, from a direct calculation to a small design. Every answer is checked on this page: numbers are computed from the formula, from the toy compiler or from the recorded runs, and programs you write are compiled by the toy compiler and checked for the property asked. Each problem has a hint and a worked answer. Your progress stays in this browser.</p>
+<p class="lead">Four problems for each chapter, from a direct calculation to a small design. Every answer is checked on this page. Numbers are computed from the formula, from the toy compiler or from the recorded runs, and programs you write are compiled by the toy compiler and checked for the property asked. Each problem has a hint and a worked answer. A problem counts as solved when you answer it before opening its worked answer; for multiple choice only the first choice counts. Your progress stays in this browser.</p>
 <div class="panel mark" style="margin-top:24px">
   <div class="kv" id="xProg"></div>
   <ul class="tiles" id="xTiles"></ul>
@@ -86,14 +94,14 @@
 <p class="q">A dense layer multiplies x[64, 1024] by W[1024, 4096] in fp32, 4 bytes a number. Count its FLOPs, and its arithmetic intensity with the least traffic: each input read once, the output written once.</p>
 <div class="xin"><label><span>FLOPs, in GFLOP</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label><label><span>Intensity, FLOP/byte</span><input type="text" inputmode="decimal" data-f="i" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A multiply and an add per term: 2·M·K·N FLOPs. Bytes: 4·(M·K + K·N + M·N). See <a href="demands.html#costs">chapter 1, what one layer costs</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>2 · 64 · 1024 · 4096 = <span data-v="demands-1.f"></span> GFLOP. The bytes are 4 · (64·1024 + 1024·4096 + 64·4096) = <span data-v="demands-1.b"></span> MB, nearly all of it the weights. Intensity <span data-v="demands-1.i"></span> FLOP per byte <span class="tag mod">model</span>: close to M/2 = 32, as for any layer whose traffic is mostly its weights, since each 4-byte weight serves one multiply-add per row.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>2 · 64 · 1024 · 4096 = <span data-v="demands-1.f"></span> GFLOP. The bytes are 4 · (64·1024 + 1024·4096 + 64·4096) = <span data-v="demands-1.b"></span> MB, nearly all of it the weights. Intensity <span data-v="demands-1.i"></span> FLOP per byte <span class="tag mod">model</span>, close to M/2 = 32, as for any layer whose traffic is mostly its weights, since each 4-byte weight serves one multiply-add per row.</p></details>
 </div>
 
 <div class="xp" id="x-demands-2" data-ch="demands" data-k="num" data-lv="1">
 <p class="q">Run that layer on a device with a peak of P = 100 TFLOP/s and a memory bandwidth of B = 2 TB/s. Where is the ridge of its roofline, and what is the most the layer can reach?</p>
 <div class="xin"><label><span>Ridge, FLOP/byte</span><input type="text" inputmode="decimal" data-f="r" autocomplete="off"></label><label><span>Attainable, TFLOP/s</span><input type="text" inputmode="decimal" data-f="a" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>The ridge is P / B. Attainable = min(P, I · B), with the intensity I of problem 1.1 (<a href="demands.html#roofline">the roofline</a>).</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>Ridge = 100·10¹² / 2·10¹² = <span data-v="demands-2.r"></span> FLOP per byte. The layer, at <span data-v="demands-1.i"></span>, is left of it: attainable = I · B = <span data-v="demands-2.a"></span> TFLOP/s, memory-bound, about 60 % of the peak. Since its intensity is about M/2, a batch of a little over a hundred rows would bring it to the flat roof.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>Ridge = 100·10¹² / 2·10¹² = <span data-v="demands-2.r"></span> FLOP per byte. The layer, at <span data-v="demands-1.i"></span>, is left of it, so attainable = I · B = <span data-v="demands-2.a"></span> TFLOP/s, memory-bound, about 60 % of the peak. Since its intensity is about M/2, a batch of a little over a hundred rows would bring it to the flat roof.</p></details>
 </div>
 
 <div class="xp" id="x-demands-3" data-ch="demands" data-k="num" data-lv="3">
@@ -104,12 +112,12 @@
 </div>
 
 <div class="xp" id="x-demands-4" data-ch="demands" data-k="tc" data-lv="2">
-<p class="q">Write a toy program whose arithmetic intensity, counted by <code>TC.cost</code> with one kernel per operation (after decomposition), is at least 16 FLOP per byte.</p>
+<p class="q">Write a toy program whose arithmetic intensity, counted by the toy compiler's cost model with one kernel per operation (after decomposition), is at least 16 FLOP per byte.</p>
 <div class="tcw"><label class="lbl" for="t-demands-4">Your program</label><textarea id="t-demands-4" spellcheck="false" autocomplete="off" autocapitalize="off">input x[64, 64]
 y = relu(x)
 output y</textarea></div>
-<details class="reveal"><summary>Hint</summary><p>An elementwise operation does about one FLOP per 8 bytes. Only a product gains intensity with size: n × n by n × n does 2n³ FLOPs over 12n² bytes, n/6 FLOP per byte. Anything else in the program dilutes it.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>A product of 128 × 128 matrices alone gives 128/6 ≈ 21 FLOP per byte. Add a bias and a relu, unfused, and it falls to about 9: each elementwise kernel reads and writes the whole product. Either keep the product alone or make it larger.</p>
+<details class="reveal"><summary>Hint</summary><p>An elementwise operation does about one FLOP per 8 bytes. Only a product gains intensity with size, since n × n by n × n does 2n³ FLOPs over 12n² bytes, n/6 FLOP per byte. Anything else in the program dilutes it.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>A product of 128 × 128 matrices alone gives 128/6 ≈ 21 FLOP per byte. Add a bias and a relu, unfused, and it falls to about 9, because each elementwise kernel reads and writes the whole product. Either keep the product alone or make it larger.</p>
 <div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">128</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0">y = x @ W
@@ -159,7 +167,7 @@ torch.fx.proxy.TraceError: symbolically traced variables cannot be used as input
 <button class="btn" type="button" data-o="c"><b>C</b>Three: one break at <code>.item()</code>, another at the print</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>A graph break ends the graph and runs the instruction in Python. Is a graph open when the print runs? See <a href="capture.html#dynamo">reading the bytecode</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>B. <code>.item()</code> needs a Python float: the first graph ends with the sum and Python calls <code>.item()</code>. The print runs in Python too, but no graph is open there, so it adds no second break. The second graph divides by the float, which Dynamo has written in as a constant, guarded by its value <span class="tag rec">recorded</span>:</p>
+<details class="reveal"><summary>Worked answer</summary><p>B. <code>.item()</code> needs a Python float, so the first graph ends with the sum and Python calls <code>.item()</code>. The print runs in Python too, but no graph is open there, so it adds no second break. The second graph divides by the float, which Dynamo has written in as a constant, guarded by its value <span class="tag rec">recorded</span>:</p>
 <div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_explain.txt">raw record: gpu_capture_explain.txt</a></div><pre><code>=== torch._dynamo.<span class="f">explain</span>(with_item)
 Graph Count: <span class="n">2</span>
 Graph Break Count: <span class="n">1</span>
@@ -200,7 +208,7 @@ Guards: <span class="n">15</span>
 <button class="btn" type="button" data-o="c"><b>C</b>It turns the if into a <code>torch.cond</code> by itself</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>Export has no Python to fall back to, and the program it writes must be right for every size it accepts. See <a href="capture.html#export">export: one graph, or an error</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>A. The condition is false for batches 2 to 16 and true for 17 to 64. Export tests every decision on a symbolic size over the declared range, and a decision that flips is a constraint violation, reported with a suggested fix. The fixes: declare a range on one side of 16, or export the two cases separately. B is what <code>torch.jit.trace</code> would do, without saying so; C needs the programmer to write <code>torch.cond</code>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>A. The condition is false for batches 2 to 16 and true for 17 to 64. Export tests every decision on a symbolic size over the declared range, and a decision that flips is a constraint violation, reported with a suggested fix. The fix is to declare a range on one side of 16 or to export the two cases separately. B is what <code>torch.jit.trace</code> would do, without saying so; C needs the programmer to write <code>torch.cond</code>.</p></details>
 </div>
 
 </div>
@@ -218,7 +226,7 @@ Guards: <span class="n">15</span>
 <p class="q">In the toy language, <code>input a[64, 1]</code> and <code>input b[256]</code>. What is the shape of <code>a + b</code>?</p>
 <div class="xin"><label><span>Rows</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>Columns</span><input type="text" inputmode="numeric" data-f="c" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Shapes are aligned on the right; a dimension of 1, or a missing one, stretches. See <a href="toyc.html#shapes">shapes are checked before anything runs</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>[<span data-v="toyc-1.r"></span>, <span data-v="toyc-1.c"></span>], computed by <code>TC.compile</code> on this page. b lines up with the last axis and is repeated over the 64 rows; a's axis of length 1 stretches over the 256 columns. Element (i, j) is a[i] + b[j]: an outer sum, with neither operand copied.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>[<span data-v="toyc-1.r"></span>, <span data-v="toyc-1.c"></span>], computed by the toy compiler on this page. b lines up with the last axis and is repeated over the 64 rows; a's axis of length 1 stretches over the 256 columns. Element (i, j) is a[i] + b[j], an outer sum computed without copying either operand.</p></details>
 </div>
 
 <div class="xp" id="x-toyc-2" data-ch="toyc" data-k="num" data-lv="1">
@@ -288,14 +296,14 @@ output y</textarea></div>
 </span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>Repeats</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>Operations left</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>CSE visits nodes in order, so once the product is merged, the add on top of it has the same key too. See <a href="passes.html#cse">CSE</a> and <a href="passes.html#dce">DCE</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>CSE finds <span data-v="passes-2.r"></span>: the second product, add and relu repeat the first, merged bottom-up in one walk. DCE then removes them and <code>tanh(h)</code>, which no output reads: <span data-v="passes-2.s"></span> operations become <span data-v="passes-2.n"></span> (product, add, relu, mul, add), counted by <code>TC.cse</code> and <code>TC.dce</code> on this page.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>CSE finds <span data-v="passes-2.r"></span>, because the second product, add and relu repeat the first and are merged bottom-up in one walk. DCE then removes them and <code>tanh(h)</code>, which no output reads, and <span data-v="passes-2.s"></span> operations become <span data-v="passes-2.n"></span> (product, add, relu, mul, add), counted by the toy compiler's CSE and DCE passes on this page.</p></details>
 </div>
 
 <div class="xp" id="x-passes-3" data-ch="passes" data-k="num" data-lv="2">
 <p class="q">With <code>input x[64, 64]</code> and <code>y = x * (3 - 2) + (4 / 2 - 2)</code>, how many operations are left after fold, simplify, CSE and DCE?</p>
 <div class="xin"><label><span>Operations left</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Folding makes the constants that simplification needs. See <a href="passes.html#fold">constant folding and algebraic simplification</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p><span data-v="passes-3.n"></span>. Folding evaluates 3 − 2 = 1, 4 / 2 = 2 and 2 − 2 = 0 (<span data-v="passes-3.f"></span> folds). Simplification sees x × 1 and redirects its users to x; the add then reads x and the constant 0, and x + 0 becomes x as well. DCE removes the rest: the output is the input itself.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p><span data-v="passes-3.n"></span>. Folding evaluates 3 − 2 = 1, 4 / 2 = 2 and 2 − 2 = 0 (<span data-v="passes-3.f"></span> folds). Simplification sees x × 1 and redirects its users to x; the add then reads x and the constant 0, and x + 0 becomes x as well. DCE removes the rest, and the output is the input.</p></details>
 </div>
 
 <div class="xp" id="x-passes-4" data-ch="passes" data-k="tc" data-lv="3">
@@ -310,7 +318,7 @@ output y</textarea></div>
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">256</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">256</span>]
 </span><span class="ln" style="--i:0">y = <span class="f">relu</span>(x @ W + b) + <span class="f">relu</span>(b + x @ W)
-</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Both versions merge the second product. Only the sorting version sees that <code>b + x @ W</code> has the same operands as <code>x @ W + b</code>, and then the relu on top of it repeats too: three merges against one. Sorting is a cheap canonical form; MLIR's canonicalisation, for one, moves constants to the right of commutative operations so that more patterns compare equal.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Both versions merge the second product. Only the sorting version sees that <code>b + x @ W</code> has the same operands as <code>x @ W + b</code>, and then the relu on top of it repeats too, so it makes three merges against one. Sorting is a cheap canonical form. MLIR's canonicalisation, for one, moves constants to the right of commutative operations so that more patterns compare equal.</p></details>
 </div>
 
 </div>
@@ -344,7 +352,7 @@ output y</textarea></div>
 </span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div>
 <div class="xin"><label><span>All rules</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Epilogue off</span><input type="text" inputmode="numeric" data-f="e" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A product starts a kernel and its elementwise users join it; softmax is the chapter's prediction. See <a href="fusion.html#kinds">five kinds of fusion</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p><span data-v="fusion-2.k"></span> with all rules: <code>x @ W1</code> with its bias and relu, <code>h @ W2</code> with its bias, and the softmax in four (the maximum; the subtraction with the exponential; the sum; the division). With the epilogue rule off, each bias add starts a kernel of its own and the relu still joins it: <span data-v="fusion-2.e"></span>. Counted by <code>TC.fuse</code> on this page.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p><span data-v="fusion-2.k"></span> with all rules: <code>x @ W1</code> with its bias and relu, <code>h @ W2</code> with its bias, and the softmax in four: the maximum, the subtraction with the exponential, the sum and the division. With the epilogue rule off, each bias add starts a kernel of its own and the relu still joins it: <span data-v="fusion-2.e"></span>. Counted by the toy compiler's fusion pass on this page.</p></details>
 </div>
 
 <div class="xp" id="x-fusion-3" data-ch="fusion" data-k="mc" data-lv="1" data-right="c">
@@ -372,7 +380,7 @@ output h</textarea></div>
 </span><span class="ln" style="--i:0">h = <span class="f">relu</span>(x @ W + b)
 </span><span class="ln" style="--i:0">t = <span class="f">sum</span>(<span class="f">exp</span>(x * <span class="n">2</span>), axis=<span class="n">1</span>)
 </span><span class="ln" style="--i:0"><span class="k">output</span> h
-</span><span class="ln" style="--i:0"><span class="k">output</span> t</span></code></pre></div><p>Two kernels: the product with its bias and relu, and the sum with <code>exp(x * 2)</code> as its prologue. Elementwise off: the relu and the exponential each need a kernel (4). Prologue off: the sum stands alone (3). Epilogue off: the bias add starts a kernel (3). The rules are independent because they apply to different edges.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> t</span></code></pre></div><p>This program gives two kernels, the product with its bias and relu, and the sum with <code>exp(x * 2)</code> as its prologue. With the elementwise rule off, the relu and the exponential each need a kernel (4). With the prologue rule off, the sum stands alone (3). With the epilogue rule off, the bias add starts a kernel (3). The rules are independent because they apply to different edges.</p></details>
 </div>
 
 </div>
@@ -390,11 +398,11 @@ output h</textarea></div>
 <p class="q">A matmul tiled by T in all three loops works on three T × T float32 blocks at a time. What is the largest T for which the three blocks fit together in a 32 KiB L1 cache?</p>
 <div class="xin"><label><span>T</span><input type="text" inputmode="numeric" data-f="t" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>3 · T² · 4 bytes ≤ 32 768. See <a href="schedules.html#tiling">tiling</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>T² ≤ 2730.7, so T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> bytes). In practice one takes a multiple of the vector width, 32 here, and leaves room: a real cache is set-associative, and other data live in it too.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>T² ≤ 2730.7, so T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> bytes). In practice T is a multiple of the vector width, 32 here, with some room left, because a real cache is set-associative and other data live in it too.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-2" data-ch="schedules" data-k="mc" data-lv="1" data-right="c">
-<p class="q"><code>C(i, j) += A(i, k) * B(k, j)</code> is scheduled in Halide's notation and run on eight threads. Which single directive makes the result wrong?</p>
+<p class="q"><code>C(i, j) += A(i, k) * B(k, j)</code> is scheduled in Halide's notation. Which directive would make the result wrong if it ran as written on eight threads?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b><code>C.parallel(i)</code></button>
 <button class="btn" type="button" data-o="b"><b>B</b><code>C.unroll(k)</code></button>
@@ -402,14 +410,14 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="d"><b>D</b><code>C.reorder(j, k, i)</code>, so that j is innermost</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>Which iterations write the same element? See the <a href="schedules.html#think">think-it-through</a> of chapter 6.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>C. Every k iteration updates the same C[i][j]: two threads can read the same old value, and one sum is lost. Iterations of i write different rows; unrolling keeps the order of the additions; reorder in Halide's argument order makes j innermost, which changes the order of the loops but not the order of the additions for any one element. Halide refuses to parallelise a reduction variable unless the update is declared atomic.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>C. Every k iteration updates the same C[i][j], so two threads can read the same old value, and one sum is lost. Iterations of i write different rows, and unrolling keeps the order of the additions. Halide's reorder, in its argument order, makes j innermost, which changes the order of the loops but not the order of the additions for any one element. Halide refuses to parallelise a reduction variable unless the update is declared atomic.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-3" data-ch="schedules" data-k="num" data-lv="3">
 <p class="q">A 32 × 32 float32 matrix, stored by rows, is read down its columns: <code>for j, for i: read M[i][j]</code>. The cache is fully associative and LRU, with 64-byte lines. How many of the 1024 reads miss with 1 KiB of cache (16 lines), and with 2 KiB (32 lines)?</p>
 <div class="xin"><label><span>Misses, 1 KiB</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>Misses, 2 KiB</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A row is 128 bytes, two lines. A read hits exactly when its reuse distance, the number of distinct lines touched since the last read of its line, is smaller than the number of lines (<a href="schedules.html#locality">locality, counted as reuse distance</a>).</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>Column j reads one line in each of the 32 rows. Column j + 1 needs the same 32 lines (for j &lt; 15; then the second line of each row), coming back to each after 31 other lines: reuse distance 31. With 16 lines every read misses: <span data-v="schedules-3.a"></span>. With 32 lines only the first read of each of the 64 lines misses: <span data-v="schedules-3.b"></span>. Both counts come from an LRU simulation on this page <span class="tag mod">model</span>. One histogram of reuse distances gives the misses for every cache size at once.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>Column j reads one line in each of the 32 rows. Column j + 1 needs the same 32 lines (for j &lt; 15; then the second line of each row), and comes back to each after 31 other lines, a reuse distance of 31. With 16 lines every read misses: <span data-v="schedules-3.a"></span>. With 32 lines only the first read of each of the 64 lines misses: <span data-v="schedules-3.b"></span>. Both counts come from an LRU simulation on this page <span class="tag mod">model</span>. One histogram of reuse distances gives the misses for every cache size at once.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-4" data-ch="schedules" data-k="mc" data-lv="2">
@@ -420,8 +428,8 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b>T = 128</button>
 <button class="btn" type="button" data-o="d"><b>D</b>T = 512</button>
 </div>
-<details class="reveal"><summary>Hint</summary><p>Two costs pull apart: the halo rows each tile recomputes, and the size of the bx buffer that should stay in cache. See <a href="schedules.html#compute-at">producer and consumer</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p><span data-v="schedules-4.best"></span>, at <span data-v="schedules-4.ms"></span> ms. All tiles, in ms: <span data-v="schedules-4.t"></span>; computing all of bx first (root_rows) took <span data-v="schedules-4.rr"></span> ms, inlining it <span data-v="schedules-4.il"></span> ms <span class="tag rec">recorded</span>. Small tiles recompute two halo rows of bx for every T and run short inner loops; large ones need a buffer that no longer stays in the fastest cache. The record shows the times, not their causes.</p></details>
+<details class="reveal"><summary>Hint</summary><p>Two costs pull against each other: the halo rows each tile recomputes and the size of the bx buffer that should stay in cache. See <a href="schedules.html#compute-at">producer and consumer</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p><span data-v="schedules-4.best"></span>, at <span data-v="schedules-4.ms"></span> ms. All tiles, in ms: <span data-v="schedules-4.t"></span>; computing all of bx first (root_rows) took <span data-v="schedules-4.rr"></span> ms, inlining it <span data-v="schedules-4.il"></span> ms <span class="tag rec">recorded</span>. The record gives these times without their causes, and <a href="schedules.html#recorded">chapter 6</a> discusses them. The halo does not explain why small tiles are slow, since tiles of 16 recompute half as many halo rows as tiles of 8 and are still much slower than tiles of 32. Short inner loops and tile rows that compete for the same cache sets both fit. Large tiles need a bx buffer that may no longer stay in the fastest cache.</p></details>
 </div>
 
 </div>
@@ -450,14 +458,14 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b>output: write after write</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>Which access comes first in the original order? See <a href="polyhedral.html#dependences">dependences</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>B, anti. The read of the old value comes first; the write that must not overtake it comes later, at distance (1, −1). It comes from reusing storage: writing the results into a new array removes it, which no renaming can do for a flow dependence.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>B, anti. The read of the old value comes first; the write that must not overtake it comes later, at distance (1, −1). It comes from reusing storage. Writing the results into a new array removes it, which no renaming can do for a flow dependence.</p></details>
 </div>
 
 <div class="xp" id="x-polyhedral-3" data-ch="polyhedral" data-k="num" data-lv="2">
 <p class="q">A loop nest has the distance vectors (1, −2), (1, 0) and (2, −3). Skewing (i, j) → (i, f·i + j) adds f times the first component to the second. What is the smallest integer f that makes every component non-negative, so that the band can be tiled?</p>
 <div class="xin"><label><span>f</span><input type="text" inputmode="numeric" data-f="f" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Each distance (d₁, d₂) needs f·d₁ + d₂ ≥ 0. See <a href="polyhedral.html#skewing">why tiling a stencil needs skewing</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>The three conditions are f ≥ 2, f ≥ 0 and f ≥ 1.5, so f = <span data-v="polyhedral-3.f"></span>. The distances become (1, 0), (1, 2) and (2, 1): all components non-negative, the band is fully permutable, and rectangular tiles in the skewed coordinates are legal.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>The three conditions are f ≥ 2, f ≥ 0 and f ≥ 1.5, so f = <span data-v="polyhedral-3.f"></span>. The distances become (1, 0), (1, 2) and (2, 1). All components are non-negative, so the band is fully permutable and rectangular tiles in the skewed coordinates are legal.</p></details>
 </div>
 
 <div class="xp" id="x-polyhedral-4" data-ch="polyhedral" data-k="mc" data-lv="3" data-right="c">
@@ -469,7 +477,7 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="d"><b>D</b>[[−1, 0], [0, 1]]: reverse the outer loop</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>Legal when T · d is lexicographically positive for every distance d (<a href="polyhedral.html#legality">legality</a>).</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>C. T · d for each distance, ✓ when lexicographically positive:<br><span data-v="polyhedral-4.t"></span><br>The wavefront keeps both dependences pointing forward; each of the others turns at least one backwards. Try any of them in the <a href="polyhedral.html">chapter's hero</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>C. T · d for each distance, ✓ when lexicographically positive:<br><span data-v="polyhedral-4.t"></span><br>The wavefront keeps both dependences pointing forward; each of the others turns at least one backwards. Try any of them in the widget at the top of <a href="polyhedral.html">chapter 7</a>.</p></details>
 </div>
 
 </div>
@@ -486,7 +494,7 @@ output h</textarea></div>
 <div class="xp" id="x-matmul-1" data-ch="matmul" data-k="num" data-lv="1">
 <p class="q">One core at 3.0 GHz with AVX-512 (16 float32 lanes) and two FMA units. What is its float32 peak?</p>
 <div class="xin"><label><span>GFLOP/s</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
-<details class="reveal"><summary>Hint</summary><p>Clock × lanes × 2 flops per FMA × FMA units (<a href="matmul.html#peak">how close to the peak?</a>).</p></details>
+<details class="reveal"><summary>Hint</summary><p>Clock × lanes × 2 FLOPs per FMA × FMA units (<a href="matmul.html#peak">how close to the peak?</a>).</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>3.0 × 16 × 2 × 2 = <span data-v="matmul-1.p"></span> GFLOP/s <span class="tag mod">model</span>, the same product the record's peak model uses.</p></details>
 </div>
 
@@ -494,17 +502,17 @@ output h</textarea></div>
 <p class="q">AVX2 has 16 vector registers of 8 floats. A micro-kernel keeps an MR × NR block of C in registers, with NR = 24 floats (three vectors), and needs one more register per vector of B and one for the broadcast of A. What is the largest MR?</p>
 <div class="xin"><label><span>MR</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Count: MR · 3 accumulators + 3 + 1 ≤ 16. See <a href="matmul.html#ukernel">the micro-kernel</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>MR · 3 + 4 ≤ 16 gives MR = <span data-v="matmul-2.m"></span>: a 4 × 24 block, 12 accumulators, as many as the recorded 6 × 16. Twelve independent chains are more than the eight that two FMA units with a latency of about 4 cycles need.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>MR · 3 + 4 ≤ 16 gives MR = <span data-v="matmul-2.m"></span>, a 4 × 24 block with 12 accumulators, as many as the recorded 6 × 16. Twelve independent chains are more than the eight that two FMA units with a latency of about 4 cycles need.</p></details>
 </div>
 
 <div class="xp" id="x-matmul-3" data-ch="matmul" data-k="num" data-lv="2">
-<p class="q">A micro-kernel of MR = 8 rows by NR = 24 floats loads MR + NR floats per step of k and does 2 · MR · NR flops. What is its intensity between L1 and the registers?</p>
+<p class="q">A micro-kernel of MR = 8 rows by NR = 24 floats loads MR + NR floats per step of k and does 2 · MR · NR FLOPs. What is its intensity between L1 and the registers?</p>
 <div class="xin"><label><span>FLOP/byte</span><input type="text" inputmode="decimal" data-f="i" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>4 bytes per float. See <a href="matmul.html#roofline">each version on a roofline</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>2 · 8 · 24 / (4 · (8 + 24)) = <span data-v="matmul-3.i"></span> FLOP per byte, against about 2.2 for 6 × 16 and 1/6 for an inner loop that loads B and C and stores C for every multiply-add. A larger block loads fewer bytes per flop, until the registers run out.</p></details>
 </div>
 
-<div class="xp" id="x-matmul-4" data-ch="matmul" data-k="num" data-lv="3">
+<div class="xp" id="x-matmul-4" data-ch="matmul" data-k="num" data-lv="3" data-after="p-peak">
 <p class="q"><span class="tag rec">recorded</span> At n = 2048, <code>ukr_avx2_omp</code> on 8 cores reaches <span data-v="matmul-4.g"></span> GFLOP/s. It uses 256-bit FMAs (8 lanes), each core has two FMA units, and the record's peak model takes the clock as <span data-v="matmul-4.ghz"></span> GHz. What percentage of its own ceiling does it reach?</p>
 <div class="xin"><label><span>Percent</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Its own ceiling is the 256-bit one on 8 cores, not the 512-bit peak the processor also has.</p></details>
@@ -531,7 +539,7 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="d"><b>D</b>reduction, reduction, parallel</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>A dimension is parallel if different values of it write different output elements. See <a href="mlir.html#structured">structured operations</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>C. d0 and d1 choose the element of C; d2 is the k of the sum, and all its values accumulate into the same element. The maps are (d0, d2) for A, (d2, d1) for B and (d0, d1) for C, as in the recorded side view 02_generic.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>C. d0 and d1 choose the element of C; d2 is the k of the sum, and all its values accumulate into the same element. The maps are (d0, d2) for A, (d2, d1) for B and (d0, d1) for C, as in the recorded side branch 02_generic.</p></details>
 </div>
 
 <div class="xp" id="x-mlir-2" data-ch="mlir" data-k="mc" data-lv="2" data-right="a">
@@ -576,7 +584,7 @@ output h</textarea></div>
 <p class="q">The loop vectoriser chose width 8 and interleave count 4 for a loop over n = 1000 floats. How many iterations does the vector loop run, and how many elements are left for the remainder?</p>
 <div class="xin"><label><span>Vector iterations</span><input type="text" inputmode="numeric" data-f="v" autocomplete="off"></label><label><span>Left over</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>One vector iteration handles width × interleave elements (<a href="codegen.html#asm">reading the recorded assembly</a>).</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>8 × 4 = 32 elements per iteration: ⌊1000 / 32⌋ = <span data-v="codegen-1.v"></span> iterations cover 992, and <span data-v="codegen-1.r"></span> are left for the remainder loop. With AVX-512 masks the tail can be one masked iteration instead.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>Each iteration handles 8 × 4 = 32 elements, so ⌊1000 / 32⌋ = <span data-v="codegen-1.v"></span> iterations cover 992, and <span data-v="codegen-1.r"></span> are left for the remainder loop. With AVX-512 masks the tail can be one masked iteration instead.</p></details>
 </div>
 
 <div class="xp" id="x-codegen-2" data-ch="codegen" data-k="num" data-lv="2">
@@ -616,10 +624,10 @@ output h</textarea></div>
 <div class="xg">
 
 <div class="xp" id="x-gpu-1" data-ch="gpu" data-k="num" data-lv="1">
-<p class="q">A Triton matmul at n = 4096 with BLOCK_M = BLOCK_N = 128. How many programs does the grid have, and, with one program per SM on the 68 SMs of the 2080 Ti, how many waves?</p>
+<p class="q">A Triton matmul at n = 4096 with BLOCK_M = BLOCK_N = 128. How many programs does the grid have, and, with one program per SM on the 68 SMs of the 2080 Ti, how many waves, counting the last, partly filled one as a wave?</p>
 <div class="xin"><label><span>Programs</span><input type="text" inputmode="numeric" data-f="p" autocomplete="off"></label><label><span>Waves</span><input type="text" inputmode="numeric" data-f="w" autocomplete="off"></label></div>
-<details class="reveal"><summary>Hint</summary><p>A wave is one program on every SM; the last one may be partial. See <a href="gpu.html">the chapter's hero</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>(4096 / 128)² = <span data-v="gpu-1.p"></span> programs; ⌈1024 / 68⌉ = <span data-v="gpu-1.w"></span> waves, of which the last holds only 4 programs, while 64 SMs idle. Tile sizes are chosen with the number of SMs in mind.</p></details>
+<details class="reveal"><summary>Hint</summary><p>A wave is one program on every SM; the last one may be partial. See the grid in the widget at the top of <a href="gpu.html">chapter 11</a>, which also gives the fraction.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>(4096 / 128)² = <span data-v="gpu-1.p"></span> programs; ⌈1024 / 68⌉ = <span data-v="gpu-1.w"></span> waves, of which the last holds only 4 programs, while 64 SMs idle. Counted as a fraction, as the widget at the top of chapter 11 does, that is 1024 / 68 ≈ 15.1, and the check accepts either. Tile sizes are chosen with the number of SMs in mind.</p></details>
 </div>
 
 <div class="xp" id="x-gpu-2" data-ch="gpu" data-k="num" data-lv="2">
@@ -633,7 +641,7 @@ output h</textarea></div>
 <p class="q">The fp32 accumulator of a 128 × 128 tile is spread evenly over the program's threads, 32 per warp. How many accumulator registers does each thread hold with num_warps = 4, and with num_warps = 2?</p>
 <div class="xin"><label><span>4 warps</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>2 warps</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A thread may have at most 255 registers on this GPU.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>128·128 / (4·32) = <span data-v="gpu-3.a"></span>; with 2 warps <span data-v="gpu-3.b"></span>, more than the 255 a thread may have before counting addresses and operands, so ptxas spills to local memory. That is the slowest configuration of chapter 11's autotuning record.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>128·128 / (4·32) = <span data-v="gpu-3.a"></span>; with 2 warps <span data-v="gpu-3.b"></span>, more than the 255 registers a thread may have, before counting addresses and operands, so the accumulator cannot stay in registers. In chapter 11's autotuning record every 2-warp configuration of this tile spills to local memory, and the slowest configuration of the record is one of them <span class="tag rec">recorded</span>.</p></details>
 </div>
 
 <div class="xp" id="x-gpu-4" data-ch="gpu" data-k="mc" data-lv="2" data-right="b">
@@ -644,7 +652,7 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b>A call into cuBLAS</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>When did TF32 appear? See <a href="gpu.html#tensor">tensor cores</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>B. TF32 tensor cores arrived with Ampere; on Turing an fp32 <code>tl.dot</code> is FFMA on the CUDA cores. The recorded fp32 matmuls of Triton and cuBLAS both run near the card's fp32 peak of about 13.4 TFLOP/s, several times below fp16 on tensor cores.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>B. TF32 tensor cores arrived with Ampere; on Turing an fp32 <code>tl.dot</code> is FFMA on the CUDA cores. At n = 4096 the recorded fp32 matmuls reach <span data-v="gpu-4.t"></span> TFLOP/s with Triton and <span data-v="gpu-4.c"></span> with cuBLAS <span class="tag rec">recorded</span>, against an fp32 peak of about 13.4 TFLOP/s: cuBLAS comes close to it, Triton reaches <span data-v="gpu-4.p"></span> % of it, and both are several times below fp16 on tensor cores.</p></details>
 </div>
 
 </div>
@@ -662,7 +670,7 @@ output h</textarea></div>
 <p class="q">Chapter 12's space: 6 values for each of the three tile sizes, 6 loop orders and 4 unroll factors. How many configurations?</p>
 <div class="xin"><label><span>Configurations</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Independent knobs multiply.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>6³ · 6 · 4 = <span data-v="autotune-1.n"></span>. At a tenth of a second per measurement that is under nine minutes: small on purpose. A space with tiles at several levels per loop is many orders of magnitude larger (<a href="autotune.html#exhaust">why not try them all</a>).</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>6³ · 6 · 4 = <span data-v="autotune-1.n"></span>. At a tenth of a second per measurement that is under nine minutes, and the space was kept small on purpose. A space with tiles at several levels per loop is many orders of magnitude larger (<a href="autotune.html#exhaust">why not try them all</a>).</p></details>
 </div>
 
 <div class="xp" id="x-autotune-2" data-ch="autotune" data-k="num" data-lv="2">
@@ -672,7 +680,7 @@ output h</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><p>1800 s / 0.0002 s = <span data-v="autotune-2.n"></span> calls. A model served all day reaches that soon; a shape seen once in a research script never does, which is why tuners keep logs and reuse them.</p></details>
 </div>
 
-<div class="xp" id="x-autotune-3" data-ch="autotune" data-k="num" data-lv="3">
+<div class="xp" id="x-autotune-3" data-ch="autotune" data-k="num" data-lv="3" data-after="p-grid">
 <p class="q">Only two of five knobs matter, each with 6 values: 36 combinations. A grid with 2 values per knob spends 32 measurements and sees 4 of those combinations. How many distinct combinations of the two knobs do 32 random configurations see, on average?</p>
 <div class="xin"><label><span>Expected combinations</span><input type="text" inputmode="decimal" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A given combination is missed by one random draw with probability 35/36.</p></details>
@@ -680,10 +688,10 @@ output h</textarea></div>
 </div>
 
 <div class="xp" id="x-autotune-4" data-ch="autotune" data-k="num" data-lv="2">
-<p class="q">On Turing, Triton 3.2 uses one shared-memory buffer per operand. How many bytes does an fp16 configuration with BLOCK_M = 128, BLOCK_N = 256 and BLOCK_K = 128 need?</p>
+<p class="q">An fp16 configuration has BLOCK_M = 128, BLOCK_N = 256 and BLOCK_K = 128. How many bytes does one stage (a tile of A and a tile of B) need?</p>
 <div class="xin"><label><span>Bytes</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A tile of A is BLOCK_M × BLOCK_K, a tile of B is BLOCK_K × BLOCK_N.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>(128·128 + 128·256) · 2 = <span data-v="autotune-4.b"></span> bytes, more than the 65 536 a block may use. The recorded run of this configuration stopped with <span class="tag rec">recorded</span> <code><span data-v="autotune-4.s"></span></code>. An autotuner must catch such points and move on.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>(128·128 + 128·256) · 2 = <span data-v="autotune-4.b"></span> bytes, more than the 65 536 a block may use. Even one stage does not fit, whatever num_stages asks for. The recorded run of this configuration stopped with this error <span class="tag rec">recorded</span>:</p><pre class="msg"><span data-v="autotune-4.s"></span></pre><p>An autotuner must catch such points and move on.</p></details>
 </div>
 
 </div>
@@ -701,12 +709,12 @@ output h</textarea></div>
 <p class="q">Batches of every size from 1 to 64 arrive equally often. The server compiles one version for each multiple of 8 (8, 16, …, 64) and pads every batch up to the next. What percentage of the rows it computes is padding?</p>
 <div class="xin"><label><span>Padding, %</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Sum the useful rows and the computed rows over the 64 sizes. See <a href="shapes.html#predict">the chapter's prediction</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>Useful rows <span data-v="shapes-1.u"></span>, computed rows <span data-v="shapes-1.c"></span>: <span data-v="shapes-1.p"></span> % padding, for 8 compilations. Powers of two needed 7 compilations and wasted about a quarter: the large buckets hold most of the batches, and their steps are what matters.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>Useful rows <span data-v="shapes-1.u"></span>, computed rows <span data-v="shapes-1.c"></span>: <span data-v="shapes-1.p"></span> % padding, for 8 compilations. Powers of two needed 7 compilations and wasted about a quarter. The large buckets hold most of the batches, so their steps decide the waste.</p></details>
 </div>
 
 <div class="xp" id="x-shapes-2" data-ch="shapes" data-k="num" data-lv="1">
 <p class="q">The weights 0.5, −1.27 and 0.031 are quantised to int8, symmetric, one scale for the tensor: s = max|w| / 127, q = round(w / s). What do 0.031 and −1.27 become?</p>
-<div class="xin"><label><span>q for 0.031</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>q for −1.27</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
+<div class="xin"><label><span>q for 0.031</span><input type="text" inputmode="numeric" data-f="a" autocomplete="off"></label><label><span>q for −1.27</span><input type="text" inputmode="text" data-f="b" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>See <a href="shapes.html#quant">eight-bit integers</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>s = 1.27 / 127 = <span data-v="shapes-2.s"></span>. 0.031 / s = 3.1 → <span data-v="shapes-2.a"></span>; −1.27 / s → <span data-v="shapes-2.b"></span>. Dequantised, 0.031 returns as 0.03, an error of <span data-v="shapes-2.e"></span>, a thirtieth of its value, while 0.5 (50 steps) is nearly exact. Small weights beside a large one lose most, which is why weights get a scale per channel.</p></details>
 </div>
@@ -715,14 +723,14 @@ output h</textarea></div>
 <p class="q">fp8 e4m3 has 4 exponent bits with a bias of 7 and 3 mantissa bits. The top exponent holds numbers too, except the pattern with every mantissa bit set, which is NaN. What is the largest finite value?</p>
 <div class="xin"><label><span>Largest value</span><input type="text" inputmode="decimal" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Value = 1.mmm₂ × 2^(e − 7). See <a href="shapes.html#formats">floating formats below 32 bits</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>Exponent field 15 gives 2⁸ = 256; the largest mantissa that is not NaN is 1.110₂ = 1.75: <span data-v="shapes-3.m"></span>. fp16 reaches 65 504, bf16 about 3.4 · 10³⁸: an e4m3 tensor needs a scale to bring its values into range.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>Exponent field 15 gives 2⁸ = 256; the largest mantissa that is not NaN is 1.110₂ = 1.75: <span data-v="shapes-3.m"></span>. fp16 reaches 65 504, bf16 about 3.4 · 10³⁸. An e4m3 tensor needs a scale to bring its values into range.</p></details>
 </div>
 
 <div class="xp" id="x-shapes-4" data-ch="shapes" data-k="num" data-lv="2">
 <p class="q">Checkpointing a network of L = 64 layers keeps every k-th activation and recomputes the others of a segment during the backward pass. Memory ≈ ⌈L / k⌉ + k activations. Which k needs the least, and how many activations is that?</p>
 <div class="xin"><label><span>k</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Activations</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>See <a href="shapes.html#train">training: activations and checkpointing</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>⌈64 / k⌉ + k is smallest at k = <span data-v="shapes-4.k"></span>: <span data-v="shapes-4.m"></span> activations instead of 64, the √L rule of "Training Deep Nets with Sublinear Memory Cost", paid for with about one extra forward pass.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>⌈64 / k⌉ + k is smallest at k = <span data-v="shapes-4.k"></span>, which keeps <span data-v="shapes-4.m"></span> activations instead of 64. This is the √L rule of "Training Deep Nets with Sublinear Memory Cost", paid for with about one extra forward pass.</p></details>
 </div>
 
 </div>
@@ -740,7 +748,7 @@ output h</textarea></div>
 <p class="q">16 heads, sequence length 8192, fp16. How many MiB does the score matrix S take?</p>
 <div class="xin"><label><span>MiB</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>One score per pair of positions, per head.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>16 · 8192² · 2 bytes = <span data-v="attention-1.m"></span> MiB. The softmax's output P is a second matrix of the same size, alive at the same time: the recorded naive version peaked at <span data-v="attention-1.pk"></span> MiB at this length <span class="tag rec">recorded</span>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>16 · 8192² · 2 bytes = <span data-v="attention-1.m"></span> MiB. The softmax's output P is a second matrix of the same size, alive at the same time. The recorded naive version peaked at <span data-v="attention-1.pk"></span> MiB at this length <span class="tag rec">recorded</span>.</p></details>
 </div>
 
 <div class="xp" id="x-attention-2" data-ch="attention" data-k="num" data-lv="2">
@@ -758,10 +766,10 @@ output h</textarea></div>
 </div>
 
 <div class="xp" id="x-attention-4" data-ch="attention" data-k="num" data-lv="3">
-<p class="q">Causal attention at S = 2048 in blocks of 128 × 128. How many blocks does a fused kernel compute, and how many of those must evaluate the mask element by element?</p>
+<p class="q">Causal attention at S = 4096 in blocks of 64 × 64. How many blocks does a fused kernel compute, and how many of those must evaluate the mask element by element?</p>
 <div class="xin"><label><span>Blocks computed</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>With the mask</span><input type="text" inputmode="numeric" data-f="p" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A block above the diagonal sees no key; one below it sees every key. See <a href="attention.html#think">the chapter's think-it-through</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>16 × 16 = 256 blocks. Those above the diagonal are skipped and those below need no mask: 16 · 17 / 2 = <span data-v="attention-4.k"></span> are computed, and only the <span data-v="attention-4.p"></span> on the diagonal apply the mask. FlexAttention's block mask in <a href="attention.html#compilers">chapter 14</a> shows the same count.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>64 × 64 = <span data-v="attention-4.all"></span> blocks. Those above the diagonal are skipped and those below need no mask, so 64 · 65 / 2 = <span data-v="attention-4.k"></span> are computed, and only the <span data-v="attention-4.p"></span> on the diagonal apply the mask. FlexAttention's block mask in <a href="attention.html#compilers">chapter 14</a> counts its blocks the same way.</p></details>
 </div>
 
 </div>
@@ -795,7 +803,7 @@ output h</textarea></div>
 <button class="btn" type="button" data-o="c"><b>C</b>Yes, if the runtime copies A's result to the host and back</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>See <a href="compilers.html#partition">partitioning</a>: merging must not create a cycle.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>A. {A, C} → B → {A, C} is a cycle: the merged region could not start before B, and B cannot start before it. A and C become two partitions with B between them on the fallback path: two hand-overs, and on a discrete accelerator two copies.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>A. {A, C} → B → {A, C} is a cycle, because the merged region could not start before B, and B cannot start before it. A and C become two partitions with B between them on the fallback path, which means two hand-overs, and on a discrete accelerator two copies.</p></details>
 </div>
 
 <div class="xp" id="x-compilers-3" data-ch="compilers" data-k="num" data-lv="2">
@@ -838,18 +846,18 @@ output z</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">4</span>, <span class="n">8</span>]
 </span><span class="ln" style="--i:0"><span class="k">input</span> y[<span class="n">8</span>, <span class="n">4</span>]
 </span><span class="ln" style="--i:0">z = x + y
-</span><span class="ln" style="--i:0"><span class="k">output</span> z</span></code></pre></div><p>[4, 8] and [8, 4] do not broadcast: the compiler stops at line 3 before any data exist. A mistyped name or an unknown call would do as well.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> z</span></code></pre></div><p>[4, 8] and [8, 4] do not broadcast, so the compiler stops at line 3 before any data exist. A mistyped name or an unknown call would do as well.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-2" data-ch="workshop" data-k="tc" data-lv="2">
-<p class="q">Write a program for which the whole pipeline moves at most a quarter of the bytes that one kernel per operation would move (both by <code>TC.cost</code>).</p>
+<p class="q">Write a program for which the whole pipeline moves at most a quarter of the bytes that one kernel per operation would move (both by the toy compiler's cost model).</p>
 <div class="tcw"><label class="lbl" for="t-workshop-2">Your program</label><textarea id="t-workshop-2" spellcheck="false" autocomplete="off" autocapitalize="off">input x[256, 256]
 y = relu(x)
 output y</textarea></div>
 <details class="reveal"><summary>Hint</summary><p>Every operation in an elementwise chain adds a read and a write unfused, and nothing fused.</p></details>
 <details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">256</span>, <span class="n">256</span>]
 </span><span class="ln" style="--i:0">y = <span class="f">sigmoid</span>(<span class="f">tanh</span>(<span class="f">exp</span>(<span class="f">relu</span>(x * <span class="n">2</span> + <span class="n">1</span>) - <span class="n">3</span>)))
-</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Seven elementwise operations: unfused, seven reads and seven writes of the tensor; fused, one of each. The ratio grows with the length of the chain and falls with every reduction or product that breaks it.</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Seven elementwise operations unfused make seven reads and seven writes of the tensor, and fused they make one of each. The ratio grows with the length of the chain and falls with every reduction or product that breaks it.</p></details>
 </div>
 
 <div class="xp" id="x-workshop-3" data-ch="workshop" data-k="tc" data-lv="3">
@@ -857,10 +865,10 @@ output y</textarea></div>
 <div class="tcw"><label class="lbl" for="t-workshop-3">Your program</label><textarea id="t-workshop-3" spellcheck="false" autocomplete="off" autocapitalize="off">input x[64, 64]
 y = x * 1
 output y</textarea></div>
-<details class="reveal"><summary>Hint</summary><p>Simplification needs a constant that only folding produces.</p></details>
+<details class="reveal"><summary>Hint</summary><p>Simplification needs a constant that only folding produces. See <a href="passes.html#order">chapter 4, order and fixed points</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0">y = x * (<span class="n">2</span> - <span class="n">1</span>)
-</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Folding first turns 2 − 1 into 1, and simplification removes x × 1: no operations left. Simplification first finds nothing to do, folding then makes the 1, and nobody removes the multiplication: one operation left. That is the phase-ordering problem in two passes; compilers answer it by repeating groups of passes to a fixed point (<a href="workshop.html#think">chapter 16, think it through</a>).</p></details>
+</span><span class="ln" style="--i:0"><span class="k">output</span> y</span></code></pre></div><p>Folding first turns 2 − 1 into 1, and simplification removes x × 1, leaving no operations. If simplification runs first, it finds nothing to do, folding then makes the 1, and nothing removes the multiplication, so one operation is left. That is the phase-ordering problem in two passes. Compilers answer it by repeating groups of passes to a fixed point (<a href="workshop.html#think">chapter 16, think it through</a>).</p></details>
 </div>
 
 <div class="xp" id="x-workshop-4" data-ch="workshop" data-k="tc" data-lv="2">
@@ -870,7 +878,7 @@ param W[128, 64]
 param b[64]
 h = relu(x @ W + b)
 output h</textarea></div>
-<details class="reveal"><summary>Hint</summary><p>A reduction takes a prologue only from a kernel without a product. A node that reads two kernels' results starts a kernel of its own when one of them is a reduction.</p></details>
+<details class="reveal"><summary>Hint</summary><p>A reduction takes a prologue only from a kernel without a product. A node that reads two kernels' results starts a kernel of its own when one of them is a reduction. These rules are taught in <a href="fusion.html#kinds">chapter 5, five kinds of fusion</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><div class="codebox"><div class="bar"><span>one solution</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">128</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> W[<span class="n">128</span>, <span class="n">64</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> b[<span class="n">64</span>]
@@ -893,9 +901,9 @@ output h</textarea></div>
 </section>
 
 </main>
-<nav class="band pn-wrap" aria-label="pages"><div class="w pn"><a href="workshop.html"><span>Previous</span>Build your own</a><a class="nx" href="instructors.html"><span>Next</span>Instructors</a></div></nav>
-<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p><p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://apaznikov.github.io/memory-safety-in-hardware/">Memory safety in hardware</a> · <a href="https://apaznikov.github.io/#teaching">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p></div></footer>
-<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "recorded on {0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>."};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенный спуск от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<nav class="band pn-wrap" aria-label="Previous and next chapter"><div class="w pn"><a href="workshop.html"><span>Previous</span>Build your own</a><a class="nx" href="glossary.html"><span>Next</span>Glossary</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p><p class="fnav"><a href="exercises.html">Exercises</a> · <a href="glossary.html">Glossary</a> · <a href="instructors.html">Instructors</a></p><p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://edu.kisp-lab.org/memory-safety-in-hardware/">Memory Safety with Hardware Capabilities</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "{0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>.", "notQuiteIs": "Not quite: the answer is {0}.", "firstAnswer": "Your first answer, the one counted: {0}.", "gateNote": "This shows the answer to {0}; answer it first.", "gatePredict": "the Predict", "showAnyway": "Show anyway", "navPages": "Previous and next chapter", "navChapters": "Chapters"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="data.js"></script>
 <script src="js/common.js"></script>
 <script src="js/toyc.js"></script><script src="js/exercises.js"></script>

@@ -10,6 +10,8 @@
 #xBench:empty{display:none}
 .panel>.row{margin-top:16px;gap:10px 14px}
 #xMsg{margin:0;padding:8px 12px}
+/* storage blocked: one line above the figures says that progress lasts only for this visit */
+.nostore{margin:0 0 12px;padding:10px 14px;border:1px dashed var(--edge);border-radius:10px;font-size:14.5px;color:var(--mut)}
 
 /* the chapter listing: "%3 A toy compiler  1 / 4", the number in the hue of the chapter map */
 .tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr));gap:2px 24px;font:14px/1.4 var(--sans)}
@@ -62,10 +64,18 @@
 .xp .opts{margin:4px 0 0}
 .xp .opts code{background:none;border:0;padding:0}
 
+/* a problem whose question gives away a Predict stays folded behind its note; one whose worked answer was opened
+   before it was solved says so in grey instead of the mint tick */
+.xp.locked>:not(.xh):not(.gated){display:none}
+.xp.shown .xh .st{color:var(--mut)}
+.fb .sa{min-height:34px;margin-left:4px;padding:4px 12px}
+@media(pointer:coarse){.fb .sa{min-height:44px}}
+
 /* hint and worked answer: hairline-separated disclosures at the foot of the card */
 .xp details{margin-top:12px;border-top:1px solid var(--ln2);padding-top:8px}
 .xp details+details{margin-top:8px}
-.xp details summary{min-height:28px;display:list-item}
+.xp details summary{min-height:32px;display:list-item}
+@media(pointer:coarse){.xp details summary{min-height:44px;padding-block:10px}.xin input,.tcw textarea{font-size:16px}}
 .xp details[open] summary{margin-bottom:4px}
 .xp details p{margin:6px 0 8px}
 .xp .run{margin:10px 0}
@@ -98,3 +108,4 @@
  .tiles a{grid-template-columns:3.4ch minmax(0,1fr) auto}
 }
 @media print{.kv div,.kv b{color:#000!important}.act,.tcw,.xin,.opts .btn:not(.right),#xForget{display:none}.xp,.pt{background:#fff;break-inside:avoid}.chs a{color:inherit}}
+pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}

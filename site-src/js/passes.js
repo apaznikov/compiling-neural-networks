@@ -7,7 +7,7 @@
    (rules, greedy driver, topological renumbering), the layout pass, the unsafe rewrites, the CSE
    variant without commutativity, and the symbolic-shape probe. */
 {
-const {$, esc, nf, seg, safe, lang, RM} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, RM, pl} = window.G, TC = window.TC;
 /* a graph figure grows with the number of rows of its graph, so that nodes keep a readable height (the CSS min-height stays the floor) */
 const fitH = (fig, g) => { const h = TC.layout(g).rows * 48 + 64 + 'px'; if (fig.style.height !== h) fig.style.height = h; };
 const ru = lang === 'ru';
@@ -16,58 +16,60 @@ const L = ru ? {
   presets: ['Небрежный слой', 'Нормализация слоя', 'Раскладка туда и обратно', 'Голова внимания'],
   stages: ['исходный', 'fold', 'simplify', 'cse', 'dce', 'decompose', 'layout', 'dce'],
   prev: 'Назад', next: 'Следующий проход', ba: ['до прохода', 'после прохода'],
-  kv: ['живых операций', 'ядер при генерации', 'байт через память', 'расхождение с эталоном'],
-  tolNote: 'Разложенный softmax округляет до float32 каждое промежуточное значение, а эталон — только результат: расхождение в пределах округления.', nothing: 'Проход ничего не изменил.', source: 'Исходный граф, как его построил разбор. Нажмите «Следующий проход».',
-  errFix: 'Исправьте ошибку: проходы ждут корректную программу.',
+  kv: ['используемые операции', 'ядра при генерации', 'байты через память', 'расхождение с эталоном'],
+  tolNote: 'Разложенный softmax округляет до float32 каждое промежуточное значение, а эталон только результат, поэтому расхождение в пределах округления.', nothing: 'Проход ничего не изменил.', source: 'Исходный граф, как его построил разбор. Нажмите «Следующий проход».',
+  errFix: 'Сначала исправьте ошибку, проходам нужна корректная программа.',
   pass: {fold: 'свёртка констант', simplify: 'алгебраическое упрощение', cse: 'устранение общих подвыражений', dce: 'удаление мёртвого кода', decompose: 'разложение составных операций', layout: 'проход раскладки (из этой главы)'},
   shTh: ['значение', 'операция', 'форма'], shErr: 'Ошибка формы при N = 2: ',
   idNames: [], idTh: ['x', 'левая часть', 'правая часть', ''],
   idOk: 'Точно для всех значений: компилятор может применять это всегда.', idSz: 'Различается только знаком нуля: допустимо, если знак нуля не важен (в LLVM нужен флаг nsz).', idBad: n => `Не точно: различается для ${n} из 12 значений. Нужно разрешение, например -ffast-math.`,
-  idCap: 'Упрощатель игрушечного компилятора применяет x × 1, x + 0, x − 0, x ÷ 1, relu∘relu и −(−x). Из них только x + 0 не точно, и только по знаку нуля, которым игрушечный компилятор, как и большинство компиляторов нейросетей, пренебрегает.',
+  idCap: 'Из правил прохода упрощения неточны только x + 0 и 0 + x, и только по знаку нуля, которым игрушечный компилятор, как и большинство компиляторов нейросетей, пренебрегает.',
   cseO: ['Коммутативность учтена', 'Без коммутативности'], cseTh: ['узел', 'ключ', 'результат'], cseNew: 'новый', cseRep: k => `повтор %${k}`,
-  cseCap: (a, b) => `Слито ${a} узлов; после DCE осталось ${b} операций.`,
+  cseCap: (a, b) => `${pl(a, 'Объединён', 'Объединено', 'Объединено')} ${a} ${pl(a, 'узел', 'узла', 'узлов')}; после DCE ${pl(b, 'осталась', 'осталось', 'осталось')} ${b} ${pl(b, 'операция', 'операции', 'операций')}.`,
   dcP: ['softmax', 'mean', 'нормализация слоя'], dcS: ['составная', 'разложенная', 'разложенная и слитая'], dcK: ['операций', 'ядер', 'байт через память'],
+  dcGate: ['Сколько ядер даёт softmax после слияния, спрашивает <a href="fusion.html#p-softmax">вопрос «Предскажите» главы 5</a>; здесь рамки ядер появятся, когда вы на него ответите.', 'Сколько ядер даёт нормализация слоя после слияния, спрашивает <a href="workshop.html#p-ln">вопрос «Предскажите» главы 16</a>; здесь рамки ядер появятся, когда вы на него ответите.'],
   dcCap: ['Одна операция — одно ядро, если для неё есть готовое ядро.', 'Примитивы: больше ядер и больше трафика, пока их не сольют.', 'После слияния (глава 5): красные рамки — ядра.'],
   rwP: ['Раскладка туда и обратно', 'Голова внимания'], rwK: ['транспонирований', 'ядер при генерации', 'байт через память'],
-  rwNone: 'Это правило нигде не совпадает.', rwMatch: n => `Совпадений: ${n} (жёлтые).`, rwDone: 'Неподвижная точка: ни одно правило не совпадает.',
+  rwNone: 'Это правило нигде не совпадает.', rwMatch: n => `Совпадений: ${n}, они выделены в графе.`, rwDone: 'Неподвижная точка: ни одно правило не совпадает.',
   rwApplied: (r, id) => `%${id}: ${r}`,
   orB: ['fold', 'simplify', 'cse', 'dce', 'decompose', 'layout'], orS: ['CSE, затем DCE', 'DCE, затем CSE', 'simplify до fold', 'порядок по умолчанию'],
-  orTh: ['шаг', 'проход', 'узлов в графе', 'живых операций', 'ядер'], orEmpty: 'Добавьте проходы кнопками выше.', orFl: 'повторять, пока граф меняется',
-  orBest: n => `Лучший результат (все проходы до неподвижной точки): ${n} живых операций.`, orSame: 'Последовательность достигает лучшего результата', orWorse: (k, d) => 'Хуже лучшего: ' + [k ? `на ${k} живых операций больше` : '', d ? `${d} мёртвых узлов не удалено` : ''].filter(Boolean).join(', '),
-  orRounds: r => ` за ${r} ${r === 1 ? 'круг' : r < 5 ? 'круга' : 'кругов'}.`,
+  orTh: ['шаг', 'проход', 'узлов в графе', 'используемых операций', 'ядер'], orEmpty: 'Добавьте проходы кнопками выше.', orFl: 'повторять, пока граф меняется',
+  orBest: n => `Лучший результат (все проходы до неподвижной точки): ${n} ${pl(n, 'используемая операция', 'используемые операции', 'используемых операций')}.`, orSame: 'Последовательность достигает лучшего результата', orWorse: (k, d) => 'Хуже лучшего: ' + [k ? `на ${k} ${pl(k, 'используемую операцию', 'используемых операции', 'используемых операций')} больше` : '', d ? `${pl(d, 'не удалён', 'не удалены', 'не удалено')} ${d} ${pl(d, 'мёртвый узел', 'мёртвых узла', 'мёртвых узлов')}` : ''].filter(Boolean).join(', '),
+  orRounds: r => ` за ${r} ${pl(r, 'круг', 'круга', 'кругов')}.`,
   unsafe: ['x × 0 → 0', 'x − x → 0', 'relu(a + b) → relu(a) + relu(b)', '(a + b) + c → a + (b + c)', 'softmax без вычитания максимума'],
   inputs: ['обычные числа из [−1, 1)', 'большие числа (×100)', 'один NaN в x', 'одна ∞ в r'],
-  vfTh: ['проход', 'живых операций', 'расхождение', 'вердикт'],
+  vfTh: ['проход', 'используемых операций', 'расхождение', 'вердикт'],
   vId: 'совпадает', vTol: 'в пределах округления', vBad: 'не совпадает', vNaN: 'NaN или ∞ не на месте',
-  vfOk: 'Все проходы согласны с эталоном.', vfTol: 'Все проходы согласны с эталоном в пределах округления: округление промежуточных значений и перестановка сложений меняют последние биты, но не смысл.', vfBad: p => `Эталон поймал ошибку: первым расходится проход «${p}».`,
+  vfOk: 'Все проходы согласны с эталоном.', vfTol: 'Все проходы согласны с эталоном в пределах округления. Округление промежуточных значений и перестановка сложений меняют последние биты, а смысл сохраняется.', vfBad: p => `Эталон поймал ошибку: первым расходится проход «${p}».`,
 } : {
   presets: ['A careless layer', 'Layer norm', 'Layout ping-pong', 'Attention head'],
   stages: ['source', 'fold', 'simplify', 'cse', 'dce', 'decompose', 'layout', 'dce'],
   prev: 'Previous', next: 'Next pass', ba: ['before the pass', 'after the pass'],
-  kv: ['live operations', 'kernels if generated now', 'bytes through memory', 'difference from the reference'],
-  tolNote: 'The decomposed softmax rounds every intermediate value to float32, the reference only the result: a difference within rounding.', nothing: 'The pass changed nothing.', source: 'The graph as the parser built it. Press Next pass.',
-  errFix: 'Fix the error: the passes need a valid program.',
+  kv: ['operations still in use', 'kernels if generated now', 'bytes through memory', 'difference from the reference'],
+  tolNote: 'The decomposed softmax rounds every intermediate value to float32, while the reference rounds only the result, so the difference is within rounding.', nothing: 'The pass changed nothing.', source: 'The graph as the parser built it. Press Next pass.',
+  errFix: 'Fix the error first, because the passes need a valid program.',
   pass: {fold: 'constant folding', simplify: 'algebraic simplification', cse: 'common-subexpression elimination', dce: 'dead-code elimination', decompose: 'decomposition of composite operations', layout: 'layout pass (built in this chapter)'},
   shTh: ['value', 'operation', 'shape'], shErr: 'Shape error with N = 2: ',
   idTh: ['x', 'left side', 'right side', ''],
   idOk: 'Exact for every value: a compiler may always apply it.', idSz: 'Differs only in the sign of zero: allowed if the sign of zero does not matter (LLVM requires the nsz flag).', idBad: n => `Not exact: differs for ${n} of the 12 values. It needs permission, such as -ffast-math.`,
-  idCap: 'The toy compiler\'s simplifier applies x × 1, x + 0, x − 0, x ÷ 1, relu∘relu and −(−x). Of these only x + 0 is not exact, and only in the sign of zero, which the toy compiler, like most compilers for neural networks, ignores.',
+  idCap: 'Of the simplifier\'s rules only x + 0 and 0 + x are inexact, and only in the sign of zero, which the toy compiler, like most compilers for neural networks, ignores.',
   cseO: ['Commutativity on', 'Commutativity off'], cseTh: ['node', 'key', 'result'], cseNew: 'new', cseRep: k => `repeats %${k}`,
   cseCap: (a, b) => `${a} nodes merged; after DCE, ${b} operations are left.`,
   dcP: ['softmax', 'mean', 'layer norm'], dcS: ['composite', 'decomposed', 'decomposed and fused'], dcK: ['operations', 'kernels', 'bytes through memory'],
+  dcGate: ['How many kernels softmax fuses into is what <a href="fusion.html#p-softmax">the Predict of chapter 5</a> asks; the kernel frames appear here once you have answered it.', 'How many kernels layer norm fuses into is what <a href="workshop.html#p-ln">the Predict of chapter 16</a> asks; the kernel frames appear here once you have answered it.'],
   dcCap: ['One operation, one kernel, if a kernel for it exists.', 'Primitives: more kernels and more traffic, until they are fused.', 'After fusion (chapter 5): the red frames are kernels.'],
   rwP: ['Layout ping-pong', 'Attention head'], rwK: ['transposes', 'kernels if generated now', 'bytes through memory'],
-  rwNone: 'This rule matches nowhere.', rwMatch: n => `Matches: ${n} (yellow).`, rwDone: 'Fixed point: no rule matches.',
+  rwNone: 'This rule matches nowhere.', rwMatch: n => `Matches: ${n}, highlighted in the graph.`, rwDone: 'Fixed point: no rule matches.',
   rwApplied: (r, id) => `%${id}: ${r}`,
   orB: ['fold', 'simplify', 'cse', 'dce', 'decompose', 'layout'], orS: ['CSE, then DCE', 'DCE, then CSE', 'simplify before fold', 'the default order'],
-  orTh: ['step', 'pass', 'nodes in graph', 'live operations', 'kernels'], orEmpty: 'Add passes with the buttons above.', orFl: 'repeat until nothing changes',
-  orBest: n => `The best result (every pass to a fixed point): ${n} live operations.`, orSame: 'The sequence reaches the best result', orWorse: (k, d) => 'Worse than the best: ' + [k ? `${k} more live operation${k === 1 ? '' : 's'}` : '', d ? `${d} dead node${d === 1 ? '' : 's'} left in the graph` : ''].filter(Boolean).join(', '),
+  orTh: ['step', 'pass', 'nodes in graph', 'operations in use', 'kernels'], orEmpty: 'Add passes with the buttons above.', orFl: 'repeat until nothing changes',
+  orBest: n => `The best result (every pass to a fixed point): ${n} operations still in use.`, orSame: 'The sequence reaches the best result', orWorse: (k, d) => 'Worse than the best: ' + [k ? `${k} more operation${k === 1 ? '' : 's'} still in use` : '', d ? `${d} dead node${d === 1 ? '' : 's'} left in the graph` : ''].filter(Boolean).join(', '),
   orRounds: r => ` in ${r} round${r === 1 ? '' : 's'}.`,
   unsafe: ['x × 0 → 0', 'x − x → 0', 'relu(a + b) → relu(a) + relu(b)', '(a + b) + c → a + (b + c)', 'softmax without subtracting the maximum'],
   inputs: ['ordinary numbers in [−1, 1)', 'large numbers (×100)', 'one NaN in x', 'one ∞ in r'],
-  vfTh: ['pass', 'live operations', 'difference', 'verdict'],
+  vfTh: ['pass', 'operations in use', 'difference', 'verdict'],
   vId: 'identical', vTol: 'within rounding', vBad: 'mismatch', vNaN: 'NaN or ∞ out of place',
-  vfOk: 'Every pass agrees with the reference.', vfTol: 'Every pass agrees with the reference within rounding: rounding intermediate values and reordering additions change the last bits, not the meaning.', vfBad: p => `The reference caught a bug: the first pass to disagree is "${p}".`,
+  vfOk: 'Every pass agrees with the reference.', vfTol: 'Every pass agrees with the reference within rounding. Rounding intermediate values and reordering additions change the last bits and leave the meaning intact.', vfBad: p => `The reference caught a bug: the first pass to disagree is "${p}".`,
 };
 
 /* ================= the rewrite engine (this chapter's own, on top of TC) ================= */
@@ -171,7 +173,9 @@ function cmp(a, b) {
   return {d, bad, mx};
 }
 const verdict = c => c.bad ? 'nan' : c.d === 0 ? 'id' : c.d <= 1e-5 * Math.max(1, c.mx) ? 'tol' : 'bad';
-const fD = c => c.bad ? '—' : c.d === 0 ? '0' : c.d.toExponential(1);
+// numbers in exponent form take the decimal comma in Russian
+const dc = s => ru ? s.replace('.', ',') : s;
+const fD = c => c.bad ? '—' : c.d === 0 ? '0' : dc(c.d.toExponential(1));
 const ids = log => [...new Set(log.map(l => (l.match(/%(\d+)/) || [])[1]).filter(Boolean).map(Number))];
 
 /* ================= hero: the pass stepper ================= */
@@ -236,7 +240,10 @@ function hBuild() {
 }
 function hDraw() {
   if (!H) return;
-  $('stg').innerHTML = L.stages.map((s, i) => `<button type="button" data-i="${i}" class="${i === hs ? 'on' : i < hs ? 'done' : ''}" aria-pressed="${i === hs}">${i ? i + '. ' : ''}${s}</button>`).join('');
+  // the stage keys are built once and updated in place, so the one the reader pressed keeps keyboard focus
+  const sg = $('stg');
+  if (sg.children.length !== L.stages.length) sg.innerHTML = L.stages.map((s, i) => `<button type="button" data-i="${i}">${i ? i + '. ' : ''}${s}</button>`).join('');
+  [...sg.children].forEach((b, i) => { b.className = i === hs ? 'on' : i < hs ? 'done' : ''; b.setAttribute('aria-pressed', i === hs); });
   const s = H[hs], before = hs ? H[hs - 1] : null, showBefore = hs > 0 && hView === 0;
   const g = showBefore ? before.g : s.g;
   const ghost = showBefore ? (s.name === 'dce' ? deadOps(before.g) : []) : deadOps(g);
@@ -299,9 +306,10 @@ const IDS = [
   ['−(−x) → x', x => -(-x), x => x],
 ];
 const VALS = [0, -0, 1, -2.5, fr(0.1), fr(1e-8), fr(3e38), fr(1e20), Infinity, -Infinity, NaN, fr(1.4e-45)];
-const show = v => Number.isNaN(v) ? 'NaN' : v === Infinity ? '∞' : v === -Infinity ? '−∞' : Object.is(v, -0) ? '−0' : v === 0 ? '0' : (Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3 ? v.toExponential(3) : String(+v.toPrecision(7))).replace('-', '−');
-let idI = 0;
-seg($('idS'), IDS.map(x => x[0]), 0, i => { idI = i; safe(ident); });
+const show = v => Number.isNaN(v) ? 'NaN' : v === Infinity ? '∞' : v === -Infinity ? '−∞' : Object.is(v, -0) ? '−0' : v === 0 ? '0' : dc((Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3 ? v.toExponential(3) : String(+v.toPrecision(7))).replace(/-/g, '−'));
+// opens on x + 0, not on an identity the chapter's Predict asks about
+let idI = 1;
+seg($('idS'), IDS.map(x => x[0]), idI, i => { idI = i; safe(ident); });
 function ident() {
   const [, l, r] = IDS[idI]; let nb = 0, nz = 0;
   const rows = VALS.map(x => {
@@ -343,12 +351,18 @@ const DCP = [`input x[64, 256]\ny = softmax(x, axis=1)\noutput y`, `input x[64, 
 let dcp = 0, dcs = 1;
 seg($('dcP'), L.dcP, 0, i => { dcp = i; safe(dcShow); });
 seg($('dcS'), L.dcS, dcs, i => { dcs = i; safe(dcShow); });
+/* The fused softmax and the fused layer norm are the answers of later Predicts (p-softmax in chapter 5, p-ln in
+   chapter 16; answers are shared across pages). Until the one in question is answered or opened anyway, the
+   fused stage draws no kernel frames and prints no kernel or byte count. */
+const dcPeek = {};
 function dcShow() {
   const g0 = TC.compile(DCP[dcp]), gd = TC.decompose(g0).g, gf = TC.fuse(gd).g, g = [TC.unfused(g0), TC.unfused(gd), gf][dcs];
-  const c = TC.cost(g);
-  fitH($('dcF'), g); TC.draw($('dcG'), g, {kernels: dcs === 2, kernelNumbers: false});
-  $('dcK').innerHTML = [[liveOps(g), L.dcK[0]], [c.kernels, L.dcK[1]], [fB(c.bytes), L.dcK[2]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
-  $('dcC').textContent = L.dcCap[dcs];
+  const c = TC.cost(g), pid = dcs === 2 ? ['p-softmax', null, 'p-ln'][dcp] : null, gate = pid && !dcPeek[pid] && !G.answered(pid);
+  fitH($('dcF'), g); TC.draw($('dcG'), g, {kernels: dcs === 2 && !gate, kernelNumbers: false});
+  $('dcK').innerHTML = [[liveOps(g), L.dcK[0]], [gate ? '?' : c.kernels, L.dcK[1]], [gate ? '?' : fB(c.bytes), L.dcK[2]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
+  if (!gate) { $('dcC').textContent = L.dcCap[dcs]; return; }
+  $('dcC').innerHTML = `${L.dcGate[dcp ? 1 : 0]} <button class="btn sm" type="button">${esc(G.t('showAnyway'))}</button>`;
+  $('dcC').querySelector('button').onclick = () => { dcPeek[pid] = true; safe(dcShow); };
 }
 
 /* ================= the layout pass, one rule at a time ================= */

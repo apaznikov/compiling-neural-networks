@@ -6,13 +6,14 @@
    three-track grid and a pseudo-element spans the editor's rows, so no wrapper is needed */
 .hg>div:first-child{display:grid;grid-template-columns:clamp(14px,1.8vw,20px) minmax(0,1fr) clamp(14px,1.8vw,20px);align-content:start}
 .hg>div:first-child>*{grid-column:1/-1;margin:0}
-.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:3/7;background:var(--pan);border-radius:var(--rad);margin-top:10px}
+.hg>div:first-child::before{content:"";grid-column:1/-1;grid-row:4/8;background:var(--pan);border-radius:var(--rad);margin-top:10px}
 .hg>div:first-child>h1{grid-row:1;margin-bottom:18px}
-.hg>div:first-child>.lead{grid-row:2}
-#pre{grid-column:2;grid-row:3;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
-.hg>div:first-child>label{grid-column:2;grid-row:4;margin:16px 0 8px}
-#src{grid-column:2;grid-row:5;min-height:230px;width:100%;white-space:pre;overflow-x:auto}
-#msg{grid-column:2;grid-row:6;margin:10px 0 clamp(14px,1.8vw,20px)}
+.hg>div:first-child>.lead{grid-row:3}
+#pre{grid-column:2;grid-row:4;margin-top:calc(10px + clamp(14px,1.8vw,20px))}
+.hg>div:first-child>label{grid-column:2;grid-row:5;margin:16px 0 8px}
+#src{grid-column:2;grid-row:6;min-height:230px;width:100%;white-space:pre;overflow-x:auto}
+#msg{grid-column:2;grid-row:7;margin:10px 0 clamp(14px,1.8vw,20px)}
+
 
 /* figure cards */
 .hg>div:last-child,
@@ -90,3 +91,13 @@
 
 @media(max-width:600px){.bcg .r{grid-template-columns:4.5em repeat(4,minmax(2.6em,1fr))}
  #parT th,#parT td{padding:7px 4px;font-size:12.5px}#parT td:first-child code{white-space:normal;overflow-wrap:anywhere}}
+
+/* after a parse error the graph and its numbers are the last program that compiled: greyed, with a line saying so */
+#gF.old,.kv.old{opacity:.4;filter:grayscale(1)}
+#gS{color:var(--r);margin:0}
+/* the language in one table */
+table.ops{font-size:14.5px}table.ops caption{text-align:left;font:500 13px var(--mono);color:var(--mut);padding-bottom:6px}
+table.ops th{padding-right:14px}
+@media(max-width:600px){table.ops th,table.ops td{display:block;padding:2px 0}table.ops td{padding-bottom:8px}}
+/* forced colours: token kinds and tree node kinds are told apart by their fills */
+@media(forced-colors:active){.toks span,.ast .lb{forced-color-adjust:none}}

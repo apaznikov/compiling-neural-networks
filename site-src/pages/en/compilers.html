@@ -4,7 +4,7 @@
 .st{position:relative;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:178px;padding:12px 12px 14px;border:var(--rule) solid var(--ln);background:var(--s2);color:var(--ink);font:inherit;cursor:pointer}
 .st:not(:last-child)::after{content:"";position:absolute;right:-12px;top:50%;width:0;height:0;border:7px solid transparent;border-left:9px solid var(--ln);transform:translate(50%,-50%);z-index:1}
 .st .sn{font:600 13px/1.25 var(--sans);color:inherit;opacity:.85}
-.st b{font:600 13px/1.3 var(--mono);overflow-wrap:anywhere;letter-spacing:-.02em;max-width:100%}
+.st b{font:600 13px/1.3 var(--mono);overflow-wrap:break-word;letter-spacing:-.02em;max-width:100%}
 .st .tc{margin-top:auto;font:500 13px var(--mono);opacity:.8}
 .st .lb{display:flex;flex-wrap:wrap;gap:3px}.st .lb i{font:600 13px/1 var(--mono);font-style:normal;padding:4px 5px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
 .st.own{background:var(--b);color:var(--on)}
@@ -16,7 +16,9 @@
 .st:focus-visible{outline:4px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--y)}
 .pd{margin-top:16px;min-height:150px}
 .pd .dh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.pd h3{margin:0;font-size:19px}
+.pd .h3{margin:0;font-size:19px;font-weight:700}
+.ov td{position:relative}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .badge{font:600 13px/1 var(--mono);padding:6px 8px;border:var(--rule2) solid var(--ln)}
 .badge.own{background:var(--b);color:var(--on)}.badge.part{background:var(--y);color:var(--ony)}.badge.ext{border-style:dashed}.badge.none{background:var(--off)}.badge.lib{background:var(--y);color:var(--ony)}
 .lbx{font:600 13px var(--mono);padding:2px 6px;background:var(--y);color:var(--ony);border:1.5px solid var(--ln)}
@@ -29,12 +31,14 @@
 .ov td{width:44px;height:26px;border:var(--rule2) solid var(--ln);cursor:pointer}
 .ov td.own{background:var(--b)}.ov td.part{background:var(--y)}.ov td.ext{background:var(--s2);border-style:dashed}.ov td.none{background:var(--off);border-color:var(--ln2)}.ov td.lib{background:var(--s2);box-shadow:inset 0 -8px 0 var(--y)}
 .ov td.hl{box-shadow:inset 0 -8px 0 var(--y)}
+.ov td .q{display:block;text-align:center;font:700 14px/1 var(--mono);color:var(--on)}
 .ov tr.on th{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}.ov tr.on td{box-shadow:inset 0 0 0 2px var(--s2),inset 0 0 0 5px var(--ink)}.ov tr.on td.lib,.ov tr.on td.hl{box-shadow:inset 0 -8px 0 var(--y),inset 0 0 0 2px var(--s2),inset 0 0 0 5px var(--ink)}
 .ov td.cs{border-width:3px}
 #tsF{min-height:380px}#paF{min-height:440px}
 #tsO,#spO{max-height:460px;font-size:13px}
 .opsx{display:flex;flex-wrap:wrap;gap:4px 10px;margin:10px 0}
-.opsx .op{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px}.opsx input{width:18px;height:18px;accent-color:var(--b)}
+.opsx .op{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px}
+@media(pointer:coarse){.opsx .op{min-height:44px}}.opsx input{width:18px;height:18px;accent-color:var(--b)}
 .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:15px;margin-right:14px}.chk input{width:20px;height:20px;accent-color:var(--r)}.chk select{min-height:40px;font-size:15px}
 .cft{overflow-x:auto}
 .cft table{font-size:14px;min-width:900px}
@@ -42,7 +46,7 @@
 .cft td b{font-family:var(--mono);margin-right:4px}
 .cft td.yes b{color:var(--b)}.cft td.part b{color:var(--yt)}.cft td.no b{color:var(--r)}.cft td.unk b{color:var(--mut)}
 .cft td.fail{box-shadow:inset 0 0 0 3px var(--r)}
-.cft tr.out th,.cft tr.out td{opacity:.42}.cft tr.out td.fail{opacity:1}
+.cft tr.out th,.cft tr.out td{color:var(--mut)}
 .tg{display:inline-block;font:500 13px/1.2 var(--mono);padding:2px 5px;border:1.5px solid var(--ln2);margin:1px 0}.tg.hi{background:var(--y);color:var(--ony);border-color:var(--ln)}
 .scn .btn{text-align:left;font-weight:500;line-height:1.3;padding:8px 12px}
 .pk{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
@@ -59,7 +63,7 @@
 <div class="w">
 <div class="eyebrow">Chapter 15</div>
 <h1>Real compilers side by side</h1>
-<p class="lead" style="max-width:78ch">Every compiler for neural networks does some of the same eight jobs, calls them by its own names, and hands some of them to someone else. Pick a compiler: its stages light up on the common pipeline, with the name of the IR it uses there, the libraries it calls, and the chapter where this course builds that stage for the toy compiler. Pick a stage for details.</p>
+<p class="lead" style="max-width:78ch">Compilers for neural networks share eight jobs. Each does some of them, under its own names, and hands the rest to libraries or other tools. When you pick a compiler, its stages light up on the common pipeline, each with the name of the IR the compiler uses there, the libraries it calls and the chapter where this course builds that stage for the toy compiler. Pick a stage to see the details.</p>
 <div class="row" id="pk" style="margin-top:16px" aria-label="Compilers"></div>
 <p class="cap" id="plS" style="margin-top:6px"></p>
 <div class="panel mark" style="margin-top:12px">
@@ -68,8 +72,8 @@
 <div class="pd" id="plD" aria-live="polite"></div>
 </div>
 <div class="g2" style="margin-top:18px;align-items:center">
-<div class="ov"><table id="ov" aria-label="Every compiler against every stage"></table></div>
-<p class="cap">All of them at once: rows are compilers, columns the eight stages. Pick a row. The shape of a row says what kind of tool it is: a whole compiler (XLA, TVM, IREE, torch.compile) is blue from stage 2 to 8, with tuning (stage 6) often only partial; a kernel language (Triton) only in the lower half; a runtime with a kernel library (ONNX Runtime, TensorRT) has no loop-level stage; MLIR is blue where it provides the building blocks.</p>
+<div class="ov" tabindex="0" role="region" aria-label="Every compiler against every stage, scrollable"><table id="ov" aria-label="Every compiler against every stage"></table></div>
+<p class="cap">The table shows all of them at once, with a row per compiler and a column per stage. Pick a row. The shape of a row tells what kind of tool it is. A whole compiler such as XLA, TVM, IREE or torch.compile is blue from stage 2 to 8, although its tuning (stage 6) is often partial. A kernel language, Triton, is blue only in the lower half. A runtime with a kernel library, such as ONNX Runtime or TensorRT, has no loop-level stage. MLIR is blue where it provides the building blocks.</p>
 </div>
 </div>
 </header>
@@ -82,14 +86,14 @@
 </div>
 <div class="co predict" id="p-mm" data-right="a">
   <div class="h">Predict</div>
-  <p>Which code computes the matrix product?</p>
+  <p>Which kernels run for <code>gelu(x @ W + b)</code>?</p>
   <div class="opts">
-    <button class="btn" data-o="a"><b>A</b>cuBLAS, called as an "extern kernel"; a generated Triton kernel does what follows the product</button>
-    <button class="btn" data-o="b"><b>B</b>One Triton kernel that Inductor generates for the whole expression</button>
-    <button class="btn" data-o="c"><b>C</b>cuDNN, which fuses the matmul, bias and GELU in one call</button>
-    <button class="btn" data-o="d"><b>D</b>PyTorch's eager kernels: torch.compile leaves matmuls alone</button>
+    <button class="btn" data-o="a"><b>A</b>A cuBLAS GEMM called through ATen as an "extern kernel", then one generated Triton kernel for the bias and GELU: Inductor keeps library matmuls by default</button>
+    <button class="btn" data-o="b"><b>B</b>One Triton kernel that Inductor generates for the whole expression: Triton can fuse the bias and GELU into its matmul</button>
+    <button class="btn" data-o="c"><b>C</b>One cuDNN call for the matmul, bias and GELU: cuDNN fuses such patterns itself</button>
+    <button class="btn" data-o="d"><b>D</b>PyTorch's eager kernels for all three operations: torch.compile falls back to eager when it meets a matmul</button>
   </div>
-  <div class="ans" hidden><p><b class="verdict"></b> By default Inductor treats matmuls and convolutions as "extern kernels": it calls ATen, which calls cuBLAS, and fuses the cheap elementwise work around it into a generated Triton kernel. A library GEMM tuned by the vendor is hard to beat, and a generated one has to win a measurement to replace it: that is what <code>mode="max-autotune"</code> does: it benchmarks Triton matmul templates against the library call, and where a template wins, Inductor can fuse the elementwise epilogue into it (its <code>epilogue_fusion</code> setting, on by default in the inductor configuration). The trade, library versus generated, appears in every compiler on this page. <a href="#recorded">The Recorded section</a> shows Inductor's output for exactly this case.</p></div>
+  <div class="ans" hidden><p><b class="verdict"></b> By default Inductor treats matmuls and convolutions as "extern kernels". It calls ATen, which calls cuBLAS, and fuses the cheap elementwise work around the call into a generated Triton kernel. A library GEMM tuned by the vendor is hard to beat, and a generated one has to win a measurement to replace it. <code>mode="max-autotune"</code> runs that measurement. It benchmarks Triton matmul templates against the library call, and where a template wins, Inductor can fuse the elementwise epilogue into it (its <code>epilogue_fusion</code> setting, on by default in the inductor configuration). The same trade between a library call and generated code appears in every compiler on this page. <a href="gpu.html#recorded">Chapter 11's recorded section</a> shows Inductor's output for this case.</p></div>
 </div>
 </div>
 </section>
@@ -100,7 +104,7 @@
 <div class="g2">
 <div>
 <p>The pipeline in the map is the toy compiler's own, which is why its chapters line up with it. <b>Capture</b> turns a program into a graph (chapter 2). The <b>graph IR</b> holds operations on whole tensors with their shapes (chapter 3). <b>Graph passes</b> rewrite it without changing what it computes (chapter 4). <b>Fusion and partitioning</b> decide which operations share a kernel and which device or library runs each part (chapter 5). The <b>loop and kernel IR</b> spells each kernel as loops over indices (chapters 6, 7, 9). <b>Scheduling and tuning</b> choose the order, tiles and vector widths of those loops, by rule or by search (chapters 8, 12). <b>Code generation</b> turns them into instructions, or into calls to a library (chapters 10, 11). The <b>runtime</b> allocates memory, launches kernels and checks inputs (chapters 13, 16).</p>
-<p>Real compilers differ in where they put the line between stages, and in which stages they do not do at all. Step through the toy's stages on one of three programs: everything shown is produced by <code>window.TC</code> in your browser.</p>
+<p>Real compilers differ in where they put the line between stages, and in which stages they do not do at all. Step through the toy compiler's stages on one of three programs. Everything shown here is produced by the toy compiler in your browser.</p>
 <div class="row" id="tsP"></div>
 <div class="row" id="tsS" style="margin-top:8px" aria-label="Stage"></div>
 <p class="cap" id="tsC"></p>
@@ -117,9 +121,9 @@
 <section class="band alt">
 <div class="w g2">
 <div>
-<h2 id="irs">One graph, six spellings</h2>
-<p>At the graph level the IRs say nearly the same thing: values defined once, operations with typed operands, shapes on every value. They differ in what they make explicit. <b>StableHLO</b> has no implicit broadcasting, so adding a bias is a <code>broadcast_in_dim</code> and then an <code>add</code>; a reduction is an operation with a body that names the combining function; and its operation set has no softmax or GELU, so the framework decomposes them before XLA sees the graph (StableHLO Specification). A <b>jaxpr</b> is close to it, since JAX's primitives map nearly one to one onto StableHLO operations. <b>FX</b> keeps PyTorch's own vocabulary and Python's calling convention. <b>Relax</b> keeps high-level operators and adds shape annotations that may hold symbols. <b>ONNX</b> fixes an operator set per version (an opset) so a file can outlive the tool that wrote it.</p>
-<p>The texts beside this paragraph are written by this page from the toy graph, after each IR's documented syntax. They show the structure; they are not the tools' output, which differs in details from version to version. Chapter 9 quotes real MLIR.</p>
+<h2 id="irs">One graph in six IRs</h2>
+<p>At the graph level the IRs say nearly the same thing: values defined once, operations with typed operands, shapes on every value. They differ in what they make explicit. <b>StableHLO</b> has no implicit broadcasting, so adding a bias takes a <code>broadcast_in_dim</code> and then an <code>add</code>. A reduction is an operation with a body that names the combining function. The operation set has no softmax or GELU, so the framework decomposes them before XLA sees the graph (StableHLO Specification). A <b>jaxpr</b> is close to it, since JAX's primitives map nearly one to one onto StableHLO operations. <b>FX</b> keeps PyTorch's own vocabulary and Python's calling convention. <b>Relax</b> keeps high-level operators and adds shape annotations that may hold symbols. <b>ONNX</b> fixes an operator set per version (an opset) so a file can outlive the tool that wrote it.</p>
+<p>The listings in this section are written by this page from the toy graph, after each IR's documented syntax. They show the structure and are not the tools' own output, which differs in details from version to version. Chapter 9 quotes real MLIR.</p>
 </div>
 <div>
 <div class="row" id="spP"></div>
@@ -134,8 +138,8 @@
 <div class="w g2">
 <div>
 <h2 id="partition">Partitioning: who runs which operation</h2>
-<p>A compiler that does not generate every kernel itself has to split the graph: subgraphs go to whatever can run them (a library, another compiler, an accelerator) and the rest stays on a fallback path. ONNX Runtime asks each execution provider which nodes it can take ("Execution Providers"); TVM's BYOC annotates operations an external codegen supports, merges neighbouring ones into regions and hands each region over as a function ("Bring Your Own Codegen To TVM"); Torch-TensorRT does the same for the parts of a PyTorch graph TensorRT supports; XLA and Inductor make the smaller version of this choice per operation, library call or generated code.</p>
-<p>The rule that matters is that merging must not create a cycle: two supported operations with an unsupported one between them cannot share a subgraph, because the subgraph would need its own output before it starts. Every boundary is a hand-over, and on a discrete accelerator a copy. Choose what the accelerator supports and watch the partitions. <span class="tag mod">model</span></p>
+<p>A compiler that does not generate every kernel has to split the graph. Subgraphs go to whatever can run them, such as a library, another compiler or an accelerator, and the rest stays on a fallback path. ONNX Runtime asks each execution provider which nodes it can take ("Execution Providers"). TVM's BYOC annotates operations an external codegen supports, merges neighbouring ones into regions and hands each region over as a function ("Bring Your Own Codegen To TVM"). Torch-TensorRT does the same for the parts of a PyTorch graph that TensorRT supports. XLA and Inductor make a smaller version of this choice, between a library call and generated code, for each operation.</p>
+<p>Merging must not create a cycle. Two supported operations with an unsupported one between them cannot share a subgraph, because the subgraph would need its own output before it starts. Every boundary is a hand-over, and on a discrete accelerator a copy. Choose what the accelerator supports and watch the partitions. <span class="tag mod">model</span></p>
 <div class="row" id="paP"></div>
 <div class="row" id="paD" style="margin-top:8px"></div>
 <div class="opsx" id="paO"></div>
@@ -151,9 +155,9 @@
 <section class="band alt">
 <div class="w">
 <h2 id="compare">Side by side</h2>
-<p>The same compilers against the questions that usually decide between them. ● yes, ◐ partly or with conditions, ○ no, ? not covered here. Switch on the requirements you have: rows that fail one are dimmed, and the failing cell is framed.</p>
+<p>The same compilers against the questions that usually decide between them. ● yes, ◐ partly or with conditions, ○ no. Switch on the requirements you have. Rows that fail one are dimmed, and the failing cell is framed.</p>
 <div class="row" id="cfF" style="margin:10px 0"></div>
-<div class="cft"><table id="cfT2"></table></div>
+<div class="cft" tabindex="0" role="region" aria-label="Comparison table, scrollable"><table id="cfT2"></table></div>
 <p class="cap" id="cfC"></p>
 <p class="cap">Sources: each project's documentation as named in the map above. "Dynamic shapes" means one compiled artefact serving many sizes; "No Python at run time" means a documented deployment path without a Python interpreter.</p>
 </div>
@@ -163,7 +167,7 @@
 <div class="w g2">
 <div>
 <h2 id="choose">Which would you choose?</h2>
-<p>Seven situations, with the choice this course would make and why. Each also sets the filters of the table above, so you can see which tools meet its constraints and which would have to be stretched. The reasons are about what each tool owns, not about speed: which of two candidates is faster for a given model is decided by measuring it, and the only measurement on this page is the recorded one below.</p>
+<p>Seven situations, with the choice this course would make and why. Each also sets the filters of the table above, so you can see which tools meet its constraints and which would have to be stretched. The reasons concern what each tool owns. They leave speed out, because which of two candidates is faster for a given model is decided by measuring it, and the only measurement on this page is the recorded one below.</p>
 <div class="scn opts" id="scP"></div>
 </div>
 <div>
@@ -178,9 +182,7 @@
 <div class="g2">
 <div>
 <h3>The matmul from the prediction</h3>
-<p>Inductor's output for <code>gelu(x @ W + b)</code>, 4096 × 1024 by 1024 × 4096 in fp16, compiled in the default mode: the wrapper that runs it. The product is <code>extern_kernels.mm</code>, a call into ATen and so into cuBLAS; the bias and the GELU are one generated Triton kernel, <code>triton_poi_fused_add_gelu_0</code>, which works in place on the product's buffer (<code>buf1 = buf0</code>: the buffer plan of chapter 13, in a real compiler). <span class="tag rec">recorded</span></p>
-<runlog src="runs/latest/gpu_inductor_mm_bias_gelu.py" lines="101-117" lang="python"/>
-<runlog src="runs/latest/gpu_inductor_mm_bias_gelu.py" lines="73-95" lang="python"/>
+<p>Inductor's output for <code>gelu(x @ W + b)</code>, 4096 × 1024 by 1024 × 4096 in fp16, compiled in the default mode, is quoted in <a href="gpu.html#recorded">chapter 11</a>. The product is <code>extern_kernels.mm</code>, a call into ATen and through it into cuBLAS. The bias and the GELU are one generated Triton kernel, <code>triton_poi_fused_add_gelu_0</code>, which works in place on the product's buffer (<code>buf1 = buf0</code>, the buffer plan of chapter 13 in a real compiler). <span class="tag rec">recorded</span></p>
 </div>
 <div>
 <h3>Modes on a transformer block</h3>
@@ -194,7 +196,7 @@
 <codefile src="programs/gpu/compilers.py" lines="30-66" lang="python"/>
 </div>
 <div>
-<p>Where the time goes in <code>max-autotune</code>: for every matmul shape, Inductor benchmarks Triton templates with different tilings against the library call (<code>mm</code>, <code>addmm</code>) and keeps the fastest. The first two of its tables from this run; which side wins changes with the shape. <span class="tag rec">recorded</span></p>
+<p>In <code>max-autotune</code>, Inductor spends its time on benchmarks. For every matmul shape it runs Triton templates with different tilings against the library call (<code>mm</code>, <code>addmm</code>) and keeps the fastest. Below are the first two of its tables from this run. Which side wins changes with the shape. <span class="tag rec">recorded</span></p>
 <runlog src="runs/latest/gpu_compilers.err" lines="1-24"/>
 </div>
 </div>
@@ -226,15 +228,14 @@
 <div>
 <h2 id="think">Think it through</h2>
 <div class="co think">
-<div class="h">Think it through</div>
 <p>A team ships a model with TensorRT on one GPU type and with ONNX Runtime's CPU provider as the fallback. A new operation appears in the next version of the model, an activation neither TensorRT nor ONNX Runtime has a kernel for. They can write a plugin kernel for TensorRT, or a custom operator for ONNX Runtime, or move to a compiler that generates code. What does each choice cost them, now and at the next new operation?</p>
-<details class="reveal"><summary>Answer</summary><p>A library-based runtime runs what someone has written a kernel for. A plugin or custom operator solves today's problem with a hand-written kernel per target (one for TensorRT on the GPU, one for the CPU fallback), and it does not fuse: the new activation becomes a kernel of its own, with its input and output going through memory, in the middle of what used to be a fused chain, and the partition around it may split. The next new operation costs the same again. A compiler that generates code from a description of the operation (Inductor, XLA, TVM, IREE) covers a new elementwise operation for free and fuses it with its neighbours, because it only needs the operation's definition; what it may lose is the last bit of speed on the large matmuls and convolutions, where a vendor library or TensorRT's tuned tactics are strong. That is why the tools converge on the hybrid this chapter keeps showing: generated code for the long tail, library calls for the few heavy operations, and a measurement to decide at the boundary.</p></details>
+<details class="reveal"><summary>Answer</summary><p>A library-based runtime runs what someone has written a kernel for. A plugin or custom operator solves today's problem with a hand-written kernel per target: one for TensorRT on the GPU and one for the CPU fallback. It does not fuse. The new activation becomes a kernel of its own in the middle of what used to be a fused chain, its input and output go through memory, and the partition around it may split. The next new operation costs the same again. A compiler that generates code from a description of the operation (Inductor, XLA, TVM, IREE) covers a new elementwise operation for free and fuses it with its neighbours, because it needs only the operation's definition. It may lose the last bit of speed on the large matmuls and convolutions, where a vendor library or TensorRT's tuned tactics are strong. For this reason the tools converge on the hybrid this chapter keeps showing, with generated code for the long tail, library calls for the few heavy operations and a measurement to decide at the boundary.</p></details>
 </div>
 </div>
 <div>
 <h2 id="real">Where the toy compiler stands</h2>
-<p>The toy compiler owns all eight stages, at the smallest size that shows each idea: a text language instead of capture, one graph IR, five passes, one fusion rule set, loops emitted per kernel, tuning only in chapter 12, code for three targets, and a buffer plan. Every compiler on this page started from that skeleton and grew in the direction its users pushed it: XLA towards many devices and sharding, TVM towards many targets and search, Inductor towards staying inside PyTorch, IREE towards a small runtime and MLIR all the way down, TensorRT towards one vendor's GPUs. Chapter 16 puts the whole toy compiler on one bench.</p>
-<p>For a GPU backend built from scratch, from an IR to PTX and SASS, see <a href="https://apaznikov.github.io/gpu-from-the-inside/backend.html">GPU from the inside, A GPU backend for your compiler</a>; for why fused kernels win on a GPU, <a href="https://apaznikov.github.io/gpu-from-the-inside/fusion.html">its chapter on fusion</a>.</p>
+<p>The toy compiler owns all eight stages, at the smallest size that shows each idea: a text language instead of capture, one graph IR, five passes, one fusion rule set, loops emitted per kernel, tuning only in chapter 12, code for three targets, and a buffer plan. Every compiler on this page has that skeleton, grown in the direction its users needed. XLA grew towards many devices and sharding, TVM towards many targets and search, Inductor towards staying inside PyTorch, IREE towards a small runtime and MLIR all the way down, and TensorRT towards one vendor's GPUs. Chapter 16 puts the whole toy compiler in one workshop.</p>
+<p>For a GPU backend built from scratch, from an IR to PTX and SASS, see <a href="https://apaznikov.github.io/gpu-from-the-inside/backend.html">GPU from the inside, A GPU backend for your compiler</a>. Its <a href="https://apaznikov.github.io/gpu-from-the-inside/fusion.html">chapter on fusion</a> explains why fused kernels win on a GPU.</p>
 </div>
 </div>
 </section>

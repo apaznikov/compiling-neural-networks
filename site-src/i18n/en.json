@@ -19,7 +19,7 @@
 "notQuite": "Not quite.",
 "source": "source",
 "rawRecord": "raw record",
-"recordedOn": "recorded on {0}, {1}",
+"recordedOn": "{0}, {1}",
 "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.",
 "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.",
 "unnamedGPU": "an unnamed GPU",
@@ -32,5 +32,12 @@
 "repo": "Source, programs and runs",
 "previewNote": "Earlier design of the course: the print style.",
 "previewLink": "The course in its current design",
-"moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>."
+"moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>.",
+"notQuiteIs": "Not quite: the answer is {0}.",
+"firstAnswer": "Your first answer, the one counted: {0}.",
+"gateNote": "This shows the answer to {0}; answer it first.",
+"gatePredict": "the Predict",
+"showAnyway": "Show anyway",
+"navPages": "Previous and next chapter",
+"navChapters": "Chapters"
 }

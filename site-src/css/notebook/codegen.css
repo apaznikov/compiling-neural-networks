@@ -83,3 +83,6 @@
 @media(max-width:900px){.asm2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.sl{grid-template-columns:minmax(0,1fr) 7em}}
 #vPre+.lbl{margin-top:0!important}
+/* a larger hit area for the asm lines on touch screens; legend swatches keep their colour in forced colours */
+@media(pointer:coarse){.ex .run code>span{padding-block:6px}}
+@media(forced-colors:active){.leg i{forced-color-adjust:none}}

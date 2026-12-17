@@ -12,7 +12,10 @@ const t = (k, ...a) => { let s = T[k] || k; a.forEach((v, i) => { s = s.replace(
 
 function seg(el, items, cur, on) {
   el.classList.add('seg');
+  // a widget that redraws its control group from its own handler must not drop the keyboard focus on <body>
+  const had = el.contains(document.activeElement) ? document.activeElement.dataset.i : undefined;
   el.innerHTML = items.map((x, i) => `<button class="btn${i === cur ? ' on' : ''}" data-i="${i}" aria-pressed="${i === cur}">${x}</button>`).join('');
+  if (had !== undefined) el.querySelector(`[data-i="${had}"]`)?.focus({preventScroll: true});
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     [...el.children].forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); });
@@ -102,21 +105,63 @@ function rec(prog, table) {
 function recMeta(prog) { const r = (window.REC || {})[prog]; return r ? r.meta : null; }
 
 /* Predictions: .predict blocks with data-right; answers kept in this browser for the exercises page */
+/* Predictions. A .predict block (data-right) records the reader's FIRST choice: later clicks show the
+   other explanations but never change what was recorded, so the exercises page's tally means something.
+   An element with data-gate="<predict id>" (a hero's recorded number, a listing that holds the answer)
+   stays hidden behind a one-line note until that Predict has an answer, or until the reader opens it
+   anyway. Answers live in localStorage; when storage is blocked they live in this page only. */
+const MEM = {};
+function pget(id) { try { const v = localStorage.getItem('cnn.pred.' + id); if (v !== null) return v; } catch (e) {} return MEM[id] || null; }
+function pset(id, o) { MEM[id] = o; try { localStorage.setItem('cnn.pred.' + id, o); } catch (e) {} }
+const answered = id => pget(id) !== null;
+function openGates(id) {
+  document.querySelectorAll(`[data-gate="${id}"]`).forEach(el => { el.hidden = false; if (el._note) { el._note.remove(); el._note = null; } });
+  document.dispatchEvent(new CustomEvent('predicted', {detail: id}));
+}
+function gates() {
+  document.querySelectorAll('[data-gate]').forEach(el => {
+    const id = el.dataset.gate, box = document.getElementById(id);
+    if (!box) { console.error('data-gate names no Predict:', id); return; }
+    if (answered(id)) return;
+    el.hidden = true;
+    const n = document.createElement('p'); n.className = 'gated';
+    n.innerHTML = `<span>${t('gateNote', `<a href="#${id}">${esc(t('gatePredict'))}</a>`)}</span> <button class="btn sm" type="button">${esc(t('showAnyway'))}</button>`;
+    n.querySelector('button').onclick = () => { el.hidden = false; n.remove(); el._note = null; };
+    el.before(n); el._note = n;
+  });
+}
 function predicts() {
   document.querySelectorAll('.predict').forEach(box => {
     const id = box.id, right = box.dataset.right, ans = box.querySelector('.ans');
-    const pick = (o, save) => {
+    if (ans) { ans.setAttribute('role', 'status'); ans.setAttribute('aria-live', 'polite'); }
+    const letter = o => (box.querySelector(`.opts .btn[data-o="${o}"] b`) || {}).textContent || o.toUpperCase();
+    const show = (o, first) => {
       box.querySelectorAll('.opts .btn').forEach(b => {
         b.classList.toggle('on', b.dataset.o === o);
         b.classList.toggle('right', b.dataset.o === right);
         b.classList.toggle('wrong', b.dataset.o === o && o !== right);
+        b.setAttribute('aria-pressed', b.dataset.o === o);
       });
-      if (ans) { ans.hidden = false; const v = ans.querySelector('.verdict'); if (v) v.textContent = o === right ? t('right') : t('notQuite'); }
-      if (save) try { localStorage.setItem('cnn.pred.' + id, o); } catch (e) {}
+      if (ans) {
+        ans.hidden = false;
+        const v = ans.querySelector('.verdict');
+        if (v) v.textContent = first === right ? t('right') : t('notQuiteIs', letter(right));
+        let f = ans.querySelector('.first');
+        if (o !== first) {
+          if (!f) { f = document.createElement('p'); f.className = 'first'; ans.prepend(f); }
+          f.textContent = t('firstAnswer', letter(first));
+        } else if (f) f.remove();
+      }
     };
-    box.querySelector('.opts')?.addEventListener('click', e => { const b = e.target.closest('.btn'); if (b) pick(b.dataset.o, true); });
-    try { const o = localStorage.getItem('cnn.pred.' + id); if (o) pick(o, false); } catch (e) {}
+    box.querySelector('.opts')?.addEventListener('click', e => {
+      const b = e.target.closest('.btn'); if (!b) return;
+      const had = pget(id);
+      if (had === null) { pset(id, b.dataset.o); openGates(id); }
+      show(b.dataset.o, had === null ? b.dataset.o : had);
+    });
+    const o = pget(id); if (o) show(o, o);
   });
+  gates();
 }
 
 function copies() {
@@ -189,7 +234,27 @@ function bars(el, items, max) {
   el.innerHTML = items.map(i => `<div class="br"><span>${i.label}</span><div class="t"><i class="${i.cls || ''}" style="width:${Math.max(.5, i.value / mx * 100).toFixed(1)}%"></i></div><span class="v">${i.text}</span></div>`).join('');
 }
 
-function store(key, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem('cnn.' + key)); localStorage.setItem('cnn.' + key, JSON.stringify(val)); } catch (e) { return null; } }
+function pl(n, one, few, many) {
+  if (lang !== 'ru') return Math.abs(n) === 1 ? one : few;
+  if (!Number.isInteger(n)) return few;
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
+}
+
+const SMEM = {};
+/* Forget stored answers: every key under cnn.<prefix> in localStorage and in the in-memory fallbacks (predictions
+   and store()), so a reset also works when storage is blocked. Returns how many keys went. */
+function forget(prefixes) {
+  let n = 0;
+  const hit = k => prefixes.some(p => k === p || k.startsWith(p));
+  try { Object.keys(localStorage).filter(k => k.startsWith('cnn.') && hit(k.slice(4))).forEach(k => { localStorage.removeItem(k); n++; }); } catch (e) {}
+  Object.keys(SMEM).filter(hit).forEach(k => { delete SMEM[k]; n++; });
+  Object.keys(MEM).filter(id => hit('pred.' + id)).forEach(id => { delete MEM[id]; n++; });
+  return n;
+}
+/* Whether this browser lets the page keep anything between visits. */
+function storable() { try { localStorage.setItem('cnn.probe', '1'); localStorage.removeItem('cnn.probe'); return true; } catch (e) { return false; } }
+function store(key, val) { try { if (val === undefined) { const v = localStorage.getItem('cnn.' + key); return v === null ? (key in SMEM ? SMEM[key] : null) : JSON.parse(v); } SMEM[key] = val; localStorage.setItem('cnn.' + key, JSON.stringify(val)); } catch (e) { return val === undefined ? (key in SMEM ? SMEM[key] : null) : undefined; } }
 
 /* A one-line SVG <text> that does not fit `room` pixels is broken into lines at spaces (centred on its y when
    `center` is set), so a
@@ -203,12 +268,56 @@ function wrapText(t, room, center = false, lh = 18) {
   start();
   for (const w of words) {
     tsp.textContent = [...line, w].join(' ');
-    if (line.length && tsp.getComputedTextLength() > room) { tsp.textContent = line.join(' '); line = [w]; start(); tsp.textContent = w; }
+    if (line.length && tsp.getComputedTextLength() > room) { tsp.textContent = line.join(' ') + ' '; line = [w]; start(); tsp.textContent = w; }  // the trailing space keeps words apart in textContent (screen readers, copy)
     else line.push(w);
   }
   if (center) t.firstChild.setAttribute('dy', -(n - 1) * lh / 2);
   return n;
 }
-window.G = {$, esc, nf, safe, RM, t, lang, seg, rec, recMeta, gpu, timeIt, timeCPU, pass, bars, store, hl, wrapText};
-document.addEventListener('DOMContentLoaded', () => { safe(predicts); safe(copies); safe(autoHL); });
+/* Keyboard focus survives a control that is redrawn. Many widgets rebuild their buttons (or rows) from the click
+   handler, so the element that had the focus is gone and the focus falls to <body>: the next Tab starts again at the
+   top of the group and a screen reader announces nothing. After any activation, if the activated element has left
+   the document and nothing else took the focus, the focus goes to its replacement: in the same parent, when that
+   parent was kept and only its children redrawn, the element of the same kind with the same data-i / data-o / data-k,
+   else the same text, else the same position; when the parent went too, only a same-key element inside the nearest
+   ancestor with an id. A control that removes itself (a note's "Show anyway") is left alone. */
+function keepFocus() {
+  const key = el => el.dataset.i ?? el.dataset.o ?? el.dataset.k ?? el.dataset.l ?? null;
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button, [role=button], [tabindex], summary');
+    if (!b || b === document.body || !b.parentElement) return;
+    const par = b.parentElement, host = par.closest('[id]');
+    const sel = b.tagName.toLowerCase() + (b.getAttribute('role') ? `[role="${b.getAttribute('role')}"]` : '');
+    const k = key(b), txt = b.textContent.trim(), idx = [...par.querySelectorAll(':scope > ' + sel)].indexOf(b);
+    requestAnimationFrame(() => {
+      if (b.isConnected) return;
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      let t = null;
+      if (par.isConnected) {
+        const c = [...par.querySelectorAll(':scope > ' + sel)];
+        t = (k !== null && c.find(x => key(x) === k)) || c.find(x => x.textContent.trim() === txt) || c[idx];
+      } else if (k !== null && host) {
+        const h = document.getElementById(host.id);
+        t = h && [...h.querySelectorAll(sel)].find(x => key(x) === k);
+      }
+      if (t) t.focus({preventScroll: true});
+    });
+  }, true);
+}
+
+/* A box that scrolls sideways (a recorded log, a wide table) is reachable by keyboard in every browser, not only in
+   Chromium, and is named for a screen reader after the record it shows. */
+function scrollers() {
+  document.querySelectorAll('.run pre, .scroll, .tw').forEach(el => {
+    if (el.scrollWidth <= el.clientWidth + 1 || el.hasAttribute('tabindex')) return;
+    el.tabIndex = 0;
+    const name = el.getAttribute('aria-label') || el.closest('.run')?.querySelector('.rh a')?.textContent || el.querySelector('caption')?.textContent || '';
+    if (name.trim() && !el.getAttribute('role')) { el.setAttribute('role', 'region'); el.setAttribute('aria-label', name.trim()); }
+  });
+}
+
+window.G = {$, esc, nf, safe, RM, t, lang, seg, rec, recMeta, gpu, timeIt, timeCPU, pass, bars, store, forget, storable, hl, wrapText, pl, answered, pget};
+document.addEventListener('DOMContentLoaded', () => { safe(predicts); safe(copies); safe(autoHL); safe(keepFocus); });
+window.addEventListener('load', () => safe(scrollers));
 }

@@ -41,6 +41,7 @@
 .ctl .lbl{margin-bottom:2px}
 .cvw~.row{margin-top:10px;gap:8px 16px}
 #cs{min-height:36px;font-size:14px;margin-left:8px}
+@media (pointer: coarse){.chip,#acts select,#cs{min-height:44px}}
 /* the loop nest under the hero */
 .hero .hg+div{margin-top:clamp(28px,3vw,40px)}
 .hero .hg+div>.row{justify-content:space-between}

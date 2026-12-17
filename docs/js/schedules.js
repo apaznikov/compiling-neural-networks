@@ -4,7 +4,7 @@
    The nest is lowered to JavaScript (run with new Function, checked against TC.run) and to C text, and
    a traced variant feeds a cache model: an LRU stack-distance simulation of every load and store. */
 {
-const {$, esc, nf, seg, safe, lang, timeCPU, RM, bars} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, timeCPU, RM, bars, pl} = window.G, TC = window.TC;
 const ru = lang === 'ru';
 
 /* ---------- core: the loop-nest IR, schedules and lowering ---------- */
@@ -12,7 +12,7 @@ const SZ = 32;            // model size: the trace, the animation and the cache 
 const LIVE = 256;         // live size: the timed run in the browser
 const LINE = 64;          // cache line, bytes
 /* Russian plural of "line" after a number (4 lines, 16 lines, 32 lines) */
-const strok = n => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'строки' : n % 10 === 1 && n % 100 !== 11 ? 'строку' : 'строк';
+const strok = n => pl(n, 'строку', 'строки', 'строк');
 class SchedError extends Error { constructor(msg, line) { super(line ? `${ru ? 'строка' : 'line'} ${line}: ${msg}` : msg); this.line = line; } }
 
 const E = {
@@ -275,56 +275,61 @@ const PRE = {
 };
 
 /* ---------- strings ---------- */
+const sci = d => { const [m, e] = d.toExponential(1).split('e'); return `${nf(+m, 1)}e${e}`; };
 const L = ru ? {
   algs: ['Умножение матриц', 'Двухэтапное размытие'],
   play: 'Пуск', pause: 'Пауза', step: 'Шаг', reset: 'Сначала', speed: 'Скорость', cache: 'Кэш (модель)',
-  acc: 'обращений к памяти', miss: k => `промахов кэша, ${k}`, loops: 'итераций циклов', diff: 'расхождение с TC.run', bx: 'значений bx вычислено',
-  legend: [['cur', 'сейчас'], ['in', 'в кэше'], ['ev', 'было, вытеснено'], ['no', 'не трогали']],
+  acc: 'обращений к памяти', miss: k => `промахов кэша, ${k}`, loops: 'итераций циклов', diff: 'расхождение с интерпретатором', bx: 'значений bx вычислено',
+  legend: [['cur', 'сейчас'], ['in', 'в кэше'], ['ev', 'затронуто, вытеснено'], ['no', 'не трогали']],
   prog: (k, n) => `обращение ${nf(k)} из ${nf(n)}`,
-  ok: (d, ko) => d === 0 ? 'Результат совпадает с TC.run бит в бит.' : `Результат отличается от TC.run на ${d.toExponential(1)}${ko ? '' : ': порядок суммирования по k изменён, это округление float32'}.`,
-  bad: d => `Результат НЕ совпадает с TC.run: ${d.toExponential(1)}.`,
+  ok: (d, ko) => d === 0 ? 'Результат совпадает с интерпретатором игрушечного компилятора бит в бит.' : `Результат отличается от интерпретатора игрушечного компилятора на ${sci(d)}${ko ? '' : '. Порядок суммирования по k изменён, и это округление float32'}.`,
+  bad: d => `Результат НЕ совпадает с интерпретатором игрушечного компилятора: ${sci(d)}.`,
   loopsLbl: 'Циклы (снаружи внутрь). Выберите цикл, затем действие:',
   acts: {split: 'разбить', in: 'на шаг внутрь', out: 'на шаг наружу', fuse: 'слить с внутренним', unroll: 'развернуть', vectorize: 'векторизовать', parallel: 'параллельно', at: 'bx здесь', root: 'bx: root', inline: 'bx: inline'},
   pick: 'Сначала выберите цикл.', noInner: 'Внутри нет цикла.', noOuter: 'Снаружи нет цикла.',
   kb: b => b >= 1024 ? `${b / 1024} КиБ` : `${b} Б`,
   run: 'Измерить в этом браузере', running: 'Измеряю…', mine: 'ваше расписание', modelT: 'модель', liveT: 'вживую',
-  liveCap: (n) => `Пунктир — модель: промахи кэша на ${SZ}×${SZ}, относительные. Сплошные — время в вашем браузере на ${n}×${n}, лучшее из трёх. Каждый результат сверен с TC.run.`,
-  liveRes: (b, w, x) => `Быстрее всего: ${b}; медленнее всего: ${w}; разница ×${x}. Каждый результат сверен с TC.run.`,
+  liveCap: (n) => `Пунктир — модель: промахи кэша на ${SZ}×${SZ}, относительные. Сплошные — время в вашем браузере на ${n}×${n}, лучшее из трёх. Каждый результат сверен с интерпретатором.`,
+  liveRes: (b, w, x) => `Быстрее всего: ${b}; медленнее всего: ${w}; разница ×${x}. Каждый результат сверен с интерпретатором.`,
   mism: 'не совпадает с эталоном!', hits: 'попадания', misses: 'промахи', cold: 'первое обращение',
-  hcap: (m, c, l) => `${nf(m)} промахов из ${nf(c)} обращений в кэше на ${l} ${strok(l)} (${L.kb(l * LINE)}). Расстояние повторного использования меньше ёмкости — попадание: синие столбцы попадают, красные промахиваются.`,
+  hcap: (m, c, l) => `${nf(m)} промахов из ${nf(c)} обращений в кэше на ${l} ${strok(l)} (${L.kb(l * LINE)}). Обращение попадает, если его расстояние повторного использования меньше ёмкости; синие столбцы — попадания, красные — промахи.`,
   tiles: 'размер тайла', none: 'без тайлов (i k j)', tcap: (c, b) => `Кэш ${c}: меньше всего промахов (синий столбец) у тайла ${b}. Итераций циклов тем больше, чем мельче тайл.`,
   pl: ['inline', 'compute_root', 'at(xo), тайл 8×8', 'at(xo), тайл 4×4', 'at(yo), полосы по 4'],
   ccap: 'Модель на 32×32 с кэшем 1 КиБ. Работа: сколько раз вычислено значение bx (минимум — 1024, по разу на точку). Синий — ни одно значение не вычислено дважды, красный — повторные вычисления.',
   work: 'вычислений bx', store: 'буфер bx, чисел', missC: 'промахов (1 КиБ)',
   same: 'Одинаковый результат: расхождение', race: 'гонка',
-  sideL: 'Слева', sideR: 'Справа',
+  sideL: 'Слева', sideR: 'Справа', vsRef: 'с интерпретатором', first: '1-е',
+  gateA: 'Число промахов отвечает на', gateB: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно',
+  us: 'мкс', ms: 'мс', k: 'тыс.', M: 'млн', vec: w => w === '1' ? 'T=64, ширина вектора 1 (выкл.)' : `T=64, ширина вектора ${w}`,
 } : {
   algs: ['Matmul', 'Two-stage blur'],
   play: 'Play', pause: 'Pause', step: 'Step', reset: 'Reset', speed: 'Speed', cache: 'Cache (model)',
-  acc: 'memory accesses', miss: k => `cache misses, ${k}`, loops: 'loop iterations', diff: 'difference from TC.run', bx: 'bx values computed',
+  acc: 'memory accesses', miss: k => `cache misses, ${k}`, loops: 'loop iterations', diff: 'difference from the interpreter', bx: 'bx values computed',
   legend: [['cur', 'now'], ['in', 'in cache'], ['ev', 'touched, evicted'], ['no', 'not yet touched']],
   prog: (k, n) => `access ${nf(k)} of ${nf(n)}`,
-  ok: (d, ko) => d === 0 ? 'The result equals TC.run bit for bit.' : `The result differs from TC.run by ${d.toExponential(1)}${ko ? '' : ': the order of the sum over k changed, so this is float32 rounding'}.`,
-  bad: d => `The result does NOT match TC.run: ${d.toExponential(1)}.`,
+  ok: (d, ko) => d === 0 ? 'The result equals the toy compiler\'s interpreter bit for bit.' : `The result differs from the toy compiler's interpreter by ${sci(d)}${ko ? '' : '. The order of the sum over k changed, so this is float32 rounding'}.`,
+  bad: d => `The result does NOT match the toy compiler's interpreter: ${sci(d)}.`,
   loopsLbl: 'Loops, outer to inner. Pick one, then an action:',
   acts: {split: 'split', in: 'move inward', out: 'move outward', fuse: 'fuse with inner', unroll: 'unroll', vectorize: 'vectorize', parallel: 'parallel', at: 'bx here', root: 'bx: root', inline: 'bx: inline'},
   pick: 'Pick a loop first.', noInner: 'There is no loop inside it.', noOuter: 'There is no loop outside it.',
   kb: b => b >= 1024 ? `${b / 1024} KiB` : `${b} B`,
   run: 'Measure in this browser', running: 'Measuring…', mine: 'your schedule', modelT: 'model', liveT: 'live',
-  liveCap: (n) => `Dashed: the model, cache misses at ${SZ}×${SZ}, relative. Solid: time in your browser at ${n}×${n}, best of three. Every result is checked against TC.run.`,
-  liveRes: (b, w, x) => `Fastest: ${b}; slowest: ${w}; a factor of ${x}. Every result is checked against TC.run.`,
+  liveCap: (n) => `Dashed: the model, cache misses at ${SZ}×${SZ}, relative. Solid: time in your browser at ${n}×${n}, best of three. Every result is checked against the interpreter.`,
+  liveRes: (b, w, x) => `Fastest: ${b}; slowest: ${w}; a factor of ${x}. Every result is checked against the interpreter.`,
   mism: 'does not match the reference!', hits: 'hits', misses: 'misses', cold: 'first touch',
-  hcap: (m, c, l) => `${nf(m)} misses out of ${nf(c)} accesses with a cache of ${l} lines (${L.kb(l * LINE)}). An access whose reuse distance is below the capacity is a hit: blue bars hit, red bars miss.`,
+  hcap: (m, c, l) => `${nf(m)} misses out of ${nf(c)} accesses with a cache of ${l} lines (${L.kb(l * LINE)}). An access whose reuse distance is below the capacity is a hit, so blue bars hit and red bars miss.`,
   tiles: 'tile size', none: 'no tiles (i k j)', tcap: (c, b) => `With ${c} of cache the fewest misses (the blue bar) come from tile ${b}. Loop iterations grow as tiles shrink.`,
   pl: ['inline', 'compute_root', 'at(xo), tiles 8×8', 'at(xo), tiles 4×4', 'at(yo), strips of 4'],
   ccap: 'Model at 32×32 with a 1 KiB cache. Work: how many times a bx value is computed (the minimum is 1024, once per point). Blue: no value computed twice; red: recomputation.',
   work: 'bx computations', store: 'bx buffer, floats', missC: 'misses (1 KiB)',
   same: 'Same result: difference', race: 'race',
-  sideL: 'Left', sideR: 'Right',
+  sideL: 'Left', sideR: 'Right', vsRef: 'against the interpreter', first: '1st',
+  gateA: 'The miss count answers', gateB: 'the Predict below', gateShow: 'Show anyway',
+  us: 'µs', ms: 'ms', k: 'k', M: 'M', vec: w => w === '1' ? 'T=64, vector width 1 (off)' : `T=64, vector width ${w}`,
 };
 const kb = L.kb;
-const fmtT = s => s < 1e-3 ? nf(s * 1e6, 0) + ' µs' : nf(s * 1e3, s < 1e-2 ? 2 : 1) + ' ms';
-const fmtK = x => x >= 1e6 ? nf(x / 1e6, 2) + ' M' : x >= 1e4 ? nf(x / 1e3, 1) + ' k' : nf(x);
+const fmtT = s => s < 1e-3 ? nf(s * 1e6, 0) + ' ' + L.us : nf(s * 1e3, s < 1e-2 ? 2 : 1) + ' ' + L.ms;
+const fmtK = x => x >= 1e6 ? nf(x / 1e6, 2) + ' ' + L.M : x >= 1e4 ? nf(x / 1e3, 1) + ' ' + L.k : nf(x);
 
 /* run the traced nest at model size: every access becomes an event (buffer, index, display index) */
 function traceFull(st) {
@@ -365,9 +370,23 @@ function rebuild() {
   [...$('pre').children].forEach((b, i) => { const on = PRE[alg][i][1] === src.value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 function showCode() { if (!cur) return; const p = $('code'); p.dataset.hl = codeLang ? 'c' : 'js'; p.textContent = codeLang ? lower(cur, 'c') : lower(cur, 'js'); }
+/* The model's miss count of a matmul schedule answers the Predict "three orders of one matmul" below the hero: it
+   shows '?' until that Predict has an answer (common.js fires 'predicted') or the reader opens it. */
+const POID = 'p-order';
+let poOpen = !document.getElementById(POID) || window.G.answered(POID);
+document.addEventListener('predicted', e => { if (e.detail === POID && !poOpen) { poOpen = true; safe(stats); } });
 function stats() {
   if (!tr) return;
-  const items = [[fmtK(misses(tr, cacheB / LINE)), L.miss(kb(cacheB))], [fmtK(tr.N), L.acc], [fmtK(tr.loops), L.loops]];
+  const hideM = alg === 'matmul' && !poOpen;
+  let note = $('kvGate');
+  if (!hideM && note) note.remove();
+  if (hideM && !note) {
+    note = document.createElement('p'); note.id = 'kvGate'; note.className = 'gated';
+    note.innerHTML = `<span>${esc(L.gateA)} <a href="#${POID}">${esc(L.gateB)}</a>.</span> <button class="btn sm" type="button">${esc(L.gateShow)}</button>`;
+    note.querySelector('button').onclick = () => { poOpen = true; safe(stats); };
+    $('kv').after(note);
+  }
+  const items = [[hideM ? '?' : fmtK(misses(tr, cacheB / LINE)), L.miss(kb(cacheB))], [fmtK(tr.N), L.acc], [fmtK(tr.loops), L.loops]];
   if (alg === 'blur') items.push([fmtK(tr.bxN), L.bx]);
   $('kv').innerHTML = items.map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
 }
@@ -378,7 +397,7 @@ function chips() {
     + (alg === 'blur' ? `<span class="m" style="font-size:14px">bx: <b>${esc(cur.at)}</b></span>` : '');
   $('acts').querySelectorAll('[data-blur]').forEach(b => { b.hidden = alg !== 'blur'; });
 }
-$('loops').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; sel = sel === b.dataset.v ? null : b.dataset.v; chips(); };
+$('loops').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const v = b.dataset.v; sel = sel === v ? null : v; chips(); const nb = [...$('loops').querySelectorAll('.chip')].find(c => c.dataset.v === v); if (nb) nb.focus(); };
 function freshName(base) { const used = new Set([...cur.loops.map(l => l.v), ...Object.keys(cur.defs), ...ALG[alg].vars[ALG[alg].funcs[0]]]); let s = base; while (used.has(s)) s += '_'; return s; }
 function act(k) {
   if (!cur) return;
@@ -513,7 +532,11 @@ $('loopsL').textContent = L.loopsLbl;
 /* predict: misses of the three orders in the model */
 safe(() => {
   const m = ['', 'C.reorder(j, k, i)', 'C.reorder(i, k, j)'].map(t => misses(traceFull(schedule('matmul', t, SZ)), 1024 / LINE));
-  $('pM').textContent = m.map(fmtK).join(' / ');
+  // in words, one count per order: "34.9 thousand misses for i j k, 2,176 for i k j and ..."
+  const w = x => ru ? fmtK(x) : x >= 1e6 ? nf(x / 1e6, 2) + ' million' : x >= 1e4 ? nf(x / 1e3, 1) + ' thousand' : nf(x);
+  const noun = x => ru ? (x >= 1e4 ? 'промахов' : pl(x, 'промах', 'промаха', 'промахов')) : x === 1 ? 'miss' : 'misses';
+  $('pM').textContent = ru ? `${w(m[0])} ${noun(m[0])} для i j k, ${w(m[1])} для i k j и ${w(m[2])} для j k i`
+    : `${w(m[0])} ${noun(m[0])} for i j k, ${w(m[1])} for i k j and ${w(m[2])} for j k i`;
 });
 
 /* two schedules side by side, one algorithm */
@@ -525,7 +548,7 @@ safe(() => {
     const ra = schedule('matmul', PRE.matmul[l][1], SZ), rb = schedule('matmul', PRE.matmul[r][1], SZ);
     const bufA = buffers('matmul', SZ), bufB = buffers('matmul', SZ);
     const ya = compileJS(ra).fn(bufA), yb = compileJS(rb).fn(bufB);
-    $('sC').textContent = `${L.same} ${maxDiff(ya, yb).toExponential(1)}; ${ru ? 'с TC.run' : 'against TC.run'} ${maxDiff(ya, reference('matmul', SZ).out).toExponential(1)} / ${maxDiff(yb, reference('matmul', SZ).out).toExponential(1)}.`;
+    $('sC').textContent = `${L.same} ${sci(maxDiff(ya, yb))}; ${L.vsRef} ${sci(maxDiff(ya, reference('matmul', SZ).out))} / ${sci(maxDiff(yb, reference('matmul', SZ).out))}.`;
   }
   const names = PRE.matmul.map(p => p[0]);
   seg($('sa'), names, l, i => { l = i; safe(side); });
@@ -553,7 +576,7 @@ safe(() => {
     if (!W) return;
     const mx = Math.max(...cnt), bw = (W - pl * 2) / (B + 1), stag = bw < 44, rot = stag, H = rot ? 350 : 300, pt = rot ? 84 : 40, pb = axT2 ? 76 : stag ? 62 : 52;
     svg.parentElement.style.minHeight = H + 'px';
-    const lab = k => k === B ? (ru ? 'перв.' : '1st') : k === 0 ? '0' : k === 1 ? '1' : `${1 << (k - 1)}+`;
+    const lab = k => k === B ? L.first : k === 0 ? '0' : k === 1 ? '1' : `${1 << (k - 1)}+`;
     const capK = Math.log2(cacheL.v) + 1;   // bucket index where d >= cap starts
     let s = '';
     cnt.forEach((c, k) => {
@@ -605,7 +628,7 @@ safe(() => {
   const rows = P.map((p, k) => { const t = traceFull(schedule('blur', p, SZ)); return {name: L.pl[k], work: t.bxN, store: store[k], miss: misses(t, 1024 / LINE), diff: t.diff}; });
   $('cT').innerHTML = `<thead><tr><th>${ru ? 'размещение' : 'placement'}</th><th class="n">${L.work}</th><th class="n">${L.store}</th><th class="n">${L.missC}</th></tr></thead><tbody>`
     + rows.map(r => `<tr><td data-l="">${esc(r.name)}${r.diff > 1e-6 ? ' ⚠' : ''}</td><td class="n" data-l="${L.work}">${nf(r.work)}</td><td class="n" data-l="${L.store}">${nf(r.store)}</td><td class="n" data-l="${L.missC}">${nf(r.miss)}</td></tr>`).join('') + '</tbody>';
-  bars($('cB'), rows.map(r => ({label: r.name, value: r.work, text: (r.work / (SZ * SZ)).toFixed(2) + '×', cls: r.work > SZ * SZ * 1.01 ? '' : 'lo'})));
+  bars($('cB'), rows.map(r => ({label: r.name, value: r.work, text: nf(r.work / (SZ * SZ), 2) + '×', cls: r.work > SZ * SZ * 1.01 ? '' : 'lo'})));
   $('cC').textContent = L.ccap;
 });
 
@@ -654,16 +677,27 @@ safe(() => {
   $('alg').addEventListener('click', () => setTimeout(() => safe(liveModel), 0));
 }
 
+/* the cache sizes of the core that recorded the runs: lscpu lines of the matmul record (one machine for all CPU runs) */
+safe(() => {
+  const m = window.G.recMeta('08-matmul_matmul') || {}, per = s => { const x = String(s || '').match(/([\d.]+)\s*(KiB|MiB)\s*\((\d+) instances?\)/); return x ? +x[1] * (x[2] === 'MiB' ? 1024 : 1) / +x[3] : null; };
+  const kib = v => v === null ? '?' : v >= 1024 ? `${nf(v / 1024, v % 1024 ? 1 : 0)} ${ru ? 'МиБ' : 'MiB'}` : `${nf(v, 0)} ${ru ? 'КиБ' : 'KiB'}`;
+  $('cL1').textContent = kib(per(m['L1d cache'])); $('cL2').textContent = kib(per(m['L2 cache']));
+});
+
 /* recorded: the blur in C (programs/06-schedules/blur.c, runs/<date>/06-schedules_blur.tsv) */
 safe(() => {
   const rows = window.G.rec('06-schedules_blur', 'schedules');
-  if (!rows) { $('rB').innerHTML = `<p class="m">${ru ? 'Запись не найдена.' : 'The record is missing.'}</p>`; return; }
+  if (!rows) { $('rB').innerHTML = `<p class="m">${ru ? 'Запись не найдена.' : 'The record is missing.'}</p>`; ['rC1', 'rC2', 'rC3', 'rC4', 'rC5', 'rC6', 'rC7', 'rC8'].forEach(id => { $(id).textContent = '?'; }); return; }
   const get = (s, p) => rows.find(r => r.schedule === s && (p === undefined || r.param === p));
   const rr = get('root_rows'), rc = get('root_cols'), inl = get('inline'), t8 = get('tiled', 'T=8'), t16 = get('tiled', 'T=16'), t32 = get('tiled', 'T=32');
   const tiled = rows.filter(r => r.schedule === 'tiled'), best = tiled.reduce((a, b) => b.ms < a.ms ? b : a);
-  $('rC1').textContent = nf(rc.ms / rr.ms, 0); $('rC2').textContent = nf(rr.ms / inl.ms, 1);
+  const x1 = Math.round(rc.ms / rr.ms); $('rC1').textContent = ru ? `${nf(x1)} ${pl(x1, 'раз', 'раза', 'раз')}` : nf(x1); $('rC2').textContent = nf(rr.ms / inl.ms, 1);
   $('rC3').textContent = nf(t8.ms / t32.ms, 1); $('rC5').textContent = nf(t16.ms / t32.ms, 1); $('rC4').textContent = best.param.replace('T=', 'T = ');
-  const lab = r => r.schedule + (r.param !== '-' ? ' ' + r.param : '');
+  $('rC6').textContent = nf(100 * (Math.max(inl.ms, t32.ms) / Math.min(inl.ms, t32.ms) - 1), 0) + ' %';
+  const t64 = get('tiled', 'T=64'), vw = w => get('tiled64_vec', 'W=' + w);
+  if (t64 && vw(1) && vw(4) && vw(8)) { $('rC7').textContent = nf(vw(1).ms / t64.ms, 1); $('rC8').textContent = nf(100 * (Math.max(vw(4).ms, vw(8).ms) / t64.ms - 1), 0) + ' %'; }
+  // the vectorise-width rows: W is the vector width of blur.c's tiled64_vec, not the image width of the listing
+  const lab = r => r.schedule === 'tiled64_vec' ? L.vec(String(r.param).replace('W=', '')) : r.schedule + (r.param !== '-' ? ' ' + r.param : '');
   const fast = Math.min(...rows.map(r => r.ms));
   // logarithmic bars: root_cols is some 60 times the fastest and would flatten every other bar to a sliver
   bars($('rB'), rows.map(r => ({label: esc(lab(r)), value: Math.log2(r.ms / fast) + 1, text: nf(r.ms, 2), cls: r.ms === fast ? 'lo' : ''})));

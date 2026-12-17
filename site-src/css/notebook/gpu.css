@@ -111,3 +111,6 @@
  .ctl .seg .btn{min-width:40px;padding:0 8px}
  #hK{grid-template-columns:repeat(2,minmax(0,1fr))}
  #nvK{grid-template-columns:minmax(0,1fr)}}
+/* the gate note under the hero's numbers; legend swatches and limit bars keep their colour in forced colours */
+#hGate{margin:12px 0 0}
+@media(forced-colors:active){.leg i,.lev .lr .t i{forced-color-adjust:none}}

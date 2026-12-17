@@ -7,34 +7,34 @@
    compiler: a new op (described), a new pass (written and run here), a new backend (NumPy).
    Built on window.TC only; nothing in toyc.js is changed. */
 {
-const {$, esc, nf, seg, safe, lang, store, timeCPU, gpu, timeIt, pass} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, store, timeCPU, gpu, timeIt, pass, answered} = window.G, TC = window.TC;
 const ru = lang === 'ru';
 const L = ru ? {
   presets: ['Полносвязный слой', 'Двухслойная сеть', 'Нормализация слоя', 'Голова внимания', 'Мусор и константы', 'Повторы'],
   passes: {fold: 'свёртка констант', simplify: 'упрощение', cse: 'CSE', dce: 'DCE', decompose: 'разложение', fuse: 'слияние'},
   fopts: {epilogue: 'эпилог matmul', prologue: 'пролог редукции', elementwise: 'поэлементные цепочки'},
-  stage: {source: 'исходный', fold: 'fold', simplify: 'simplify', cse: 'cse', dce: 'dce', decompose: 'decompose', fuse: 'fuse'},
+  stage: {source: 'исходный', fold: 'свёртка констант', simplify: 'упрощение', cse: 'CSE', dce: 'DCE', decompose: 'разложение', fuse: 'слияние'},
   tabs: ['SSA', 'Журнал проходов', 'Стоимость', 'План памяти', 'JavaScript', 'C', 'WGSL'],
-  ok: (n, k) => `Разобрано. Операций в программе: ${n}; ядер после выбранных проходов: ${k}.`, line: 'строка', goLine: 'К строке',
-  undo: 'Отменить', redo: 'Вернуть', share: 'Скопировать ссылку', reset: 'Сбросить', copied: 'Ссылка скопирована: состояние мастерской лежит в ней после #.', copyFail: 'Скопируйте адрес из строки браузера: состояние уже в нём.',
+  ok: (n, m, k) => `Разобрано. Операций в тексте: ${n}${m !== n ? ` (после разложения: ${m})` : ''}; ядер после выбранных проходов: ${k}.`, lnGate: 'после ответа на вопрос ниже', lnTab: 'Номера ядер и эта вкладка появятся после ответа на вопрос ниже.', lnDisp: 'План запусков для нормализации слоя появится после ответа на вопрос выше.', lnFig: 'Рамки ядер и их номера появятся после ответа на вопрос ниже.', line: 'строка', goLine: 'К строке',
+  undo: 'Отменить', redo: 'Вернуть', share: 'Скопировать ссылку', reset: 'Сбросить', copied: 'Ссылка скопирована. Состояние мастерской записано в ней после #.', copyFail: 'Скопируйте адрес из строки браузера, состояние уже записано в нём.',
   kv: ['ядер', 'флопов', 'байт через память', 'промежуточных байт'], base: 'без проходов', now: 'с выбранными',
-  pick: 'Выберите узел в графе: здесь появится он сам, как его видят проходы.',
+  pick: 'Выберите узел в графе, чтобы увидеть его здесь таким, каким его видят проходы.',
   noLog: 'проход ничего не изменил', notes: 'Замечания генератора кода',
-  needDec: 'В графе остались softmax или mean: генератор кода знает только примитивные операции, поэтому перед генерацией применено разложение (и слияние, если оно включено).',
-  dead: ids => `Мёртвые значения ${ids}: их никто не читает, и они не выходы. Сгенерированный код всё равно вычисляет их и пишет в память: ядра, флопы и байты, которые никому не нужны. Включите DCE и сравните стоимость.`,
-  kH: ['ядро', 'вид', 'операции', 'флопы', 'байты', 'флоп/байт'], total: 'всего',
+  needDec: 'В графе остались softmax или mean. Генератор кода знает только примитивные операции, поэтому перед генерацией применено разложение (и слияние, если оно включено).',
+  dead: ids => `Значения ${ids} мёртвые, потому что их никто не читает и они не выходы. Сгенерированный код всё равно вычисляет их и пишет в память, тратя ядра, флопы и байты, которые никому не нужны. Включите DCE и сравните стоимость.`,
+  kH: ['ядро', 'вид', 'операции', 'флопы', 'байты', 'ФЛОП на байт'], total: 'всего',
   pH: ['буфер', 'байт', 'значения'], naive: 'без повторного использования', planned: 'по плану', planSave: p => `План экономит ${p} % памяти под записанные значения.`,
   run: 'Запустить JS', runGPU: 'Запустить WGSL на GPU', running: 'Считаю…',
-  tInt: 'интерпретатор', tBase: 'JS без проходов', tGen: 'JS с проходами', diff: 'расхождение', verdict: (d, ok) => ok ? `Совпадает с интерпретатором: наибольшее расхождение ${d}, это округление float32.` : `НЕ совпадает с интерпретатором: расхождение ${d}.`,
+  tInt: 'интерпретатор', tBase: 'JS без проходов', tGen: 'JS с проходами', diff: 'расхождение', verdict: (d, ok) => ok ? `Совпадает с интерпретатором. Наибольшее расхождение, ${d}, — округление float32.` : `НЕ совпадает с интерпретатором: расхождение ${d}.`,
   genErr: m => `Сгенерированный код упал: ${m}`, parseFirst: 'Сначала исправьте ошибку в программе.',
-  gpuNo: 'WebGPU в этом браузере недоступен: WGSL выше можно прочитать, но не запустить. Остальная мастерская работает.',
+  gpuNo: 'WebGPU в этом браузере недоступен, поэтому WGSL выше можно прочитать, но не запустить. Остальная мастерская работает.',
   gpuRes: (k, g, d, t, ok) => `Ядер: ${k}, рабочих групп всего: ${g}. ${ok ? 'Совпадает' : 'НЕ совпадает'} с интерпретатором: расхождение ${d}. Время одного прогона на GPU: ${t}.`,
   gpuErr: m => `Ошибка WebGPU: ${m}`, wgslErr: (k, l, m) => `WGSL ядра ${k}, строка ${l}: ${m}`,
   ex: ['не выполнено', 'выполнено'], exLoad: 'Загрузить это решение',
   exS: [(o, k) => `сейчас: операций ${o}, ядер со всеми проходами ${k}`, (a, b) => `сейчас: ${a} флопов без CSE, ${b} с CSE`, (p, n) => `сейчас: план ${p} из ${n} байт`, f => `сейчас: свёрнуто операций: ${f}`],
   vH: ['стадия', 'номера = позиции', 'аргументы раньше', 'выходы есть', 'формы', 'мёртвых узлов', 'ядра у всех'],
   passRun: 'Вставить проход и запустить', passAt: ['после fold', 'после cse', 'перед fuse'],
-  pk: ['вернул {g, log}', 'вход не изменён', 'граф проходит проверку', 'результат совпадает с интерпретатором'],
+  pk: [['вернул {g, log}', 'не вернул {g, log}'], ['вход не изменён', 'проход изменил свой вход (g0)'], ['граф проходит проверку', 'граф не проходит проверку'], ['результат совпадает с интерпретатором', 'результат не совпадает с интерпретатором']],
   passErr: m => `Проход бросил исключение: ${m}`, passLog: 'Журнал вашего прохода', passNone: '(пусто: проход ничего не нашёл)',
   dispH: ['ядро', 'операции', 'потоков', 'групп по 64', 'буферы (r — чтение, w — запись)'],
   src: 'Исходный текст функции, как его возвращает Function.prototype.toString:',
@@ -43,28 +43,28 @@ const L = ru ? {
   presets: ['Dense layer', 'Two-layer MLP', 'Layer norm', 'Attention head', 'Clutter and constants', 'Repeats'],
   passes: {fold: 'constant folding', simplify: 'simplify', cse: 'CSE', dce: 'DCE', decompose: 'decompose', fuse: 'fusion'},
   fopts: {epilogue: 'matmul epilogue', prologue: 'reduction prologue', elementwise: 'elementwise chains'},
-  stage: {source: 'source', fold: 'fold', simplify: 'simplify', cse: 'cse', dce: 'dce', decompose: 'decompose', fuse: 'fuse'},
+  stage: {source: 'source', fold: 'constant folding', simplify: 'simplify', cse: 'CSE', dce: 'DCE', decompose: 'decompose', fuse: 'fusion'},
   tabs: ['SSA', 'Pass log', 'Cost', 'Memory plan', 'JavaScript', 'C', 'WGSL'],
-  ok: (n, k) => `Parsed: ${n} operation${n === 1 ? '' : 's'}, ${k} kernel${k === 1 ? '' : 's'} after the selected passes.`, line: 'line', goLine: 'Go to line',
-  undo: 'Undo', redo: 'Redo', share: 'Copy link', reset: 'Reset', copied: 'Link copied: the workshop state is in it, after the #.', copyFail: 'Copy the address from the browser bar: the state is already in it.',
-  kv: ['kernels', 'flops', 'bytes through memory', 'intermediate bytes'], base: 'no passes', now: 'selected passes',
-  pick: 'Pick a node in the graph: it appears here as the passes see it.',
+  ok: (n, m, k) => `Parsed. Operations as written: ${n}${m !== n ? ` (after decomposition: ${m})` : ''}; kernels after the selected passes: ${k}.`, lnGate: 'after you answer the Predict below', lnTab: 'Kernel numbers and this tab appear after you answer the Predict below.', lnDisp: 'The dispatch plan for layer norm appears after you answer the Predict above.', lnFig: 'Kernel frames and their numbers appear after you answer the Predict below.', line: 'line', goLine: 'Go to line',
+  undo: 'Undo', redo: 'Redo', share: 'Copy link', reset: 'Reset', copied: 'Link copied. The workshop state is in it, after the #.', copyFail: 'Copy the address from the browser bar, which already holds the state.',
+  kv: ['kernels', 'FLOPs', 'bytes through memory', 'intermediate bytes'], base: 'no passes', now: 'selected passes',
+  pick: 'Pick a node in the graph to see it here as the passes see it.',
   noLog: 'the pass changed nothing', notes: 'Notes from the code generator',
-  needDec: 'The graph still holds softmax or mean: the code generator knows only primitive operations, so decomposition (and fusion, if it is on) was applied before generating code.',
-  dead: ids => `Dead values ${ids}: nobody reads them and they are not outputs. The generated code still computes them and writes them to memory: kernels, flops and bytes nobody needs. Turn DCE on and compare the cost.`,
-  kH: ['kernel', 'kind', 'operations', 'flops', 'bytes', 'flop/byte'], total: 'total',
+  needDec: 'The graph still holds softmax or mean. The code generator knows only primitive operations, so decomposition (and fusion, if it is on) was applied before generating code.',
+  dead: ids => `The values ${ids} are dead, because nothing reads them and they are not outputs. The generated code still computes them and writes them to memory, spending kernels, FLOPs and bytes nobody needs. Turn DCE on and compare the cost.`,
+  kH: ['kernel', 'kind', 'operations', 'FLOPs', 'bytes', 'FLOP per byte'], total: 'total',
   pH: ['buffer', 'bytes', 'values'], naive: 'no reuse', planned: 'planned', planSave: p => `The plan saves ${p} % of the memory for written values.`,
   run: 'Run the JS', runGPU: 'Run the WGSL on the GPU', running: 'Running…',
-  tInt: 'interpreter', tBase: 'JS, no passes', tGen: 'JS, with passes', diff: 'difference', verdict: (d, ok) => ok ? `Agrees with the interpreter: largest difference ${d}, float32 rounding.` : `DISAGREES with the interpreter: difference ${d}.`,
+  tInt: 'interpreter', tBase: 'JS, no passes', tGen: 'JS, with passes', diff: 'difference', verdict: (d, ok) => ok ? `Agrees with the interpreter. The largest difference, ${d}, is float32 rounding.` : `DISAGREES with the interpreter: difference ${d}.`,
   genErr: m => `The generated code failed: ${m}`, parseFirst: 'Fix the error in the program first.',
-  gpuNo: 'WebGPU is not available in this browser: the WGSL above can be read but not run. The rest of the workshop works.',
+  gpuNo: 'WebGPU is not available in this browser, so the WGSL above can be read but not run. The rest of the workshop works.',
   gpuRes: (k, g, d, t, ok) => `${k} kernel${k === 1 ? '' : 's'}, ${g} workgroup${g === 1 ? '' : 's'} in all. ${ok ? 'Agrees' : 'DISAGREES'} with the interpreter: difference ${d}. One run on the GPU: ${t}.`,
   gpuErr: m => `WebGPU error: ${m}`, wgslErr: (k, l, m) => `WGSL of kernel ${k}, line ${l}: ${m}`,
   ex: ['not yet', 'done'], exLoad: 'Load this solution',
-  exS: [(o, k) => `now: ${o} operations, ${k} kernel${k === 1 ? '' : 's'} with every pass`, (a, b) => `now: ${a} flops without CSE, ${b} with it`, (p, n) => `now: plan ${p} of ${n} bytes`, f => `now: ${f} operation${f === 1 ? '' : 's'} folded`],
+  exS: [(o, k) => `now: ${o} operations, ${k} kernel${k === 1 ? '' : 's'} with every pass`, (a, b) => `now: ${a} FLOPs without CSE, ${b} with it`, (p, n) => `now: plan ${p} of ${n} bytes`, f => `now: ${f} operation${f === 1 ? '' : 's'} folded`],
   vH: ['stage', 'ids = positions', 'arguments earlier', 'outputs exist', 'shapes', 'dead nodes', 'every op has a kernel'],
   passRun: 'Insert the pass and run', passAt: ['after fold', 'after cse', 'before fuse'],
-  pk: ['returned {g, log}', 'input left unchanged', 'graph passes the verifier', 'result agrees with the interpreter'],
+  pk: [['returned {g, log}', 'did not return {g, log}'], ['input left unchanged', 'the pass changed its input (g0)'], ['graph passes the verifier', 'the verifier rejects the graph'], ['result agrees with the interpreter', 'the result disagrees with the interpreter']],
   passErr: m => `The pass threw: ${m}`, passLog: 'Your pass\'s log', passNone: '(empty: the pass found nothing)',
   dispH: ['kernel', 'operations', 'threads', 'groups of 64', 'buffers (r read, w write)'],
   src: 'The function\'s source, as Function.prototype.toString returns it:',
@@ -162,8 +162,9 @@ function drawToggles() {
   $('passes').innerHTML = PASSES.map(p => `<button class="btn tg${S.on[p] ? ' on' : ''}" type="button" data-p="${p}" aria-pressed="${S.on[p]}">${L.passes[p]}</button>`).join('');
   $('fopts').innerHTML = FOPTS.map(p => `<button class="btn tg${S.fo[p] ? ' on' : ''}" type="button" data-f="${p}" aria-pressed="${S.fo[p]}"${S.on.fuse ? '' : ' disabled'}>${L.fopts[p]}</button>`).join('');
 }
-$('passes').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.on[b.dataset.p] = !S.on[b.dataset.p]; drawToggles(); save(); safe(rebuild); };
-$('fopts').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; S.fo[b.dataset.f] = !S.fo[b.dataset.f]; drawToggles(); save(); safe(rebuild); };
+// the toggles are drawn anew on every press: the focus goes back to the toggle that was pressed
+$('passes').onclick = e => { const b = e.target.closest('button'); if (!b) return; const p = b.dataset.p; S.on[p] = !S.on[p]; drawToggles(); $('passes').querySelector(`[data-p="${p}"]`)?.focus(); save(); safe(rebuild); };
+$('fopts').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const f = b.dataset.f; S.fo[f] = !S.fo[f]; drawToggles(); $('fopts').querySelector(`[data-f="${f}"]`)?.focus(); save(); safe(rebuild); };
 drawToggles();
 
 /* ---------- compiling: every stage, and the graph the code generator receives ---------- */
@@ -189,6 +190,11 @@ function forCodegen(g, on, fo) {
 const baseOf = g0 => TC.unfused(TC.decompose(g0).g);
 
 let C = null, stageSel = null, pick = null, tab = 0;
+/* the Predict asks how many kernels layer norm gets: while it has no answer and the editor holds that example,
+   the kernel count stays out of the status line, the key figures and the first exercise's line */
+const norm = s => s.replace(/#[^\n]*/g, '').replace(/\s+/g, '');
+const lnHidden = () => !answered('p-ln') && norm(src.value) === norm(PRE[2]);
+document.addEventListener('predicted', e => { if (e.detail === 'p-ln') safe(rebuild); });
 function rebuild() {
   let g0;
   try { g0 = TC.compile(src.value); }
@@ -205,7 +211,7 @@ function rebuild() {
   const st = stagesOf(g0, S.on, S.fo), fin = st[st.length - 1].g, cg = forCodegen(fin, S.on, S.fo);
   C = {g0, st, cg, base: baseOf(g0)};
   const kc = TC.cost(cg.g).kernels;
-  $('msg').className = 'ok'; $('msg').textContent = L.ok(ops(g0), kc);
+  $('msg').className = 'ok'; $('msg').textContent = L.ok(ops(g0), ops(TC.dce(TC.decompose(g0).g).g), lnHidden() ? L.lnGate : kc);
   gutter();
   if (!st.some(s => s.name === stageSel)) stageSel = st[st.length - 1].name;
   seg($('stg'), st.map(s => L.stage[s.name]), st.findIndex(s => s.name === stageSel), i => { stageSel = C.st[i].name; pick = null; drawGraph(); showTab(); });
@@ -224,15 +230,16 @@ function drawGraph() {
   // the figure's height follows the graph's rows, so that a long chain is not squeezed and a short one leaves no empty field
   const h = Math.max(260, TC.layout(s.g).rows * 52 + 40) + 'px', fig = $('gF');
   if (fig.style.height !== h) { fig.style.height = h; fig.style.minHeight = h; }
-  TC.draw($('gG'), s.g, {kernels: grouped(s.g), mark: pick !== null ? [pick] : mark, onPick: id => { pick = id; drawGraph(); }});
+  const hide = lnHidden();
+  TC.draw($('gG'), s.g, {kernels: grouped(s.g) && !hide, mark: pick !== null ? [pick] : mark, onPick: id => { pick = id; drawGraph(); }});
   const n = pick !== null && s.g.nodes[pick];
-  $('node').innerHTML = n ? `<code>${esc(JSON.stringify(Object.fromEntries(Object.entries(n).filter(([, v]) => v !== undefined))))}</code><br>${ru ? 'читают' : 'read by'}: ${s.g.nodes.filter(u => u.args.includes(n.id)).map(u => '%' + u.id).join(', ') || (s.g.outputs.includes(n.id) ? (ru ? 'выход' : 'an output') : '—')}` : esc(L.pick);
-  $('gcap').textContent = mark.length && pick === null ? (ru ? `Жёлтым: узлы, которые изменил проход ${s.name}.` : `Yellow: the nodes the ${s.name} pass changed.`) : '';
+  $('node').innerHTML = n ? `<code>${esc(JSON.stringify(Object.fromEntries(Object.entries(n).filter(([k, v]) => v !== undefined && !(hide && k === 'group')))))}</code><br>${ru ? 'читают' : 'read by'}: ${s.g.nodes.filter(u => u.args.includes(n.id)).map(u => '%' + u.id).join(', ') || (s.g.outputs.includes(n.id) ? (ru ? 'выход' : 'an output') : '—')}` : esc(L.pick);
+  $('gcap').textContent = mark.length && pick === null ? (ru ? `Жёлтым: узлы, которые изменил проход ${s.name}.` : `Yellow: the nodes the ${s.name} pass changed.`) : hide && grouped(s.g) ? L.lnFig : '';
 }
-const big = x => x >= 1e9 ? nf(x / 1e9, 2) + ' G' : x >= 1e6 ? nf(x / 1e6, 2) + ' M' : x >= 1e4 ? nf(x / 1e3, 1) + ' k' : nf(x);
+const big = x => x >= 1e9 ? nf(x / 1e9, 2) + (ru ? ' млрд' : ' G') : x >= 1e6 ? nf(x / 1e6, 2) + (ru ? ' млн' : ' M') : x >= 1e4 ? nf(x / 1e3, 1) + (ru ? ' тыс.' : ' k') : nf(x);
 function costKV() {
   const a = TC.cost(C.base), b = TC.cost(C.cg.g);
-  $('kv').innerHTML = [[b.kernels, a.kernels, L.kv[0]], [big(b.flops), big(a.flops), L.kv[1]], [big(b.bytes), big(a.bytes), L.kv[2]], [big(b.intermediate), big(a.intermediate), L.kv[3]]]
+  $('kv').innerHTML = [[lnHidden() ? '—' : b.kernels, a.kernels, L.kv[0]], [big(b.flops), big(a.flops), L.kv[1]], [big(b.bytes), big(a.bytes), L.kv[2]], [big(b.intermediate), big(a.intermediate), L.kv[3]]]
     .map(x => `<div><b>${x[0]}</b>${x[2]}<br><span class="was">${L.base}: ${x[1]}</span></div>`).join('');
 }
 
@@ -241,7 +248,9 @@ seg($('tabs'), L.tabs, 0, i => { tab = i; showTab(); });
 function showTab() {
   const o = $('out'); if (!C) return;
   const g = C.cg.g, notes = C.cg.notes.length ? `<div class="note"><b>${L.notes}</b><br>${C.cg.notes.map(esc).join('<br>')}</div>` : '';
-  if (tab === 0) { o.innerHTML = `<pre data-hl="mlir" id="o0"></pre>`; $('o0').textContent = TC.toText(stageObj().g, {groups: true}); }
+  /* while p-ln is open and layer norm is loaded, no kernel comment, kernel table, buffer list or log line gives the count away */
+  if (tab === 0) { o.innerHTML = `<pre data-hl="mlir" id="o0"></pre>`; $('o0').textContent = TC.toText(stageObj().g, {groups: !lnHidden()}); }
+  else if (lnHidden()) o.innerHTML = `<p class="m">${esc(L.lnTab)}</p>`;
   else if (tab === 1) o.innerHTML = C.st.slice(1).map(s => `<div class="plog"><b>${esc(s.name)}</b>${s.log.length ? `<ul>${s.log.map(l => `<li><code>${esc(l)}</code></li>`).join('')}</ul>` : `<p class="m">${L.noLog}</p>`}</div>`).join('') + notes;
   else if (tab === 2) {
     const c = TC.cost(g), ks = TC.kernels(g);
@@ -249,7 +258,7 @@ function showTab() {
   } else if (tab === 3) {
     const p = TC.plan(g), vals = b => Object.entries(p.assign).filter(([, v]) => v === b).map(([k]) => TC.label(g, +k));
     o.innerHTML = `<div class="g2"><div class="tw"><table><thead><tr>${L.pH.map((h, i) => `<th${i === 1 ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${p.buffers.map(b => `<tr><td>${b.id}</td><td class="n">${nf(b.bytes)}</td><td><code>${esc(vals(b.id).join(', '))}</code></td></tr>`).join('')}</tbody></table></div><div><div class="bars" id="pb"></div><p class="cap">${p.naive ? L.planSave(nf((1 - p.planned / p.naive) * 100, 0)) : ''} <span class="tag mod">model</span></p><ul class="m">${p.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></div>`;
-    window.G.bars($('pb'), [{label: L.naive, value: p.naive, text: nf(p.naive) + ' B'}, {label: L.planned, value: p.planned, text: nf(p.planned) + ' B', cls: 'lo'}]);
+    window.G.bars($('pb'), [{label: L.naive, value: p.naive, text: nf(p.naive) + (ru ? ' Б' : ' B')}, {label: L.planned, value: p.planned, text: nf(p.planned) + (ru ? ' Б' : ' B'), cls: 'lo'}]);
   } else {
     o.innerHTML = `<pre data-hl="${['js', 'c', 'wgsl'][tab - 4]}" id="o0" class="code"></pre>` + notes;
     $('o0').textContent = tab === 4 ? TC.codegenJS(g) : tab === 5 ? TC.codegenC(g) : TC.codegenWGSL(g).map(k => `// dispatch: ceil(${k.threads} / 64) = ${Math.ceil(k.threads / 64)} workgroups; bindings ${k.bindings.map(b => '_' + b).join(', ')}\n${k.src}`).join('\n\n');
@@ -257,6 +266,9 @@ function showTab() {
 }
 
 /* ---------- run: the generated JS against the interpreter, timed here ---------- */
+// 2.0e-6 in English; 2,0 · 10⁻⁶ in Russian (decimal comma, no e-notation)
+const SUP = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+const ex = (v, d = 1) => { if (!ru || !isFinite(v)) return v.toExponential(d); const [m, e] = v.toExponential(d).split('e'); return +e === 0 ? nf(+m, d) : `${nf(+m, d)} · 10${String(+e).replace(/./g, c => SUP[c])}`; };
 const fmtT = s => s < 1e-3 ? nf(s * 1e6, 0) + (ru ? ' мкс' : ' µs') : nf(s * 1e3, s < 1e-2 ? 2 : 1) + (ru ? ' мс' : ' ms');
 function cmp(ref, got) {   // by output position: names may differ between stages
   const a = Object.values(ref), b = Object.values(got); let d = 0, m = 0;
@@ -276,8 +288,8 @@ $('run').onclick = () => {
       const r = cmp(ref, got);
       const ti = timeCPU(() => TC.run(g0, inp)), tb = timeCPU(() => fb(...ab)), tg = timeCPU(() => fg(...ag));
       window.G.bars($('rb'), [{label: L.tInt, value: ti, text: fmtT(ti)}, {label: L.tBase, value: tb, text: fmtT(tb)}, {label: L.tGen, value: tg, text: fmtT(tg), cls: 'lo'}]);
-      $('rk').innerHTML = [[r.d.toExponential(1), L.diff], ['×' + nf(tb / tg, 2), ru ? 'проходы дали' : 'from the passes']].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
-      $('rC').textContent = L.verdict(r.d.toExponential(1), r.ok);
+      $('rk').innerHTML = [[ex(r.d), L.diff], ['×' + nf(tb / tg, 2), ru ? 'проходы дали' : 'from the passes']].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
+      $('rC').textContent = L.verdict(ex(r.d), r.ok);
     } catch (e) { $('rk').innerHTML = ''; $('rb').innerHTML = ''; $('rC').textContent = e.message; }
     $('run').disabled = false; $('run').textContent = L.run;
   }, 30);
@@ -324,7 +336,7 @@ $('gpu').onclick = async () => {
     const {g0, cg} = C;
     const r = await runGPU(cg.g, g0, $('gst'));
     if (r.none) $('gst').textContent = L.gpuNo;
-    else { const c = cmp(TC.run(g0, TC.sample(g0, 3)), r.got); $('gst').textContent = L.gpuRes(r.kernels, r.groups, c.d.toExponential(1), fmtT(r.t), c.ok); }
+    else { const c = cmp(TC.run(g0, TC.sample(g0, 3)), r.got); $('gst').textContent = L.gpuRes(lnHidden() ? '—' : r.kernels, r.groups, ex(c.d), fmtT(r.t), c.ok); }
   } catch (e) { $('gst').textContent = L.gpuErr(e.message); }
   $('gpu').disabled = false;
 };
@@ -364,7 +376,7 @@ function exercises() {
   if (C) {
     const g0 = C.g0, all = TC.pipeline(g0), fin = all[all.length - 1].g, noC = TC.pipeline(g0, {cse: false}), finN = noC[noC.length - 1].g;
     const k = TC.cost(fin).kernels, fl = TC.cost(fin).flops, fn = TC.cost(finN).flops, p = TC.plan(fin), f = TC.fold(g0).log.length, o = ops(TC.decompose(TC.dce(g0).g).g);
-    res = [[o >= 8 && k <= 2, L.exS[0](o, k)], [fn > fl, L.exS[1](big(fn), big(fl))], [p.naive > 0 && p.planned * 2 <= p.naive, L.exS[2](nf(p.planned), nf(p.naive))], [f >= 3, L.exS[3](f)]];
+    res = [[o >= 8 && k <= 2, L.exS[0](o, lnHidden() ? '—' : k)], [fn > fl, L.exS[1](big(fn), big(fl))], [p.naive > 0 && p.planned * 2 <= p.naive, L.exS[2](nf(p.planned), nf(p.naive))], [f >= 3, L.exS[3](f)]];
   }
   document.querySelectorAll('.ex').forEach((el, i) => {
     const r = res[i]; if (r && r[0]) done[i] = true;
@@ -389,12 +401,12 @@ const DOC = ru ? {
 } : {
   lex: 'text → tokens: names, numbers, operators, line ends', parse: 'tokens → tree: recursive descent, one function per precedence level', lower: 'tree → SSA graph: a number for every value, a shape for every node',
   fold: 'operations on constants become constants', simplify: 'exact identities: x·1, x+0, relu(relu x), −(−x), (xᵀ)ᵀ', cse: 'the same operation on the same arguments is computed once', dce: 'removes nodes no output depends on; the only pass that deletes', decompose: 'softmax and mean become primitive operations', fuse: 'assigns every node a kernel by three local rules',
-  kernels: 'kernels: their nodes, what they read from memory and what they write', cost: 'flops and bytes per kernel', plan: 'buffers: reuse after the last read',
+  kernels: 'kernels: their nodes, what they read from memory and what they write', cost: 'FLOPs and bytes per kernel', plan: 'buffers: reuse after the last read',
   run: 'the reference interpreter: node by node, in full', codegenJS: 'kernels → JavaScript loops (compileJS turns them into a function)', codegenC: 'kernels → a C function', codegenWGSL: 'a kernel → a WGSL compute shader, one thread per element', draw: 'graph → SVG in the course style', pipeline: 'every pass in order, keeping each stage',
 };
-document.querySelectorAll('#arch button[data-f]').forEach(b => { b.onclick = () => showFn(b.dataset.f); });
+document.querySelectorAll('#archMap button[data-f]').forEach(b => { b.onclick = () => showFn(b.dataset.f); });
 function showFn(f) {
-  document.querySelectorAll('#arch button[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  document.querySelectorAll('#archMap button[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
   $('fnD').innerHTML = `<b><code>TC.${esc(f)}</code></b>: ${esc(DOC[f] || '')}. ${esc(L.src)}`;
   $('fnS').textContent = String(TC[f]);
 }
@@ -419,6 +431,7 @@ function verify() {
 /* ---------- the host side: the dispatch plan ---------- */
 function dispatchTable() {
   if (!C) return;
+  if (lnHidden()) { $('dT').innerHTML = `<tbody><tr><td>${esc(L.lnDisp)}</td></tr></tbody>`; return; }
   const g = C.cg.g, ks = TC.codegenWGSL(g), kk = TC.kernels(g);
   $('dT').innerHTML = `<thead><tr>${L.dispH.map((h, i) => `<th${i === 2 || i === 3 ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${ks.map((k, i) => `<tr><td>${i + 1}</td><td><code>${esc(kk[i].nodes.map(j => g.nodes[j].op).join(' → '))}</code></td><td class="n">${nf(k.threads)}</td><td class="n">${nf(Math.ceil(k.threads / 64))}</td><td><code>${k.bindings.map(b => `_${b}:${kk[i].writes.includes(b) ? 'w' : 'r'}`).join(' ')}</code></td></tr>`).join('')}</tbody>`;
 }
@@ -461,7 +474,8 @@ $('prs').textContent = ru ? 'Вернуть пример' : 'Restore the example
 $('prs').onclick = () => { $('pc').value = PASS0; store('workshop.pass', PASS0); };
 function runPass() {
   store('workshop.pass', $('pc').value);
-  const out = $('pk'), Y = (ok, t) => `<li class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'} ${esc(t)}</li>`;
+  // each check names what failed in its own words: "✗ input left unchanged" would read as a contradiction
+  const out = $('pk'), Y = (ok, t, extra = '') => `<li class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✗'} ${esc(t[ok ? 0 : 1] + extra)}</li>`;
   let g0; try { g0 = TC.compile($('pt').value); } catch (e) { out.innerHTML = `<li class="n">${esc(e.message)}</li>`; return; }
   let f; try { f = new Function('TC', 'return (' + $('pc').value + ');')(TC); if (typeof f !== 'function') throw new Error(ru ? 'это не функция' : 'not a function'); }
   catch (e) { out.innerHTML = `<li class="n">${esc((ru ? 'Код прохода не разобран: ' : 'The pass does not parse: ') + e.message)}</li>`; return; }
@@ -474,7 +488,7 @@ function runPass() {
       const shape = r && r.g && Array.isArray(r.g.nodes) && Array.isArray(r.log);
       items.push(Y(shape, L.pk[0]), Y(JSON.stringify(g) === before, L.pk[1]));
       if (!shape) { out.innerHTML = items.join(''); return; }
-      const c = check(r.g); items.push(Y(c.ok, L.pk[2] + (c.ok ? '' : ` (${['ids', 'topo', 'outs', 'shapes'].filter(k => !c[k]).join(', ')})`)));
+      const c = check(r.g); items.push(Y(c.ok, L.pk[2], c.ok ? '' : ` (${['ids', 'topo', 'outs', 'shapes'].filter(k => !c[k]).join(', ')})`));
       if (!c.ok) { out.innerHTML = items.join(''); return; }
       mine = r; g = r.g;
     }
@@ -482,8 +496,8 @@ function runPass() {
   }
   let res;
   try { const inp = TC.sample(g0, 3), ref = TC.run(g0, inp), got = TC.compileJS(g).fn(...argsFor(g, inp)); res = cmp(ref, got); }
-  catch (e) { items.push(Y(false, L.pk[3] + ': ' + e.message)); out.innerHTML = items.join(''); return; }
-  items.push(Y(res.ok, `${L.pk[3]} (${res.d.toExponential(1)})`));
+  catch (e) { items.push(Y(false, L.pk[3], ': ' + e.message)); out.innerHTML = items.join(''); return; }
+  items.push(Y(res.ok, L.pk[3], ` (${ex(res.d)})`));
   out.innerHTML = items.join('');
   $('pl').textContent = mine.log.length ? mine.log.join('\n') : L.passNone;
   $('ps').textContent = TC.toText(g, {groups: true});
@@ -519,8 +533,8 @@ safe(() => {
   $('twB').classList.add('bars');
   const same = rows.every(r => r.kernels_equal && r.cost_equal && r.plan_equal && r.c_equal);
   $('twC').textContent = ru
-    ? `Красное: ядер без слияния, синее: со слиянием, по записи. ${same ? 'Во всех примерах число ядер, стоимость, план памяти и сгенерированный C у Python и JavaScript совпали.' : 'Не во всех примерах Python и JavaScript совпали: см. запись.'}`
-    : `Red: kernels without fusion, blue: with it, from the record. ${same ? 'In every example, kernel counts, cost, memory plan and emitted C agree between Python and JavaScript.' : 'Python and JavaScript do not agree on every example: see the record.'}`;
+    ? `Красное: ядер без слияния, синее: со слиянием, по записи. ${same ? 'Во всех примерах число ядер, стоимость, план памяти и сгенерированный C у Python и JavaScript совпали.' : 'Не во всех примерах Python и JavaScript совпали; где они расходятся, показывает запись.'}`
+    : `Red: kernels without fusion, blue: with it, from the record. ${same ? 'In every example, kernel counts, cost, memory plan and emitted C agree between Python and JavaScript.' : 'Python and JavaScript do not agree on every example; the record shows where.'}`;
 });
 
 new ResizeObserver(() => safe(drawGraph)).observe($('gF'));
