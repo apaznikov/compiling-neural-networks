@@ -17,12 +17,12 @@ const L = ru ? {
   tabs: ['SSA', 'Журнал проходов', 'Стоимость', 'План памяти', 'JavaScript', 'C', 'WGSL'],
   ok: (n, m, k) => `Разобрано. Операций в тексте: ${n}${m !== n ? ` (после разложения: ${m})` : ''}; ядер после выбранных проходов: ${k}.`, lnGate: 'после ответа на вопрос ниже', lnTab: 'Номера ядер и эта вкладка появятся после ответа на вопрос ниже.', lnDisp: 'План запусков для нормализации слоя появится после ответа на вопрос выше.', lnFig: 'Рамки ядер и их номера появятся после ответа на вопрос ниже.', line: 'строка', goLine: 'К строке',
   undo: 'Отменить', redo: 'Вернуть', share: 'Скопировать ссылку', reset: 'Сбросить', copied: 'Ссылка скопирована. Состояние мастерской записано в ней после #.', copyFail: 'Скопируйте адрес из строки браузера, состояние уже записано в нём.',
-  kv: ['ядер', 'флопов', 'байт через память', 'промежуточных байт'], base: 'без проходов', now: 'с выбранными',
+  kv: ['ядер', 'ФЛОП', 'байт через память', 'промежуточных байт'], base: 'без проходов', now: 'с выбранными',
   pick: 'Выберите узел в графе, чтобы увидеть его здесь таким, каким его видят проходы.',
   noLog: 'проход ничего не изменил', notes: 'Замечания генератора кода',
   needDec: 'В графе остались softmax или mean. Генератор кода знает только примитивные операции, поэтому перед генерацией применено разложение (и слияние, если оно включено).',
-  dead: ids => `Значения ${ids} мёртвые, потому что их никто не читает и они не выходы. Сгенерированный код всё равно вычисляет их и пишет в память, тратя ядра, флопы и байты, которые никому не нужны. Включите DCE и сравните стоимость.`,
-  kH: ['ядро', 'вид', 'операции', 'флопы', 'байты', 'ФЛОП на байт'], total: 'всего',
+  dead: ids => `Значения ${ids} мёртвые, потому что их никто не читает и они не выходы. Сгенерированный код всё равно вычисляет их и пишет в память, тратя ядра, ФЛОП и байты, которые никому не нужны. Включите DCE и сравните стоимость.`,
+  kH: ['ядро', 'вид', 'операции', 'ФЛОП', 'байты', 'ФЛОП на байт'], total: 'всего',
   pH: ['буфер', 'байт', 'значения'], naive: 'без повторного использования', planned: 'по плану', planSave: p => `План экономит ${p} % памяти под записанные значения.`,
   run: 'Запустить JS', runGPU: 'Запустить WGSL на GPU', running: 'Считаю…',
   tInt: 'интерпретатор', tBase: 'JS без проходов', tGen: 'JS с проходами', diff: 'расхождение', verdict: (d, ok) => ok ? `Совпадает с интерпретатором. Наибольшее расхождение, ${d}, — округление float32.` : `НЕ совпадает с интерпретатором: расхождение ${d}.`,
@@ -31,7 +31,7 @@ const L = ru ? {
   gpuRes: (k, g, d, t, ok) => `Ядер: ${k}, рабочих групп всего: ${g}. ${ok ? 'Совпадает' : 'НЕ совпадает'} с интерпретатором: расхождение ${d}. Время одного прогона на GPU: ${t}.`,
   gpuErr: m => `Ошибка WebGPU: ${m}`, wgslErr: (k, l, m) => `WGSL ядра ${k}, строка ${l}: ${m}`,
   ex: ['не выполнено', 'выполнено'], exLoad: 'Загрузить это решение',
-  exS: [(o, k) => `сейчас: операций ${o}, ядер со всеми проходами ${k}`, (a, b) => `сейчас: ${a} флопов без CSE, ${b} с CSE`, (p, n) => `сейчас: план ${p} из ${n} байт`, f => `сейчас: свёрнуто операций: ${f}`],
+  exS: [(o, k) => `сейчас: операций ${o}, ядер со всеми проходами ${k}`, (a, b) => `сейчас: ${a} ФЛОП без CSE, ${b} с CSE`, (p, n) => `сейчас: план ${p} из ${n} байт`, f => `сейчас: свёрнуто операций: ${f}`],
   vH: ['стадия', 'номера = позиции', 'аргументы раньше', 'выходы есть', 'формы', 'мёртвых узлов', 'ядра у всех'],
   passRun: 'Вставить проход и запустить', passAt: ['после fold', 'после cse', 'перед fuse'],
   pk: [['вернул {g, log}', 'не вернул {g, log}'], ['вход не изменён', 'проход изменил свой вход (g0)'], ['граф проходит проверку', 'граф не проходит проверку'], ['результат совпадает с интерпретатором', 'результат не совпадает с интерпретатором']],
@@ -72,13 +72,13 @@ const L = ru ? {
 };
 
 const PRE = [
-`# one dense layer
+`${ru ? '# один полносвязный слой' : '# one dense layer'}
 input x[64, 128]
 param W[128, 256]
 param b[256]
 h = relu(x @ W + b)
 output h`,
-`# a two-layer perceptron
+`${ru ? '# двухслойный перцептрон' : '# a two-layer perceptron'}
 input x[32, 64]
 param W1[64, 128]
 param b1[128]
@@ -86,7 +86,7 @@ param W2[128, 10]
 h = gelu(x @ W1 + b1)
 y = softmax(h @ W2, axis=1)
 output y`,
-`# layer normalisation over each row
+`${ru ? '# нормализация слоя по каждой строке' : '# layer normalisation over each row'}
 input x[64, 256]
 param g[256]
 param s[256]
@@ -95,21 +95,21 @@ d = x - mu
 v = mean(d * d, axis=1)
 y = d / sqrt(v + 0.00001) * g + s
 output y`,
-`# one attention head
+`${ru ? '# одна голова внимания' : '# one attention head'}
 input q[64, 32]
 input k[64, 32]
 input v[64, 32]
 p = softmax(q @ k.T * 0.17677, axis=1)
 o = p @ v
 output o`,
-`# work the passes can remove
+`${ru ? '# работа, которую проходы могут убрать' : '# work the passes can remove'}
 input x[64, 64]
 scale = 2 * 0.5
 a = relu(relu(x)) * scale + 0
 unused = exp(x) * 3
 y = -(-a) / 1
 output y`,
-`# the same subexpression three times
+`${ru ? '# одно и то же подвыражение трижды' : '# the same subexpression three times'}
 input x[64, 128]
 param W[128, 128]
 a = tanh(x @ W)
@@ -279,7 +279,7 @@ const argsFor = (g, inp) => g.nodes.filter(n => n.op === 'input' || n.op === 'pa
 $('run').textContent = L.run; $('gpu').textContent = L.runGPU;
 $('run').onclick = () => {
   if (!C) { $('rC').textContent = L.parseFirst; return; }
-  $('run').disabled = true; $('run').textContent = L.running;
+  G.busy($('run'), true); $('run').textContent = L.running;
   setTimeout(() => {
     try {
       const {g0, cg, base} = C, inp = TC.sample(g0, 3), ref = TC.run(g0, inp);
@@ -291,7 +291,7 @@ $('run').onclick = () => {
       $('rk').innerHTML = [[ex(r.d), L.diff], ['×' + nf(tb / tg, 2), ru ? 'проходы дали' : 'from the passes']].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
       $('rC').textContent = L.verdict(ex(r.d), r.ok);
     } catch (e) { $('rk').innerHTML = ''; $('rb').innerHTML = ''; $('rC').textContent = e.message; }
-    $('run').disabled = false; $('run').textContent = L.run;
+    G.busy($('run'), false); $('run').textContent = L.run;
   }, 30);
 };
 
@@ -331,14 +331,14 @@ async function runGPU(g, g0, status) {
 }
 $('gpu').onclick = async () => {
   if (!C) { $('gst').textContent = L.parseFirst; return; }
-  $('gpu').disabled = true;
+  G.busy($('gpu'), true);
   try {
     const {g0, cg} = C;
     const r = await runGPU(cg.g, g0, $('gst'));
     if (r.none) $('gst').textContent = L.gpuNo;
     else { const c = cmp(TC.run(g0, TC.sample(g0, 3)), r.got); $('gst').textContent = L.gpuRes(lnHidden() ? '—' : r.kernels, r.groups, ex(c.d), fmtT(r.t), c.ok); }
   } catch (e) { $('gst').textContent = L.gpuErr(e.message); }
-  $('gpu').disabled = false;
+  G.busy($('gpu'), false);
 };
 if (!navigator.gpu) $('gst').textContent = L.gpuNo;
 
@@ -396,7 +396,7 @@ document.querySelectorAll('.ex').forEach((el, i) => {
 const DOC = ru ? {
   lex: 'текст → токены: имена, числа, операторы, переводы строк', parse: 'токены → дерево: рекурсивный спуск, функция на уровень приоритета', lower: 'дерево → граф SSA: номер каждому значению, форма каждому узлу',
   fold: 'операции над константами становятся константами', simplify: 'точные тождества: x·1, x+0, relu(relu x), −(−x), (xᵀ)ᵀ', cse: 'одинаковая операция над одинаковыми аргументами вычисляется один раз', dce: 'убирает узлы, от которых не зависит ни один выход; единственный проход, который удаляет', decompose: 'softmax и mean превращаются в примитивные операции', fuse: 'назначает каждому узлу ядро по трём локальным правилам',
-  kernels: 'ядра: узлы, что они читают из памяти и что пишут', cost: 'флопы и байты по ядрам', plan: 'буферы: повторное использование после последнего чтения',
+  kernels: 'ядра: узлы, что они читают из памяти и что пишут', cost: 'ФЛОП и байты по ядрам', plan: 'буферы: повторное использование после последнего чтения',
   run: 'эталонный интерпретатор: узел за узлом, целиком', codegenJS: 'ядра → циклы на JavaScript (compileJS собирает их в функцию)', codegenC: 'ядра → функция на C', codegenWGSL: 'ядро → вычислительный шейдер WGSL, по потоку на элемент', draw: 'граф → SVG в стиле курса', pipeline: 'все проходы по порядку, с каждой стадией',
 } : {
   lex: 'text → tokens: names, numbers, operators, line ends', parse: 'tokens → tree: recursive descent, one function per precedence level', lower: 'tree → SSA graph: a number for every value, a shape for every node',
@@ -525,17 +525,29 @@ function numpyOut() { if (C) $('np').textContent = codegenNumPy(C.st[C.st.length
 $('npS').textContent = String(codegenNumPy);
 
 /* ---------- the Python twin: the recorded parity run ---------- */
-safe(() => {
+/* the layernorm row's fused count answers this chapter's Predict (p-ln): until it is answered or opened anyway,
+   that row shows "?" and no fused bar, as the same row does in chapter 3 */
+let twPeek = false;
+function twin() {
   const rows = window.G.rec('toyc_parity', 'compile');
   if (!rows) { $('twC').textContent = ru ? 'В этой сборке нет записи toyc_parity.' : 'This build has no toyc_parity record.'; return; }
-  const mx = Math.max(...rows.map(r => r.kernels_unfused));
-  $('twB').innerHTML = rows.map(r => `<div class="br"><span>${esc(r.example)}</span><div class="t"><i style="width:${r.kernels_unfused / mx * 100}%"></i><i class="lo" style="width:${r.kernels_fused / mx * 100}%"></i></div><span class="v">${r.kernels_unfused} → ${r.kernels_fused}</span></div>`).join('');
+  const mx = Math.max(...rows.map(r => r.kernels_unfused)), hide = e => e === 'layernorm' && !twPeek && !answered('p-ln');
+  $('twB').innerHTML = rows.map(r => `<div class="br"><span>${esc(r.example)}</span><div class="t"><i style="width:${r.kernels_unfused / mx * 100}%"></i>${hide(r.example) ? '' : `<i class="lo" style="width:${r.kernels_fused / mx * 100}%"></i>`}</div><span class="v">${r.kernels_unfused} → ${hide(r.example) ? '?' : r.kernels_fused}</span></div>`).join('');
+  const tb = $('twB'); if (tb._note) { tb._note.remove(); tb._note = null; }
+  if (rows.some(r => hide(r.example))) {
+    const n = document.createElement('p'); n.className = 'gated';
+    n.innerHTML = `<span>${ru ? 'Число ядер после слияния для layernorm — ответ на <a href="#p-ln">вопрос «Предскажите»</a> выше; оно появится здесь, когда вы на него ответите.' : 'The fused kernel count of layernorm is the answer to <a href="#p-ln">the Predict</a> above; it appears here once you have answered it.'}</span> <button class="btn sm" type="button">${esc(window.G.t('showAnyway'))}</button>`;
+    n.querySelector('button').onclick = () => { twPeek = true; safe(twin); };
+    tb.after(n); tb._note = n;
+  }
   $('twB').classList.add('bars');
   const same = rows.every(r => r.kernels_equal && r.cost_equal && r.plan_equal && r.c_equal);
   $('twC').textContent = ru
     ? `Красное: ядер без слияния, синее: со слиянием, по записи. ${same ? 'Во всех примерах число ядер, стоимость, план памяти и сгенерированный C у Python и JavaScript совпали.' : 'Не во всех примерах Python и JavaScript совпали; где они расходятся, показывает запись.'}`
     : `Red: kernels without fusion, blue: with it, from the record. ${same ? 'In every example, kernel counts, cost, memory plan and emitted C agree between Python and JavaScript.' : 'Python and JavaScript do not agree on every example; the record shows where.'}`;
-});
+}
+document.addEventListener('predicted', e => { if (e.detail === 'p-ln') safe(twin); });
+safe(twin);
 
 new ResizeObserver(() => safe(drawGraph)).observe($('gF'));
 safe(rebuild); gutter();

@@ -1,4 +1,4 @@
-<!--{"title":"What a network asks of a computer","desc":"Tensors, FLOPs and bytes of common layers, arithmetic intensity and the roofline: which wall each operation of a transformer block hits, in a model you can set and in your own browser.","js":["toyc.js","demands.js"]}-->
+<!--{"title":"What a network asks of a computer","desc":"Tensors, FLOPs and bytes of common layers, arithmetic intensity and the roofline: which roof limits each operation of a transformer block, in a model you can set and in your own browser.","js":["toyc.js","demands.js"]}-->
 <style>
 #rfF{min-height:430px}#rlF{min-height:340px}#btF{min-height:320px}#lvF{min-height:340px}
 .stk{display:flex;height:36px;border:var(--rule) solid var(--ln);background:var(--off);margin-top:12px}
@@ -31,7 +31,7 @@
 <div class="hg">
 <div>
 <h1>What a network asks of a computer</h1>
-<p class="lead">Every operation of a network needs arithmetic and memory traffic, and whichever takes longer sets its time. The picture places the twelve operations of one transformer block on a roofline. Arithmetic limits the blue ones, and memory limits the red ones. Change the batch, the sequence length and the mode, and watch operations cross from one side to the other.</p>
+<p class="lead">Every operation of a network needs arithmetic and memory traffic, and whichever takes longer sets its time. The chart next to the question below places the twelve operations of one transformer block on a roofline. Arithmetic limits the blue ones, and memory limits the red ones. A language model runs in two phases. It first reads the whole prompt at once, thousands of <a href="glossary.html#g-token">tokens</a> in one batch (<a href="glossary.html#g-prefill">prefill</a>), and then generates the answer one token at a time (<a href="glossary.html#g-decode">decode</a>). Change the batch, the sequence length and the mode, and watch operations cross from one side to the other.</p>
 <div class="hq">
 <h2 id="predict">Before reading on: one token, one weight matrix</h2>
 <p>A language model is generating text, one token at a time, for a single user. One of its layers multiplies the token's vector of 4096 numbers by a weight matrix of 4096 × 4096, stored in bf16 (2 bytes a number). The GPU, a data-centre card of the Hopper generation (H100 SXM), does about 1000 trillion operations a second on matrix units and reads memory at about 3.3 TB/s.</p>
@@ -72,9 +72,9 @@
 <div class="w g2">
 <div>
 <h2 id="tensors">Tensors and their sizes</h2>
-<p>A tensor is an array with a shape and an element type. Examples are an image batch of 32 × 3 × 224 × 224 in fp32, a weight matrix of 4096 × 11008 in bf16 and a cache of keys and values. A tensor's size in bytes is the number of elements times the bytes per element. That size decides where the tensor can live: in a core's cache, in a GPU's on-chip memory, or only in main memory.</p>
+<p>A tensor is an array with a shape and an element type. Examples are an image batch of 32 × 3 × 224 × 224 in fp32, a weight matrix of 4096 × 11008 in bf16 and a <a href="glossary.html#g-kv-cache">cache of keys and values</a> (the KV cache). A tensor's size in bytes is the number of elements times the bytes per element. That size decides where the tensor can live: in a CPU core's cache, in a GPU's on-chip memory, or only in main memory.</p>
 <p>Narrower element types shrink this number: bf16 and fp16 take 2 bytes, int8 and fp8 one. Fewer bytes mean less storage and less memory traffic, so lower precision speeds up memory-bound operations the most (chapter 13).</p>
-<p class="m">The memory levels, marked "about", are those of two products. The GPU rows describe an H100, and the CPU rows the course's Xeon. The Turing card of chapters 11 to 14 gives a block 64 KiB of shared memory. Other products differ by a factor of a few.</p>
+<p class="m">The memory levels, marked "about", are those of two products. The GPU rows describe an H100, and the CPU rows the course's Xeon. The Turing card of chapters 11 to 14 gives a block up to 64 KiB of shared memory, above 48 KiB only on an explicit request (chapter 11). Other products differ by a factor of a few.</p>
 </div>
 <div>
 <div class="row" id="tsP"></div>
@@ -94,8 +94,8 @@
 <div>
 <h2 id="costs">What one layer costs: FLOPs and bytes</h2>
 <p>For each layer, count two things. The first is FLOPs, the floating-point operations, with a multiply and an add counted as two. The second is bytes, the least memory traffic the layer can get away with, reading each input once and writing each output once. Their ratio is the layer's <b>arithmetic intensity</b>, in FLOP per byte.</p>
-<p>A dense layer that multiplies <code>x[M, K]</code> by <code>W[K, N]</code> does 2·M·K·N FLOPs over M·K + K·N + M·N elements, so its intensity grows with the sizes. A convolution is a matrix product in disguise. Unfold every k × k patch of the input into a row (im2col) and multiply by the filters as a matrix. Attention is two products with a softmax between them. Layer norm, softmax and elementwise operations do a handful of FLOPs per element they read, whatever the size, and an embedding lookup does none.</p>
-<p>The last sentence under the results comes from the course's <a href="toyc.html">toy compiler</a>, whose language chapter 3 introduces. The same layer is written in that language and costed by the toy compiler's cost model, with one kernel per operation. Where the toy compiler reads more bytes than the minimum, every intermediate value made a round trip through memory, and fusion (chapter 5) removes that difference.</p>
+<p>A dense layer that multiplies <code>x[M, K]</code> by <code>W[K, N]</code> does 2·M·K·N FLOPs over M·K + K·N + M·N elements, which is s·(M·K + K·N + M·N) bytes when s is the number of bytes per element, so its intensity grows with the sizes. A convolution is a matrix product in disguise. Unfold every k × k patch of the input into a row (im2col) and multiply by the filters as a matrix. Attention is two products with a softmax between them. Layer norm, softmax and elementwise operations do a handful of FLOPs per element they read, whatever the size, and an <a href="glossary.html#g-embedding">embedding</a> lookup does none.</p>
+<p>The last sentence under the results is computed by the course's <a href="toyc.html">toy compiler</a>, whose language chapter 3 describes. The same layer is written in that language and costed by the toy compiler's cost model, with one <a href="glossary.html#g-kernel">kernel</a> per operation. A kernel is one compiled function that is launched as a whole, not a CPU core. Where the toy compiler reads more bytes than the minimum, every intermediate value made a round trip through memory, and fusion (chapter 5) removes that difference.</p>
 </div>
 <div class="panel">
 <div class="row" id="lcK"></div>
@@ -111,8 +111,8 @@
 <section class="band">
 <div class="w g2">
 <div>
-<h2 id="roofline">Two walls: the roofline</h2>
-<p>A processor has two speeds that matter here: how many FLOPs a second its arithmetic units can do (the peak P) and how many bytes a second its memory can deliver (the bandwidth B). An operation of intensity I needs at least F/P seconds for arithmetic and F/(I·B) for traffic, so the best it can reach is</p>
+<h2 id="roofline">Two roofs: the roofline</h2>
+<p>A processor has two speeds that matter here: how many FLOPs a second its arithmetic units can do (the peak P) and how many bytes a second its memory can deliver (the bandwidth B). An operation that does F FLOPs at intensity I needs at least F/P seconds for arithmetic and F/(I·B) seconds for memory traffic, so its rate cannot exceed</p>
 <p style="font:600 19px var(--mono)">attainable = min(P, I · B)</p>
 <p>On log axes this is a slanted line (memory-bound) meeting a flat one (compute-bound) at the <b>ridge</b>, I = P/B. An operation left of the ridge waits for memory, and faster arithmetic does not help it. An operation right of the ridge waits for arithmetic, and faster memory does not help it. This picture is the roofline model, which was named and drawn in <i>Roofline: an insightful visual performance model for multicore architectures</i> (Communications of the ACM, 2009).</p>
 <p>Ridges keep moving right, because arithmetic peaks have grown faster than memory bandwidth for decades and matrix units widened the gap. On a data-centre GPU such as the H100 the ridge sits near 300 FLOP per byte, and on a server CPU near 10 to 20. With the sliders you set a model of your own. The GPU preset is the H100's bf16 matrix units, and the CPU preset is an illustrative 32-core server part. Both presets are approximate.</p>
@@ -133,14 +133,14 @@
 
 <section class="band alt">
 <div class="w">
-<h2 id="block">Which wall a whole model hits</h2>
+<h2 id="block">Which roof limits a whole model</h2>
 <div class="g2">
 <div>
-<p>A transformer block is twelve operations: layer norm, a projection to queries, keys and values, the scores Q·Kᵀ, a softmax, the product with V, an output projection, a residual add, then a second layer norm, a feed-forward network of two matrix products with a GELU between them, and a second residual add. The table costs each one for the settings of the picture at the top, and places it against the device's ridge.</p>
-<p>The four weight products (QKV, output, FFN up and down) have intensity proportional to the number of tokens processed at once, and with thousands of tokens they are far right of the ridge. The intensity of the two attention products is proportional to the head size and does not grow with the batch, and on a GPU they sit left of the ridge in every mode. Everything else, from normalisation and softmax to the activation and the residual adds, stays near 1 FLOP per byte whatever the batch.</p>
+<p>A transformer block is twelve operations: layer norm, a projection to queries, keys and values, the scores Q·Kᵀ, a softmax, the product with V, an output projection, a residual add, then a second layer norm, a <a href="glossary.html#g-ffn">feed-forward network</a> (FFN) of two matrix products with a GELU between them, and a second residual add. The table costs each one for the settings of the picture at the top, and places it against the device's ridge.</p>
+<p>The four weight products (QKV, output, FFN up and down) have intensity proportional to the number of tokens processed at once, and with thousands of tokens they are far right of the ridge. The intensity of the two attention products is proportional to the <a href="glossary.html#g-head">head</a> size and does not grow with the batch, and on a GPU they sit left of the ridge in every mode. Everything else, from normalisation and softmax to the activation and the residual adds, stays near 1 FLOP per byte whatever the batch.</p>
 </div>
 <div>
-<p class="m">The model takes heads of 128 (64 for d ≤ 768). It counts the attention products without the causal mask's saving, the softmax as 5 FLOPs per element and GELU as 10, and a training step as forward plus a backward that costs about twice the forward in both FLOPs and bytes. It ignores kernel launch overhead, which matters for small decode steps. The GPU course's chapter on <a href="https://apaznikov.github.io/gpu-from-the-inside/profiling.html">profiling</a> shows how to see it. <span class="tag mod">model</span></p>
+<p class="m">The model takes heads of 128 (64 for d ≤ 768). It counts the attention products without the <a href="glossary.html#g-causal-mask">causal mask</a>'s saving, the softmax as 5 FLOPs per element and GELU as 10, and a training step as forward plus a backward that costs about twice the forward in both FLOPs and bytes. It ignores kernel launch overhead, which matters for small decode steps. The GPU course's chapter on <a href="https://apaznikov.github.io/gpu-from-the-inside/profiling.html">profiling</a> shows how to see it. <span class="tag mod">model</span></p>
 <div class="row" id="bkMode"></div>
 <div class="row" id="bkDev" style="margin-top:8px"></div>
 </div>
@@ -153,8 +153,8 @@
 <div class="w g2">
 <div>
 <h2 id="batch">Batch size, inference and training</h2>
-<p>The intensity of a dense layer <code>[T, d] @ [d, d]</code> is 2·T·d² FLOPs over s·(2·T·d + d²) bytes. For few tokens T, the weights dominate the traffic and the intensity is about 2T/s, linear in the batch. Once T approaches d, the activations dominate and the intensity levels off near d/s.</p>
-<p>This is why language-model servers batch many users' requests together. When decoding one token per sequence, a batch of one sits deep in the memory-bound region. The same weights read for 64 users cost the same bytes and do 64 times the work. Attention gains nothing from the batch while decoding. Each sequence reads its own cache of keys and values, so the intensity of attention stays near 2/s whatever the batch.</p>
+<p>Running a trained model to get its outputs is called <a href="glossary.html#g-inference">inference</a>. The intensity of a dense layer <code>[T, d] @ [d, d]</code> is 2·T·d² FLOPs over s·(2·T·d + d²) bytes. For few tokens T, the weights dominate the traffic and the intensity is about 2T/s, linear in the <a href="glossary.html#g-batch">batch</a>. Once T approaches d, the activations dominate and the intensity levels off near d/s.</p>
+<p>This is why language-model servers batch many users' requests together. When decoding one token per sequence, a batch of one sits deep in the memory-bound region. The same weights read for 64 users cost the same bytes and do 64 times the work. Attention gains nothing from the batch while decoding. Each sequence reads its own cache of keys and values, so the intensity of attention stays near 2/s whatever the batch. That figure assumes every query head has its own key and value head, as in the block above. Models with grouped-query attention (GQA) share one key–value head among g query heads, which raises the intensity to about 2g/s. For the usual g of 4 to 8 that is still far left of a GPU's ridge.</p>
 <p>Training processes whole sequences of a large batch at once, so its weight products sit far right of the ridge. Backward costs about twice the forward (one product for the gradient of the input, one for the gradient of the weight), which gives the rule of thumb of about 6 FLOPs per parameter per token used in <i>Scaling Laws for Neural Language Models</i>. Training also needs more memory, because every activation the backward pass uses must be kept until the backward pass runs.</p>
 </div>
 <div>
@@ -189,7 +189,7 @@
 <div class="w g2">
 <div>
 <h2 id="live">Your browser's roofline</h2>
-<p>The two walls can be measured. One loop sums a large array of float32 numbers with one add per 4 bytes, far left of any ridge, so its speed is the memory bandwidth that one thread of JavaScript gets. A second loop runs eight independent chains of multiply-adds on values that stay in registers. It does not touch memory, so its speed is the arithmetic peak of the same thread. A third run repeats the first on an array small enough to stay in cache.</p>
+<p>The two roofs can be measured. One loop sums a large array of float32 numbers with one add per 4 bytes, far left of any ridge, so its speed is the memory bandwidth that one thread of JavaScript gets. A second loop runs eight independent chains of multiply-adds on values that stay in registers. It does not touch memory, so its speed is the arithmetic peak of the same thread. A third run repeats the first on an array small enough to stay in cache.</p>
 <p>Then the page times the JavaScript that the toy compiler generates for four small programs, a matrix product, a relu, a softmax and a layer norm. It places them on that roofline with FLOPs and bytes from the toy compiler's cost model. Expect the light ones near the slanted line and the product well below the flat one. Generated loops without tiling or vectorisation are far from the peak, and chapters 6 to 8 work on that. <span class="tag live">live, your browser</span></p>
 <p class="m">One thread of a scripting language reaches a small part of what the machine can do, so the ridge of this roofline is not your processor's.</p>
 <div class="row"><button class="btn pri" id="lvR" type="button">Measure this browser</button></div>

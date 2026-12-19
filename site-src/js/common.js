@@ -126,14 +126,22 @@ function gates() {
     el.hidden = true;
     const n = document.createElement('p'); n.className = 'gated';
     n.innerHTML = `<span>${t('gateNote', `<a href="#${id}">${esc(t('gatePredict'))}</a>`)}</span> <button class="btn sm" type="button">${esc(t('showAnyway'))}</button>`;
-    n.querySelector('button').onclick = () => { el.hidden = false; n.remove(); el._note = null; };
+    n.querySelector('button').onclick = () => { el.hidden = false; n.remove(); el._note = null; if (!el.hasAttribute('tabindex')) el.tabIndex = -1; el.focus(); };
     el.before(n); el._note = n;
   });
 }
 function predicts() {
   document.querySelectorAll('.predict').forEach(box => {
     const id = box.id, right = box.dataset.right, ans = box.querySelector('.ans');
-    if (ans) { ans.setAttribute('role', 'status'); ans.setAttribute('aria-live', 'polite'); }
+    /* the option's letter is read as its own word ("A. 4: the parser…"), and the options form a group named by the
+       question, so a reader who tabs straight to an option hears what is asked */
+    const q = box.querySelector(':scope > p'), opts = box.querySelector('.opts');
+    if (q && opts) { if (!q.id) q.id = id + '-q'; opts.setAttribute('role', 'group'); opts.setAttribute('aria-labelledby', q.id); }
+    box.querySelectorAll('.opts .btn > b:first-child').forEach(b => { if (!(b.nextSibling && b.nextSibling.classList && b.nextSibling.classList.contains('vh'))) b.insertAdjacentHTML('afterend', '<span class="vh">. </span>'); });
+    /* the answer is a live region that exists before its text: a wrapper stays rendered and announces, the
+       explanation inside it is what was hidden (some screen readers skip a region that appears with its content) */
+    let live = null;
+    if (ans) { live = document.createElement('div'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); ans.before(live); live.append(ans); }
     const letter = o => (box.querySelector(`.opts .btn[data-o="${o}"] b`) || {}).textContent || o.toUpperCase();
     const show = (o, first) => {
       box.querySelectorAll('.opts .btn').forEach(b => {
@@ -143,7 +151,7 @@ function predicts() {
         b.setAttribute('aria-pressed', b.dataset.o === o);
       });
       if (ans) {
-        ans.hidden = false;
+        if (ans.hidden) { ans.hidden = false; }
         const v = ans.querySelector('.verdict');
         if (v) v.textContent = first === right ? t('right') : t('notQuiteIs', letter(right));
         let f = ans.querySelector('.first');
@@ -165,11 +173,18 @@ function predicts() {
 }
 
 function copies() {
+  document.querySelectorAll('.copy').forEach(b => {
+    /* every Copy button is named by its listing ("Copy twice.toy"), and the result is said in a status beside it */
+    const lab = (b.closest('.bar').querySelector('a, span') || {}).textContent || '';
+    if (lab.trim()) b.setAttribute('aria-label', t('copy') + ' ' + lab.trim());
+    const st = document.createElement('span'); st.className = 'vh'; st.setAttribute('role', 'status'); b.after(st);
+    b._st = st;
+  });
   document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
     const pre = b.closest('.codebox').querySelector('pre');
-    try { await navigator.clipboard.writeText(pre.textContent); b.textContent = t('copied'); }
-    catch (e) { b.textContent = t('copyFailed'); }
-    setTimeout(() => { b.textContent = t('copy'); }, 1600);
+    try { await navigator.clipboard.writeText(pre.textContent); b.textContent = t('copied'); b._st.textContent = t('copied'); }
+    catch (e) { b.textContent = t('copyFailed'); b._st.textContent = t('copyFailed'); }
+    setTimeout(() => { b.textContent = t('copy'); b._st.textContent = ''; }, 1600);
   }));
 }
 
@@ -317,7 +332,47 @@ function scrollers() {
   });
 }
 
-window.G = {$, esc, nf, safe, RM, t, lang, seg, rec, recMeta, gpu, timeIt, timeCPU, pass, bars, store, forget, storable, hl, wrapText, pl, answered, pget};
-document.addEventListener('DOMContentLoaded', () => { safe(predicts); safe(copies); safe(autoHL); safe(keepFocus); });
+/* The header. The theme button switches between the light and dark themes and keeps the choice under cnn.theme
+   (an inline script in <head> applies it before the first paint; without storage it lasts for this page);
+   widgets that paint a canvas listen for 'themechange'. The chapter menu closes on Escape and on a click
+   elsewhere. The other language's link carries the section in view, since both languages share section ids. */
+const SUN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+function theme() {
+  const root = document.documentElement, btn = document.querySelector('.theme-btn');
+  if (!btn) return;
+  const eff = () => root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  const label = () => { const dark = eff() === 'dark'; btn.innerHTML = dark ? MOON : SUN; btn.setAttribute('aria-label', t(dark ? 'themeToLight' : 'themeToDark')); };
+  label();
+  btn.addEventListener('click', () => {
+    const next = eff() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('cnn.theme', next); } catch (e) {}
+    label(); document.dispatchEvent(new CustomEvent('themechange', {detail: next}));
+  });
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', label);
+}
+function shell() {
+  const menu = document.querySelector('.top details.chap');
+  if (menu) {
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    menu.addEventListener('focusout', e => { if (menu.open && e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
+  }
+  document.querySelectorAll('.top a.lsw').forEach(a => a.addEventListener('click', () => {
+    let id = '';
+    if (window.scrollY > 200) document.querySelectorAll('main h2[id], main h3[id]').forEach(h => { if (h.getBoundingClientRect().top < 160) id = h.id; });
+    if (!id && location.hash) id = location.hash.slice(1);
+    a.href = a.href.split('#')[0] + (id ? '#' + id : '');
+  }));
+}
+
+/* A button that is working (a run, a measurement) stays focusable: busy(b, true) marks it aria-disabled and busy, and
+   clicks on a busy button are stopped before its handler, so the keyboard keeps its place instead of falling to <body>
+   as it would on a disabled button. */
+function busy(b, on) { b.setAttribute('aria-disabled', on ? 'true' : 'false'); if (on) b.dataset.busy = '1'; else delete b.dataset.busy; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-busy]'); if (b) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+window.G = {$, esc, nf, safe, RM, t, lang, seg, rec, recMeta, gpu, timeIt, timeCPU, pass, bars, store, forget, storable, hl, wrapText, pl, answered, pget, busy};
+document.addEventListener('DOMContentLoaded', () => { safe(predicts); safe(copies); safe(autoHL); safe(keepFocus); safe(theme); safe(shell); });
 window.addEventListener('load', () => safe(scrollers));
 }

@@ -43,5 +43,9 @@
 "gatePredict": "вопрос «Предскажите»",
 "showAnyway": "Показать всё равно",
 "navPages": "Предыдущая и следующая глава",
-"navChapters": "Главы"
+"navChapters": "Главы",
+"themeToLight": "Включить светлую тему",
+"themeToDark": "Включить тёмную тему",
+"theme": "Тема",
+"otherPages": "Ещё"
 }

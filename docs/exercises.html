@@ -10,10 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@500;600&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%230f1c1a'/%3E%3Cpath d='M8 7.5V9' stroke='%238aa69d' stroke-width='1.2'/%3E%3Crect x='2.6' y='3' width='10.8' height='4.6' rx='2.3' fill='%237fd6b0'/%3E%3Crect x='2.6' y='9' width='10.8' height='4.6' rx='2.3' fill='none' stroke='%237cc3ff' stroke-width='1.2'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('cnn.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="Chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><span class="lang">EN · <a href="ru/exercises.html" hreflang="ru">RU</a></span></div></header>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="Chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a></nav><details class="chap"><summary><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="cl">Chapters</span></summary><nav class="chapnav" aria-label="Chapters"><ol><li><a href="demands.html"><span class="n">1</span>What a network asks of a computer</a></li><li><a href="capture.html"><span class="n">2</span>From model to graph</a></li><li><a href="toyc.html"><span class="n">3</span>A toy compiler: language and IR</a></li><li><a href="passes.html"><span class="n">4</span>Graph passes</a></li><li><a href="fusion.html"><span class="n">5</span>Fusion</a></li><li><a href="schedules.html"><span class="n">6</span>Loops and schedules</a></li><li><a href="polyhedral.html"><span class="n">7</span>The polyhedral view</a></li><li><a href="matmul.html"><span class="n">8</span>Matmul on a CPU</a></li><li><a href="mlir.html"><span class="n">9</span>Tensor IRs and MLIR</a></li><li><a href="codegen.html"><span class="n">10</span>Code generation</a></li><li><a href="gpu.html"><span class="n">11</span>GPU code generation</a></li><li><a href="autotune.html"><span class="n">12</span>Autotuning and search</a></li><li><a href="shapes.html"><span class="n">13</span>Shapes, quantisation and memory</a></li><li><a href="attention.html"><span class="n">14</span>Attention as a compiler problem</a></li><li><a href="compilers.html"><span class="n">15</span>Real compilers side by side</a></li><li><a href="workshop.html"><span class="n">16</span>Build your own</a></li></ol><p><a href="index.html">Overview</a> · <a href="exercises.html">Exercises</a> · <a href="glossary.html">Glossary</a> · <a href="instructors.html">Instructors</a></p></nav></details><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><button class="theme-btn" type="button" aria-label="Switch to the light theme" title="Theme"></button><span class="lang"><span lang="en" aria-current="true">EN</span><span class="dot"> · </span><a class="lsw" href="ru/exercises.html" hreflang="ru" lang="ru">RU</a></span></div></header>
 <nav class="toc" aria-label="On this page"><div class="w"><a href="#ex-demands">1. What a network asks of a computer</a><a href="#ex-capture">2. From model to graph</a><a href="#ex-toyc">3. A toy compiler: language and IR</a><a href="#ex-passes">4. Graph passes</a><a href="#ex-fusion">5. Fusion</a><a href="#ex-schedules">6. Loops and schedules</a><a href="#ex-polyhedral">7. The polyhedral view</a><a href="#ex-matmul">8. Matmul on a CPU</a><a href="#ex-mlir">9. Tensor IRs and MLIR</a><a href="#ex-codegen">10. Code generation</a><a href="#ex-gpu">11. GPU code generation</a><a href="#ex-autotune">12. Autotuning and search</a><a href="#ex-shapes">13. Shapes, quantisation and memory</a><a href="#ex-attention">14. Attention as a compiler problem</a><a href="#ex-compilers">15. Real compilers side by side</a><a href="#ex-workshop">16. Build your own</a><a href="#predictions">Your predictions</a></div></nav>
 <main id="main">
 
@@ -38,7 +39,7 @@
 .tiles li{max-width:none;margin:0}
 .tiles a{display:grid;grid-template-columns:3.4ch minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;margin:0 -8px;border-radius:8px;color:var(--ink);text-decoration:none;height:100%}
 .tiles a:hover{background:var(--pan2)}
-.tiles .n{font:500 14px/1.4 var(--mono)}.tiles .n::before{content:"%"}
+.tiles .n{font:500 14px/1.4 var(--mono)}.tiles .n::before{content:"%";content:"%" / ""}
 .tiles li:nth-child(6n+1) .n{color:var(--mint)}.tiles li:nth-child(6n+2) .n{color:var(--r)}.tiles li:nth-child(6n+3) .n{color:var(--v)}
 .tiles li:nth-child(6n+4) .n{color:var(--sky)}.tiles li:nth-child(6n+5) .n{color:var(--y)}.tiles li:nth-child(6n) .n{color:var(--pink)}
 .tiles .st{font:500 13px/1.4 var(--mono);color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -47,7 +48,7 @@
 
 /* a chapter: the eyebrow names it and links to it, the problems follow in two columns */
 .chs{font:500 14px/1.4 var(--mono);color:var(--r);margin-bottom:14px}
-.chs::before{content:"// "}
+.chs::before{content:"// ";content:"// " / ""}
 .chs a{color:var(--sky)}
 .xg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr));gap:16px;margin-top:22px;align-items:start}
 
@@ -55,6 +56,7 @@
 .xp{background:var(--card);border:1px solid transparent;border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);scroll-margin-top:120px;--halo:var(--card)}
 .xp.done{border-color:color-mix(in srgb,var(--mint) 70%,transparent)}
 .xh{display:flex;gap:12px;align-items:center;margin-bottom:10px;min-height:22px}
+.xh h3{margin:0;font:inherit}
 .xh b{font:600 15px/1 var(--head);color:var(--ink)}
 /* the level: three short ticks, as on the bars of the course; the filled ones in yellow */
 .lv{display:inline-flex;gap:3px;align-items:center}
@@ -115,6 +117,11 @@
 
 @media(max-width:600px){
  .xin label{width:100%;max-width:none}.xin input{width:100%}
+ .tiles a{grid-template-columns:3.4ch minmax(0,1fr) auto}
+}
+/* the predictions table stacks below 720 px, wider than the course's 600, because its four columns overflow at 200 % zoom */
+@media(max-width:720px){
+ .stack.pt thead{display:none}.stack.pt tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln2)}.stack.pt td{display:flow-root;border:0;text-align:start}.stack.pt td::before{content:attr(data-l);float:inline-start;white-space:normal;color:var(--mut);font:12.5px/1.6 var(--mono)}.stack.pt td:empty{display:none}
  .pt .pk{min-width:0}
  .pt{padding:0 14px}
  .pt th,.pt td{padding:3px 0}
@@ -125,8 +132,9 @@
  /* the chapter heads its row; question and answers keep their labels */
  .stack.pt td:first-child{padding:0 0 4px;font-weight:600}
  .stack.pt td:first-child::before{display:none}
- .tiles a{grid-template-columns:3.4ch minmax(0,1fr) auto}
 }
+/* touch screens: the chapter links and the records' "raw record" links are full-height targets */
+@media (pointer: coarse){.chs a,.run .rh a{display:inline-flex;align-items:center;min-height:44px}}
 @media print{.kv div,.kv b{color:#000!important}.act,.tcw,.xin,.opts .btn:not(.right),#xForget{display:none}.xp,.pt{background:#fff;break-inside:avoid}.chs a{color:inherit}}
 pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
@@ -135,15 +143,15 @@ pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}
 <div class="w">
 <div class="eyebrow">Practice</div>
 <h1>Exercises</h1>
-<p class="lead">Four problems for each chapter, from a direct calculation to a small design. Every answer is checked on this page. Numbers are computed from the formula, from the toy compiler or from the recorded runs, and programs you write are compiled by the toy compiler and checked for the property asked. Each problem has a hint and a worked answer. A problem counts as solved when you answer it before opening its worked answer; for multiple choice only the first choice counts. Your progress stays in this browser.</p>
+<p class="lead">Four problems for each chapter, from a direct calculation to a step of reasoning; in <span id="xL3"></span> chapters one of them is a small design or a derivation. Every answer is checked on this page. Numbers are computed from the formula, from the toy compiler or from the recorded runs, and programs you write are compiled by the toy compiler and checked for the property asked. Each problem has a hint and a worked answer. A problem counts as solved when you answer it before opening its worked answer; for multiple choice only the first choice counts. Your progress stays in this browser.</p>
 <div class="panel mark">
   <div class="kv" id="xProg"></div>
   <ul class="tiles" id="xTiles"></ul>
   <p class="m" id="xBench" style="font-size:15px"></p>
-  <div class="row"><button class="btn" id="xForget" type="button">Forget my answers</button><div class="fb" id="xMsg" hidden role="status"></div></div>
+  <div class="row"><button class="btn" id="xForget" type="button">Forget my answers</button><div role="status" aria-live="polite"><div class="fb" id="xMsg" hidden></div></div></div>
   <noscript><p class="noscript">The problems need JavaScript to check answers and to show the values in the worked answers.</p></noscript>
 </div>
-<p class="cap">Filled ticks beside a problem's number mark its level: one for a direct calculation, two for a step of reasoning, three for a small design or a derivation. The <a href="#predictions">predictions</a> you made in the chapters are collected at the end.</p>
+<p class="cap">Filled ticks beside a problem's number mark its level: one for a direct calculation, two for a step of reasoning, three for a small design or a derivation. A level-1 problem takes about 5 minutes, level 2 about 10, level 3 about 20. The <a href="#predictions">predictions</a> you made in the chapters are collected at the end.</p>
 </div>
 </header>
 
@@ -168,11 +176,11 @@ pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}
 <details class="reveal"><summary>Worked answer</summary><p>Ridge = 100·10¹² / 2·10¹² = <span data-v="demands-2.r"></span> FLOP per byte. The layer, at <span data-v="demands-1.i"></span>, is left of it, so attainable = I · B = <span data-v="demands-2.a"></span> TFLOP/s, memory-bound, about 60 % of the peak. Since its intensity is about M/2, a batch of a little over a hundred rows would bring it to the flat roof.</p></details>
 </div>
 
-<div class="xp" id="x-demands-3" data-ch="demands" data-k="num" data-lv="3">
+<div class="xp" id="x-demands-3" data-ch="demands" data-k="num" data-lv="3" data-after="p-decode">
 <p class="q">A language model decodes one token per sequence. A bf16 dense layer [T, 4096] @ [4096, 4096] (2 bytes a number) runs on a GPU whose ridge is at 300 FLOP per byte. What is the smallest number of tokens T in one batch for which the layer reaches the ridge?</p>
 <div class="xin"><label><span>Tokens T</span><input type="text" inputmode="numeric" data-f="t" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Intensity = 2·T·d² / (s·(2·T·d + d²)) (<a href="demands.html#batch">batch size, inference and training</a>). With s = 2 it is T·d / (2T + d). Solve intensity ≥ 300 and round up.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>T·d ≥ 300·(2T + d) gives T ≥ 300·d / (d − 600) = 351.5, so T = <span data-v="demands-3.t"></span>: the intensity is <span data-v="demands-3.i1"></span> one token earlier and <span data-v="demands-3.i2"></span> there <span class="tag mod">model</span>. A server must batch about 350 sequences before the weight products stop waiting on memory, and the attention products, whose intensity does not grow with the batch, never do.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>T·d ≥ 300·(2T + d) gives T ≥ 300·d / (d − 600) = 351.5, so T = <span data-v="demands-3.t"></span>: the intensity is <span data-v="demands-3.i1"></span> one token earlier and <span data-v="demands-3.i2"></span> there <span class="tag mod">model</span>. A server must batch about 350 sequences before the weight products stop waiting on memory, and the attention products, whose intensity does not grow with the batch, never do (grouped-query attention multiplies it by the group size g, still far short of 300).</p></details>
 </div>
 
 <div class="xp" id="x-demands-4" data-ch="demands" data-k="tc" data-lv="2">
@@ -199,32 +207,36 @@ output y</textarea></div>
 <h2 id="ex-capture">2. From model to graph</h2>
 <div class="xg">
 
-<div class="xp" id="x-capture-1" data-ch="capture" data-k="mc" data-lv="1" data-right="c">
-<p class="q">The recorded program applies <code>torch.fx.symbolic_trace</code> to this function. What happens?</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L33">programs/gpu/capture.py · 33-38</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">branchy</span>(x):
-</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># The branch taken depends on the values in x, not on its shape.</span>
-</span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">sin</span>(x)
-</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> y.<span class="f">sum</span>() &gt; <span class="n">0</span>:
-</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> y * <span class="n">2</span>
-</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y - <span class="n">1</span></span></code></pre></div>
+<div class="xp" id="x-capture-1" data-ch="capture" data-k="mc" data-lv="2" data-right="b">
+<p class="q"><code>torch.export</code> stopped on the recorded program with this error. What must change for export to succeed?</p>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_export_branch.txt">raw record: gpu_capture_export_branch.txt</a></div><pre><code>torch.export.export(Branchy) failed:
+torch._dynamo.exc.UserError: Dynamic control flow is not supported at the moment. Please use functorch.experimental.control_flow.cond to explicitly capture the control flow. For more information about this error, see: https://pytorch.org/docs/main/generated/exportdb/index.html#cond-operands
+
+from user code:
+   File &quot;/w/programs/gpu/capture.py&quot;, line 98, in forward
+    return branchy(x)
+  File &quot;/w/programs/gpu/capture.py&quot;, line 36, in branchy
+    if y.sum() &gt; 0:
+
+Set TORCH_LOGS=&quot;+dynamo&quot; and TORCHDYNAMO_VERBOSE=1 for more information</code></pre></div>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>FX records a graph with both branches and a select between them</button>
-<button class="btn" type="button" data-o="b"><b>B</b>FX records the branch taken for a random input</button>
-<button class="btn" type="button" data-o="c"><b>C</b>FX raises an error: the comparison returns a Proxy, and an if needs a Python bool</button>
+<button class="btn" type="button" data-o="a"><b>A</b>Mark the batch dimension dynamic with <code>Dim</code>: the error is about the input's size</button>
+<button class="btn" type="button" data-o="b"><b>B</b>Rewrite the <code>if</code> on line 36 with <code>torch.cond</code>, both branches as functions</button>
+<button class="btn" type="button" data-o="c"><b>C</b>Move the call to <code>branchy</code> out of <code>forward</code> (line 98): export cannot follow a call</button>
+<button class="btn" type="button" data-o="d"><b>D</b>Nothing: export kept the branch it took, and the message is only a warning</button>
 </div>
-<details class="reveal"><summary>Hint</summary><p>What does a Proxy hold? See <a href="capture.html#knows">what a stand-in knows</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>C. A Proxy holds neither values nor shapes, so <code>y.sum() &gt; 0</code> is another Proxy, and <code>if</code> asks it for a bool it cannot give. FX runs no input at all, so B cannot happen; keeping both sides takes <code>torch.where</code> or <code>torch.cond</code>, written by the programmer. The record:</p>
-<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/gpu_capture_fx_branch.txt">raw record: gpu_capture_fx_branch.txt</a></div><pre><code>symbolic_trace(branchy) failed:
-torch.fx.proxy.TraceError: symbolically traced variables cannot be used as inputs to control flow</code></pre></div></details>
+<details class="reveal"><summary>Hint</summary><p>Read the message from its first line: it names a cause, and the frames under "from user code" name the lines. See <a href="capture.html#export">export: one graph, or an error</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>B. The message names the cause (dynamic control flow), the line that has it (<code>capture.py</code> line 36, <code>if y.sum() &gt; 0</code>) and the remedy, a <code>cond</code>. <code>torch.cond</code> is the current name of the <code>functorch.experimental.control_flow.cond</code> that the message suggests. The frame for line 98 is only the call path. The branch depends on values, not on a size, so no <code>Dim</code> helps, and export never keeps a guess; it gives one graph or an error.</p></details>
 </div>
 
 <div class="xp" id="x-capture-2" data-ch="capture" data-k="mc" data-lv="2" data-right="b">
 <p class="q">The same program runs this function under <code>torch._dynamo.explain</code>. How many graphs does Dynamo capture?</p>
-<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L41">programs/gpu/capture.py · 41-45</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">with_item</span>(x):
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/capture.py#L41">programs/gpu/capture.py · 41-46</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">with_item</span>(x):
 </span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># .item() moves a value from the tensor to Python; print is a side effect.</span>
 </span><span class="ln" style="--i:4"><span class="in">    </span>y = torch.<span class="f">relu</span>(x) + <span class="n">1</span>
 </span><span class="ln" style="--i:4"><span class="in">    </span>s = y.<span class="f">sum</span>().<span class="f">item</span>()
-</span><span class="ln" style="--i:4"><span class="in">    </span><span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))</span></code></pre></div>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="f">print</span>(<span class="s">&quot;sum&quot;</span>, <span class="f">round</span>(s, <span class="n">3</span>))
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> y / s</span></code></pre></div>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>One: Dynamo puts <code>.item()</code> and the print into the graph</button>
 <button class="btn" type="button" data-o="b"><b>B</b>Two: one up to the sum, one for the division</button>
@@ -264,10 +276,10 @@ Guards: <span class="n">15</span>
 <details class="reveal"><summary>Worked answer</summary><p>Default: <span data-v="capture-3.d"></span>. The call with 4 compiles a static graph; 8 fails its size guard and compiles a graph with a symbolic batch (2 ≤ size), which serves 16, 7, 33 and 8. <code>dynamic=False</code>: <span data-v="capture-3.s"></span>, one per distinct size; the second 8 finds its entry. With <code>mark_dynamic</code> the batch is symbolic from the first call: <span data-v="capture-3.m"></span> <span class="tag rec">recorded</span>. A compilation took over a second each time in the record, the cached calls a fraction of a millisecond.</p></details>
 </div>
 
-<div class="xp" id="x-capture-4" data-ch="capture" data-k="mc" data-lv="3" data-right="a">
+<div class="xp" id="x-capture-4" data-ch="capture" data-k="mc" data-lv="2" data-right="a" data-after="p-trace">
 <p class="q">A model begins with <code>if x.shape[0] &gt; 16: x = x[:16]</code> and is exported with <code>torch.export</code>, its batch declared as <code>Dim("batch", min=2, max=64)</code>. What does export do?</p>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>It reports a constraint violation: the branch on the size does not go the same way over the declared range</button>
+<button class="btn" type="button" data-o="a"><b>A</b>It reports a constraint violation: the branch flips inside the declared range</button>
 <button class="btn" type="button" data-o="b"><b>B</b>It exports the branch taken for the example input and records that as an assumption</button>
 <button class="btn" type="button" data-o="c"><b>C</b>It turns the if into a <code>torch.cond</code> by itself</button>
 </div>
@@ -293,8 +305,8 @@ Guards: <span class="n">15</span>
 <details class="reveal"><summary>Worked answer</summary><p>[<span data-v="toyc-1.r"></span>, <span data-v="toyc-1.c"></span>], computed by the toy compiler on this page. b lines up with the last axis and is repeated over the 64 rows; a's axis of length 1 stretches over the 256 columns. Element (i, j) is a[i] + b[j], an outer sum computed without copying either operand.</p></details>
 </div>
 
-<div class="xp" id="x-toyc-2" data-ch="toyc" data-k="num" data-lv="1">
-<p class="q">With <code>x[64, 128]</code>, <code>W[128, 256]</code> and <code>b[256]</code>, how many operation nodes (not inputs or parameters) does the toy compiler build for <code>y = sigmoid(x @ W + b) + tanh(x @ W + b)</code>?</p>
+<div class="xp" id="x-toyc-2" data-ch="toyc" data-k="num" data-lv="1" data-after="p-twice">
+<p class="q">With <code>x[64, 128]</code>, <code>W[128, 256]</code> and <code>b[256]</code>, how many operation nodes (not inputs or parameters) does the toy compiler's parser build (before any pass) for <code>y = sigmoid(x @ W + b) + tanh(x @ W + b)</code>?</p>
 <div class="xin"><label><span>Operations</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Does the parser notice the repetition? See <a href="toyc.html#predict">the chapter's prediction</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p><span data-v="toyc-2.n"></span>: the product and the add twice, then the sigmoid, the tanh and the final add. A parser translates; finding the repeated <code>x @ W + b</code> is common-subexpression elimination, a pass of chapter 4.</p></details>
@@ -336,16 +348,16 @@ output y</textarea></div>
 <h2 id="ex-passes">4. Graph passes</h2>
 <div class="xg">
 
-<div class="xp" id="x-passes-1" data-ch="passes" data-k="mc" data-lv="2" data-right="b">
-<p class="q">The toy simplifier rewrites <code>x + 0</code> to <code>x</code>. For which float32 values of x do the two sides differ?</p>
+<div class="xp" id="x-passes-1" data-ch="passes" data-k="mc" data-lv="2" data-right="d" data-after="p-exact">
+<p class="q">Which rewrite is exact for every float32 x, a and b (a signalling NaN aside)?</p>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>For none: adding zero never changes a float</button>
-<button class="btn" type="button" data-o="b"><b>B</b>For x = −0 only: −0 + 0 is +0</button>
-<button class="btn" type="button" data-o="c"><b>C</b>For NaN and the infinities</button>
-<button class="btn" type="button" data-o="d"><b>D</b>For subnormal numbers, which the addition flushes to zero</button>
+<button class="btn" type="button" data-o="a"><b>A</b><code>x ÷ 3</code> → <code>x × (1/3)</code></button>
+<button class="btn" type="button" data-o="b"><b>B</b><code>−(a − b)</code> → <code>b − a</code></button>
+<button class="btn" type="button" data-o="c"><b>C</b><code>(x × 2) ÷ 2</code> → <code>x</code></button>
+<button class="btn" type="button" data-o="d"><b>D</b><code>x × (−1)</code> → <code>−x</code></button>
 </div>
-<details class="reveal"><summary>Hint</summary><p>Work through the IEEE rules for the special values. The <a href="passes.html#ieee">identity checker</a> of chapter 4 tries them.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>B. In round-to-nearest, (−0) + (+0) = +0, so the rewrite changes the sign of a zero. NaN + 0 is NaN and ∞ + 0 is ∞, as x was; IEEE addition does not flush subnormals (only a flush-to-zero mode does). <code>x − 0</code> → <code>x</code> is exact for every x, −0 included. LLVM applies <code>x + 0.0</code> → <code>x</code> only with the nsz flag; the toy compiler, like most tensor compilers, ignores the sign of zero.</p></details>
+<details class="reveal"><summary>Hint</summary><p>Try the special values for each side: both zeros, the infinities, NaN, and the largest finite numbers. See <a href="passes.html#ieee">which identities hold in floating point</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>D. Multiplying by −1 changes only the sign, with no rounding, for every x, zeros, infinities and NaN included (any NaN result matches a NaN). A: 1/3 is rounded before the multiply, and for x = <span data-v="passes-1.x"></span>, x ÷ 3 is <span data-v="passes-1.d"></span> and x × (1/3) is <span data-v="passes-1.m"></span>. B: for a = b, −(a − b) is −0 and b − a is +0. C: x × 2 overflows to ∞ above about <span data-v="passes-1.o"></span>, and ∞ ÷ 2 stays ∞ <span class="tag mod">model</span>.</p></details>
 </div>
 
 <div class="xp" id="x-passes-2" data-ch="passes" data-k="num" data-lv="1">
@@ -403,7 +415,7 @@ output y</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><p>Unfused, every kernel reads and writes 64 MiB: 4 × 128 = <span data-v="fusion-1.u"></span> MiB. Fused: one read, one write, <span data-v="fusion-1.f"></span> MiB. At 2 TB/s that is about 0.27 ms against 0.07 ms <span class="tag mod">model</span>; the arithmetic, a few operations per element, hardly counts either way (<a href="fusion.html#why">why fusion pays</a>).</p></details>
 </div>
 
-<div class="xp" id="x-fusion-2" data-ch="fusion" data-k="num" data-lv="2">
+<div class="xp" id="x-fusion-2" data-ch="fusion" data-k="num" data-lv="2" data-after="p-softmax">
 <p class="q">Decomposed, this program has <span data-v="fusion-2.u"></span> operations, one kernel each. How many kernels does the toy compiler make with all three fusion rules on, and with the epilogue rule off?</p>
 <div class="codebox"><div class="bar"><span>mlp.toy</span><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-toy"><span class="ln" style="--i:0"><span class="k">input</span> x[<span class="n">64</span>, <span class="n">256</span>]
 </span><span class="ln" style="--i:0"><span class="k">param</span> W1[<span class="n">256</span>, <span class="n">256</span>]
@@ -420,14 +432,14 @@ output y</textarea></div>
 </div>
 
 <div class="xp" id="x-fusion-3" data-ch="fusion" data-k="mc" data-lv="1" data-right="c">
-<p class="q"><span class="tag rec">recorded</span> On the 2080 Ti, <code>torch.softmax</code> on 1024 × 1024 takes <span data-v="fusion-3.e"></span> µs eagerly and <span data-v="fusion-3.c"></span> µs under <code>torch.compile</code>, with <span data-v="fusion-3.ek"></span> and <span data-v="fusion-3.ck"></span> kernel per call. Why is the compiled call slower?</p>
+<p class="q"><span class="tag rec">recorded</span> On the 2080 Ti, <code>torch.softmax</code> on 1024 × 1024 takes <span data-v="fusion-3.e"></span> µs eagerly and <span data-v="fusion-3.c"></span> µs under <code>torch.compile</code>. Why is the compiled call slower?</p>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>Inductor decomposed the softmax and launched five kernels</button>
-<button class="btn" type="button" data-o="b"><b>B</b>The generated kernel computes in float64</button>
-<button class="btn" type="button" data-o="c"><b>C</b>The compiled call's fixed cost per call is larger than this small kernel's time</button>
+<button class="btn" type="button" data-o="a"><b>A</b>Inductor split the softmax into several kernels where eager launches one</button>
+<button class="btn" type="button" data-o="b"><b>B</b>Each call recompiled, because <code>torch.compile</code> guards on the tensor object</button>
+<button class="btn" type="button" data-o="c"><b>C</b>Each compiled call pays a fixed CPU cost larger than the kernel's time</button>
 </div>
-<details class="reveal"><summary>Hint</summary><p>Compare the kernel counts. What is left for a compiler to save? See <a href="fusion.html#recorded">the recorded section</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>C. The library softmax is already one kernel, so there is nothing to fuse, and the profiler counts one kernel for both. What the compiled call adds is work on the CPU on every call (checking its guards, running the generated wrapper, launching the kernel), and the recorded times include each call's launch cost. At the largest shape the two are within a few percent. A compiler is worth calling on what it can fuse.</p></details>
+<details class="reveal"><summary>Hint</summary><p>The profiler counted <span data-v="fusion-3.ek"></span> and <span data-v="fusion-3.ck"></span> kernel per call. What is left for a compiler to save? See <a href="fusion.html#recorded">the recorded section</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>C. The library softmax is already one kernel, so there is nothing to fuse, and the profiler counts one kernel for both. What the compiled call adds is work on the CPU on every call (checking its guards, running the generated wrapper, launching the kernel), and the recorded times include each call's launch cost. At the largest shape the two are within a few percent. A compiler is worth calling on what it can fuse. Nothing recompiles either (B), because guards check the type, dtype, device and sizes of an input tensor, not which object it is (<a href="capture.html#guards">chapter 2</a>).</p></details>
 </div>
 
 <div class="xp" id="x-fusion-4" data-ch="fusion" data-k="tc" data-lv="3">
@@ -465,16 +477,16 @@ output h</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><p>T² ≤ 2730.7, so T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> bytes). In practice T is a multiple of the vector width, 32 here, with some room left, because a real cache is set-associative and other data live in it too.</p></details>
 </div>
 
-<div class="xp" id="x-schedules-2" data-ch="schedules" data-k="mc" data-lv="1" data-right="c">
-<p class="q"><code>C(i, j) += A(i, k) * B(k, j)</code> is scheduled in Halide's notation. Which directive would make the result wrong if it ran as written on eight threads?</p>
+<div class="xp" id="x-schedules-2" data-ch="schedules" data-k="mc" data-lv="2" data-right="c" data-after="p-order">
+<p class="q"><code>C(i, j) += A(i, k) * B(k, j)</code>. Which schedule makes i the outermost loop and runs it on threads, and makes the innermost loop walk 8 consecutive floats of a row of B and C as one vector? (In the editor, each directive goes on its own line.)</p>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b><code>C.parallel(i)</code></button>
-<button class="btn" type="button" data-o="b"><b>B</b><code>C.unroll(k)</code></button>
-<button class="btn" type="button" data-o="c"><b>C</b><code>C.parallel(k)</code></button>
-<button class="btn" type="button" data-o="d"><b>D</b><code>C.reorder(j, k, i)</code>, so that j is innermost</button>
+<button class="btn" type="button" data-o="a"><b>A</b><code>C.split(j, jo, ji, 8); C.reorder(i, k, jo, ji); C.vectorize(ji); C.parallel(i)</code></button>
+<button class="btn" type="button" data-o="b"><b>B</b><code>C.split(j, jo, ji, 8); C.reorder(ji, jo, k, i); C.vectorize(ji); C.parallel(k)</code></button>
+<button class="btn" type="button" data-o="c"><b>C</b><code>C.split(j, jo, ji, 8); C.reorder(ji, jo, k, i); C.vectorize(ji); C.parallel(i)</code></button>
+<button class="btn" type="button" data-o="d"><b>D</b><code>C.split(j, jo, ji, 8); C.reorder(ji, jo, k, i); C.vectorize(jo); C.parallel(i)</code></button>
 </div>
-<details class="reveal"><summary>Hint</summary><p>Which iterations write the same element? See the <a href="schedules.html#think">think-it-through</a> of chapter 6.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>C. Every k iteration updates the same C[i][j], so two threads can read the same old value, and one sum is lost. Iterations of i write different rows, and unrolling keeps the order of the additions. Halide's reorder, in its argument order, makes j innermost, which changes the order of the loops but not the order of the additions for any one element. Halide refuses to parallelise a reduction variable unless the update is declared atomic.</p></details>
+<details class="reveal"><summary>Hint</summary><p>In which order does Halide's <code>reorder</code> list the loops? Which loop's iterations write the same element of C? Type each schedule into the editor at the top of <a href="schedules.html">chapter 6</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>C. In Halide's <code>reorder</code> the first name is the innermost loop, so C gives i, k, jo, ji from the outside, and ji walks 8 neighbours along a row of B and C. A lists the loops outermost first, which puts ji outside and i inside. B runs k on threads, and every k writes the same C[i][j], so the threads would race; the editor reports the race, and Halide rejects such a schedule. D vectorises jo, whose lanes are 8 floats apart. The editor at the top of chapter 6 shows each of these loop nests.</p></details>
 </div>
 
 <div class="xp" id="x-schedules-3" data-ch="schedules" data-k="num" data-lv="3">
@@ -484,16 +496,11 @@ output h</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><p>Column j reads one line in each of the 32 rows. Column j + 1 needs the same 32 lines (for j &lt; 15; then the second line of each row), and comes back to each after 31 other lines, a reuse distance of 31. With 16 lines every read misses: <span data-v="schedules-3.a"></span>. With 32 lines only the first read of each of the 64 lines misses: <span data-v="schedules-3.b"></span>. Both counts come from an LRU simulation on this page <span class="tag mod">model</span>. One histogram of reuse distances gives the misses for every cache size at once.</p></details>
 </div>
 
-<div class="xp" id="x-schedules-4" data-ch="schedules" data-k="mc" data-lv="2">
-<p class="q"><span class="tag rec">recorded</span> The two-stage blur of chapter 6 in C, 4096 × 2048, with bx computed per tile of T rows of the output. Which tile size was fastest in the record?</p>
-<div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>T = 8</button>
-<button class="btn" type="button" data-o="b"><b>B</b>T = 32</button>
-<button class="btn" type="button" data-o="c"><b>C</b>T = 128</button>
-<button class="btn" type="button" data-o="d"><b>D</b>T = 512</button>
-</div>
-<details class="reveal"><summary>Hint</summary><p>Two costs pull against each other: the halo rows each tile recomputes and the size of the bx buffer that should stay in cache. See <a href="schedules.html#compute-at">producer and consumer</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p><span data-v="schedules-4.best"></span>, at <span data-v="schedules-4.ms"></span> ms. All tiles, in ms: <span data-v="schedules-4.t"></span>; computing all of bx first (root_rows) took <span data-v="schedules-4.rr"></span> ms, inlining it <span data-v="schedules-4.il"></span> ms <span class="tag rec">recorded</span>. The record gives these times without their causes, and <a href="schedules.html#recorded">chapter 6</a> discusses them. The halo does not explain why small tiles are slow, since tiles of 16 recompute half as many halo rows as tiles of 8 and are still much slower than tiles of 32. Short inner loops and tile rows that compete for the same cache sets both fit. Large tiles need a bx buffer that may no longer stay in the fastest cache.</p></details>
+<div class="xp" id="x-schedules-4" data-ch="schedules" data-k="num" data-lv="2">
+<p class="q">The two-stage blur at 32 × 32, as in the model of producer and consumer. bx is computed at(yo) in strips of 8 rows of out. Each strip computes its own 8 rows of bx plus one row above and one below, except at the edges of the image. How many bx values are computed in all, and how many floats does one strip's bx buffer hold?</p>
+<div class="xin"><label><span>bx computations</span><input type="text" inputmode="numeric" data-f="c" autocomplete="off"></label><label><span>Buffer, floats</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
+<details class="reveal"><summary>Hint</summary><p>4 strips with 3 boundaries between them, and each boundary row is computed twice. See the table of five placements in <a href="schedules.html#compute-at">producer and consumer</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>(32 + 2·3) · 32 = <span data-v="schedules-4.c"></span>, <span data-v="schedules-4.pct"></span> % more than compute_root's <span data-v="schedules-4.root"></span>, with a buffer of (8 + 2) · 32 = <span data-v="schedules-4.b"></span> floats instead of <span data-v="schedules-4.root"></span> <span class="tag mod">model</span>. Tiles of 8 × 8 at(xo) compute the same <span data-v="schedules-4.c"></span> with a buffer of <span data-v="schedules-4.tb"></span>, because a tile's halo is only 8 wide. Strips of 16 compute <span data-v="schedules-4.c16"></span> with <span data-v="schedules-4.b16"></span> floats, so larger strips repeat less and buffer more. Type <code>out.split(y, yo, yi, 8)</code> and <code>bx.compute_at(out, yo)</code> into the blur editor of chapter 6 to see the count.</p></details>
 </div>
 
 </div>
@@ -532,12 +539,12 @@ output h</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><p>The three conditions are f ≥ 2, f ≥ 0 and f ≥ 1.5, so f = <span data-v="polyhedral-3.f"></span>. The distances become (1, 0), (1, 2) and (2, 1). All components are non-negative, so the band is fully permutable and rectangular tiles in the skewed coordinates are legal.</p></details>
 </div>
 
-<div class="xp" id="x-polyhedral-4" data-ch="polyhedral" data-k="mc" data-lv="3" data-right="c">
+<div class="xp" id="x-polyhedral-4" data-ch="polyhedral" data-k="mc" data-lv="2" data-right="c" data-after="p-swap">
 <p class="q">The stencil of chapter 7's prediction has the distances (1, −1) and (0, 1). Which new schedule T, applied as (c₁, c₂) = T · (i, j), is legal?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>[[0, 1], [1, 0]]: interchange</button>
 <button class="btn" type="button" data-o="b"><b>B</b>[[1, 0], [0, −1]]: reverse the inner loop</button>
-<button class="btn" type="button" data-o="c"><b>C</b>[[1, 1], [1, 0]]: wavefronts c₁ = i + j</button>
+<button class="btn" type="button" data-o="c"><b>C</b>[[1, 1], [1, 0]]: wavefront (skew, then interchange)</button>
 <button class="btn" type="button" data-o="d"><b>D</b>[[−1, 0], [0, 1]]: reverse the outer loop</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>Legal when T · d is lexicographically positive for every distance d (<a href="polyhedral.html#legality">legality</a>).</p></details>
@@ -626,7 +633,7 @@ output h</textarea></div>
 <div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/09-mlir_10_llvm_dialect.mlir">raw record: 09-mlir_10_llvm_dialect.mlir</a></div><pre><code>  <span class="k">llvm.func</span> @relu_mm(<span class="v">%arg0</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg1</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg2</span>: <span class="t">i64</span>, <span class="v">%arg3</span>: <span class="t">i64</span>, <span class="v">%arg4</span>: <span class="t">i64</span>, <span class="v">%arg5</span>: <span class="t">i64</span>, <span class="v">%arg6</span>: <span class="t">i64</span>, <span class="v">%arg7</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg8</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg9</span>: <span class="t">i64</span>, <span class="v">%arg10</span>: <span class="t">i64</span>, <span class="v">%arg11</span>: <span class="t">i64</span>, <span class="v">%arg12</span>: <span class="t">i64</span>, <span class="v">%arg13</span>: <span class="t">i64</span>, <span class="v">%arg14</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg15</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg16</span>: <span class="t">i64</span>, <span class="v">%arg17</span>: <span class="t">i64</span>, <span class="v">%arg18</span>: <span class="t">i64</span>, <span class="v">%arg19</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg20</span>: <span class="t">!llvm.ptr</span>, <span class="v">%arg21</span>: <span class="t">i64</span>, <span class="v">%arg22</span>: <span class="t">i64</span>, <span class="v">%arg23</span>: <span class="t">i64</span>, <span class="v">%arg24</span>: <span class="t">i64</span>, <span class="v">%arg25</span>: <span class="t">i64</span>) -&gt; <span class="t">!llvm.struct</span>&lt;(ptr, ptr, <span class="t">i64</span>, array&lt;<span class="n">2</span> x <span class="t">i64</span>&gt;, array&lt;<span class="n">2</span> x <span class="t">i64</span>&gt;)&gt; {</code></pre></div></details>
 </div>
 
-<div class="xp" id="x-mlir-4" data-ch="mlir" data-k="num" data-lv="3">
+<div class="xp" id="x-mlir-4" data-ch="mlir" data-k="num" data-lv="2">
 <p class="q">The scheduled kernel keeps an 8 × 32 float32 tile of C in registers. Each step of k is an outer product: 8 values of A against a row of 32 of B, added into the tile. With 512-bit registers (16 floats), how many registers hold the tile, and how many FMA instructions do the 8 steps of one k tile take?</p>
 <div class="xin"><label><span>Registers</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label><label><span>FMAs</span><input type="text" inputmode="numeric" data-f="f" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>One outer product updates every register of the tile once, with one broadcast element of A.</p></details>
@@ -644,21 +651,25 @@ output h</textarea></div>
 <h2 id="ex-codegen">10. Code generation</h2>
 <div class="xg">
 
-<div class="xp" id="x-codegen-1" data-ch="codegen" data-k="num" data-lv="1">
-<p class="q">The loop vectoriser chose width 8 and interleave count 4 for a loop over n = 1000 floats. How many iterations does the vector loop run, and how many elements are left for the remainder?</p>
+<div class="xp" id="x-codegen-1" data-ch="codegen" data-k="num" data-lv="1" data-after="p-refused">
+<p class="q">clang reported this for a loop of <code>loops.c</code>:</p>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-12</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-12/10-codegen_remarks.txt">raw record: 10-codegen_remarks.txt</a></div><pre><code>loops.c:6:3: remark: vectorized loop (vectorization width: 8, interleaved count: 4) [-Rpass=loop-vectorize]
+    6 |   for (int i = 0; i &lt; n; i++)
+      |   ^</code></pre></div>
+<p>For n = 1000, how many iterations does the vector loop run, and how many elements are left for the remainder?</p>
 <div class="xin"><label><span>Vector iterations</span><input type="text" inputmode="numeric" data-f="v" autocomplete="off"></label><label><span>Left over</span><input type="text" inputmode="numeric" data-f="r" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>One vector iteration handles width × interleave elements (<a href="codegen.html#asm">reading the recorded assembly</a>).</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>Each iteration handles 8 × 4 = 32 elements, so ⌊1000 / 32⌋ = <span data-v="codegen-1.v"></span> iterations cover 992, and <span data-v="codegen-1.r"></span> are left for the remainder loop. With AVX-512 masks the tail can be one masked iteration instead.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>The remark gives width 8 and interleave count 4. Each iteration handles 8 × 4 = 32 elements, so ⌊1000 / 32⌋ = <span data-v="codegen-1.v"></span> iterations cover 992, and <span data-v="codegen-1.r"></span> are left for the remainder loop. With AVX-512 masks the tail can be one masked iteration instead.</p></details>
 </div>
 
-<div class="xp" id="x-codegen-2" data-ch="codegen" data-k="num" data-lv="2">
+<div class="xp" id="x-codegen-2" data-ch="codegen" data-k="num" data-lv="2" data-after="p-refused">
 <p class="q"><code>for (i = 3; i &lt; n; i++) a[i] = a[i-3] * s;</code> What is the largest power-of-two vector width a vectoriser may use for this loop?</p>
 <div class="xin"><label><span>Width</span><input type="text" inputmode="numeric" data-f="v" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>A group of VF iterations is safe when no iteration in it reads what another in the group writes. See <a href="codegen.html#legal">when vectorising is legal</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>The dependence distance is 3, so VF ≤ 3, and the largest power of two is <span data-v="codegen-2.v"></span>. LLVM computes this maximum safe width from the distance; at distance 1, the recorded recurrence, no width is safe.</p></details>
 </div>
 
-<div class="xp" id="x-codegen-3" data-ch="codegen" data-k="num" data-lv="2">
+<div class="xp" id="x-codegen-3" data-ch="codegen" data-k="num" data-lv="2" data-after="p-fast">
 <p class="q">A dot product of n = 4096 floats, FMA latency 4 cycles, two FMA units. Model: cycles = max(n / (lanes · accumulators) · latency, n / (lanes · 2)). How many times faster is 4 accumulators of 8 lanes than one scalar accumulator?</p>
 <div class="xin"><label><span>Speed-up</span><input type="text" inputmode="decimal" data-f="s" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>The first term is the length of the longest dependence chain, the second the throughput of the units. See <a href="codegen.html#reduce">a sum, latency and -ffast-math</a>.</p></details>
@@ -670,7 +681,7 @@ output h</textarea></div>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>It refuses: x and y might overlap</button>
 <button class="btn" type="button" data-o="b"><b>B</b>It vectorises unconditionally, because x is only read</button>
-<button class="btn" type="button" data-o="c"><b>C</b>It vectorises behind a run-time check that the arrays do not overlap, with the scalar loop as fallback</button>
+<button class="btn" type="button" data-o="c"><b>C</b>It vectorises behind a run-time overlap check</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>See the aliasing paragraph of <a href="codegen.html#legal">when vectorising is legal</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>C. If y began one float after x, iteration i would write what iteration i + 1 reads, and a vector of eight would read stale values. The compiler cannot prove the arrays apart, so it compares their address ranges at run time. A tensor compiler knows its buffers are distinct and needs no such check.</p></details>
@@ -694,11 +705,16 @@ output h</textarea></div>
 <details class="reveal"><summary>Worked answer</summary><p>(4096 / 128)² = <span data-v="gpu-1.p"></span> programs; ⌈1024 / 68⌉ = <span data-v="gpu-1.w"></span> waves, of which the last holds only 4 programs, while 64 SMs idle. Counted as a fraction, as the widget at the top of chapter 11 does, that is 1024 / 68 ≈ 15.1, and the check accepts either. Tile sizes are chosen with the number of SMs in mind.</p></details>
 </div>
 
-<div class="xp" id="x-gpu-2" data-ch="gpu" data-k="num" data-lv="2">
-<p class="q">BLOCK_M = BLOCK_N = 128, BLOCK_K = 64, fp16. How much shared memory does one stage take (a tile of A and a tile of B), and how many stages fit in the 64 KiB a Turing block may use?</p>
-<div class="xin"><label><span>One stage, KiB</span><input type="text" inputmode="numeric" data-f="k" autocomplete="off"></label><label><span>Stages that fit</span><input type="text" inputmode="numeric" data-f="s" autocomplete="off"></label></div>
-<details class="reveal"><summary>Hint</summary><p>2 bytes per fp16 value. See <a href="gpu.html#pipelining">shared memory and software pipelining</a>.</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>(128·64 + 64·128) · 2 bytes = <span data-v="gpu-2.k"></span> KiB; <span data-v="gpu-2.s"></span> stages fit. This is the configuration of chapter 11's prediction: Triton 3.2 does not pipeline on sm_75, so it allocated one buffer per operand whatever num_stages said.</p></details>
+<div class="xp" id="x-gpu-2" data-ch="gpu" data-k="mc" data-lv="2" data-right="b">
+<p class="q">Triton compiles the recorded fp16 matmul kernel for the 2080 Ti. In which recorded stage can you first see that <code>tl.dot</code> will run on tensor cores?</p>
+<div class="opts">
+<button class="btn" type="button" data-o="a"><b>A</b>TTIR: <code>tt.dot</code> is already there</button>
+<button class="btn" type="button" data-o="b"><b>B</b>TTGIR: the dot gets an <code>mma</code> layout</button>
+<button class="btn" type="button" data-o="c"><b>C</b>PTX: <code>mma.sync</code> appears</button>
+<button class="btn" type="button" data-o="d"><b>D</b>SASS: <code>HMMA</code> appears</button>
+</div>
+<details class="reveal"><summary>Hint</summary><p>Which stage decides how each tensor is spread over the threads, and which stages only carry that out? See <a href="gpu.html#pipeline">the pipeline, recorded</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>B. TritonGPU IR gives every tensor a layout, and the recorded TTGIR declares <code>#mma = #triton_gpu.nvidia_mma&lt;{versionMajor = 2, …, instrShape = [16, 8]}&gt;</code> for the dot. TTIR has the same <code>tt.dot</code> whether it will become HMMA or FFMA. LLVM IR, PTX (<code>mma.sync</code>) and SASS (<code>HMMA</code>) only carry out that decision.</p></details>
 </div>
 
 <div class="xp" id="x-gpu-3" data-ch="gpu" data-k="num" data-lv="2">
@@ -712,7 +728,7 @@ output h</textarea></div>
 <p class="q">Triton compiles an fp32 <code>tl.dot</code> for the 2080 Ti, sm_75. What does the multiplication become?</p>
 <div class="opts">
 <button class="btn" type="button" data-o="a"><b>A</b>Tensor-core instructions in TF32</button>
-<button class="btn" type="button" data-o="b"><b>B</b>Fused multiply-adds on the ordinary cores</button>
+<button class="btn" type="button" data-o="b"><b>B</b>FFMA on the CUDA cores</button>
 <button class="btn" type="button" data-o="c"><b>C</b>A call into cuBLAS</button>
 </div>
 <details class="reveal"><summary>Hint</summary><p>When did TF32 appear? See <a href="gpu.html#tensor">tensor cores</a>.</p></details>
@@ -738,10 +754,10 @@ output h</textarea></div>
 </div>
 
 <div class="xp" id="x-autotune-2" data-ch="autotune" data-k="num" data-lv="2">
-<p class="q">Tuning a kernel takes 30 minutes and saves 0.2 ms per call. After how many calls has it paid for itself?</p>
-<div class="xin"><label><span>Calls</span><input type="text" inputmode="numeric" data-f="n" autocomplete="off"></label></div>
-<details class="reveal"><summary>Hint</summary><p>Tuning time divided by the time saved per call (<a href="autotune.html#cost">what tuning costs</a>).</p></details>
-<details class="reveal"><summary>Worked answer</summary><p>1800 s / 0.0002 s = <span data-v="autotune-2.n"></span> calls. A model served all day reaches that soon; a shape seen once in a research script never does, which is why tuners keep logs and reuse them.</p></details>
+<p class="q">The cost model of chapter 12 orders five held-out configurations, fastest first, as A, B, C, D, E. Measured, the order is B, A, C, E, D. What is Spearman's rank correlation, ρ = 1 − 6·Σd² / (n(n² − 1))?</p>
+<div class="xin"><label><span>ρ</span><input type="text" inputmode="decimal" data-f="r" autocomplete="off"></label></div>
+<details class="reveal"><summary>Hint</summary><p>d is the difference between a configuration's two ranks. See <a href="autotune.html#model">a cost model, fitted on the page</a>.</p></details>
+<details class="reveal"><summary>Worked answer</summary><p>The ranks differ by 1 for A, B, D and E and by 0 for C, so Σd² = <span data-v="autotune-2.s"></span> and ρ = 1 − 6·<span data-v="autotune-2.s"></span>/120 = <span data-v="autotune-2.r"></span>. The model swaps two neighbouring pairs and still ranks well, so a tuner that measures the model's top two finds the fastest, B. A ρ near 0 would make its picks no better than random ones.</p></details>
 </div>
 
 <div class="xp" id="x-autotune-3" data-ch="autotune" data-k="num" data-lv="3" data-after="p-grid">
@@ -769,7 +785,7 @@ output h</textarea></div>
 <h2 id="ex-shapes">13. Shapes, quantisation and memory</h2>
 <div class="xg">
 
-<div class="xp" id="x-shapes-1" data-ch="shapes" data-k="num" data-lv="2">
+<div class="xp" id="x-shapes-1" data-ch="shapes" data-k="num" data-lv="2" data-after="p-buckets">
 <p class="q">Batches of every size from 1 to 64 arrive equally often. The server compiles one version for each multiple of 8 (8, 16, …, 64) and pads every batch up to the next. What percentage of the rows it computes is padding?</p>
 <div class="xin"><label><span>Padding, %</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>Sum the useful rows and the computed rows over the 64 sizes. See <a href="shapes.html#predict">the chapter's prediction</a>.</p></details>
@@ -808,7 +824,7 @@ output h</textarea></div>
 <h2 id="ex-attention">14. Attention as a compiler problem</h2>
 <div class="xg">
 
-<div class="xp" id="x-attention-1" data-ch="attention" data-k="num" data-lv="1">
+<div class="xp" id="x-attention-1" data-ch="attention" data-k="num" data-lv="1" data-after="p-scores">
 <p class="q">16 heads, sequence length 8192, fp16. How many MiB does the score matrix S take?</p>
 <div class="xin"><label><span>MiB</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>One score per pair of positions, per head.</p></details>
@@ -862,7 +878,7 @@ output h</textarea></div>
 <div class="xp" id="x-compilers-2" data-ch="compilers" data-k="mc" data-lv="2" data-right="a">
 <p class="q">An accelerator supports operations A and C but not B. The graph is A → B → C, and A also feeds C directly. Can A and C form one partition for the accelerator?</p>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>No: the partition would need B's output, and B needs the partition's output first</button>
+<button class="btn" type="button" data-o="a"><b>A</b>No: merging A and C would form a cycle through B</button>
 <button class="btn" type="button" data-o="b"><b>B</b>Yes: both are supported and an edge joins them</button>
 <button class="btn" type="button" data-o="c"><b>C</b>Yes, if the runtime copies A's result to the host and back</button>
 </div>
@@ -967,7 +983,7 @@ output h</textarea></div>
 </main>
 <nav class="band pn-wrap" aria-label="Previous and next chapter"><div class="w pn"><a href="workshop.html"><span>Previous</span>Build your own</a><a class="nx" href="glossary.html"><span>Next</span>Glossary</a></div></nav>
 <footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p><p class="fnav"><a href="exercises.html">Exercises</a> · <a href="glossary.html">Glossary</a> · <a href="instructors.html">Instructors</a></p><p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://edu.kisp-lab.org/memory-safety-in-hardware/">Memory Safety with Hardware Capabilities</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p></div></footer>
-<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "{0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>.", "notQuiteIs": "Not quite: the answer is {0}.", "firstAnswer": "Your first answer, the one counted: {0}.", "gateNote": "This shows the answer to {0}; answer it first.", "gatePredict": "the Predict", "showAnyway": "Show anyway", "navPages": "Previous and next chapter", "navChapters": "Chapters"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."], "ru": ["От модели к графу", "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "{0}, {1}", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>.", "notQuiteIs": "Not quite: the answer is {0}.", "firstAnswer": "Your first answer, the one counted: {0}.", "gateNote": "This shows the answer to {0}; answer it first.", "gatePredict": "the Predict", "showAnyway": "Show anyway", "navPages": "Previous and next chapter", "navChapters": "Chapters", "themeToLight": "Switch to the light theme", "themeToDark": "Switch to the dark theme", "theme": "Theme", "otherPages": "Also"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which roof limits it."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, ФЛОП и байты: сколько стоит слой и какая крыша его ограничивает."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, TorchDynamo (the front end of torch.compile), guards and export: how a Python model becomes a graph, and when it is recompiled."], "ru": ["От модели к графу", "Трассировка, TorchDynamo (входная часть torch.compile), охранные условия и экспорт: как модель на Python становится графом и когда её компилируют заново."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}];</script>
 <script src="data.js"></script>
 <script src="js/common.js"></script>
 <script src="js/toyc.js"></script><script src="js/exercises.js"></script>

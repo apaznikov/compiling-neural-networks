@@ -293,7 +293,7 @@ function costW() {
   const rn = at('naive'), rt = at('triton');
   if (d === D && rt) vs = L.vsRec(S, rn ? us(rn.time_us / 1e6) : '', us(rt.time_us / 1e6), rn ? '×' + nf(rn.time_us / 1e6 / tN, 2) : '', '×' + nf(rt.time_us / 1e6 / tF, 2));
   $('cC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(L.costCap(L.memBound(Math.round(memT / tN * 100)), ru ? ` Наивное: ${us(tN)}, слитое: ${us(tF)}; красные ядра упираются в память, синие — в арифметику.` : ` Naive: ${us(tN)}, fused: ${us(tF)}; red kernels are limited by memory, blue ones by arithmetic.`)) + (vs ? `${esc(vs[0])} <span class="tag rec">${TR}</span>${esc(vs[1])}` : '');
-  $('cK').innerHTML = [[nf(4 * HEADS * S * S * d / 1e9, 1) + (ru ? ' ГФЛОП' : ' GFLOP'), ru ? 'флопов' : 'FLOPs'], answered('p-scores') ? [fmtB(E * s2), ru ? 'одна матрица S' : 'one S matrix'] : ['—', (ru ? 'одна матрица S, ' : 'one S matrix, ') + L.gateUp], [nf(fl * 2 / ks.reduce((a, k) => a + k.b, 0), 1), ru ? 'флопов на байт, наивное' : 'FLOP per byte, naive']].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
+  $('cK').innerHTML = [[nf(4 * HEADS * S * S * d / 1e9, 1) + (ru ? ' ГФЛОП' : ' GFLOP'), ru ? 'ФЛОП' : 'FLOPs'], answered('p-scores') ? [fmtB(E * s2), ru ? 'одна матрица S' : 'one S matrix'] : ['—', (ru ? 'одна матрица S, ' : 'one S matrix, ') + L.gateUp], [nf(fl * 2 / ks.reduce((a, k) => a + k.b, 0), 1), ru ? 'ФЛОП на байт, наивное' : 'FLOP per byte, naive']].map(x => `<div>${x[1]}<b>${x[0]}</b></div>`).join('');
 }
 
 /* ---------- online softmax, step by step ---------- */
@@ -467,7 +467,7 @@ function liveModel() {
 }
 $('lR').textContent = L.run;
 $('lR').onclick = () => {
-  const b = $('lR'); b.disabled = true; b.textContent = L.running;
+  const b = $('lR'); G.busy(b, true); b.textContent = L.running;
   setTimeout(() => {
     try {
       const rows = [], tb = [];
@@ -486,7 +486,7 @@ $('lR').onclick = () => {
       $('lT').innerHTML = `<thead><tr>${L.lth.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td data-l="${L.lth[0]}">${r.S}</td><td class="n" data-l="${L.lth[1]}">${nf(r.tn * 1e3, 1)}${MS}</td><td class="n" data-l="${L.lth[2]}">${nf(r.tt * 1e3, 1)}${MS}</td><td class="n" data-l="${L.lth[3]}">×${nf(r.tn / r.tt, 2)}</td><td class="n" data-l="${L.lth[4]}">${fmtB(r.S * r.S * 4)} / ${fmtB(64 * 64 * 4)}</td><td class="n" data-l="${L.lth[5]}">${ex(r.d)}</td><td class="n" data-l="${L.lth[6]}">${r.dr === null ? '—' : ex(r.dr)}</td></tr>`).join('')}</tbody>`;
       $('lC').textContent = L.liveCap(ex(Math.max(...rows.map(r => r.d))));
     } catch (e) { $('lC').textContent = String(e.message || e); }
-    b.disabled = false; b.textContent = L.run;
+    G.busy(b, false); b.textContent = L.run;
   }, 30);
 };
 
@@ -578,11 +578,11 @@ let fMod = 1;
 seg($('fM'), L.mods, 1, i => { fMod = i; flex(); });
 const FS = 2048, FB = 128;
 const MODS = [
-  {mask: () => true, code: '# no mask_mod, no score_mod\nout = flex_attention(q, k, v)'},
+  {mask: () => true, code: (ru ? '# без mask_mod и score_mod\n' : '# no mask_mod, no score_mod\n') + 'out = flex_attention(q, k, v)'},
   {mask: (q, k) => q >= k, code: 'def causal(b, h, q_idx, kv_idx):\n    return q_idx >= kv_idx\n\nblock_mask = create_block_mask(causal, B=None, H=None, Q_LEN=2048, KV_LEN=2048)\nout = flex_attention(q, k, v, block_mask=block_mask)'},
   {mask: (q, k) => q >= k && q - k < 512, code: 'def sliding_window(b, h, q_idx, kv_idx):\n    return (q_idx >= kv_idx) & (q_idx - kv_idx < 512)\n\nblock_mask = create_block_mask(sliding_window, B=None, H=None, Q_LEN=2048, KV_LEN=2048)\nout = flex_attention(q, k, v, block_mask=block_mask)'},
-  {mask: (q, k) => doc(q) === doc(k), code: '# doc_id[i]: the document token i belongs to (here 700, 300, 600, 448 tokens)\ndef same_document(b, h, q_idx, kv_idx):\n    return doc_id[q_idx] == doc_id[kv_idx]\n\nblock_mask = create_block_mask(same_document, B=None, H=None, Q_LEN=2048, KV_LEN=2048)\nout = flex_attention(q, k, v, block_mask=block_mask)'},
-  {mask: () => true, code: '# slope[h]: one slope per head\ndef alibi(score, b, h, q_idx, kv_idx):\n    return score - slope[h] * (q_idx - kv_idx)\n\nout = flex_attention(q, k, v, score_mod=alibi)'},
+  {mask: (q, k) => doc(q) === doc(k), code: (ru ? '# doc_id[i]: документ, которому принадлежит токен i (здесь 700, 300, 600, 448 токенов)\n' : '# doc_id[i]: the document token i belongs to (here 700, 300, 600, 448 tokens)\n') + 'def same_document(b, h, q_idx, kv_idx):\n    return doc_id[q_idx] == doc_id[kv_idx]\n\nblock_mask = create_block_mask(same_document, B=None, H=None, Q_LEN=2048, KV_LEN=2048)\nout = flex_attention(q, k, v, block_mask=block_mask)'},
+  {mask: () => true, code: (ru ? '# slope[h]: свой наклон для каждой головы\n' : '# slope[h]: one slope per head\n') + 'def alibi(score, b, h, q_idx, kv_idx):\n    return score - slope[h] * (q_idx - kv_idx)\n\nout = flex_attention(q, k, v, score_mod=alibi)'},
   {mask: () => true, code: 'def softcap(score, b, h, q_idx, kv_idx):\n    return 30.0 * torch.tanh(score / 30.0)\n\nout = flex_attention(q, k, v, score_mod=softcap)'},
 ];
 const DOCS = [700, 300, 600, 448];

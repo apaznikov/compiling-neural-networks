@@ -101,3 +101,6 @@ table.ops th{padding-right:14px}
 @media(max-width:600px){table.ops th,table.ops td{display:block;padding:2px 0}table.ops td{padding-bottom:8px}}
 /* forced colours: token kinds and tree node kinds are told apart by their fills */
 @media(forced-colors:active){.toks span,.ast .lb{forced-color-adjust:none}}
+.panel + .insp{margin-top:14px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn[aria-disabled="true"]{opacity:.6;cursor:progress}

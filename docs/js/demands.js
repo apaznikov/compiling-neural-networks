@@ -46,7 +46,7 @@ const L = ru ? {
   kFl: 'операций с плавающей точкой', kB: 'байт через память', kT: 'время блока', kMem: 'времени в операциях, упирающихся в память',
   kAct: 'активаций хранится для обратного прохода',
   cap: (m, n, sh, top) => `${m}: ${n} из 12 операций упираются в память и занимают ${sh} времени блока. Дольше всех выполняются ${top}.`,
-  capGate: m => `${m}: в какую стену упираются эти операции, спрашивает <a href="#p-decode">вопрос «Предскажите»</a> выше; итог появится, когда вы на него ответите.`, decodeWait: 'Режим Decode — это случай из вопроса «Предскажите» выше: все графики страницы показали бы ответ. Сначала ответьте на вопрос.', gateKv: 'после ответа на вопрос выше',
+  capGate: m => `${m}: какая крыша ограничивает эти операции, спрашивает <a href="#p-decode">вопрос «Предскажите»</a> выше; итог появится, когда вы на него ответите.`, decodeWait: 'Режим «Декодирование» — это случай из вопроса «Предскажите» выше, и все графики страницы показали бы ответ. Сначала ответьте на вопрос.', gateKv: 'после ответа на вопрос выше',
   axX: 'арифметическая интенсивность, ФЛОП на байт', axXs: 'ФЛОП на байт', axY: 'достижимо, ФЛОП/с', ridge: 'точка излома',
   memR: 'упор в память', cmpR: 'упор в вычисления',
   th: ['', 'операция', 'ФЛОП', 'байты', 'ФЛОП/байт', 'время', 'упор в', 'доля времени'],
@@ -54,7 +54,7 @@ const L = ru ? {
   needMeasure: 'Сначала измерьте браузер в разделе «Roofline вашего браузера».',
   tsPre: ['Матрица весов 7B-модели', 'Пакет изображений', 'Кэш KV, 32 слоя, 4096 токенов', 'Активации слоя'],
   tsTypes: ['fp32', 'bf16', 'int8 / fp8'], tsEl: 'элементов', tsBy: 'байт', tsBad: 'Введите размеры через запятую, например 4096, 4096.',
-  levels: [['Кэш L1 ядра процессора', 48 * 1024, '48 КиБ'], ['Разделяемая память блока на GPU (H100; на Turing 64 КиБ)', 227 * 1024, '227 КиБ'], ['Кэш L2 ядра процессора', 2 * 1024 * 1024, '2 МиБ'], ['Кэш L2 видеокарты (H100)', 50 * 1024 * 1024, '50 МиБ'], ['Память видеокарты (H100)', 80e9, '80 ГБ'], ['Оперативная память сервера', 1e12, '1 ТБ']],
+  levels: [['Кэш L1 ядра процессора', 48 * 1024, '48 КиБ'], ['Разделяемая память блока на GPU (H100; на Turing 64 КиБ, больше 48 КиБ по запросу)', 227 * 1024, '227 КиБ'], ['Кэш L2 ядра процессора', 2 * 1024 * 1024, '2 МиБ'], ['Кэш L2 видеокарты (H100)', 50 * 1024 * 1024, '50 МиБ'], ['Память видеокарты (H100)', 80e9, '80 ГБ'], ['Оперативная память сервера', 1e12, '1 ТБ']],
   fits: 'помещается', nofit: 'не помещается',
   tsCap: (b, lv) => lv ? `Тензор в ${b} помещается целиком начиная с уровня «${lv}».` : `Тензор в ${b} не помещается даже в память одного сервера.`,
   layers: ['Полносвязный', 'Свёртка (im2col)', 'Внимание', 'Нормализация слоя', 'Softmax', 'Эмбеддинг'],
@@ -66,7 +66,7 @@ const L = ru ? {
   attnFused: (b) => `Без материализации матрицы оценок (слитое внимание): ${b}.`,
   rlKv: ['точка излома, ФЛОП/байт', 'достижимо', 'доля пика', 'упор в'],
   btKv: ['токенов до точки излома процессора', 'токенов до точки излома видеокарты'],
-  btCap: (d) => `Полносвязный слой d × d при d = ${d}, bf16 на видеокарте и fp32 на процессоре (s — байт на элемент). Внимание при декодировании не зависит от пакета.`,
+  btCap: (d) => `Полносвязный слой d × d при d = ${d}, bf16 на видеокарте и fp32 на процессоре (s — байт на элемент). Внимание при декодировании не зависит от пакета (здесь у каждой головы запросов свои ключи и значения).`,
   btDense: 'полносвязный слой', btAttn: 'внимание при декодировании', btX: 'токенов за шаг', btY: 'ФЛОП на байт',
   foRows: ['операции', 'ФЛОП', 'время'], foCap: (n, s, a, x) => `${n} из 12 операций упираются в память. Они делают ${s} всех ФЛОП, но занимают ${a} времени. Если бы они ничего не стоили, блок ускорился бы не более чем в ${x} раза.`,
   foTh: ['вид ядер', 'ядер', 'ФЛОП', 'байты', 'время'], foKinds: {matmul: 'умножение матриц', reduce: 'редукция', elementwise: 'поэлементное'},
@@ -86,7 +86,7 @@ const L = ru ? {
   kFl: 'floating-point operations', kB: 'bytes through memory', kT: 'time of one block', kMem: 'of the time in memory-bound operations',
   kAct: 'of activations kept for backward',
   cap: (m, n, sh, top) => `${m}: ${n} of 12 operations are memory-bound and take ${sh} of the block's time. The longest are ${top}.`,
-  capGate: m => `${m}: which wall these operations hit is what <a href="#p-decode">the Predict</a> above asks; the count appears once you have answered it.`, decodeWait: 'Decode is the case the Predict above asks about: every chart on this page would show the answer. Answer it first.', gateKv: 'after you answer the Predict above',
+  capGate: m => `${m}: which roof limits these operations is what <a href="#p-decode">the Predict</a> above asks; the count appears once you have answered it.`, decodeWait: 'Decode is the case the Predict above asks about, and every chart on this page would show the answer. Answer it first.', gateKv: 'after you answer the Predict above',
   axX: 'arithmetic intensity, FLOP per byte', axXs: 'FLOP per byte', axY: 'attainable, FLOP/s', ridge: 'ridge',
   memR: 'memory-bound', cmpR: 'compute-bound',
   th: ['', 'operation', 'FLOPs', 'bytes', 'FLOP/byte', 'time', 'bound by', 'share of time'],
@@ -94,7 +94,7 @@ const L = ru ? {
   needMeasure: 'Measure the browser first, in "Your browser\'s roofline".',
   tsPre: ['A weight matrix of a 7B model', 'An image batch', 'KV cache, 32 layers, 4096 tokens', 'One layer\'s activations'],
   tsTypes: ['fp32', 'bf16', 'int8 / fp8'], tsEl: 'elements', tsBy: 'bytes', tsBad: 'Type sizes separated by commas, for example 4096, 4096.',
-  levels: [['CPU core L1 cache', 48 * 1024, '48 KiB'], ['GPU shared memory of one block (H100; 64 KiB on Turing)', 227 * 1024, '227 KiB'], ['CPU core L2 cache', 2 * 1024 * 1024, '2 MiB'], ['GPU L2 cache (H100)', 50 * 1024 * 1024, '50 MiB'], ['GPU memory (H100)', 80e9, '80 GB'], ['Server main memory', 1e12, '1 TB']],
+  levels: [['CPU core L1 cache', 48 * 1024, '48 KiB'], ['GPU shared memory of one block (H100; 64 KiB on Turing, above 48 KiB on request)', 227 * 1024, '227 KiB'], ['CPU core L2 cache', 2 * 1024 * 1024, '2 MiB'], ['GPU L2 cache (H100)', 50 * 1024 * 1024, '50 MiB'], ['GPU memory (H100)', 80e9, '80 GB'], ['Server main memory', 1e12, '1 TB']],
   fits: 'fits', nofit: 'does not fit',
   tsCap: (b, lv) => lv ? `A tensor of ${b} first fits whole in the level "${lv}".` : `A tensor of ${b} does not fit even in one server's memory.`,
   layers: ['Dense', 'Conv (im2col)', 'Attention', 'Layer norm', 'Softmax', 'Embedding'],
@@ -106,7 +106,7 @@ const L = ru ? {
   attnFused: (b) => `Without materialising the score matrix (fused attention): ${b}.`,
   rlKv: ['ridge, FLOP/byte', 'attainable', 'of the peak', 'bound by'],
   btKv: ['tokens to reach the CPU ridge', 'tokens to reach the GPU ridge'],
-  btCap: (d) => `A dense layer d × d with d = ${d}, bf16 on the GPU and fp32 on the CPU (s is bytes per element). Decode attention does not depend on the batch.`,
+  btCap: (d) => `A dense layer d × d with d = ${d}, bf16 on the GPU and fp32 on the CPU (s is bytes per element). Decode attention does not depend on the batch (here every query head has its own keys and values).`,
   btDense: 'dense layer', btAttn: 'decode attention', btX: 'tokens per step', btY: 'FLOP per byte',
   foRows: ['operations', 'FLOPs', 'time'], foCap: (n, s, a, x) => `${n} of 12 operations are memory-bound. They do ${s} of the FLOPs but take ${a} of the time. If they cost nothing, the block would be at most ${x} times faster.`,
   foTh: ['kind of kernel', 'kernels', 'FLOPs', 'bytes', 'time'], foKinds: {matmul: 'matrix product', reduce: 'reduction', elementwise: 'elementwise'},
@@ -496,7 +496,7 @@ function lvDraw() {
 }
 $('lvR').textContent = L.lvRun; $('lvC').textContent = L.lvTry;
 $('lvR').onclick = () => {
-  $('lvR').disabled = true; $('lvR').textContent = L.lvRunning;
+  G.busy($('lvR'), true); $('lvR').textContent = L.lvRunning;
   setTimeout(() => safe(() => {
     const sum = a => { let s0 = 0, s1 = 0, s2 = 0, s3 = 0; for (let i = 0; i < a.length; i += 4) { s0 += a[i]; s1 += a[i + 1]; s2 += a[i + 2]; s3 += a[i + 3]; } return s0 + s1 + s2 + s3; };
     const big = new Float32Array(1 << 24).fill(1), small = new Float32Array(1 << 13).fill(1);
@@ -519,7 +519,7 @@ $('lvR').onclick = () => {
     $('lvKv').innerHTML = [[fBW(browser.BW), L.lvKv[0]], [fBW(browser.BWc), L.lvKv[1]], [fR(browser.P), L.lvKv[2]], [fI(browser.P / browser.BW), L.lvKv[3]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
     $('lvC').textContent = L.lvCap(live.map((p, i) => `${i + 1}. ${p.name} ${L.pfx} ${fR(p.perf)} (${nf(p.perf / Math.min(browser.P, p.I * browser.BW) * 100, 0)}%)`).join('; '));
     lvDraw(); renderDevs();
-    $('lvR').disabled = false; $('lvR').textContent = L.lvRun;
+    G.busy($('lvR'), false); $('lvR').textContent = L.lvRun;
   }), 40);
 };
 

@@ -235,7 +235,14 @@ def build_lang(lang, chapters):
             for c in chapters)
         other = "ru" if lang == "en" else "en"
         olink = (f"ru/{slug}.html" if lang == "en" else f"../{slug}.html")
-        langsw = f'<span class="lang">{"EN" if lang == "en" else f"<a href=\"{olink}\" hreflang=\"en\">EN</a>"} · {"RU" if lang == "ru" else f"<a href=\"{olink}\" hreflang=\"ru\">RU</a>"}</span>'
+        # the reader's language is marked current; the other one is a link that keeps the section (common.js)
+        langsw = (f'<span class="lang">{"<span lang=\"en\" aria-current=\"true\">EN</span>" if lang == "en" else f"<a class=\"lsw\" href=\"{olink}\" hreflang=\"en\" lang=\"en\">EN</a>"}'
+                  f'<span class="dot"> · </span>{"<span lang=\"ru\" aria-current=\"true\">RU</span>" if lang == "ru" else f"<a class=\"lsw\" href=\"{olink}\" hreflang=\"ru\" lang=\"ru\">RU</a>"}</span>')
+        # the chapter menu: every chapter by number and title, then the pages outside the chapter list
+        chapmenu = (f'<details class="chap"><summary><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="cl">{T["navChapters"]}</span></summary><nav class="chapnav" aria-label="{T["navChapters"]}"><ol>'
+                    + "".join(f'<li><a href="{c["slug"]}.html"{" aria-current=\"page\"" if c["slug"] == slug else ""}><span class="n">{c["n"]}</span>{html.escape(c[lang][0])}</a></li>' for c in chapters)
+                    + f'</ol><p><a href="index.html">{T["home"]}</a> · <a href="exercises.html">{T["exercises"]}</a> · <a href="glossary.html">{T["glossary"]}</a> · <a href="instructors.html">{T["instructors"]}</a></p></nav></details>')
+        themebtn = f'<button class="theme-btn" type="button" aria-label="{T["themeToLight"]}" title="{T["theme"]}"></button>'
         prev_ = order[i - 1] if i > 0 else None
         next_ = order[i + 1] if i + 1 < len(order) else None
         pn = ""
@@ -261,10 +268,11 @@ def build_lang(lang, chapters):
 <link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="{pre}site.css">
 <link rel="icon" href="{ICON}">
+<script>try{{var t=localStorage.getItem('cnn.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 </head>
 <body>
 {banner}<a class="skip" href="#main">{T["skip"]}</a>
-<header class="top"><div class="w"><a class="brand" href="index.html">{T["site"]}</a><nav class="strip" aria-label="{T.get("navChapters", "chapters")}">{strip}</nav><a href="exercises.html" class="lang">{T["exercises"]}</a><a href="glossary.html" class="lang">{T["glossary"]}</a><a href="instructors.html" class="lang">{T["instructors"]}</a>{langsw}</div></header>
+<header class="top"><div class="w"><a class="brand" href="index.html">{T["site"]}</a><nav class="strip" aria-label="{T.get("navChapters", "chapters")}">{strip}</nav>{chapmenu}<a href="exercises.html" class="lang">{T["exercises"]}</a><a href="glossary.html" class="lang">{T["glossary"]}</a><a href="instructors.html" class="lang">{T["instructors"]}</a>{themebtn}{langsw}</div></header>
 {toc(body, T)}
 <main id="main">
 {body}

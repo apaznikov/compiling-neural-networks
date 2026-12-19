@@ -64,7 +64,7 @@
 <div class="eyebrow">Chapter 15</div>
 <h1>Real compilers side by side</h1>
 <p class="lead" style="max-width:78ch">Compilers for neural networks share eight jobs. Each does some of them, under its own names, and hands the rest to libraries or other tools. When you pick a compiler, its stages light up on the common pipeline, each with the name of the IR the compiler uses there, the libraries it calls and the chapter where this course builds that stage for the toy compiler. Pick a stage to see the details.</p>
-<div class="row" id="pk" style="margin-top:16px" aria-label="Compilers"></div>
+<span id="torch-compile"></span><div class="row" id="pk" style="margin-top:16px" aria-label="Compilers"></div>
 <p class="cap" id="plS" style="margin-top:6px"></p>
 <div class="panel mark" style="margin-top:12px">
 <div class="pl" id="pl" role="group" aria-label="The common pipeline"></div>
@@ -167,7 +167,7 @@
 <div class="w g2">
 <div>
 <h2 id="choose">Which would you choose?</h2>
-<p>Seven situations, with the choice this course would make and why. Each also sets the filters of the table above, so you can see which tools meet its constraints and which would have to be stretched. The reasons concern what each tool owns. They leave speed out, because which of two candidates is faster for a given model is decided by measuring it, and the only measurement on this page is the recorded one below.</p>
+<p>Seven situations, with the choice this course would make and why. Each also sets the filters of the table above. The filters can only rule a tool out, and a tool they leave in may still fit the situation poorly. The reasons concern what each tool owns. They leave speed out, because which of two candidates is faster for a given model is decided by measuring it, and the only measurement on this page is the recorded one below.</p>
 <div class="scn opts" id="scP"></div>
 </div>
 <div>

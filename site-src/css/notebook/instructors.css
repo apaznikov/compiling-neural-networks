@@ -67,7 +67,9 @@ details.key>p.m{margin:0 0 4px}
 .ho .cols>div:nth-child(6n+4) h4{color:var(--sky)}.ho .cols>div:nth-child(6n+5) h4{color:var(--y)}.ho .cols>div:nth-child(6n) h4{color:var(--pink)}
 .ho .cols>div:first-child h4{margin-top:0}
 .ho p,.ho li{margin:0 0 3px;max-width:none}.ho ul{margin:0;padding-left:1.1em}
-.ho li::marker{color:var(--mut)}
+.ho ul{list-style:none}.ho li{position:relative}
+/* one drawn bullet in both columns: the list marker rendered at two sizes across the column break */
+.ho li::before{content:"•";content:"•" / "";position:absolute;left:-.95em;color:var(--mut)}
 .ho .cols{columns:2 300px;column-gap:36px}.ho .cols>div{break-inside:avoid;padding-bottom:2px}
 
 @media(max-width:600px){
@@ -93,9 +95,11 @@ details.key>p.m{margin:0 0 4px}
   body.print-ho #handout>.w>:not(details.key){display:none}
   body.print-ho details.key>summary{display:none}
   body.print-ho #handout{padding:0;background:#fff}
+  html:has(body.print-ho),body.print-ho{background:#fff!important;color-scheme:light}
+  body.print-ho #handout code{white-space:nowrap}
   .ho{background:#fff;color:#000;border-radius:0}
   body.print-ho .ho{padding:0;font-size:11px;line-height:1.4}
-  .ho .sub,.ho li::marker{color:#000}
+  .ho .sub,.ho li::before{color:#000}
   .ho h3{font-size:15px}
   .ho h4{margin-top:8px;border-bottom:1px solid #000}
   .ho .cols{columns:2}
