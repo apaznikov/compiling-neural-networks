@@ -152,6 +152,9 @@
 @media(max-width:600px){.lst .ln,.dyl .ln{grid-template-columns:1.9em 2.9em minmax(0,1fr)}.lst .ev{margin-left:2.2em}#gF{min-height:340px}#lpF{min-height:340px}
  /* the stacked call table: its longest row label is "torch.jit.trace", so the label column is wider */
  #gsT.stack td{padding-inline-start:10em}#gsT.stack td::before{width:9.5em;margin-inline-start:-10em}
+ /* the mechanism grid stacks too: one card per mechanism, each cell labelled with its program */
+ .cm table.stack{min-width:0}.cm .stack th[scope=row]{padding:2px 0 6px;font-size:14px;white-space:normal;border:0}
+ .cm .stack td{padding:2px 0 6px}.cm .stack td::before{float:none;display:block;width:auto;margin:0 0 2px}
  /* a range: its name on one line, then min and max with their fields */
  .rg{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px 10px}.rg span,.rg output{grid-column:1/-1}.rg input{width:100%}}
 

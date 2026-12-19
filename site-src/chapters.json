@@ -4,11 +4,11 @@
   "n": 1,
   "en": [
    "What a network asks of a computer",
-   "Tensors, operations, FLOPs and bytes: what a layer costs and which wall it hits first."
+   "Tensors, operations, FLOPs and bytes: what a layer costs and which roof limits it."
   ],
   "ru": [
    "Что нейросеть требует от компьютера",
-   "Тензоры, операции, флопы и байты: сколько стоит слой и в какую стену он упирается первым."
+   "Тензоры, операции, ФЛОП и байты: сколько стоит слой и какая крыша его ограничивает."
   ]
  },
  {
@@ -16,11 +16,11 @@
   "n": 2,
   "en": [
    "From model to graph",
-   "Tracing, symbolic capture and export: how a Python model becomes a graph a compiler can read."
+   "Tracing, TorchDynamo (the front end of torch.compile), guards and export: how a Python model becomes a graph, and when it is recompiled."
   ],
   "ru": [
    "От модели к графу",
-   "Трассировка, символьный захват и экспорт: как модель на Python становится графом, который может прочитать компилятор."
+   "Трассировка, TorchDynamo (входная часть torch.compile), охранные условия и экспорт: как модель на Python становится графом и когда её компилируют заново."
   ]
  },
  {

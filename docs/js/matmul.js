@@ -39,14 +39,14 @@ const L = ru ? {
   lines: 'строк кэша за итерацию',
   lev: ['L1 (на ядро): микропанель B KC × NR и микропанель A MR × KC', 'L2 (на ядро): блок A MC × KC', 'L3 (общий): панель B KC × NC'],
   fits: 'помещается', over: 'не помещается',
-  bCap: (i, a) => `Интенсивность микроядра 6 × 16: ${i} флопа на байт, загруженный из L1. Каждый элемент упакованного блока A используется ${a} ${pl(+a, 'раз', 'раза', 'раз')}, пока по нему проходят микропанели B.`,
+  bCap: (i, a) => `Интенсивность микроядра 6 × 16: ${i} ФЛОП на байт, загруженный из L1. Каждый элемент упакованного блока A используется ${a} ${pl(+a, 'раз', 'раза', 'раз')}, пока по нему проходят микропанели B.`,
   isas: ['AVX2: 16 × 8', 'AVX-512: 32 × 16', 'NEON: 32 × 4'],
-  regs: 'регистров занято', fmas: 'FMA за шаг k', lds: 'загрузок и broadcast за шаг', fpb: 'флопов на байт загрузок', eff: 'доля пика FMA (модель)',
+  regs: 'регистров занято', fmas: 'FMA за шаг k', lds: 'загрузок и broadcast за шаг', fpb: 'ФЛОП на байт загрузок', eff: 'доля пика FMA (модель)',
   spill: n => `Нужно ${n} ${pl(n, 'регистр', 'регистра', 'регистров')}, и аккумуляторы не помещаются. Компилятор будет вытеснять их в память (spill), и каждый шаг k добавит загрузки и сохранения.`,
   uCap: (c, l) => `В модели шаг k занимает не меньше max(FMA / 2, загрузки / 2, ${l}) тактов. Модель считает, что есть два устройства FMA, две загрузки за такт (упрощение, ведь у ядра Golden Cove, на котором сделана запись, три порта загрузки по 256 бит) и задержка FMA около ${l} тактов. Каждый аккумулятор обновляется раз за шаг, поэтому эта задержка лежит на каждой цепочке. Здесь шаг занимает ${c} такта.`,
   uPlay: 'Проиграть шаг k', acc: 'аккумуляторы C', bvec: 'B', abc: 'a',
   rfPts: {naive: 'наивная', ikj: 'ikj, блоки, упаковка', ukr: 'микроядра', omp: n => `${n} ${pl(n, 'поток', 'потока', 'потоков')}`},
-  rfRoof: 'L1 → регистры', rfAxX: 'флопов на байт (L1 ↔ регистры)', rfAxY: 'ГФЛОП/с',
+  rfRoof: 'L1 → регистры', rfAxX: 'ФЛОП на байт (L1 ↔ регистры)', rfAxY: 'ГФЛОП/с',
   ceil: {sc: '1 ядро, скалярные FMA', a2: '1 ядро, 256 бит', a5: '1 ядро, 512 бит', a2n: n => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}, 256 бит`, a5n: n => `${n} ${pl(n, 'ядро', 'ядра', 'ядер')}, 512 бит`},
   thCap: n => `Полная полоса — идеал, ${n}×. Отношение медиан версии ukr_avx2_omp и ukr_avx2.`,
   rcCap: (sk, t) => `Пустые точки: версия пропущена${sk ? ` (${sk})` : ''}. Пунктир сверху — модель пика: 1 ядро и ${t} ${pl(t, 'ядро', 'ядра', 'ядер')}, 256-битные FMA.`,
@@ -343,7 +343,7 @@ seg($('hN'), NS.map(String), 0, i => { if (busy) return; hn = NS[i]; live = {}; 
 const JSF = [mmNaive, mmIkj, mmBlocked, mmPacked, mmUkr, null, null];
 $('hRun').textContent = L.run;
 $('hRun').onclick = async () => {
-  if (busy) return; busy = true; $('hRun').disabled = true; $('hRun').textContent = L.running;
+  if (busy) return; busy = true; G.busy($('hRun'), true); $('hRun').textContent = L.running;
   const n = hn; live = {}; hero(); table();
   const {A, B} = inputs(n), C = new Float32Array(n * n);
   const pause = () => new Promise(r => setTimeout(r, 30));
@@ -359,7 +359,7 @@ $('hRun').onclick = async () => {
     safe(hero); safe(table); safe(kv);
   }
   $('hSt').textContent = L.done(n);
-  busy = false; $('hRun').disabled = false; $('hRun').textContent = L.run;
+  busy = false; G.busy($('hRun'), false); $('hRun').textContent = L.run;
 };
 
 function logx(v, lo, hi, x0, x1) { return x0 + (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (x1 - x0); }

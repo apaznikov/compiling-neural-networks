@@ -27,6 +27,8 @@ table.ops{font-size:15px;margin:12px 0}table.ops caption{text-align:left;font-we
 /* keys to the colours of tokens and tree nodes; red is kept for "slow" and is not used here */
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mut);margin:2px 0 6px}.key span{display:inline-flex;gap:6px;align-items:center}
 .key i{width:16px;height:16px;border:var(--rule2) solid var(--ln);flex:none}.key .k-id,.key .k-leaf{background:var(--y)}.key .k-num,.key .k-bin{background:var(--b)}.key .k-op{background:var(--s2)}.key .k-kw,.key .k-call{background:var(--ink)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn[aria-disabled="true"]{opacity:.6;cursor:progress}
 </style>
 
 <header class="band hero">
@@ -38,11 +40,11 @@ table.ops{font-size:15px;margin:12px 0}table.ops caption{text-align:left;font-we
 <p class="lead">This course carries one small compiler from page to page. It reads a few lines of a tensor language and turns them into a graph that later chapters rewrite, fuse and generate code from. Edit the program, and the graph is rebuilt on every keystroke.</p>
 <div class="row" id="pre" style="margin:16px 0 10px"></div>
 <label class="lbl" for="src">Program</label>
-<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="msg"></textarea>
 <div id="msg" class="ok" aria-live="polite"></div>
 </div>
 <div>
-<p class="cap" id="gS" role="status" hidden></p>
+<p class="cap" id="gS" hidden></p>
 <div class="panel mark"><div class="fig" id="gF"><svg id="gG" role="group" aria-label="The program's dataflow graph: inputs as yellow circles, parameters as yellow squares, operations as blocks"></svg></div></div>
 <div class="kv" id="kv" style="margin-top:14px"></div>
 <p class="cap" id="kvC">FLOPs from the toy compiler's cost model, per element: 1 for +, −, ×, ÷, relu and each element a reduction reads, 2 for sqrt, 4 for exp and log, 6 for tanh and sigmoid, 10 for gelu. A matrix product counts 2·M·N·K. A softmax is still one operation here and counts 1 per element. Chapter 4 decomposes it into max, subtract, exp, sum and divide, about 8 per element with exp at 4. Chapter 1's block model counts exp as 1 and so puts softmax at 5. <span class="tag mod">model</span></p>
@@ -69,7 +71,7 @@ output y</pre>
     <button class="btn" data-o="a"><b>A</b>4: the parser sees the repeat and builds the layer once, then one add</button>
     <button class="btn" data-o="b"><b>B</b>2: one layer and one add, because the two halves have the same text</button>
     <button class="btn" data-o="c"><b>C</b>7: matmul, add and relu twice, then the final add</button>
-    <button class="btn" data-o="d"><b>D</b>8: those seven, plus a node that marks y as the output</button>
+    <button class="btn" data-o="d"><b>D</b>8: the matmul, add and relu twice, the final add and an output node</button>
   </div>
   <div class="ans" hidden><p><b class="verdict"></b> A parser translates and does not optimise. Each occurrence of the layer becomes its own nodes, <span id="pN"></span> operations in all. Noticing that two subgraphs compute the same value is the job of a separate pass, common-subexpression elimination, which chapter 4 covers. The graph keeps the program's outputs in a list, so they are not nodes. Because the parser stays simple and the passes stay separate, each pass can be checked on its own.</p></div>
 </div>
@@ -80,7 +82,7 @@ output y</pre>
 <div class="w g2">
 <div>
 <h2 id="eager">Why a compiler wants the whole program</h2>
-<p>A framework running in eager mode sees one operation at a time. Told to multiply, it multiplies and writes the result to memory, and only then is it told to add. By the time the relu arrives, the matmul has finished and its output sits in memory, whether anyone needed it there or not.</p>
+<p>A framework running in <a href="glossary.html#g-eager">eager mode</a>, executing each operation as soon as the program reaches it, sees one operation at a time. Told to multiply, it multiplies and writes the result to memory, and only then is it told to add. By the time the relu arrives, the matmul has finished and its output sits in memory, whether anyone needed it there or not.</p>
 <p>A compiler sees the whole program before anything runs. It knows the add and the relu are coming, so it can do them while the matmul's results are still in registers, skip a value nobody reads, and pick a memory layout that suits every user of a tensor. Each of these decisions needs the whole program as a graph the compiler can walk.</p>
 <p class="m">Chapter 2 shows how real frameworks capture that graph from Python. This chapter writes the program in a language of our own, so that every step from text to graph is visible.</p>
 </div>
@@ -88,7 +90,7 @@ output y</pre>
 <div class="lbl">What an eager framework knows, one call at a time</div>
 <div class="eager" id="eg"></div>
 <div class="row" style="margin-top:10px"><button class="btn" id="egN" type="button">Next call</button><button class="btn" id="egR" type="button">Reset</button></div>
-<p class="cap" id="egC"></p>
+<p class="cap" id="egC" role="status"></p>
 </div>
 </div>
 </section>
@@ -115,6 +117,7 @@ output y</pre>
 <div class="key"><span><i class="k-id"></i>name</span><span><i class="k-num"></i>number</span><span><i class="k-op"></i>operator, bracket</span><span><i class="k-kw"></i>keyword</span></div>
 <div class="lbl" style="margin-top:14px">Tree</div>
 <div class="ast" id="ta"></div>
+<p class="vh" id="taS" role="status"></p>
 <div class="key"><span><i class="k-bin"></i>operator</span><span><i class="k-call"></i>function call</span><span><i class="k-leaf"></i>name or number</span></div>
 </div>
 </div>
@@ -124,10 +127,10 @@ output y</pre>
 <div class="w g2">
 <div>
 <h2 id="ssa">From tree to graph: one value, one name</h2>
-<p>Lowering walks the tree bottom-up and gives every intermediate value a number: <code>%3 = matmul %0, %1</code>. Each value is defined exactly once and never changes. This form is called static single assignment (SSA), and LLVM and MLIR use it too. In SSA a use points straight at its definition, so a pass can follow dataflow without tracking what a name meant at a given line.</p>
+<p><a href="glossary.html#g-lowering">Lowering</a>, the translation of the tree into a graph, walks the tree bottom-up and gives every intermediate value a number: <code>%3 = matmul %0, %1</code>. Each value is defined exactly once and never changes. This form is called <a href="glossary.html#g-ssa">static single assignment (SSA)</a>, and LLVM and MLIR use it too. In SSA a use points straight at its definition, so a pass can follow dataflow without tracking what a name meant at a given line.</p>
 <p>Each node also carries a shape, worked out when the node is created. The program's own names survive only as labels, such as <code># h</code>. A value the programmer never named, like the product inside <code>relu(x @ W + b)</code>, has only its number.</p>
 <p>Pick a node in the graph to see where it came from and who reads it.</p>
-<div class="panel insp" id="insp"></div>
+<div class="panel insp" id="insp" role="status"></div>
 </div>
 <div>
 <pre data-hl="mlir" id="ir" aria-label="The program in SSA form"></pre>
@@ -149,7 +152,7 @@ output y</pre>
 <div><label class="lbl" for="bb">Shape of b</label><input type="text" id="bb" value="256" style="width:9em" autocomplete="off"></div>
 </div>
 <div class="bcg" id="bo"></div>
-<p class="cap" id="boC"></p>
+<p class="cap" id="boC" role="status"></p>
 </div>
 </div>
 </section>
@@ -159,7 +162,7 @@ output y</pre>
 <div>
 <h2 id="run">The interpreter is the reference</h2>
 <p>Before generating any code, the toy compiler can run the graph directly. Its interpreter visits the nodes in order and computes each one in full, and it is slow and simple on purpose. Every later stage, each pass and each piece of generated code, must give the same numbers as the interpreter on the same inputs.</p>
-<p>When you press Run, the page draws deterministic inputs and interprets the program. It then generates JavaScript loops with one kernel per operation, still without fusion, runs them and compares the results. Both run in your browser. <span class="tag live">live, your browser</span></p>
+<p>When you press Run, the page draws deterministic inputs and interprets the program. It then generates JavaScript loops with one <a href="glossary.html#g-kernel">kernel</a> per operation, still without fusion, runs them and compares the results. Both run in your browser. <span class="tag live">live, your browser</span></p>
 <div class="row"><button class="btn pri" id="rb" type="button">Run the program</button></div>
 <div class="kv" id="rk" style="margin-top:14px"></div>
 <p class="cap" id="rC" role="status"></p>
@@ -167,7 +170,7 @@ output y</pre>
 </div>
 <div>
 <div class="lbl">Generated JavaScript, one kernel per operation</div>
-<pre data-hl="js" id="rc" style="max-height:440px"></pre>
+<pre data-hl="js" id="rc" style="max-height:440px" role="region" aria-label="Generated JavaScript, one kernel per operation" tabindex="0"></pre>
 </div>
 </div>
 </section>
@@ -181,7 +184,7 @@ output y</pre>
 <codefile src="programs/toyc/parity.py" lang="python" lines="1-13"/>
 </div>
 <div>
-<div style="overflow-x:auto"><table id="parT"><thead><tr><th>example</th><th>passes equal</th><th>outputs identical</th><th>kernels, cost, plan, C equal</th><th>C vs interpreter</th><th>kernels unfused → fused</th></tr></thead><tbody></tbody></table></div>
+<div style="overflow-x:auto" role="region" aria-label="The two compilers compared, example by example" tabindex="0" id="parW"><table id="parT" aria-label="The two compilers compared, example by example"><thead><tr><th>example</th><th>passes equal</th><th>outputs identical</th><th>kernels, cost, plan, C equal</th><th>C vs interpreter</th><th>kernels unfused → fused</th></tr></thead><tbody></tbody></table></div>
 <p class="cap">For each example the table gives the passes whose text and log agree, whether the interpreter outputs are identical bit for bit, whether the two compilers produce the same kernels, cost, buffer plan and C source, and the largest difference between the compiled C and the interpreter.</p>
 <p class="cap" id="parE"></p>
 </div>

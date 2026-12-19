@@ -670,7 +670,9 @@ function draw(svg, g, opt = {}) {
     const tip = `%${n.id} = ${n.op}${n.name ? ' (' + n.name + ')' : ''} [${n.shape}]`;
     if (nb) {
       const gh = ghost.has(n.id), mk = mark.has(n.id), c = gh || isIn(n) ? 'var(--mut)' : hue(n.id), pick = opt.onPick && !isIn(n) && !gh;
-      s += `<g data-id="${n.id}" style="cursor:${pick ? 'pointer' : 'default'}"${pick ? ' tabindex="0" role="button"' : ''}><title>${tip}</title>`
+      // a pickable node gets a transparent target at least 44 by 44 around its pill (rows are 48 apart)
+      s += `<g data-id="${n.id}" style="cursor:${pick ? 'pointer' : 'default'}"${pick ? ` tabindex="0" role="button" aria-pressed="${mk}"` : ''}><title>${tip}</title>`
+        + (pick ? `<rect x="${x - Math.max(nw, 44) / 2}" y="${y - 22}" width="${Math.max(nw, 44)}" height="44" fill="transparent" pointer-events="all"/>` : '')
         + `<rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" rx="${nh / 2}" fill="${mk ? 'var(--y)' : 'var(--halo, var(--s2))'}" stroke="${mk ? 'var(--y)' : c}" stroke-width="2"${gh ? ' stroke-dasharray="5 4"' : ''}/>`
         + `<text x="${x}" y="${y + 4.8}" text-anchor="middle" style="font-family:var(--mono)" font-weight="500" fill="${mk ? 'var(--ony)' : c}"${fit(lab, fs, nw)}>${lab}</text>`
         + (kn && !isIn(n) && n.group !== null && n.group !== undefined ? `<text class="ax" x="${x + Math.max(...placed.filter(o => !pinned(o) && g.nodes[o].group === n.group && Math.abs(px(o) - x) < 1).map(o => NW(o) / 2)) + fm + 16}" y="${sideR.has(n.id) ? y + nh / 4 + 4.5 : y + 4.5}" fill="${c}">k${n.group + 1}</text>` : '') + '</g>';
@@ -684,7 +686,7 @@ function draw(svg, g, opt = {}) {
     const f = mark.has(n.id) ? 'var(--y)' : grouped ? KC[n.group % KC.length] : opt.color || 'var(--b)';
     const t = f === 'var(--y)' ? 'var(--ony)' : f === 'var(--ink)' ? 'var(--bg)' : 'var(--on)';
     const big = SYM[n.op] && lab.length <= 2;   // a bare operator sign is set larger; with a constant it keeps the size of the other labels
-    s += `<g data-id="${n.id}" style="cursor:${opt.onPick ? 'pointer' : 'default'}"${opt.onPick ? ' tabindex="0" role="button"' : ''}><title>${tip}</title>${grouped ? '' : `<rect x="${x - nw / 2 + 4}" y="${y - nh / 2 + 4}" width="${nw}" height="${nh}" fill="var(--sh)"/>`}<rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="${f}" stroke="var(--ln)" stroke-width="3"/><text x="${x}" y="${y + (big ? 7 : 5)}" text-anchor="middle" font-weight="800" fill="${t}"${fit(lab, big ? fs + 6 : fs, nw)}>${lab}</text>${kn ? `<text class="ax" x="${x + nw / 2 + fm + 6}" y="${sideR.has(n.id) ? y + nh / 4 + 4.5 : y + 4.5}">k${n.group + 1}</text>` : ''}</g>`;
+    s += `<g data-id="${n.id}" style="cursor:${opt.onPick ? 'pointer' : 'default'}"${opt.onPick ? ` tabindex="0" role="button" aria-pressed="${mark.has(n.id)}"` : ''}><title>${tip}</title>${grouped ? '' : `<rect x="${x - nw / 2 + 4}" y="${y - nh / 2 + 4}" width="${nw}" height="${nh}" fill="var(--sh)"/>`}<rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" fill="${f}" stroke="var(--ln)" stroke-width="3"/><text x="${x}" y="${y + (big ? 7 : 5)}" text-anchor="middle" font-weight="800" fill="${t}"${fit(lab, big ? fs + 6 : fs, nw)}>${lab}</text>${kn ? `<text class="ax" x="${x + nw / 2 + fm + 6}" y="${sideR.has(n.id) ? y + nh / 4 + 4.5 : y + 4.5}">k${n.group + 1}</text>` : ''}</g>`;
   }
   svg.innerHTML = s;
   // condense only a label that really is wider than its node: the length estimate above is rough

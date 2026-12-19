@@ -37,7 +37,7 @@ const L = ru ? {
   leg: ['волна', 'последняя неполная волна', 'выбранная программа', 'вне матрицы (маска)'],
   legK: ['считается', 'в полёте (следующие стадии)', 'готово'],
   oneBuf: (S, b) => `один буфер на sm_75; ${S} при конвейере: ${b}`, oneBuf1: 'один буфер',
-  perStage: 'на одну стадию (тайлы A и B)', kvStage: 'разделяемой памяти на стадию', after: 'после ответа на вопрос', gate: `Разделяемая память показана на одну стадию, потому что число стадий, которое Triton выделяет на sm_75, — ответ на <a href="#p-stages">вопрос «Предскажите»</a> ниже.`, limStage: 'Разделяемая память на стадию',
+  perStage: 'на одну стадию (тайлы A и B)', kvStage: 'разделяемой памяти на стадию', after: 'после ответа на вопрос', gate: `Разделяемая память показана на одну стадию; общий объём — тема <a href="#p-stages">вопроса «Предскажите»</a> ниже.`, limStage: 'Разделяемая память на стадию',
   recHidden: 'Записанный результат появится после ответа на вопрос «Предскажите»', verdHidden: 'Вердикт появится после ответа на вопрос «Предскажите»', bothHidden: 'Вердикт и записанный результат появятся после ответа на вопрос «Предскажите»',
   lim: ['Разделяемая память на блок', 'Регистров на поток (модель)', 'Варпов на SM', 'Блоков на SM'],
   bad: {smem: 'Не хватает разделяемой памяти: Triton не запустит ядро (OutOfResources при загрузке)', regs: 'Аккумулятор не помещается в 255 регистров: вытеснение в локальную память', ok: 'Конфигурация помещается'},
@@ -72,7 +72,7 @@ const L = ru ? {
   leg: ['wave', 'last partial wave', 'picked program', 'outside the matrix (masked)'],
   legK: ['being computed', 'in flight (next stages)', 'done'],
   oneBuf: (S, b) => `one buffer on sm_75; ${S} if pipelined: ${b}`, oneBuf1: 'one buffer',
-  perStage: 'per stage (the A and B tiles)', kvStage: 'shared memory per stage', after: 'after the Predict', gate: `Shared memory is shown per stage, because the number of stages Triton allocates on sm_75 is the answer to <a href="#p-stages">the Predict</a> below.`, limStage: 'Shared memory per stage',
+  perStage: 'per stage (the A and B tiles)', kvStage: 'shared memory per stage', after: 'after the Predict', gate: `Shared memory is shown per stage; the total is the subject of <a href="#p-stages">the Predict</a> below.`, limStage: 'Shared memory per stage',
   recHidden: 'The recorded result appears once the Predict is answered', verdHidden: 'The verdict appears once the Predict is answered', bothHidden: 'The verdict and the recorded result appear once the Predict is answered',
   lim: ['Shared memory per block', 'Registers per thread (model)', 'Warps per SM', 'Blocks per SM'],
   bad: {smem: 'Not enough shared memory: Triton refuses to launch it (OutOfResources at load)', regs: 'The accumulator does not fit in 255 registers: spills to local memory', ok: 'The configuration fits'},
@@ -139,7 +139,7 @@ function recCfg(c) {
   return c.dt === 'fp16' ? rows.find(r => +r.n === c.n && +r.block_m === c.BM && +r.block_n === c.BN && +r.block_k === c.BK && +r.num_warps === c.W && +r.num_stages === c.S) : null;
 }
 /* ---------- hero ---------- */
-const H = {n: 1024, BM: 64, BN: 64, BK: 32, W: 4, S: 2, dt: 'fp16'}, NS = [1000, 1024, 2048, 4096], BS = [16, 32, 64, 128, 256], KS = [16, 32, 64, 128], WS = [1, 2, 4, 8], SS = [1, 2, 3, 4];
+const H = {n: 1024, BM: 64, BN: 64, BK: 32, W: 4, S: 1, dt: 'fp16'}, NS = [1000, 1024, 2048, 4096], BS = [16, 32, 64, 128, 256], KS = [16, 32, 64, 128], WS = [1, 2, 4, 8], SS = [1, 2, 3, 4];
 let pick = [0, 0], ks = 0, timer = 0;
 seg($('hN'), NS.map(String), NS.indexOf(H.n), i => { H.n = NS[i]; resetK(); hero(); });
 seg($('hBM'), BS.map(String), BS.indexOf(H.BM), i => { H.BM = BS[i]; resetK(); hero(); });
@@ -159,9 +159,11 @@ $('hPlay').onclick = () => {
 };
 function stop() { clearInterval(timer); timer = 0; $('hPlay').textContent = L.play; }
 
-/* With stages > 1 whose buffers would not fit a block, whether the kernel runs at all is the Predict's answer:
-   while it is gated, the verdict, the waves and the occupancy of such a configuration are not shown. */
-const hidesRun = m => gated() && H.S > 1 && m.smemP > SMEM && !m.nosmem;
+/* With stages > 1, how many buffers Triton allocates on sm_75 is the Predict's answer, and the blocks per SM, the
+   waves and the occupancy follow from it (blocks × stages × the stage size against 64 KiB): while the Predict is
+   open, a configuration with more than one stage shows none of them, nor the verdict. One stage hides nothing,
+   and the widget opens on it. */
+const hidesRun = m => gated() && H.S > 1 && !m.nosmem;
 function hero() {
   const m = model(H), q = gated(), stq = hidesRun(m);
   const occW = m.bSm * H.W;
@@ -182,7 +184,7 @@ function hero() {
   // with stages > 1 and S buffers too large for a block, the verdict itself would answer the Predict
   const st = stq ? '' : m.nosmem ? L.bad.smem : m.spill ? L.bad.regs : L.bad.ok;
   const inst = H.dt === 'fp16' ? L.mmaPer(m.mma) : L.fma;
-  $('hC').innerHTML = `<span class="tag mod">${ru ? 'модель' : 'model'}</span> ${st ? `<b>${esc(st)}</b>. ` : ''}${esc(ru ? `Варпы делят тайл ${m.wm} × ${m.wn}, у каждого ${m.wtM} × ${m.wtN}; ${inst}. Из глобальной памяти — ${nf(m.ai, 1)} флопа на байт.` : `Warps split the tile ${m.wm} × ${m.wn}, ${m.wtM} × ${m.wtN} each; ${inst}. ${nf(m.ai, 1)} FLOP per byte from global memory.`)}`;
+  $('hC').innerHTML = `<span class="tag mod">${ru ? 'модель' : 'model'}</span> ${st ? `<b>${esc(st)}</b>. ` : ''}${esc(ru ? `Варпы делят тайл ${m.wm} × ${m.wn}, у каждого ${m.wtM} × ${m.wtN}; ${inst}. Из глобальной памяти — ${nf(m.ai, 1)} ФЛОП на байт.` : `Warps split the tile ${m.wm} × ${m.wn}, ${m.wtM} × ${m.wtN} each; ${inst}. ${nf(m.ai, 1)} FLOP per byte from global memory.`)}`;
   const rr = recCfg(H);
   // one gate sentence: the verdict is hidden (stq), the recorded result is hidden (q, stages > 1), or both
   if (stq || (rr && q && H.S > 1)) $('hC').innerHTML += ` <span class="m">${esc(stq ? (rr ? L.bothHidden : L.verdHidden) : L.recHidden)}.</span>`;
@@ -522,7 +524,7 @@ function recorded() {
   const g = all.filter(r => r.status === 'ok'), s3 = new Set(g.map(r => `${r.block_m},${r.block_n},${r.block_k},${r.num_warps}:${r.smem_bytes}`)), s0 = new Set(g.map(r => `${r.block_m},${r.block_n},${r.block_k},${r.num_warps}`));
   set('atSame', s3.size === s0.size ? (ru ? 'одинакова' : 'is the same') : (ru ? 'не всегда одинакова' : 'is not always the same'));
   // the conclusion holds only when the shared memory is the same at every stage count
-  set('atSameC', s3.size === s0.size ? (ru ? ', поэтому на этом GPU стадии ничего не изменили' : ', so the stages changed nothing on this GPU') : '');
+  set('atSameC', s3.size === s0.size ? (ru ? ', поэтому на этом GPU стадии ничего не изменили, а разница во времени между ними — шум замера (глава 12)' : ', so the stages changed nothing on this GPU, and the differences between their times are the noise of the timing (chapter 12)') : '');
 }
 
 /* ---------- the recorded stages: one at a time, with counts read from the text ---------- */

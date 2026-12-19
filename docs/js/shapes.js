@@ -7,7 +7,7 @@
    - an offset-based memory planner (in order or largest first, with in-place reuse) over TC.kernels,
      and a search for the kernel order with the lowest peak. */
 {
-const {$, esc, nf, seg, safe, lang, hl, pl} = window.G, TC = window.TC;
+const {$, esc, nf, seg, safe, lang, hl, pl, answered} = window.G, TC = window.TC;
 // the notebook design preview draws some figures in its own language (outlined, mono labels)
 const NB = document.documentElement.dataset.style === 'notebook';
 const ru = lang === 'ru', TM = ru ? 'модель' : 'model', TL = ru ? 'вживую, ваш браузер' : 'live, your browser';
@@ -18,7 +18,9 @@ const L = ru ? {
   noSym: 'В квадратных скобках нет символьного измерения. Напишите, например, x[B, 128].',
   twoSym: 'Эта демонстрация поддерживает одно символьное измерение.', poly: 'Код зависит от символа не как многочлен степени до 2.', struct: 'Структура кода меняется вместе с размером, поэтому такую программу придётся специализировать.',
   run: s => `Запуск с ${s} =`, cmp: (s, v, d) => `Общий код при ${s} = ${v} в сравнении с кодом, специализированным для ${s} = ${v}, и с интерпретатором: расхождение ${d}.`,
-  guards: (s, lim) => [`${s} ≥ 2: при размере 1 toyc генерирует другой код (тензор из одного элемента читается как скаляр), поэтому 1 надо специализировать или проверять`, `${s} ≤ ${lim}: иначе наибольший индекс не помещается в 32-битное целое кода на C или WGSL`],
+  guards: (s, lim, t, n) => [`${s} ≥ 2: при размере 1 toyc генерирует другой код (тензор из одного элемента читается как скаляр), поэтому 1 надо специализировать или проверять`, `${s} ≤ ${lim}: иначе индексы самого большого тензора, ${t} из ${n} элементов, не помещаются в 32-битное целое в коде на C или WGSL`],
+  fitFail: 'Эту программу не удалось свести к одной символьной функции.',
+  tooBig: 'Программа слишком велика, чтобы выполнить её на этой странице при любом значении ползунка.',
   dist: ['равномерно 1–64', 'обычно 32', 'растущие длины'], strat: ['специализировать каждый размер', 'automatic dynamic', 'корзины степеней двойки', 'дополнять до 64', 'символьный с начала'],
   sth: ['стратегия', 'компиляций', 'доля дополнения', 'время'], req: 'запросы по порядку', compile: 'компиляция', pad: 'дополнение', rows: 'полезные строки',
   bits: 'бит', gran: ['на тензор', 'на канал (строку)'], sch: ['симметрично', 'асимметрично'], outl: 'Выброс в строке 3',
@@ -41,7 +43,9 @@ const L = ru ? {
   noSym: 'No symbolic dimension between square brackets. Write, for example, x[B, 128].',
   twoSym: 'This demonstration handles one symbolic dimension.', poly: 'The code does not depend on the symbol as a polynomial of degree up to 2.', struct: 'The structure of the code changes with the size, so this program has to be specialised.',
   run: s => `Run with ${s} =`, cmp: (s, v, d) => `The shared code at ${s} = ${v} compared with the code specialised for ${s} = ${v} and with the interpreter: the difference is ${d}.`,
-  guards: (s, lim) => [`${s} ≥ 2: at size 1 toyc generates different code (a one-element tensor is read as a scalar), so 1 has to be specialised or checked`, `${s} ≤ ${lim}: beyond it the largest index does not fit a 32-bit integer in C or WGSL code`],
+  guards: (s, lim, t, n) => [`${s} ≥ 2: at size 1 toyc generates different code (a one-element tensor is read as a scalar), so 1 has to be specialised or checked`, `${s} ≤ ${lim}: beyond it the largest tensor, ${t} with ${n} elements, has indices that do not fit a 32-bit integer in C or WGSL code`],
+  fitFail: 'This program could not be fitted as one symbolic function.',
+  tooBig: 'This program is too large to run on this page at any value of the slider.',
   dist: ['uniform 1–64', 'mostly 32', 'growing lengths'], strat: ['specialise every size', 'automatic dynamic', 'power-of-two buckets', 'pad to 64', 'symbolic from the start'],
   sth: ['strategy', 'compilations', 'padding', 'time'], req: 'requests in order', compile: 'compilation', pad: 'padding', rows: 'useful rows',
   bits: 'bits', gran: ['per tensor', 'per channel (row)'], sch: ['symmetric', 'asymmetric'], outl: 'An outlier in row 3',
@@ -67,13 +71,13 @@ const fe = (v, d = 1) => { if (!ru) return v.toExponential(d); const [m, e] = v.
 
 /* ---------- hero: one compilation for every batch ---------- */
 const PRE = [
-`# a dense layer over a batch of B rows
+`${ru ? '# полносвязный слой над пакетом из B строк' : '# a dense layer over a batch of B rows'}
 input x[B, 128]
 param W[128, 64]
 param b[64]
 h = relu(x @ W + b)
 output h`,
-`# a two-layer perceptron
+`${ru ? '# двухслойный перцептрон' : '# a two-layer perceptron'}
 input x[B, 64]
 param W1[64, 128]
 param b1[128]
@@ -81,14 +85,14 @@ param W2[128, 10]
 h = gelu(x @ W1 + b1)
 y = softmax(h @ W2, axis=1)
 output y`,
-`# attention over a sequence of S tokens
+`${ru ? '# внимание над последовательностью из S токенов' : '# attention over a sequence of S tokens'}
 input q[S, 32]
 input k[S, 32]
 input v[S, 32]
 p = softmax(q @ k.T * 0.17677, axis=1)
 o = p @ v
 output o`,
-`# layer norm over a batch of B rows
+`${ru ? '# нормализация слоя над пакетом из B строк' : '# layer norm over a batch of B rows'}
 input x[B, 256]
 param g[256]
 param s[256]
@@ -135,11 +139,30 @@ function symbolic(src) {
   const js = body.replace(/SYM(\d+)SYM/g, (m, k) => `(${exprs[k].e})`);
   const html = hl(body, 'js').replace(/SYM(\d+)SYM/g, (m, k) => `<mark class="sym">(${esc(exprs[k].e)})</mark>`);
   const fn = new Function(js + '\nreturn model;')();
-  // the largest index the code computes, as a polynomial: the largest buffer size
-  const big = exprs.reduce((a, x) => (x.c[2] > a.c[2] || (x.c[2] === a.c[2] && x.c[1] > a.c[1])) ? x : a, {c: [0, 0, 0]});
-  let lim = 1; while (big.c[0] + big.c[1] * lim * 2 + big.c[2] * (lim * 2) ** 2 < 2 ** 31) lim *= 2;
-  let lo = lim, hi = lim * 2; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (big.c[0] + big.c[1] * m + big.c[2] * m * m < 2 ** 31) lo = m; else hi = m; }
-  return {s, exprs, html, fn, lim: lo};
+  // the largest index the code computes: the element count of the largest tensor it indexes (inputs and parameters
+  // too, whose sizes never appear in the code as numbers), fitted as a polynomial in the symbol like the code's numbers
+  const gs = SAMPLES.map(v => prepare(TC.compile(subst(src, s, v))));
+  let big = null;
+  gs[0].nodes.forEach((n, id) => {
+    if (n.op === 'const' || gs.some(g => !g.nodes[id] || !g.nodes[id].shape)) return;
+    const [y0, y1, y2] = gs.map(g => TC.size(g.nodes[id].shape)), [x0, x1, x2] = SAMPLES;
+    const d1 = (y1 - y0) / (x1 - x0), d2 = (y2 - y1) / (x2 - x1), c2 = (d2 - d1) / (x2 - x0), c1 = d1 - c2 * (x0 + x1);
+    const c = [y0 - c1 * x0 - c2 * x0 * x0, c1, c2].map(Math.round);
+    // the largest count wins; between equal counts, a tensor the program names (p, not %5)
+    const cmp = !big ? 1 : c[2] - big.c[2] || c[1] - big.c[1] || c[0] - big.c[0] || (n.name && !big.named ? 1 : 0);
+    if (cmp > 0) big = {c, name: TC.label(gs[0], id), named: !!n.name};
+  });
+  if (!big || (big.c[1] <= 0 && big.c[2] <= 0)) return {err: L.fitFail};
+  // the largest size whose count stays below 2^31, by bisection with a bounded number of steps
+  const cnt = x => big.c[0] + big.c[1] * x + big.c[2] * x * x;
+  let lo = 0, hi = 2 ** 31, it = 0;
+  while (hi - lo > 1 && it++ < 64) { const m = Math.floor((lo + hi) / 2); if (cnt(m) < 2 ** 31) lo = m; else hi = m; }
+  if (hi - lo > 1 || lo < 2) return {err: L.fitFail};
+  const term = (k, p) => k === 0 ? '' : (k === 1 ? '' : k + '·') + s + (p === 2 ? '²' : '');
+  const cntS = [term(big.c[2], 2), term(big.c[1], 1), big.c[0] ? String(big.c[0]) : ''].filter(Boolean).join(' + ').replace(/\+ -/g, '− ');
+  // the slider runs the program on the page: it stops where the largest tensor would pass 4 million elements
+  let runMax = 0; for (let x = 2; x <= 64; x++) if (cnt(x) <= 2 ** 22) runMax = x;
+  return {s, exprs, html, fn, lim: lo, big: big.name, cnt: cntS, runMax};
 }
 let hp = 0, SY = null;
 const src = $('src'); src.value = PRE[0];
@@ -151,13 +174,15 @@ function heroBuild() {
   m.className = 'ok'; m.textContent = L.ok(SY.s, SY.exprs.length);
   $('hCode').innerHTML = `<code>${SY.html}</code>`;
   $('hRl').textContent = L.run(SY.s);
-  $('hG').innerHTML = L.guards(SY.s, nf(SY.lim)).map(x => `<li>${esc(x)}</li>`).join('');
+  $('hG').innerHTML = L.guards(SY.s, nf(SY.lim), SY.big, SY.cnt).map(x => `<li>${esc(x)}</li>`).join('');
   const ex = [...new Map(SY.exprs.map(x => [x.e, x])).values()].map(x => `<code>${esc(x.e)}</code>`);
   $('symL').innerHTML = ex.length > 1 ? ex.slice(0, -1).join(', ') + (ru ? ' и ' : ' and ') + ex[ex.length - 1] : ex.join('');
+  const r = $('hR'); r.max = Math.max(2, SY.runMax); if (+r.value > +r.max) r.value = r.max;
   heroRun();
 }
 function heroRun() {
   if (!SY || SY.err) return;
+  if (!SY.runMax) { $('hC').textContent = L.tooBig; kvs($('hK'), []); return; }
   const v = +$('hR').value; $('hRv').textContent = v;
   const g = TC.compile(subst(src.value, SY.s, v)), inp = TC.sample(g, 3), ins = g.nodes.filter(n => n.op === 'input' || n.op === 'param').map(n => inp[n.name]);
   const ref = TC.run(g, inp), got = SY.fn(v, ...ins), spec = TC.compileJS(prepare(g)).fn(...ins);

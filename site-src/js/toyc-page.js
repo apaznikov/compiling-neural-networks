@@ -20,6 +20,8 @@ const L = ru ? {
   presets: ['Полносвязный слой', 'Двухслойная сеть', 'Нормализация слоя', 'Голова внимания', 'С ошибкой'],
   stale: m => `Ошибка: ${m}. Граф и числа ниже относятся к последней программе, которую удалось разобрать.`,
   parMissing: 'Записи toyc_parity в этой сборке нет, поэтому таблица пуста.', yes: 'да', no: 'нет',
+  smGate: 'Число ядер после слияния для attention и mlp следует из ответа на <a href="fusion.html#p-softmax">вопрос «Предскажите» главы 5</a> о softmax; эти числа появятся здесь, когда вы на него ответите.',
+  kinds: {id: 'имя', num: 'число', op: 'оператор', kw: 'ключевое слово'}, treeS: t => `Дерево со всеми скобками: ${t}`, notCalled: 'ещё не вызвано', missing: 'нет',
   lnGate: 'Число ядер после слияния для layernorm — ответ на <a href="workshop.html#p-ln">вопрос «Предскажите» главы 16</a>; оно появится здесь, когда вы на него ответите.',
 } : {
   nodes: 'operations in the graph', inputs: 'inputs and weights', flops: 'floating-point operations', kern: 'kernels without fusion',
@@ -34,16 +36,18 @@ const L = ru ? {
   presets: ['Dense layer', 'Two-layer MLP', 'Layer norm', 'Attention head', 'With a mistake'],
   stale: m => `Error: ${m}. The graph and the numbers below belong to the last program that compiled.`,
   parMissing: 'The record toyc_parity is missing from this build, so the table is empty.', yes: 'yes', no: 'no',
+  smGate: 'The fused kernel counts of attention and mlp follow from the answer to <a href="fusion.html#p-softmax">the Predict of chapter 5</a> about softmax; they appear here once you have answered it.',
+  kinds: {id: 'name', num: 'number', op: 'operator', kw: 'keyword'}, treeS: t => `Tree, fully bracketed: ${t}`, notCalled: 'not called yet', missing: 'missing',
   lnGate: 'The fused kernel count of layernorm is the answer to <a href="workshop.html#p-ln">the Predict of chapter 16</a>; it appears here once you have answered it.',
 };
 const PRE = [
-`# one dense layer
+`${ru ? '# один полносвязный слой' : '# one dense layer'}
 input x[64, 128]
 param W[128, 256]
 param b[256]
 h = relu(x @ W + b)
 output h`,
-`# a two-layer perceptron
+`${ru ? '# двухслойный перцептрон' : '# a two-layer perceptron'}
 input x[32, 64]
 param W1[64, 128]
 param b1[128]
@@ -51,7 +55,7 @@ param W2[128, 10]
 h = gelu(x @ W1 + b1)
 y = softmax(h @ W2, axis=1)
 output y`,
-`# layer normalisation over each row
+`${ru ? '# нормализация слоя по каждой строке' : '# layer normalisation over each row'}
 input x[64, 256]
 param g[256]
 param s[256]
@@ -60,34 +64,52 @@ d = x - mu
 v = mean(d * d, axis=1)
 y = d / sqrt(v + 0.00001) * g + s
 output y`,
-`# one attention head
+`${ru ? '# одна голова внимания' : '# one attention head'}
 input q[64, 32]
 input k[64, 32]
 input v[64, 32]
 p = softmax(q @ k.T * 0.17677, axis=1)
 o = p @ v
 output o`,
-`# W has the wrong shape
+`${ru ? '# у W неверная форма' : '# W has the wrong shape'}
 input x[64, 128]
 param W[256, 128]
 h = relu(x @ W)
 output h`];
+
+/* The toy compiler reports errors in English, word for word as its Python twin does (programs/toyc/parity.py
+   compares them), so the Russian page keeps the message and adds a translation under it. */
+const RUMSG = [
+  [/^line (\d+): /, 'строка $1: '], [/(^|: )expected (.+)$/, '$1ожидалось $2'], [/a dimension must be a positive integer/, 'размер должен быть целым положительным числом'],
+  [/the expression ends too early/, 'выражение обрывается слишком рано'], [/unexpected '(.+)' at the end of the line/, "лишнее '$1' в конце строки"],
+  [/unexpected '(.+)'/, "неожиданное '$1'"], [/a line starts with a name, not '(.+)'/, "строка начинается с имени, а не с '$1'"],
+  [/output needs a name/, 'у output должно быть имя'], [/(\w+) needs a name/, 'у $1 должно быть имя'],
+  [/shapes \[(.+?)\] and \[(.+?)\] do not broadcast/, 'формы [$1] и [$2] не расширяются друг к другу'],
+  [/@ multiplies two matrices/, '@ умножает две матрицы'], [/@: \[(.+?)\] times \[(.+?)\]: inner sizes (\d+) and (\d+) differ/, '@: [$1] на [$2]: внутренние размеры $3 и $4 не совпадают'],
+  [/\.T needs a matrix/, '.T применяется только к матрице'], [/axis (\S+) is out of range/, 'ось $1 вне допустимого диапазона'],
+  [/unknown operation (.+)$/, 'неизвестная операция $1'], [/unknown function (.+)$/, 'неизвестная функция $1'], [/(\S+) is not defined/, '$1 не определено'],
+  [/(\S+) takes one tensor and axis=/, '$1 принимает один тензор и axis='], [/(\S+) takes one tensor/, '$1 принимает один тензор'],
+  [/matmul takes two tensors/, 'matmul принимает два тензора'], [/(\S+) is defined twice/, '$1 определено дважды']];
+const ruMsg = m => { let r = m, hit = 0; for (const [a, b] of RUMSG) if (a.test(r)) { r = r.replace(a, b); hit++; } return hit > 1 || !/^line/.test(m) ? r : null; };
+const errHTML = m => { const t = ru && ruMsg(m); return esc(m) + (t ? `<br><span class="m">${esc('По-русски: ' + t)}</span>` : ''); };
 
 let G0 = null, pick = null;
 const src = $('src');
 src.value = PRE[0];
 seg($('pre'), L.presets, 0, i => { src.value = PRE[i]; pick = null; rebuild(); });
 
+/* #msg is the editor's one live message (aria-describedby of the editor): it is written only when its text changes,
+   so that keystrokes that leave it the same are not announced again */
+function setMsg(cls, html) { const m = $('msg'); if (m._v === cls + html) return; m._v = cls + html; m.className = cls; m.innerHTML = html; }
 function rebuild() {
-  const m = $('msg');
   try {
     G0 = TC.compile(src.value);
-    m.className = 'ok'; m.textContent = L.ok(src.value.split('\n').length);
+    setMsg('ok', esc(L.ok(src.value.split('\n').length))); src.setAttribute('aria-invalid', 'false');
     $('gS').hidden = true; $('gF').classList.remove('old'); $('kv').classList.remove('old');
   } catch (e) {
-    m.className = 'err'; m.textContent = e.message;
+    setMsg('err', errHTML(e.message)); src.setAttribute('aria-invalid', 'true');
     // the graph on screen is the last program that compiled: say so where the reader is looking, and grey it
-    if (G0) { $('gS').textContent = L.stale(e.message); $('gS').hidden = false; $('gF').classList.add('old'); $('kv').classList.add('old'); }
+    if (G0) { $('gS').textContent = L.stale((ru && ruMsg(e.message)) || e.message); $('gS').hidden = false; $('gF').classList.add('old'); $('kv').classList.add('old'); }
     return;
   }
   if (pick !== null && pick >= G0.nodes.length) pick = null;
@@ -109,12 +131,18 @@ function drawAll() {
 }
 function fmtBig(x) { return x >= 1e9 ? nf(x / 1e9, 2) + (ru ? ' млрд' : ' G') : x >= 1e6 ? nf(x / 1e6, 1) + (ru ? ' млн' : ' M') : nf(x); }
 function inspect() {
-  const el = $('insp');
-  if (pick === null) { el.textContent = L.pick; return; }
+  const el = $('insp');   // a live region: rewritten only when the picked node or its text changes
+  const put = h => { if (el._v !== h) { el._v = h; el.innerHTML = h; } };
+  if (pick === null) { put(esc(L.pick)); return; }
   const n = G0.nodes[pick], us = G0.nodes.filter(u => u.args.includes(pick)).map(u => `%${u.id} (${u.op})`);
   const line = src.value.split('\n')[n.line - 1] || '';
-  el.innerHTML = `<b>%${n.id} = ${esc(n.op)}${n.args.length ? ' ' + n.args.map(a => '%' + a).join(', ') : ''}</b><br>${L.shape} [${n.shape.join(', ')}]${n.name ? ` · <code>${esc(n.name)}</code>` : ''}<br>${L.from} ${n.line}: <code>${esc(line.trim())}</code><br>${L.users}: ${us.length ? us.join(', ') : (G0.outputs.includes(pick) ? L.out : L.none)}`;
+  put(`<b>%${n.id} = ${esc(n.op)}${n.args.length ? ' ' + n.args.map(a => '%' + a).join(', ') : ''}</b><br>${L.shape} [${n.shape.join(', ')}]${n.name ? ` · <code>${esc(n.name)}</code>` : ''}<br>${L.from} ${n.line}: <code>${esc(line.trim())}</code><br>${L.users}: ${us.length ? us.join(', ') : (G0.outputs.includes(pick) ? L.out : L.none)}`);
 }
+/* on one column (900 px and narrower) the inspector would sit above the graph that is being tapped, out of view:
+   there it moves to just under the graph, and back beside the text on wider screens */
+const insHome = $('insp').previousElementSibling, narrow = matchMedia('(max-width: 900px)');
+function placeInsp() { const box = $('insp'), panel = $('g2F').closest('.panel'); if (narrow.matches) { if (box.previousElementSibling !== panel) panel.after(box); } else if (box.previousElementSibling !== insHome) insHome.after(box); }
+narrow.addEventListener('change', () => safe(placeInsp)); safe(placeInsp);
 const ro = new ResizeObserver(() => safe(drawAll));
 ro.observe($('gF')); ro.observe($('g2F'));
 safe(rebuild);
@@ -129,7 +157,7 @@ safe(() => {
 const EC = [['matmul(x, W)', '64×256'], ['add(t1, b)', '64×256'], ['relu(t2)', '64×256'], ['matmul(h, W2)', '64×10'], ['softmax(t4)', '64×10']];
 let ei = 0;
 function eager() {
-  $('eg').innerHTML = EC.map((c, i) => `<div class="${i < ei - 1 ? '' : i === ei - 1 ? 'now' : 'fut'}"><span>${i < ei ? esc(c[0]) : '?'}</span><span>${i < ei ? (ru ? 'в память: ' : 'to memory: ') + c[1] : ''}</span></div>`).join('');
+  $('eg').innerHTML = EC.map((c, i) => `<div class="${i < ei - 1 ? '' : i === ei - 1 ? 'now' : 'fut'}"><span>${i < ei ? esc(c[0]) : `<span aria-hidden="true">?</span><span class="vh">${L.notCalled}</span>`}</span><span>${i < ei ? (ru ? 'в память: ' : 'to memory: ') + c[1] : ''}</span></div>`).join('');
   $('egC').textContent = ei === 0 ? L.eagerStart : ei < EC.length ? L.eagerStep(ei, EC.length) : L.eagerDone;
   $('egN').disabled = ei >= EC.length;
 }
@@ -150,14 +178,25 @@ function tree(e) {
   const kw = Object.entries(e.kw || {}).map(([k, v]) => `${k}=${v}`).join(' ');
   return `<span class="nd"><span class="lb call">${esc(e.f)}${kw ? ' ' + esc(kw) : ''}</span><span class="ch">${e.args.map(tree).join('')}</span></span>`;
 }
+/* the tree as one line with every binary operation in brackets, read by a screen reader instead of the drawing */
+function brk(e, top) {
+  if (!e) return '';
+  if (e.k === 'num' || e.k === 'name') return String(e.v);
+  if (e.k === 'un') return '−' + brk(e.a);
+  if (e.k === 'bin') { const t = `${brk(e.a)} ${{add: '+', sub: '−', mul: '*', div: '/', matmul: '@'}[e.op]} ${brk(e.b)}`; return top ? t : `(${t})`; }
+  const kw = Object.entries(e.kw || {}).map(([k, v]) => `${k}=${v}`);
+  return `${e.f}(${[...e.args.map(a => brk(a, true)), ...kw].join(', ')})`;
+}
 function tokens() {
   const v = $('tl').value;
   const ts = TC.lex(v).filter(t => t.t !== 'nl' && t.t !== 'eof');
-  $('tt').innerHTML = ts.map(t => `<span class="${t.t === 'id' && KW.has(t.v) ? 'kw' : t.t}">${esc(String(t.v))}</span>`).join('');
+  $('tt').innerHTML = ts.map(t => { const k = t.t === 'id' && KW.has(t.v) ? 'kw' : t.t; return `<span class="${k}">${esc(String(t.v))}<span class="vh"> (${L.kinds[k] || L.kinds.op}) </span></span>`; }).join('');
+  const say = x => { const el = $('taS'); if (el._v !== x) { el._v = x; el.textContent = x; } };
   try {
     const st = TC.parse(v)[0];
+    say(st && st.k === 'let' ? L.treeS(`${st.name} = ${brk(st.e, true)}`) : '');
     $('ta').innerHTML = st && st.k === 'let' ? `<span class="nd"><span class="lb">${esc(st.name)} =</span><span class="ch">${tree(st.e)}</span></span>` : `<span class="m">${ru ? 'Строка без выражения.' : 'A line without an expression.'}</span>`;
-  } catch (e) { $('ta').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  } catch (e) { $('ta').innerHTML = `<div class="err">${errHTML(e.message)}</div>`; say((ru && ruMsg(e.message)) || e.message); }
 }
 $('tl').addEventListener('input', () => safe(tokens));
 safe(tokens);
@@ -169,7 +208,7 @@ function bcast() {
   if (!a.length || !b.length || [...a, ...b].some(x => !Number.isInteger(x) || x < 1) || a.length > 4 || b.length > 4) { $('bo').innerHTML = ''; $('boC').textContent = L.bparse; return; }
   const n = Math.max(a.length, b.length), pa = Array(n - a.length).fill(null).concat(a), pb = Array(n - b.length).fill(null).concat(b);
   let bad = -1; const r = pa.map((x, i) => { const y = pb[i], X = x ?? 1, Y = y ?? 1; if (X !== Y && X !== 1 && Y !== 1) { if (bad < 0) bad = i; return null; } return Math.max(X, Y); });
-  const cell = (v, other, i) => v === null ? '<span class="c e">·</span>' : `<span class="c${bad === i ? ' bad' : (v === 1 && (other ?? 1) !== 1) ? ' one' : ''}">${v}</span>`;
+  const cell = (v, other, i) => v === null ? `<span class="c e"><span aria-hidden="true">·</span><span class="vh">${L.missing}</span></span>` : `<span class="c${bad === i ? ' bad' : (v === 1 && (other ?? 1) !== 1) ? ' one' : ''}">${v}</span>`;
   const pad = k => Array(4 - n).fill('<span></span>').join('') + k;
   $('bo').innerHTML = `<div class="r"><span>a</span>${pad(pa.map((v, i) => cell(v, pb[i], i)).join(''))}</div><div class="r"><span>b</span>${pad(pb.map((v, i) => cell(v, pa[i], i)).join(''))}</div><div class="r"><span>${L.bres}</span>${pad(r.map((v, i) => v === null ? '<span class="c bad">×</span>' : `<span class="c res">${v}</span>`).join(''))}</div>`;
   $('boC').textContent = bad >= 0 ? L.bbad(bad) : L.bok(r.join(', '));
@@ -180,10 +219,13 @@ safe(bcast);
 /* live run: interpreter against generated JS */
 $('rb').textContent = L.run;
 function showCode() { if (!G0) return; $('rc').textContent = TC.codegenJS(TC.unfused(TC.decompose(G0).g)); }
+/* while running, the button is aria-disabled rather than disabled, so the keyboard focus stays on it */
 $('rb').onclick = () => {
+  const btn = $('rb');
+  if (btn.getAttribute('aria-disabled') === 'true') return;
   if (!G0) { $('rC').textContent = L.fixFirst; return; }
-  $('rb').disabled = true; $('rb').textContent = L.running;
-  setTimeout(() => safe(() => {
+  btn.setAttribute('aria-disabled', 'true'); btn.textContent = L.running;
+  setTimeout(() => { try { safe(() => {
     const g = G0, inp = TC.sample(g, 3), gu = TC.unfused(TC.decompose(g).g), {src: code, fn} = TC.compileJS(gu);
     const args = gu.nodes.filter(n => n.op === 'input' || n.op === 'param').map(n => inp[n.name]);
     const ref = TC.run(g, inp), got = fn(...args), d = TC.maxDiff(ref, got);
@@ -192,8 +234,7 @@ $('rb').onclick = () => {
     $('rk').innerHTML = [[fmtT(ti), L.tInt], [fmtT(tg), L.tGen], ['×' + nf(ti / tg, 1), L.spd], [ex1(d), L.diff]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
     const nIn = Object.values(inp).reduce((s, a) => s + a.length, 0);
     $('rC').textContent = L.runCap(nf(nIn), ex1(d));
-    $('rb').disabled = false; $('rb').textContent = L.run;
-  }), 30);
+  }); } finally { btn.removeAttribute('aria-disabled'); btn.textContent = L.run; } }, 30);
 };
 function fmtT(s) { return s < 1e-3 ? nf(s * 1e6, 0) + (ru ? ' мкс' : ' µs') : nf(s * 1e3, s < 1e-2 ? 2 : 1) + (ru ? ' мс' : ' ms'); }
 src.addEventListener('input', () => safe(showCode));
@@ -202,8 +243,9 @@ safe(showCode);
 /* recorded: the JavaScript and Python compilers compared (runs/latest/toyc_parity.tsv). Chapter 16's Predict
    (p-ln) asks how many kernels layer norm fuses into; until it is answered (answers are shared across pages) or
    opened anyway, that row's fused count is "?" */
-let lnPeek = false;
-function parity() {
+let lnPeek = false, smPeek = false;
+const SMX = new Set(['attention', 'mlp']);   // their fused counts include softmax's, the answer of chapter 5's Predict
+function parity(focus) {
   const P = G.rec('toyc_parity', 'passes'), O = G.rec('toyc_parity', 'outputs'), C = G.rec('toyc_parity', 'c_run'), E = G.rec('toyc_parity', 'errors'), K = G.rec('toyc_parity', 'compile') || [];
   if (!P) { console.error('record missing: toyc_parity'); $('parE').textContent = L.parMissing; return; }
   const ex = [...new Set(P.map(r => r.example))];
@@ -213,17 +255,20 @@ function parity() {
     const cs = C.filter(r => r.example === e), md = Math.max(...cs.map(r => +r.max_abs_diff));
     const k = v => (cs.find(r => r.variant === v) || {}).kernels;
     const kc = K.find(r => r.example === e), eq = kc && ['kernels_equal', 'cost_equal', 'plan_equal', 'c_equal'].every(f => +kc[f] === 1);
-    const hide = e === 'layernorm' && !lnPeek && !G.answered('p-ln');
+    const hide = (e === 'layernorm' && !lnPeek && !G.answered('p-ln')) || (SMX.has(e) && !smPeek && !G.answered('p-softmax'));
     return `<tr><td><code>${esc(e)}</code></td><td>${ok} / ${ps.length}</td><td>${same ? L.yes : L.no}</td><td>${kc ? (eq ? L.yes : L.no) : '—'}</td><td>${ex1(md)}</td><td>${k('unfused')} → ${hide ? '?' : k('fused')}</td></tr>`;
   }).join('');
-  const hid = ex.includes('layernorm') && !lnPeek && !G.answered('p-ln'), tbl = $('parT').closest('div');
-  if (tbl._note) { tbl._note.remove(); tbl._note = null; }
-  if (hid) {
+  const tbl = $('parW');
+  (tbl._notes || []).forEach(n => n.remove()); tbl._notes = [];
+  const note = (html, open) => {
     const n = document.createElement('p'); n.className = 'gated';
-    n.innerHTML = `<span>${L.lnGate}</span> <button class="btn sm" type="button">${esc(G.t('showAnyway'))}</button>`;
-    n.querySelector('button').onclick = () => { lnPeek = true; safe(parity); };
-    tbl.after(n); tbl._note = n;
-  }
+    n.innerHTML = `<span>${html}</span> <button class="btn sm" type="button">${esc(G.t('showAnyway'))}</button>`;
+    n.querySelector('button').onclick = () => { open(); safe(() => parity(true)); };
+    (tbl._notes.length ? tbl._notes[tbl._notes.length - 1] : tbl).after(n); tbl._notes.push(n);
+  };
+  if (ex.some(e => SMX.has(e)) && !smPeek && !G.answered('p-softmax')) note(L.smGate, () => { smPeek = true; });
+  if (ex.includes('layernorm') && !lnPeek && !G.answered('p-ln')) note(L.lnGate, () => { lnPeek = true; });
+  if (focus) tbl.focus();   // after Show anyway, the keyboard and the screen reader land on what was revealed
   if (E) { const eq = E.filter(r => +r.equal).length;
     $('parE').innerHTML = (ru ? `${eq} из ${E.length} ошибочных программ дают в обоих компиляторах одно и то же сообщение, например: ` : `${eq} of ${E.length} malformed programs give the same error message in both, for example: `) + `<code>${esc(E[1].js_message)}</code>.`; }
 }

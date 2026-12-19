@@ -802,8 +802,9 @@ function guardsOf(S, dynDims) {
     if (i.t.isInt) continue;
     const dd = dynDims && dynDims[i.name] || new Set(), sh = i.t.shape;
     const txt = `check_tensor(L['${i.name}'], float32, size=[${sh.map((n, d) => dd.has(d) ? 'None' : n).join(', ')}])`;
-    gs.push({kind: 'tensor', text: txt, name: i.name, check: f => { const s = f.shapes[i.name]; return !!s && s.length === sh.length && s.every((n, d) => dd.has(d) ? n >= 2 : n === sh[d]); }});
-    dd.forEach(d => gs.push({kind: 'dyn', text: `2 <= L['${i.name}'].size()[${d}]`, check: () => true}));
+    // check_tensor accepts any size on a dynamic dimension; the size's own guard (2 <= size) is the one that fails for 0 or 1
+    gs.push({kind: 'tensor', text: txt, name: i.name, check: f => { const s = f.shapes[i.name]; return !!s && s.length === sh.length && s.every((n, d) => dd.has(d) || n === sh[d]); }});
+    dd.forEach(d => gs.push({kind: 'dyn', text: `2 <= L['${i.name}'].size()[${d}]`, check: f => { const s = f.shapes[i.name]; return !!s && s[d] >= 2; }}));
   }
   return gs.concat(S.guards);
 }
@@ -907,6 +908,8 @@ const L = ru ? {
   first: 'первый вызов', failed: g => `не выполнено охранное условие ${g}`, newBranch: 'новая ветвь: продолжение ещё не компилировалось',
   trOk: 'верно', trBad: d => `неверно: расхождение ${d}`, trErr: 'ошибка формы', trFirst: 'трассировка',
   gsK: (n, c) => `Элементов в кэше: ${n}; компиляций: ${c}.`, gsCache: 'Кэш (элементы и их охранные условия)',
+  mdErr: 'ошибка компиляции', mdWhy: 'размер 1 специализируется, а mark_dynamic по текущей документации PyTorch «Dynamic Shapes» (новее записанной версии) в таком случае завершается ошибкой; maybe_mark_dynamic специализировал бы размер без ошибки',
+  zero: 'размер 0 виджет не моделирует', zeroDy: 'не моделируется',
   exP: ['слой со смещением', 'if по форме', 'сумма двух входов'], exStatic: 'статический',
   exOk: 'Экспорт пройдёт: все охранные условия выполняются на всём диапазоне.', exBad: n => `Экспорт откажет: ${n} ${pl(n, 'нарушение', 'нарушения', 'нарушений')} ограничений.`,
   exRange: 'диапазоны', exErr: 'Экспорт не удался: ',
@@ -952,6 +955,8 @@ const L = ru ? {
   first: 'first call', failed: g => `guard failed: ${g}`, newBranch: 'new branch: its continuation was never compiled',
   trOk: 'right', trBad: d => `wrong: off by ${d}`, trErr: 'shape error', trFirst: 'traced',
   gsK: (n, c) => `Cache entries: ${n}; compilations: ${c}.`, gsCache: 'The cache (entries and their guards)',
+  mdErr: 'compile error', mdWhy: 'size 1 is specialised, and the current PyTorch documentation "Dynamic Shapes" (newer than the recorded version) says mark_dynamic fails when its dimension gets specialised; maybe_mark_dynamic would specialise it without an error',
+  zero: 'this widget does not model size 0', zeroDy: 'not modelled',
   exP: ['layer with a bias', 'if on a shape', 'sum of two inputs'], exStatic: 'static',
   exOk: 'Export succeeds: every guard holds over the whole range.', exBad: n => `Export fails: ${n} constraint violation${n === 1 ? '' : 's'}.`,
   exRange: 'ranges', exErr: 'Export failed: ',
@@ -968,15 +973,15 @@ const PRE = [
     return softmax(h @ W2, axis=1)`, 'randn(8, 64), randn(64, 128), randn(128, 10)'],
 [`def model(x, W):
     h = relu(x @ W)
-    if h.sum() > 100:      # depends on the data
+    if h.sum() > 100:      # ${ru ? 'зависит от данных' : 'depends on the data'}
         h = h / 2
     return tanh(h)`, 'randn(8, 64), randn(64, 32)'],
 [`def model(x, W):
     h = x @ W
-    if x.shape[0] > 4:     # depends on a shape
+    if x.shape[0] > 4:     # ${ru ? 'зависит от формы' : 'depends on a shape'}
         h = relu(h)
     return h`, 'randn(8, 64), randn(64, 32)'],
-[`n = 3                      # a global
+[`n = 3                      # ${ru ? 'глобальная переменная' : 'a global'}
 
 def model(x, W):
     h = x
@@ -985,7 +990,7 @@ def model(x, W):
     return h`, 'randn(8, 32), randn(32, 32)'],
 [`def model(x, W):
     h = relu(x @ W)
-    s = h.sum().item()     # a Python float
+    s = h.sum().item()     # ${ru ? 'число float в Python' : 'a Python float'}
     print("sum", s)
     return h / s`, 'randn(8, 64), randn(64, 32)'],
 [`def model(x, W):
@@ -1034,9 +1039,11 @@ function run() {
   // segments strip
   const parts = [];
   if (mode === 0) parts.push(`<span class="sg none">${L.noGraph}</span>`);
+  // while p-trace is open, the trace's operation and warning counts would give its answer away (the division is recorded)
+  const hid = trHidden();
   r.segs.forEach((S, i) => {
     const nops = S.g.nodes.filter(n => n.op !== 'input' && n.op !== 'const').length;
-    parts.push(`<button class="btn sg${i === pick ? ' on' : ''}" data-i="${i}" type="button">${L.graph(i + 1)} · ${L.ops(nops)}</button>`);
+    parts.push(`<button class="btn sg${i === pick ? ' on' : ''}" data-i="${i}" type="button">${L.graph(i + 1)} · ${L.ops(hid ? '?' : nops)}</button>`);
     if (S.brk) parts.push(`<span class="sg br" title="${esc(S.brk.reason)}">${L.brk} · ${S.brk.line}</span>`);
   });
   if (r.error) parts.push(`<span class="sg er">✕ ${r.error.line || ''}</span>`);
@@ -1046,7 +1053,7 @@ function run() {
   const ops = r.segs.reduce((s, S) => s + S.g.nodes.filter(n => n.op !== 'input' && n.op !== 'const').length, 0);
   const guards = mode === 4 ? r.segs.reduce((s, S) => s + S.guardsAll.length, 0) : 0;
   const att = r.events.filter(e => ['warn', 'bake', 'break', 'side', 'viol'].includes(e.kind)).length + (r.error ? 1 : 0);
-  $('kv').innerHTML = [[mode ? ops : r.launched.length + '*', L.kv[0]], [r.segs.length, L.kv[1]], [mode === 4 ? guards : '—', L.kv[2]], [att, L.kv[3]]].map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('');
+  $('kv').innerHTML = [[hid ? '?' : mode ? ops : r.launched.length + '*', L.kv[0]], [r.segs.length, L.kv[1]], [mode === 4 ? guards : '—', L.kv[2]], [hid ? '?' : att, L.kv[3]]].map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('');
   listing(r);
   irShow();
   safe(dyShow);
@@ -1195,25 +1202,25 @@ function dyShow() {
   const ins = S => S.inputs.map(i => i.name).join(', ');
   const outs = S => S.g.outputs.map(o => S.g.nodes[o].name || `t${o}`);
   const pad = (a, c) => a + ' '.repeat(Math.max(2, 40 - a.length)) + '# ' + c;
-  const lineW = ru ? 'строка' : 'line';
+  const lineW = ru ? 'строка' : 'line', grW = ru ? 'граф' : 'graph';
   if (!r.breaks.length) {
     out.push(pad(`    return __compiled_graph_1(${ins(r.segs[0] || {inputs: []})})`, L.dyNone));
     $('dyP').textContent = out.join('\n'); return;
   }
   for (let bi = 0; bi < r.breaks.length; bi++) {
     const b = r.breaks[bi], S = r.segs.find(x => x.brk && x.brk.line === b.line), text = (lines[b.line - 1] || '').trim();
-    if (S) out.push(pad(`    ${outs(S).map((o, i) => b.kind === 'jump' && i === 0 ? '__c' : o).join(', ')} = __compiled_graph_${S.index + 1}(${ins(S)})`, `graph ${S.index + 1}`));
+    if (S) out.push(pad(`    ${outs(S).map((o, i) => b.kind === 'jump' && i === 0 ? '__c' : o).join(', ')} = __compiled_graph_${S.index + 1}(${ins(S)})`, `${grW} ${S.index + 1}`));
     if (b.kind === 'jump') {
       const t = r.segs.find(x => x.key === `L${b.line}:true`), f = r.segs.find(x => x.key === `L${b.line}:false`);
       out.push(pad('    if __c:', `${lineW} ${b.line}: ${text}`));
-      out.push(pad(`        return __resume_${b.line}_true(${t ? ins(t) : '…'})`, t ? `graph ${t.index + 1}` : L.dyFirst));
-      out.push(pad(`    return __resume_${b.line}_false(${f ? ins(f) : '…'})`, f ? `graph ${f.index + 1}` : L.dyFirst));
+      out.push(pad(`        return __resume_${b.line}_true(${t ? ins(t) : '…'})`, t ? `${grW} ${t.index + 1}` : L.dyFirst));
+      out.push(pad(`    return __resume_${b.line}_false(${f ? ins(f) : '…'})`, f ? `${grW} ${f.index + 1}` : L.dyFirst));
       break;
     }
     out.push(pad(`    ${text}`, `Python, ${lineW} ${b.line}`));
     if (bi === r.breaks.length - 1) {
       const nx = r.segs.find(x => x.key === `L${b.line}`);
-      out.push(nx ? pad(`    return __resume_${b.line}(${ins(nx)})`, `graph ${nx.index + 1}`) : '    …');
+      out.push(nx ? pad(`    return __resume_${b.line}(${ins(nx)})`, `${grW} ${nx.index + 1}`) : '    …');
     }
   }
   $('dyP').textContent = out.join('\n');
@@ -1238,6 +1245,8 @@ function gsReset() {
 /* one call under torch.compile: run Dynamo's capture on these inputs, then for each graph it
    produces look up the cache entries at that code location and test their guards */
 function gsCall(B, vary) {
+  // size 0 is outside the model: say so instead of running some other size
+  if (B === 0) { gsCalls.push({B, vary, steps: [], zero: true}); gsRender(); return; }
   let src = GSP[gsP][0];
   if (vary && gsP === 3) src = src.replace('n = 3', 'n = 4');
   const argv = C.evalArgs(GSP[gsP][1](B), C.rng(11 + B), () => 0);
@@ -1245,7 +1254,9 @@ function gsCall(B, vary) {
   const r = C.capture(src, '', 'dynamo', {argv});
   const eager = C.capture(src, '', 'eager', {argv});
   const row = {B, vary, steps: []};
-  for (const S of r.segs) {
+  // sizes 0 and 1 are specialised; a dimension marked with mark_dynamic that gets specialised is an error
+  if (gsS === 2 && B < 2) row.steps.push({kind: 'mdfail', why: L.mdWhy});
+  for (const S of row.steps.length ? [] : r.segs) {
     const key = S.key, ents = gsCache.get(key) || [];
     const f = S.facts;
     let hit = -1, why = '';
@@ -1261,10 +1272,10 @@ function gsCall(B, vary) {
     if (gsS === 2) { const x = S.inputs.find(i => i.name === 'x'); if (x) dyn.x = new Set([0]); }
     if (gsS === 0 && gsFrame.has(key)) {
       const prev = gsFrame.get(key);
-      for (const i of S.inputs) { const p = prev[i.name]; if (!p) continue; const d = new Set(prev.dyn[i.name] || []); i.t.shape.forEach((n, k) => { if (p[k] !== n) d.add(k); }); if (d.size) dyn[i.name] = d; }
+      for (const i of S.inputs) { const p = prev[i.name]; if (!p) continue; const d = new Set(prev.dyn[i.name] || []); i.t.shape.forEach((n, k) => { if (p[k] !== n) d.add(k); }); i.t.shape.forEach((n, k) => { if (n < 2) d.delete(k); }); if (d.size) dyn[i.name] = d; }
     }
     if (!gsFrame.has(key)) gsFrame.set(key, {...f.shapes, dyn: {}});
-    Object.keys(dyn).forEach(k => { gsFrame.get(key).dyn[k] = [...dyn[k]]; });
+    Object.keys(dyn).forEach(k => { gsFrame.get(key).dyn[k] = [...new Set([...(gsFrame.get(key).dyn[k] || []), ...dyn[k]])]; });
     const guards = C.guardsOf(S, dyn);
     // decisions made on sizes that are now symbolic become guards of their own
     const dynSet = new Set(Object.entries(dyn).flatMap(([k, s]) => [...s].map(d => k + ':' + d)));
@@ -1295,9 +1306,9 @@ function depsOf(e, out = new Set()) { if (e.k === 'dim') out.add(e.ph + ':' + e.
 function gsRender() {
   const th = L.gsTh;
   const rows = gsCalls.map((r, i) => {
-    const dy = r.steps.map(s => s.kind === 'hit' ? `<span class="hit">${L.hit(s.k)}</span>` : s.kind === 'limit' ? `<span class="cmp">${L.limit}</span>` : `<span class="cmp">${s.kind === 'recomp' ? L.recomp : L.comp} → ${s.k}</span>`).join('<br>');
-    const why = r.steps.map(s => s.kind === 'hit' ? '' : s.why ? L.failed(s.why) : s.kind === 'new' ? L.newBranch : i === 0 ? L.first : '').filter(Boolean).join('; ');
-    const tr = r.tr === 'first' ? L.trFirst : r.tr === 'ok' ? `<span class="hit">${L.trOk}</span>` : r.tr === 'err' ? `<span class="cmp">${L.trErr}</span>` : `<span class="cmp">${L.trBad(nf(r.tr, 3))}</span>`;
+    const dy = r.zero ? L.zeroDy : r.steps.map(s => s.kind === 'hit' ? `<span class="hit">${L.hit(s.k)}</span>` : s.kind === 'limit' ? `<span class="cmp">${L.limit}</span>` : s.kind === 'mdfail' ? `<span class="cmp">${L.mdErr}</span>` : `<span class="cmp">${s.kind === 'recomp' ? L.recomp : L.comp} → ${s.k}</span>`).join('<br>');
+    const why = r.zero ? L.zero : r.steps.map(s => s.kind === 'hit' ? '' : s.kind === 'mdfail' ? s.why : s.why ? L.failed(s.why) : s.kind === 'new' ? L.newBranch : i === 0 || s.key === 'entry' ? L.first : '').filter(Boolean).join('; ');
+    const tr = r.zero ? '—' : r.tr === 'first' ? L.trFirst : r.tr === 'ok' ? `<span class="hit">${L.trOk}</span>` : r.tr === 'err' ? `<span class="cmp">${L.trErr}</span>` : `<span class="cmp">${L.trBad(nf(r.tr, 3))}</span>`;
     return `<tr><td class="n" data-l="${th[0]}">${i + 1}</td><td data-l="${th[1]}"><code>x[${r.B}, …]${r.vary ? (gsP === 3 ? ', n = 4' : ' / 10') : ''}</code></td><td data-l="${th[2]}">${dy}</td><td data-l="${th[3]}"><small>${esc(why)}</small></td><td data-l="${th[4]}">${tr}</td></tr>`;
   });
   $('gsT').innerHTML = `<thead><tr>${th.map((h, i) => `<th${i === 0 ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>`;
@@ -1305,7 +1316,7 @@ function gsRender() {
   $('gsK').textContent = L.gsK(ents.length, gsComp);
   $('gsE').innerHTML = [...gsCache.entries()].map(([key, es]) => es.map(e => `<div class="ent"><b>${e.id}</b><span class="m">${key === 'entry' ? 'model' : `resume ${esc(key)}`}</span><ul>${e.guards.map(g => `<li class="${g.kind}">${esc(g.text)}</li>`).join('')}</ul></div>`).join('')).join('');
 }
-$('gsC').addEventListener('click', () => safe(() => gsCall(Math.max(1, Math.min(256, +$('gsB').value || 8)), $('gsV').checked)));
+$('gsC').addEventListener('click', () => safe(() => { const v = $('gsB').value.trim(); gsCall(v === '' ? 8 : Math.max(0, Math.min(256, Math.round(+v) || 0)), $('gsV').checked); }));
 $('gsR').addEventListener('click', () => safe(() => { gsReset(); [4, 8, 16, 7, 33, 8].forEach(B => gsCall(B, false)); }));
 $('gsX').addEventListener('click', () => safe(gsReset));
 safe(() => { gsReset(); [4, 8, 16, 7, 33, 8].forEach(B => gsCall(B, false)); });
@@ -1346,7 +1357,7 @@ function exRun() {
   let txt = '';
   if (S) {
     const g2 = {nodes: S.g.nodes.map(n => ({...n, shape: n.ds ? n.ds.map((e, k) => nm(e) || n.shape[k]) : n.shape})), outputs: S.g.outputs};
-    txt = `# inputs\n${sig}\n# ${L.exRange}\n${ranges || '—'}\n# graph\n${C.ssa(g2)}`;
+    txt = `# ${ru ? 'входы' : 'inputs'}\n${sig}\n# ${L.exRange}\n${ranges || '—'}\n# ${ru ? 'граф' : 'graph'}\n${C.ssa(g2)}`;
   }
   $('exO').textContent = txt;
   const V = $('exV');
@@ -1418,7 +1429,9 @@ function rcTable() {
     return `<tr><td data-l="${th[0]}"><code>${esc(r.setting)}</code></td><td class="n" data-l="${th[1]}">${r.call + 1}</td><td class="n" data-l="${th[2]}">${r.batch}</td><td data-l="${th[3]}">${rc ? `<b class="cmp">${yes}</b>` : no}</td><td data-l="${th[4]}">${m ? `<b class="cmp">${yes}</b>` : no}${m === rc ? '' : ' ≠'}</td></tr>`;
   }).join('');
   $('rcT').innerHTML = `<thead><tr>${th.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody>`;
-  $('rcC').textContent = ru ? `Совпадает ${agree} из ${rows.length} вызовов.` : `${agree} of ${rows.length} calls agree.`;
+  const bs = rows.map(r => +r.batch), lo = Math.min(...bs), hi = Math.max(...bs);
+  $('rcC').textContent = ru ? `Совпадает ${agree} из ${rows.length} вызовов. Запись покрывает пакеты от ${lo} до ${hi}. Размеров 0 и 1 в ней нет. Размер 1 виджет моделирует по документации PyTorch, а размер 0 не моделирует.`
+    : `${agree} of ${rows.length} calls agree. The record covers batch sizes ${lo} to ${hi}. Sizes 0 and 1 are not in it. The widget models size 1 from the PyTorch documentation and leaves size 0 out.`;
 }
 safe(rcTable);
 

@@ -180,7 +180,7 @@ const ids = log => [...new Set(log.map(l => (l.match(/%(\d+)/) || [])[1]).filter
 
 /* ================= hero: the pass stepper ================= */
 const PRE = [
-`# a dense layer written carelessly
+`${ru ? '# небрежно записанный полносвязный слой' : '# a dense layer written carelessly'}
 input x[64, 128]
 param W[128, 256]
 param b[256]
@@ -190,7 +190,7 @@ g = relu(x @ W + b)
 unused = exp(h) - 1
 y = softmax(h + g * 1, axis=1)
 output y`,
-`# layer normalisation over each row
+`${ru ? '# нормализация слоя по каждой строке' : '# layer normalisation over each row'}
 input x[64, 256]
 param g[256]
 param c[256]
@@ -199,8 +199,7 @@ d = x - mu
 v = mean(d * d, axis=1)
 y = d / sqrt(v + 0.00001) * g + c
 output y`,
-`# each layer was written for the other layout,
-# so it is wrapped in transposes
+`${ru ? '# каждый слой записан для другой раскладки,\n# поэтому обёрнут транспонированиями' : '# each layer was written for the other layout,\n# so it is wrapped in transposes'}
 input x[64, 256]
 param W[256, 128]
 param V[128, 64]
@@ -209,7 +208,7 @@ b = (sigmoid(a.T) * 2).T
 h = b @ W
 y = (V.T @ h.T).T
 output y`,
-`# one attention head with a stray transpose
+`${ru ? '# одна голова внимания с лишним транспонированием' : '# one attention head with a stray transpose'}
 input x[64, 128]
 param Wq[128, 32]
 param Wk[128, 32]

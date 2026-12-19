@@ -406,13 +406,13 @@ function toLinalg(TC, g0, opt = {}) {
 
 /* ---------- the toy compiler's graph in linalg ---------- */
 const TCP = [
-`# one dense layer
+`${ru ? '# один полносвязный слой' : '# one dense layer'}
 input x[64, 128]
 param W[128, 256]
 param b[256]
 h = relu(x @ W + b)
 output h`,
-`# a two-layer perceptron
+`${ru ? '# двухслойный перцептрон' : '# a two-layer perceptron'}
 input x[32, 64]
 param W1[64, 128]
 param b1[128]
@@ -420,7 +420,7 @@ param W2[128, 10]
 h = gelu(x @ W1 + b1)
 y = softmax(h @ W2, axis=1)
 output y`,
-`# layer normalisation over each row
+`${ru ? '# нормализация слоя по каждой строке' : '# layer normalisation over each row'}
 input x[64, 256]
 param g[256]
 param s[256]
@@ -429,7 +429,7 @@ d = x - mu
 v = mean(d * d, axis=1)
 y = d / sqrt(v + 0.00001) * g + s
 output y`,
-`# one attention head
+`${ru ? '# одна голова внимания' : '# one attention head'}
 input q[64, 32]
 input k[64, 32]
 input v[64, 32]

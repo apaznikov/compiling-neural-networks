@@ -45,7 +45,7 @@ h2{font-size:clamp(23px,2.6vw,32px);line-height:1.16;margin-bottom:16px;max-widt
 h3{font:600 19px/1.3 var(--sans);margin:26px 0 8px;text-wrap:balance}
 p,li{max-width:68ch}p{margin:0 0 14px}ul,ol{padding-left:1.3em}li{margin-bottom:4px}
 a{color:var(--sky);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:var(--y)}
-.eyebrow{font:500 14px/1.4 var(--mono);color:var(--r);margin-bottom:14px}.eyebrow::before{content:"// "}
+.eyebrow{font:500 14px/1.4 var(--mono);color:var(--r);margin-bottom:14px}.eyebrow::before{content:"// ";content:"// " / ""}
 .lead{font-size:19px;line-height:1.58}
 .m{color:var(--mut)}.cap{color:var(--mut);font-size:14.5px;line-height:1.55;margin:10px 0 0}
 .lbl{display:block;font:500 13px/1.4 var(--mono);color:var(--mut);margin:0 0 8px}
@@ -67,7 +67,7 @@ pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln2)}
 .top .w{display:flex;gap:6px 22px;align-items:center;padding:12px max(5vw,16px);max-width:none}
 .top .brand{font:600 15px/1.4 var(--head);color:var(--mint);text-decoration:none;margin-right:auto;white-space:nowrap}
-.top .brand::before{content:"%0 = ";color:var(--mut)}
+.top .brand::before{content:"%0 = ";content:"%0 = " / "";color:var(--mut)}
 .top .strip{display:none}
 .top a.lang{font-size:15px;color:var(--ink);text-decoration:none;white-space:nowrap}.top a.lang:hover{color:var(--y)}
 .top span.lang{font:500 13px var(--mono);color:var(--mut);white-space:nowrap}.top span.lang a{color:var(--ink);text-decoration:none}
@@ -174,8 +174,8 @@ td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-
 .map li{max-width:none;margin:0}
 .map a{display:grid;grid-template-columns:4ch minmax(0,1fr);column-gap:1ch;padding:5px 8px;margin:0 -8px;border-radius:8px;color:var(--ink);text-decoration:none}
 .map a:hover{background:var(--pan2)}
-.map .n{font:inherit;grid-row:span 2}.map .n::before{content:"%"}
-.map .t{font-weight:500}.map .d{color:var(--mut);font-size:13.5px}.map .d::before{content:"// "}
+.map .n{font:inherit;grid-row:span 2}.map .n::before{content:"%";content:"%" / ""}
+.map .t{font-weight:500}.map .d{color:var(--mut);font-size:13.5px}.map .d::before{content:"// ";content:"// " / ""}
 .map li:nth-child(6n+1) .n{color:var(--mint)}.map li:nth-child(6n+2) .n{color:var(--r)}.map li:nth-child(6n+3) .n{color:var(--v)}
 .map li:nth-child(6n+4) .n{color:var(--sky)}.map li:nth-child(6n+5) .n{color:var(--y)}.map li:nth-child(6n) .n{color:var(--pink)}
 .map li.now a{background:var(--pan2)}.map li.now .t::after{content:"  ← here";color:var(--mut);font-weight:400}
@@ -243,3 +243,35 @@ html[lang=ru] .map li.now .t::after{content:"  ← здесь"}
 }
 .toc .mins{flex:none;display:inline-flex;align-items:center;color:var(--mut);white-space:nowrap;margin-right:6px;padding-right:12px;border-right:1px solid var(--frame)}
 #cM .min{white-space:nowrap}
+/* the header's chapter menu (a <details>, so it opens without script), the theme button and the language switch */
+.top details.chap{flex:none;display:flex;align-items:center;height:24px}
+.top details.chap>summary{list-style:none;display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:15px;line-height:1.4;color:var(--ink);padding:0 4px;border-radius:8px}
+.top details.chap>summary::-webkit-details-marker{display:none}
+.top details.chap>summary:hover{color:var(--y)}
+.top details.chap[open]>summary{color:var(--y)}
+.top .chapnav{position:absolute;left:0;right:0;top:100%;background:var(--bg);border-bottom:1px solid var(--ln2);box-shadow:0 12px 24px rgba(0,0,0,.25);max-height:calc(100vh - 70px);overflow:auto;padding:10px max(5vw,16px) 14px}
+.top .chapnav ol{list-style:none;margin:0;padding:0;columns:2 300px;column-gap:28px}
+.top .chapnav li{margin:0;break-inside:avoid}
+.top .chapnav a{display:flex;gap:10px;align-items:baseline;min-height:44px;padding:10px 6px;color:var(--ink);text-decoration:none;border-radius:8px;font-size:15.5px;line-height:1.35}
+.top .chapnav a:hover{color:var(--y);background:var(--pan)}
+.top .chapnav a[aria-current]{color:var(--mint);font-weight:600}
+.top .chapnav .n{font:500 13px var(--mono);color:var(--mut);min-width:2.2ch;text-align:right}
+.top .chapnav p{margin:8px 0 0;padding:8px 6px 0;border-top:1px solid var(--ln2);font-size:15px;max-width:none}
+.top .chapnav p a{display:inline-flex;min-height:44px;padding:10px 4px}
+.top .theme-btn{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;margin:-12px -6px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer}
+.top .theme-btn:hover{color:var(--y)}
+.top span.lang a,.top span.lang>span[aria-current]{display:inline-block;min-width:44px;text-align:center}
+.top span.lang>span[aria-current]{color:var(--mut)}
+.top .dot{color:var(--mut)}
+@media(max-width:480px){
+  .top .brand::before{content:none}
+  .top details.chap .cl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .top details.chap>summary{width:44px;justify-content:center}
+  .top span.lang>span[aria-current],.top .dot{display:none}
+  .top span.lang a{margin-inline:0;padding-inline:0}
+}
+@media (pointer: coarse){.toc a{min-width:44px;justify-content:center}.top details.chap>summary{min-height:44px;margin-block:-13px}}
+@media (forced-colors: active){.top .chapnav{border:1px solid CanvasText}}
+/* visually hidden text for screen readers (option separators, token kinds, statuses) */
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}

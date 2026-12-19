@@ -18,7 +18,7 @@
 .tiles li{max-width:none;margin:0}
 .tiles a{display:grid;grid-template-columns:3.4ch minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;margin:0 -8px;border-radius:8px;color:var(--ink);text-decoration:none;height:100%}
 .tiles a:hover{background:var(--pan2)}
-.tiles .n{font:500 14px/1.4 var(--mono)}.tiles .n::before{content:"%"}
+.tiles .n{font:500 14px/1.4 var(--mono)}.tiles .n::before{content:"%";content:"%" / ""}
 .tiles li:nth-child(6n+1) .n{color:var(--mint)}.tiles li:nth-child(6n+2) .n{color:var(--r)}.tiles li:nth-child(6n+3) .n{color:var(--v)}
 .tiles li:nth-child(6n+4) .n{color:var(--sky)}.tiles li:nth-child(6n+5) .n{color:var(--y)}.tiles li:nth-child(6n) .n{color:var(--pink)}
 .tiles .st{font:500 13px/1.4 var(--mono);color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -27,7 +27,7 @@
 
 /* a chapter: the eyebrow names it and links to it, the problems follow in two columns */
 .chs{font:500 14px/1.4 var(--mono);color:var(--r);margin-bottom:14px}
-.chs::before{content:"// "}
+.chs::before{content:"// ";content:"// " / ""}
 .chs a{color:var(--sky)}
 .xg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr));gap:16px;margin-top:22px;align-items:start}
 
@@ -35,6 +35,7 @@
 .xp{background:var(--card);border:1px solid transparent;border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);scroll-margin-top:120px;--halo:var(--card)}
 .xp.done{border-color:color-mix(in srgb,var(--mint) 70%,transparent)}
 .xh{display:flex;gap:12px;align-items:center;margin-bottom:10px;min-height:22px}
+.xh h3{margin:0;font:inherit}
 .xh b{font:600 15px/1 var(--head);color:var(--ink)}
 /* the level: three short ticks, as on the bars of the course; the filled ones in yellow */
 .lv{display:inline-flex;gap:3px;align-items:center}
@@ -95,6 +96,11 @@
 
 @media(max-width:600px){
  .xin label{width:100%;max-width:none}.xin input{width:100%}
+ .tiles a{grid-template-columns:3.4ch minmax(0,1fr) auto}
+}
+/* the predictions table stacks below 720 px, wider than the course's 600, because its four columns overflow at 200 % zoom */
+@media(max-width:720px){
+ .stack.pt thead{display:none}.stack.pt tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln2)}.stack.pt td{display:flow-root;border:0;text-align:start}.stack.pt td::before{content:attr(data-l);float:inline-start;white-space:normal;color:var(--mut);font:12.5px/1.6 var(--mono)}.stack.pt td:empty{display:none}
  .pt .pk{min-width:0}
  .pt{padding:0 14px}
  .pt th,.pt td{padding:3px 0}
@@ -105,7 +111,8 @@
  /* the chapter heads its row; question and answers keep their labels */
  .stack.pt td:first-child{padding:0 0 4px;font-weight:600}
  .stack.pt td:first-child::before{display:none}
- .tiles a{grid-template-columns:3.4ch minmax(0,1fr) auto}
 }
+/* touch screens: the chapter links and the records' "raw record" links are full-height targets */
+@media (pointer: coarse){.chs a,.run .rh a{display:inline-flex;align-items:center;min-height:44px}}
 @media print{.kv div,.kv b{color:#000!important}.act,.tcw,.xin,.opts .btn:not(.right),#xForget{display:none}.xp,.pt{background:#fff;break-inside:avoid}.chs a{color:inherit}}
 pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}

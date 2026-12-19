@@ -258,8 +258,8 @@ function misses(tr, lines) { let m = 0; const d = tr.dist; for (let e = 0; e < d
 /* ---------- presets ---------- */
 const PRE = {
   matmul: [
-    [ru ? 'i j k (как написано)' : 'i j k (as written)', '# the algorithm\'s own order: i, j, k\n'],
-    ['i k j', '# Halide lists reorder innermost first:\n# j innermost, then k, then i outermost\nC.reorder(j, k, i)\n'],
+    [ru ? 'i j k (как написано)' : 'i j k (as written)', (ru ? '# собственный порядок алгоритма: i, j, k\n' : '# the algorithm\'s own order: i, j, k\n')],
+    ['i k j', (ru ? '# Halide перечисляет reorder начиная с внутреннего:\n# j внутренний, затем k, затем i внешний\n' : '# Halide lists reorder innermost first:\n# j innermost, then k, then i outermost\n') + 'C.reorder(j, k, i)\n'],
     ['j k i', 'C.reorder(i, k, j)\n'],
     [ru ? 'тайлы 8×8' : 'tiles 8×8', 'C.tile(j, i, jo, io, ji, ii, 8, 8)\nC.split(k, ko, ki, 8)\nC.reorder(ji, ki, ii, ko, jo, io)\n'],
     [ru ? 'тайлы + метки' : 'tiles + markers', 'C.tile(j, i, jo, io, ji, ii, 8, 8)\nC.split(k, ko, ki, 8)\nC.reorder(ji, ki, ii, ko, jo, io)\nC.vectorize(ji)\nC.unroll(ki)\nC.parallel(io)\n'],
@@ -517,6 +517,7 @@ $('lg').innerHTML = L.legend.map(([k, t]) => `<span><i class="sw ${k}"></i>${t}<
 
 safe(colours);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { colours(); draw(); });
+document.addEventListener('themechange', () => { colours(); draw(); });
 const ro = new ResizeObserver(() => safe(() => { layout(); draw(); }));
 ro.observe(cv.parentElement);
 src.value = texts.matmul;
@@ -647,7 +648,7 @@ safe(() => {
   $('lr').textContent = L.run;
   $('lr').onclick = () => {
     const {a} = sched(); if (!liveRows) return;
-    $('lr').disabled = true; $('lr').textContent = L.running;
+    G.busy($('lr'), true); $('lr').textContent = L.running;
     const ref = reference(a, LIVE).out, res = liveRows.map(() => null);
     let k = 0;
     const next = () => safe(() => {
@@ -657,7 +658,7 @@ safe(() => {
           const b = ok.reduce((p, q) => q.r.t < p.r.t ? q : p), w = ok.reduce((p, q) => q.r.t > p.r.t ? q : p);
           $('lC').textContent = L.liveRes(liveRows[b.i].name, liveRows[w.i].name, nf(w.r.t / b.r.t, 1));
         }
-        $('lr').disabled = false; $('lr').textContent = L.run; return;
+        G.busy($('lr'), false); $('lr').textContent = L.run; return;
       }
       const row = liveRows[k];
       try {

@@ -3,6 +3,8 @@
 Basis (stated on the front page): the English prose of the page at 200 words a minute, plus 1.5 minutes for each
 Predict, 3 for each Think it through, 2 for each interactive panel and 0.5 for each listing or recorded log; rounded up to 5.
 Folded text (<details>) and code are not counted as reading. The Russian pages show the English figure.
+A front page that lists the chapters itself (<!--minutes-->) also gets the number of exercises per level (window.EXLV, from
+the data-lv of each problem on exercises.html), so that it can state the exercises' total in the minutes it gives per level.
 build.py calls apply() on the temporary output folder after both languages are built and before the gates.
 """
 import html
@@ -24,6 +26,13 @@ def minutes(page):
     n_list = body.count('class="codebox') + body.count('class="run"')
     m = words / 200 + 1.5 * n_pred + 3 * n_think + 2 * n_panel + 0.5 * n_list
     return max(5, int(math.ceil(m / 5.0)) * 5)
+
+
+def levels(out):
+    """{level: number of problems} on exercises.html (elements of class "xp" with data-lv); {} when there is no such page."""
+    p = out / "exercises.html"
+    found = re.findall(r'<div class="xp"[^>]*\bdata-lv="(\d)"', p.read_text()) if p.exists() else []
+    return {lv: found.count(lv) for lv in sorted(set(found))}
 
 
 def apply(out, chapters):
@@ -59,5 +68,6 @@ def apply(out, chapters):
                      f'<tbody>{rows}</tbody><tfoot><tr><td></td><td>{lab[4]}</td><td>{tot}</td></tr></tfoot></table>')
             idx.write_text(idx.read_text().replace("<!--contents-->", table))
         if idx.exists() and "<!--minutes-->" in idx.read_text():  # a page script that lists the chapters itself
-            idx.write_text(idx.read_text().replace("<!--minutes-->", "<script>window.MINS=" + json.dumps(mins) + "</script>"))
+            idx.write_text(idx.read_text().replace("<!--minutes-->", "<script>window.MINS=" + json.dumps(mins)
+                                                   + ";window.EXLV=" + json.dumps(levels(out)) + "</script>"))
     return mins

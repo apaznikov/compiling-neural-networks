@@ -20,7 +20,7 @@ const L = ru ? {
   presets: ['Цепочка', 'Слой MLP', 'Нормализация слоя', 'Softmax', 'Голова внимания'],
   sw: ['эпилог', 'пролог', 'поэлементные', 'пересчёт'],
   swT: ['поэлементные операции после matmul входят в его ядро', 'поэлементная операция перед редукцией входит в ядро редукции', 'цепочки поэлементных операций сливаются', 'дешёвое значение с несколькими потребителями считается заново в каждом (расширение этой главы)'],
-  kv: ['ядер', 'байт через память', 'промежуточных', 'флопов'],
+  kv: ['ядер', 'байт через память', 'промежуточных', 'ФЛОП'],
   heroCap: (u, f) => `Без слияния: ${u} ${yader(u)}. Со слиянием: ${f}. Пунктирная рамка — одно ядро; более толстые рёбра внутри рамки — значения, которые остаются в регистрах.`,
   kern: 'ядро', mib: 'МиБ', kib: 'КиБ', b: 'Б',
   chainCap: (s, reg) => `Ускорение ×${s}. ${reg}`,
@@ -39,7 +39,7 @@ const L = ru ? {
   noCand: 'В этой программе нет значений с несколькими потребителями.',
   pas: ['toyc, без слияния', 'toyc, со слиянием', 'toyc, слияние и пересчёт', 'онлайн softmax, два прохода', 'строка целиком в быстрой памяти'],
   rows: 'объёмов строки', lnK: ['toyc: эпилогов после редукции нет', 'эпилог после каждой редукции', 'вся строка в одном ядре'],
-  ns: 'нс', us: 'мкс', ms: 'мс', k: 'тыс.', M: 'млн', G: 'млрд', flops: 'флопов',
+  ns: 'нс', us: 'мкс', ms: 'мс', k: 'тыс.', M: 'млн', G: 'млрд', flops: 'ФЛОП',
   gateA: 'Ядра этой программы отвечают на', gateB: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно', gateK: '?',
   missing: 'Запись gpu_fusion не найдена: записанные значения не показаны.',
 } : {
@@ -72,17 +72,17 @@ const L = ru ? {
 
 /* ---------- the programs ---------- */
 const PRE = [
-`# a chain of cheap elementwise operations
+`${ru ? '# цепочка дешёвых поэлементных операций' : '# a chain of cheap elementwise operations'}
 input x[1024, 2048]
 y = relu(x * 0.5 + 1) * 2 - x
 output y`,
-`# one MLP layer: matmul, bias, gelu
+`${ru ? '# один слой MLP: matmul, смещение, gelu' : '# one MLP layer: matmul, bias, gelu'}
 input x[256, 512]
 param W[512, 512]
 param b[512]
 h = gelu(x @ W + b)
 output h`,
-`# layer normalisation over each row
+`${ru ? '# нормализация слоя по каждой строке' : '# layer normalisation over each row'}
 input x[1024, 2048]
 param g[2048]
 param s[2048]
@@ -91,11 +91,11 @@ d = x - mu
 v = mean(d * d, axis=1)
 y = d / sqrt(v + 0.00001) * g + s
 output y`,
-`# softmax over each row
+`${ru ? '# softmax по каждой строке' : '# softmax over each row'}
 input x[1024, 2048]
 y = softmax(x, axis=1)
 output y`,
-`# one attention head
+`${ru ? '# одна голова внимания' : '# one attention head'}
 input q[256, 64]
 input k[256, 64]
 input v[256, 64]
@@ -187,6 +187,8 @@ const opts = () => ({epilogue: on[0], prologue: on[1], elementwise: on[2], recom
 /* The Softmax program, fused, is the answer to the Predict below the hero (p-softmax), and the attention head holds the
    same softmax. Until it has an answer (common.js fires 'predicted') or the reader opens it, those two programs are
    drawn unfused and their fused counts are '?'. */
+/* a live caption is rewritten only when its text changes: the resize observers redraw the widgets often */
+const say = (el, html) => { if (el._v !== html) { el._v = html; el.innerHTML = html; } };
 const PID = 'p-softmax';
 let gOpen = !document.getElementById(PID) || window.G.answered(PID);
 const heroGated = () => !gOpen && (hp === 3 || hp === 4);
@@ -195,17 +197,19 @@ let hp = 0; const on = [true, true, true, false];
 seg($('hP'), L.presets, hp, i => { hp = i; safe(hero); });
 $('hT').innerHTML = L.sw.map((s, i) => `<button class="btn${on[i] ? ' on' : ''}" type="button" data-i="${i}" aria-pressed="${on[i]}" title="${esc(L.swT[i])}">${esc(s)}</button>`).join('');
 $('hT').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; on[i] = !on[i]; b.classList.toggle('on', on[i]); b.setAttribute('aria-pressed', on[i]); safe(hero); };
+const hGName = $('hG').getAttribute('aria-label');
 function hero() {
   const g = G0[hp], u = TC.unfused(g), f = fuse(g, opts()), cu = TC.cost(u), cf = TC.cost(f);
   if (heroGated()) {
-    fitH($('hF'), u); TC.draw($('hG'), u, {nodeW: 96});
+    fitH($('hF'), u); TC.draw($('hG'), u, {nodeW: 96, kernels: false});
+    $('hG').setAttribute('aria-label', ru ? 'Граф программы до слияния' : "The program's graph before fusion");
     $('hK').innerHTML = [[`${cu.kernels} <small>→</small> ${L.gateK}`, L.kv[0]], [`${MB(cu.bytes)} <small>→</small> ${L.gateK}`, L.kv[1]], [`${MB(cu.intermediate)} <small>→</small> ${L.gateK}`, L.kv[2]], [BIG(cu.flops), L.kv[3]]]
       .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
     $('hC').innerHTML = `<span class="gated"><span>${esc(L.gateA)} <a href="#${PID}">${esc(L.gateB)}</a>.</span> <button class="btn sm" type="button" id="hGo">${esc(L.gateShow)}</button></span>`;
-    $('hGo').onclick = () => { gOpen = true; safe(hero); };
+    $('hGo').onclick = () => { gOpen = true; safe(hero); const k = $('hK'); k.tabIndex = -1; k.focus(); };
     return;
   }
-  fitH($('hF'), f); TC.draw($('hG'), f, {nodeW: 96});
+  fitH($('hF'), f); TC.draw($('hG'), f, {nodeW: 96}); $('hG').setAttribute('aria-label', hGName);
   const arrow = (a, b) => a === b ? `${a}` : `${a} <small>→</small> ${b}`;
   $('hK').innerHTML = [[arrow(cu.kernels, cf.kernels), L.kv[0]], [arrow(MB(cu.bytes), MB(cf.bytes)), L.kv[1]], [arrow(MB(cu.intermediate), MB(cf.intermediate)), L.kv[2]], [arrow(BIG(cu.flops), BIG(cf.flops)), L.kv[3]]]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
@@ -226,6 +230,10 @@ safe(() => { const n = TC.kernels(fuse(G0[3])).length; $('pK').textContent = ru 
 function chain() {
   const n = +$('cn').value, N = 2 ** +$('cs').value, w = +$('cw').value;
   $('cnV').textContent = n; $('csV').textContent = BIG(N); $('cwV').textContent = w;
+  // a screen reader hears the value with its unit, not the slider's raw number (cs is an exponent)
+  $('cn').setAttribute('aria-valuetext', ru ? `${n} ${G.pl(n, 'операция', 'операции', 'операций')}` : `${n} ${n === 1 ? 'operation' : 'operations'}`);
+  $('cs').setAttribute('aria-valuetext', ru ? `${BIG(N)} элементов` : `${BIG(N)} elements`);
+  $('cw').setAttribute('aria-valuetext', ru ? `${w} ФЛОП на элемент` : `${w} FLOP per element`);
   const t = (N, n, w) => {
     const un = n * (GPU.launch + Math.max(8 * N / GPU.bw, w * N / GPU.fl));
     const fu = GPU.launch + Math.max(8 * N / GPU.bw, n * w * N / GPU.fl);
@@ -235,7 +243,7 @@ function chain() {
   G.bars($('cB'), [{label: `${n} ${L.unf}`, value: un, text: fmtT(un)}, {label: `1 ${L.fus}`, value: fu, text: fmtT(fu), cls: 'lo'}], un);
   const mem = 8 * N / GPU.bw, comp = n * w * N / GPU.fl;
   const reg = GPU.launch > Math.max(mem, comp) ? L.regLaunch : comp > mem ? L.regComp : L.regMem;
-  $('cC').innerHTML = `<span class="tag mod">${TM}</span> ${esc(L.chainCap(nf(un / fu, 2), reg))}`;
+  say($('cC'), `<span class="tag mod">${TM}</span> ${esc(L.chainCap(nf(un / fu, 2), reg))}`);
   // curve: speed-up against tensor size
   const svg = $('cG'), W = svg.clientWidth || 500, H = svg.clientHeight || 240, pl = 66, pr = 34, pt = 22, pb = 40;
   const xs = [], lo = 10, hi = 28;
@@ -287,7 +295,7 @@ function kinds() {
   fitH($('kF'), f); TC.draw($('kG'), f, {nodeW: 84});
   const cu = TC.cost(u), cf = TC.cost(f);
   $('kK').innerHTML = [[`${cu.kernels} → ${cf.kernels}`, L.kv[0]], [`${MB(cu.bytes)} → ${MB(cf.bytes)}`, L.kv[1]], [cu.flops === cf.flops ? BIG(cf.flops) : `${BIG(cu.flops)} → ${BIG(cf.flops)}`, L.kv[3]]].map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
-  $('kT').innerHTML = $('kd' + ki).innerHTML;
+  say($('kT'), $('kd' + ki).innerHTML);
   if (K.hz) { $('kL').textContent = L.hand; $('kC').textContent = HAND; }
   else {
     const ks = TC.kernels(f), lines = TC.codegenJS(f).split('\n');
@@ -411,7 +419,9 @@ function liveTable() {
 }
 $('lR').textContent = L.measure;
 $('lR').onclick = async () => {
-  const btn = $('lR'), st = $('lS'); btn.disabled = true; btn.textContent = L.measuring;
+  const btn = $('lR'), st = $('lS');
+  if (btn.getAttribute('aria-disabled') === 'true') return;   // aria-disabled, not disabled: the focus stays on the button
+  btn.setAttribute('aria-disabled', 'true'); btn.textContent = L.measuring;
   const tick = () => new Promise(r => setTimeout(r, 30));
   try {
     st.textContent = L.calib; await tick();
@@ -427,7 +437,7 @@ $('lR').onclick = async () => {
     }
     st.innerHTML = `<span class="tag live">${ru ? 'вживую, ваш браузер' : 'live, your browser'}</span> ` + esc(L.liveCap(nf(1 / cal.byte / 1e9, 1), nf(cal.exp * 1e9, 1), nf(cal.mac * 1e9, 2)));
   } catch (e) { st.textContent = String(e.message || e); console.error(e); }
-  btn.disabled = false; btn.textContent = L.measure;
+  btn.removeAttribute('aria-disabled'); btn.textContent = L.measure;
 };
 safe(liveTable);
 
@@ -438,6 +448,8 @@ function ancestorsElt(g, id, acc = new Set()) { for (const a of g.nodes[id].args
 function decide() {
   const g = TC.dce(G0[DEC[dp]]).g, bal = +$('dB').value, launch = +$('dL').value * 1e-6;
   $('dBv').textContent = bal; $('dLv').textContent = nf(+$('dL').value, 0);
+  $('dB').setAttribute('aria-valuetext', ru ? `${bal} ФЛОП на байт` : `${bal} FLOP per byte`);
+  $('dL').setAttribute('aria-valuetext', `${nf(+$('dL').value, 0)} ${ru ? 'мкс' : 'µs'}`);
   const M = {bw: GPU.bw, fl: GPU.bw * bal, launch};
   const U = g.nodes.map(() => new Set()); g.nodes.forEach(n => n.args.forEach(a => U[a].add(n.id)));
   const multi = g.nodes.filter(n => U[n.id].size > 1 && !['input', 'param', 'const'].includes(n.op) && !g.outputs.includes(n.id));
@@ -462,7 +474,7 @@ function decide() {
   fitH($('dF'), show.f); TC.draw($('dG'), show.f, {nodeW: 74, kernelNumbers: false});
   $('dK').innerHTML = res.map((r, i) => `<div><b>${r.c.kernels} · ${MB(r.c.bytes)}</b>${lab[i]}, ${BIG(r.c.flops)} ${L.flops}</div>`).join('');
   const bi = best === none ? 0 : best.S.length === greedy.S.length ? 1 : 2;
-  $('dC').innerHTML = `<span class="tag mod">${TM}</span> ` + esc(L.decCap(lab[bi], greedy.t > none.t ? (ru ? 'Жадный пересчёт здесь хуже, чем никакой.' : 'Greedy recomputation is worse here than none.') : ''));
+  say($('dC'), `<span class="tag mod">${TM}</span> ` + esc(L.decCap(lab[bi], greedy.t > none.t ? (ru ? 'Жадный пересчёт здесь хуже, чем никакой.' : 'Greedy recomputation is worse here than none.') : '')));
 }
 seg($('dP'), L.dec, dp, i => { dp = i; safe(decide); });
 seg($('dS'), L.strat, ds, i => { ds = i; safe(decide); });
@@ -500,5 +512,12 @@ safe(() => {
 safe(() => {
   const g = prep('input x[256, 512]\nparam W[512, 512]\nparam b[512]\nz = x @ W + b\nh = relu(z)\noutput z, h'), f = fuse(g);
   const n = TC.kernels(f).length; $('tK').textContent = ru ? `${n} ${yader(n)}` : n;
+});
+
+/* a raw record that Chromium makes focusable but that does not scroll sideways gets a name and a stable tab stop */
+document.querySelectorAll('.run pre').forEach(el => {
+  if (el.getAttribute('role')) return;
+  const name = el.closest('.run')?.querySelector('.rh a')?.textContent?.trim();
+  if (name) { el.setAttribute('role', 'region'); el.setAttribute('aria-label', name); el.tabIndex = 0; }
 });
 }

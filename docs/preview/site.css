@@ -212,3 +212,21 @@ html[lang=ru] .map li.new .t::after{content:"новое"}
   .skip:focus{padding:12px 14px}
 }
 .toc .mins{flex:none;display:inline-flex;align-items:center;color:var(--mut);white-space:nowrap;margin-right:6px;padding-right:12px;border-right:1px solid var(--rule)}
+/* the header's chapter menu, the theme button and the language switch */
+.top{position:sticky}
+.top details.chap{flex:none;display:flex;align-items:center;height:24px}
+.top details.chap>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;min-height:44px;margin-block:-12px}
+.top details.chap>summary::-webkit-details-marker{display:none}
+.top .chapnav{position:absolute;left:0;right:0;top:100%;background:var(--bg);border-bottom:var(--rule) solid var(--ln);max-height:calc(100vh - 60px);overflow:auto;padding:8px max(5vw,16px) 12px}
+.top .chapnav ol{list-style:none;margin:0;padding:0;columns:2 300px}
+.top .chapnav li{margin:0;break-inside:avoid}
+.top .chapnav a{display:flex;gap:10px;min-height:44px;align-items:center;color:var(--ink);text-decoration:none}
+.top .chapnav a[aria-current]{font-weight:800}
+.top .chapnav .n{font-family:var(--mono);color:var(--mut);min-width:2.2ch;text-align:right}
+.top .chapnav p{margin:6px 0 0;max-width:none}
+.top .theme-btn{display:inline-grid;place-items:center;width:44px;height:44px;margin-block:-12px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer}
+.top span.lang a,.top span.lang>span[aria-current]{display:inline-block;min-width:44px;text-align:center}
+@media(max-width:480px){.top .w{column-gap:10px}.top details.chap>summary{width:44px;justify-content:center}.top details.chap .cl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.top span.lang>span[aria-current],.top .dot{display:none}}
+/* visually hidden text for screen readers (option separators, token kinds, statuses) */
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}

@@ -39,5 +39,9 @@
 "gatePredict": "the Predict",
 "showAnyway": "Show anyway",
 "navPages": "Previous and next chapter",
-"navChapters": "Chapters"
+"navChapters": "Chapters",
+"themeToLight": "Switch to the light theme",
+"themeToDark": "Switch to the dark theme",
+"theme": "Theme",
+"otherPages": "Also"
 }

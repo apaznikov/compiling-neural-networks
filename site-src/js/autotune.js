@@ -343,10 +343,11 @@ function drawHero() {
   svg.innerHTML = s;
   drawHeat(); kv();
 }
-let axSel = 0;
+// the map opens on TI × TJ: order × U, the two knobs the Predict's explanation names, would hint at its answer
+let axSel = 1;
 const AXES = [[3, 4], [0, 1], [0, 2], [1, 2], [2, 4]];
 const AN = ['TI', 'TJ', 'TK', ru ? 'порядок' : 'order', 'U'];
-seg($('ax'), AXES.map(a => `${AN[a[0]]} × ${AN[a[1]]}`), 0, i => { axSel = i; drawHeat(); });
+seg($('ax'), AXES.map(a => `${AN[a[0]]} × ${AN[a[1]]}`), axSel, i => { axSel = i; drawHeat(); });
 function drawHeat() {
   const svg = $('hS'), [dx, dy] = AXES[axSel], log = [...db(n, pol).values()].filter(r => r.err < 1e-3);
   const W = svg.clientWidth || 500, cols = SP[dx].length, rows = SP[dy].length, ml = 52, mt = 26;
@@ -599,6 +600,9 @@ const GL = ru ? {
   cfg: r => `${r.block_m}×${r.block_n}×${r.block_k} · ${r.num_warps} · ${r.num_stages}`,
   tH: ['BLOCK M×N×K · warps · stages', 'ТФЛОП/с', 'smem, байт', 'регистров', 'spills'],
   heat: 'Каждая клетка показывает лучшую конфигурацию с этими двумя значениями, в ТФЛОП/с. Синее быстрее.',
+  heatS: ' Конвейеризатор Triton на этой видеокарте не работает (глава 11), поэтому разница между клетками одного столбца num_warps, скорее всего, шум замера, а не эффект стадий.',
+  stg: (t, w, sm, rg, v, pc, lo, hi) => ` В записи три строки ${t} с ${w} варпами при n = 4096 отличаются только num_stages, занимают одинаковую разделяемую память (${sm} байт) и одинаковое число регистров (${rg} на поток) и всё же дают ${v} ТФЛОП/с при 2, 3 и 4 стадиях. Если стадии здесь ничего не меняют, как показывает глава 11 (конвейеризатор Triton на sm_75 не работает), то этот разброс, ${pc} %, — шум замера; код трёх ядер мы не сравнивали. Он почти так же широк, как весь диапазон пяти самых быстрых конфигураций, от ${lo} до ${hi} ТФЛОП/с, поэтому их порядок этот замер не устанавливает.`,
+  mm: (a, pc, w, b, d, t) => `Бенчмарк Inductor замерил библиотечный вызов в ${a} мс, на ${pc} % медленнее, чем тот же вызов при отдельном замере (${b} мс), а своего победителя — в ${w} мс. Отдельный замер библиотеки отличается от победителя всего на ${d} %, так что при таком замере они сравнялись бы; скомпилированное умножение в записи заняло ${t} мс. Выбор max-autotune стоит проверять замером всей модели.`,
   ind: (it, ct, ok) => `Inductor с max-autotune: скомпилированное умножение ${it} мкс, cuBLAS, замеренный тем же способом, ${ct} мкс. ${ok ? 'Собственный замер Inductor поставил шаблон Triton выше библиотечного вызова, а независимый замер показывает обратный порядок.' : 'Здесь независимый замер согласен с выбором Inductor.'}`,
   cmp: (g, gw, b, ng, nb) => `Точек в сетке GPU на один размер: ${ng}, в пространстве браузера: ${nb}. Отношение лучшей конфигурации к худшей на GPU — ×${g} (среди тех, где нет вытеснения в память, — ×${gw}); ${b}`,
   cmpB: r => `в браузере на этой странице сейчас — ×${r}.`, cmpN: 'в браузере запустите настройку наверху, чтобы сравнить.',
@@ -609,6 +613,9 @@ const GL = ru ? {
   cfg: r => `${r.block_m}×${r.block_n}×${r.block_k} · ${r.num_warps} · ${r.num_stages}`,
   tH: ['BLOCK M×N×K · warps · stages', 'TFLOP/s', 'smem, bytes', 'registers', 'spills'],
   heat: 'Each cell shows the best configuration with these two values, in TFLOP/s. Blue is faster.',
+  heatS: ' Triton\'s pipeliner does not run on this GPU (chapter 11), so the differences between the cells of one num_warps column are most likely timing noise, not an effect of the stages.',
+  stg: (t, w, sm, rg, v, pc, lo, hi) => ` In the record, the three rows of ${t} with ${w} warps at n = 4096 differ only in num_stages, use the same shared memory (${sm} bytes) and the same registers (${rg} per thread), and still measure ${v} TFLOP/s at 2, 3 and 4 stages. If the stages change nothing here, as chapter 11 shows (Triton's pipeliner does not run on sm_75), that spread of ${pc} % is the noise of this timing; the code of the three kernels was not compared. It is nearly as wide as the whole range of the five fastest configurations, from ${lo} to ${hi} TFLOP/s, so this timing does not establish their order.`,
+  mm: (a, pc, w, b, d, t) => `Inductor's benchmark timed the library call at ${a} ms, ${pc} % slower than the same call timed on its own (${b} ms), and its winner at ${w} ms. The library call timed on its own is within ${d} % of that winner, so timed that way the two would have tied; the compiled matmul in the record took ${t} ms. Check a max-autotune choice by timing the whole model.`,
   ind: (it, ct, ok) => `Inductor with max-autotune: the compiled matmul ${it} µs, cuBLAS timed the same way ${ct} µs. ${ok ? 'Inductor\'s own benchmark ranked a Triton template above the library call, but the independent timing puts them the other way round.' : 'Here the independent timing agrees with Inductor\'s choice.'}`,
   cmp: (g, gw, b, ng, nb) => `The GPU grid has ${ng} points per size, the browser space ${nb}. On the GPU the best configuration is ${g} times faster than the worst (${gw} times among those that do not spill); ${b}`,
   cmpB: r => `in the browser on this page it is currently ${r} times.`, cmpN: 'in the browser, run the tuner above to compare.',
@@ -656,7 +663,7 @@ function gpuView() {
   ys.forEach((y, j) => { h += `<text class="ax" x="${ml - 6}" y="${mt + j * ch + ch / 2 + 2}" text-anchor="end">${y}</text>`; });
   h += `<text class="ax" x="2" y="${mt - 10}">${ky} ↓</text><text class="ax" x="${ml + xs.length * cw / 2}" y="${mt + ys.length * ch + 36}" text-anchor="middle">${kx} →</text>`;
   hv.innerHTML = h;
-  $('gpHC').textContent = GL.heat;
+  $('gpHC').textContent = GL.heat + (gAx === 2 && stagesSame() ? GL.heatS : '');
   /* against the browser space */
   const bl = [...db(n, pol).values()].filter(r => r.err < 1e-3).map(r => r.gf);
   $('gpC').textContent = GL.cmp(nf(best.tflops / worst.tflops, 0), nf(best.tflops / nosp[nosp.length - 1].tflops, 1), bl.length > 8 ? GL.cmpB(nf(Math.max(...bl) / Math.min(...bl), 1)) : GL.cmpN, nf(new Set(all.map(r => [r.block_m, r.block_n, r.block_k, r.num_warps, r.num_stages].join())).size - all.filter(r => r.block_m > 128 || r.block_n > 128).length), nf(SP.reduce((p, k) => p * k.length, 1)));
@@ -664,6 +671,36 @@ function gpuView() {
   const ind = (window.G.rec('gpu_autotune_inductor', 'inductor') || [])[0];
   if (ind) $('gpI').textContent = GL.ind(nf(ind.time_us, 0), nf(ind.cublas_us, 0), ind.time_us > ind.cublas_us);
 }
+/* every tile at n = 4096 has the same shared memory and registers at 2, 3 and 4 stages: then the stages compiled to the
+   same resources, and the spread among them is the timing's own */
+function stagesSame() {
+  const r = (window.G.rec('gpu_autotune', 'configs') || []).filter(x => x.n === 4096 && x.status === 'ok'), g = {};
+  r.forEach(x => { const k = [x.block_m, x.block_n, x.block_k, x.num_warps].join(); (g[k] = g[k] || new Set()).add(x.smem_bytes + ':' + x.n_regs); });
+  return r.length > 0 && Object.values(g).every(s => s.size === 1);
+}
+/* the best tile's rows at 2, 3 and 4 stages, and Inductor's own timing of the library call (its log, quoted on this page) */
+safe(() => {
+  const r = (window.G.rec('gpu_autotune', 'configs') || []).filter(x => x.n === 4096 && x.status === 'ok').sort((a, b) => b.tflops - a.tflops);
+  if (r.length >= 5) {
+    const b = r[0], grp = r.filter(x => x.block_m === b.block_m && x.block_n === b.block_n && x.block_k === b.block_k && x.num_warps === b.num_warps).sort((a, c) => a.num_stages - c.num_stages);
+    const hi = Math.max(...grp.map(x => x.tflops)), lo = Math.min(...grp.map(x => x.tflops));
+    // stated only while the record bears it out: same resources at every stage count, and a spread close to the top five's range
+    if (grp.length === 3 && new Set(grp.map(x => x.smem_bytes + ':' + x.n_regs)).size === 1 && hi - lo >= 0.8 * (r[0].tflops - r[4].tflops)) {
+      const v = grp.map(x => nf(x.tflops, 1));
+      $('gpStg').textContent = GL.stg(`${b.block_m}×${b.block_n}×${b.block_k}`, b.num_warps, nf(b.smem_bytes), b.n_regs, ru ? `${v[0]}, ${v[1]} и ${v[2]}` : `${v[0]}, ${v[1]} and ${v[2]}`,
+        nf(100 * (hi - lo) / lo, 0), nf(r[4].tflops, 1), nf(r[0].tflops, 1));
+    }
+  }
+  const ind = (window.G.rec('gpu_autotune_inductor', 'inductor') || [])[0], a = document.querySelector('.run a[href$="gpu_autotune_inductor.err"]');
+  const m = a && /^\s*mm\s+([\d.]+)\s*ms/m.exec(a.closest('.run').querySelector('pre').textContent);
+  // the winner is the first row of Inductor's AUTOTUNE table; the sentence says the timing decided the choice only when
+  // the library call timed on its own lands closer to that winner than Inductor's own timing of it did
+  const w = a && /^\s*(triton_\w+)\s+([\d.]+)\s*ms\s+100\.0%/m.exec(a.closest('.run').querySelector('pre').textContent);
+  if (ind && m && w) {
+    const mm = +m[1] * 1000, wu = +w[2] * 1000, gap = Math.abs(wu - ind.cublas_us) / ind.cublas_us, own = (mm - ind.cublas_us) / ind.cublas_us;
+    if (gap < own) $('gpMm').innerHTML = GL.mm(nf(mm / 1000, 2), nf(100 * own, 0), nf(wu / 1000, 2), nf(ind.cublas_us / 1000, 2), nf(100 * gap, 1), nf(ind.time_us / 1000, 2));
+  }
+});
 seg($('gpN'), ['n = 2048', 'n = 4096'], 1, i => { gN = [2048, 4096][i]; safe(gpuView); });
 seg($('gpA'), GAX.map(a => a.join(' × ')), 0, i => { gAx = i; safe(gpuView); });
 new ResizeObserver(() => safe(gpuView)).observe($('gpF'));
