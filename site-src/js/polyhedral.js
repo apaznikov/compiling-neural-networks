@@ -219,7 +219,7 @@ const L = ru ? {
   skew: ['без скоса', 'скос на 1'], skewCap: (b, n) => b ? `${b} из ${n} зависимостей ведут в более ранний тайл, поэтому тайлы нельзя выполнить по порядку.` : `Ни одна из ${n} зависимостей не ведёт в более ранний тайл.`,
   plutoTh: ['ядро', 'плоскости h₁, h₂', 'макс. h·d', 'тайлинг', 'параллельно'], apply: 'в начало главы',
   outer: 'внешний', inner: 'внутренний', none: '—', outside: 'вне области',
-  gateA: {'p-swap': 'Этот трафарет — случай вопроса', 'p-par': 'Параллельность циклов префиксной суммы отвечает на'}, gateB: {'p-swap': '«Предскажите» ниже; сначала ответьте на него', 'p-par': 'вопрос «Предскажите» в разделе о параллельных циклах'}, gateShow: 'Показать всё равно',
+  gateA: {'p-swap': 'Этот трафарет — случай вопроса', 'p-par': 'Параллельность циклов префиксной суммы отвечает на'}, gateB: {'p-swap': '«Предскажите» ниже; сначала ответьте на него', 'p-par': 'вопрос «Предскажите» в разделе о параллельных циклах'}, gateShow: 'Показать всё равно', gateOff: 'Пока вы не ответили, проигрывание этого ядра выключено.',
   gateCol: 'Столбец «параллельно» отвечает на', gateColB: 'вопрос «Предскажите» рядом',
 } : {
   pres: ['original', 'interchange', 'reverse inner', 'skew by 1', 'skew + interchange', 'skew by 2'],
@@ -247,7 +247,7 @@ const L = ru ? {
   skew: ['no skew', 'skew by 1'], skewCap: (b, n) => b ? `${b} of ${n} dependences lead into an earlier tile, so the tiles cannot run one after another.` : `None of the ${n} dependences leads into an earlier tile.`,
   plutoTh: ['kernel', 'hyperplanes h₁, h₂', 'max h·d', 'tileable', 'parallel'], apply: 'show at top',
   outer: 'outer', inner: 'inner', none: '—', outside: 'outside the domain',
-  gateA: {'p-swap': 'This stencil is the case of', 'p-par': 'Which loops of the prefix sum are parallel answers'}, gateB: {'p-swap': 'the Predict below; answer it first', 'p-par': 'the Predict in the section on parallel loops'}, gateShow: 'Show anyway',
+  gateA: {'p-swap': 'This stencil is the case of', 'p-par': 'Which loops of the prefix sum are parallel answers'}, gateB: {'p-swap': 'the Predict below; answer it first', 'p-par': 'the Predict in the section on parallel loops'}, gateShow: 'Show anyway', gateOff: 'Until you answer, playback of this kernel is off.',
   gateCol: 'The "parallel" column answers', gateColB: 'the Predict beside it',
 };
 const PRES = [[[1, 0], [0, 1]], [[0, 1], [1, 0]], [[1, 0], [0, -1]], [[1, 0], [1, 1]], [[1, 1], [1, 0]], [[1, 0], [2, 1]]];
@@ -341,7 +341,7 @@ const gateOf = k => { const id = GATED[k.id]; return id && !opened.has(id) ? id 
 function openGate(id) { if (opened.has(id)) return; opened.add(id); safe(hero); safe(plutoTable); }
 document.addEventListener('predicted', e => { if (Object.values(GATED).includes(e.detail)) openGate(e.detail); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-open-gate]'); if (b) openGate(b.dataset.openGate); });
-const gateHTML = (id, a, b) => `<span class="gated"><span>${esc(a)} <a href="#${id}">${esc(b)}</a>.</span> <button class="btn sm" type="button" data-open-gate="${id}">${esc(L.gateShow)}</button></span>`;
+const gateHTML = (id, a, b, more) => `<span class="gated"><span>${esc(a)} <a href="#${id}">${esc(b)}</a>.${more ? ' ' + esc(more) : ''}</span> <button class="btn sm" type="button" data-open-gate="${id}">${esc(L.gateShow)}</button></span>`;
 const I2 = [[1, 0], [0, 1]];
 
 /* ---------- hero ---------- */
@@ -362,7 +362,7 @@ function hero() {
   if (g === 'p-swap') {
     // the stencil in its original coordinates: its arrows, but no new order and no verdict
     ev = evaluate(k, N, I2, 0); resetAnim(false);
-    st.className = 'vd'; st.innerHTML = gateHTML(g, L.gateA[g], L.gateB[g]);
+    st.className = 'vd'; st.innerHTML = gateHTML(g, L.gateA[g], L.gateB[g], L.gateOff);
     draw(); pickInfo(); safe(codeSec); return;
   }
   if (d === 0) { st.className = 'vd bad'; st.textContent = L.sing; ev = null; return; }
@@ -370,7 +370,7 @@ function hero() {
   resetAnim(false);
   st.className = 'vd ' + (ev.bad ? 'bad' : 'good');
   const lv = tile ? ['t1', 't2', 'c1', 'c2'] : ['c1', 'c2'];
-  const loops = g ? gateHTML(g, L.gateA[g], L.gateB[g]) : esc(L.levels(lv, ev.par)) + (ev.bad ? '' : '<br>' + esc(L.steps(ev.steps, ev.P.length)));
+  const loops = g ? gateHTML(g, L.gateA[g], L.gateB[g], L.gateOff) : esc(L.levels(lv, ev.par)) + (ev.bad ? '' : '<br>' + esc(L.steps(ev.steps, ev.P.length)));
   st.innerHTML = `<b>${esc(ev.bad ? L.illegal(ev.bad, ev.D.length) : L.legal)}</b><br>${loops}${Math.abs(d) > 1 ? '<br>' + esc(L.big(d)) : ''}`;
   draw();
   pickInfo();

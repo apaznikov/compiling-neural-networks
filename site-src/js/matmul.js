@@ -28,7 +28,7 @@ const L = ru ? {
   run: 'Запустить лестницу', running: 'Идёт замер…', step: (i, n, s) => `Шаг ${i} из ${n}: ${s}…`,
   done: n => `Готово, n = ${n}. Каждый результат сверен с эталоном во float64 на 8 строках.` + (n === 256 ? ' При n = 256 матрицы могут поместиться в кэш L2 вашего процессора, наивный цикл держит сумму в регистре, а JIT не векторизует, поэтому шаги 2–4 могут не обогнать шаг 1; попробуйте 1024.' : ''),
   slow: 'n = 1024: около полуминуты, наивная версия считается один раз.',
-  bestLive: 'ГФЛОП/с, лучшее в браузере', spLive: 'ускорение в браузере', bestRec: n => `ГФЛОП/с, C на ${n} ядрах`, frRec: 'от пика 256-битных FMA на этих ядрах', frHid: 'от пика 256-битных FMA: после ответа на <a href="#p-peak">вопрос «Насколько близко к пику?»</a>',
+  bestLive: 'ГФЛОП/с, лучшее в браузере', spLive: 'ускорение в браузере', bestRec: n => `ГФЛОП/с, C на ${n} ядрах`, frRec: 'от пика 256-битных <a href="glossary.html#g-fma">FMA</a> на этих ядрах', frHid: 'от пика 256-битных <a href="glossary.html#g-fma">FMA</a>: после ответа на <a href="#p-peak">вопрос «Насколько близко к пику?»</a>',
   notYet: 'ещё не измерено', noWorkers: 'воркеры недоступны', skipped: 'пропущено',
   thStep: 'шаг', thLive: 'браузер', thMs: 'время', thErr: 'ошибка', thRec: n => `C, n = ${n}`,
   cap: (cpu, cc) => `Записано: ${cpu}, ${cc}, один поток, кроме шага 7 (${THR} ${pl(THR, 'поток', 'потока', 'потоков')}). Браузер: JavaScript считает во float64 над массивами float32; WebAssembly — во float32. Вертикальные пунктирные линии — модель пика из записи, парами: 1 ядро и ${THR} ${pl(THR, 'ядро', 'ядра', 'ядер')}; в каждой паре левая линия — 256-битные FMA, правая — 512-битные.`,
@@ -52,7 +52,7 @@ const L = ru ? {
   rcCap: (sk, t) => `Пустые точки: версия пропущена${sk ? ` (${sk})` : ''}. Пунктир сверху — модель пика: 1 ядро и ${t} ${pl(t, 'ядро', 'ядра', 'ядер')}, 256-битные FMA.`,
   vers: {naive: 'naive', ikj: 'ikj', blocked: 'blocked', packed: 'packed', ukr_c: 'ukr_c', ukr_avx2: 'ukr_avx2', ukr_avx2_omp: 'ukr_avx2_omp'},
   gflops: 'ГФЛОП/с', kib: 'КиБ', mib: 'МиБ', gbs: 'ГБ/с', byte: 'Б',
-  gateRows: 'Записанные шаги 2–7 отвечают на', gateWhat: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно', gated: 'C: ? (см. вопрос ниже)',
+  gateRows: 'Записанные шаги 2–7 отвечают на', gateWhat: 'вопрос «Предскажите» ниже', gateRowsPk: 'Записанные шаги 5–7 отвечают на', gateWhatPk: 'вопрос «Насколько близко к пику?» ниже', gateShow: 'Показать всё равно', gated: 'C: ? (см. вопрос ниже)',
   missing: 'Запись 08-matmul не найдена: записанные значения не показаны.',
   oneRun: ' (один прогон: повторять его слишком долго)',
 } : {
@@ -61,7 +61,7 @@ const L = ru ? {
   run: 'Run the ladder', running: 'Measuring…', step: (i, n, s) => `Step ${i} of ${n}: ${s}…`,
   done: n => `Done, n = ${n}. Every result was checked against a float64 reference on 8 rows.` + (n === 256 ? ' At n = 256 the matrices may fit in your L2 cache, the naive loop keeps its sum in a register and the JIT does not vectorise, so steps 2 to 4 may not beat step 1; try 1024.' : ''),
   slow: 'n = 1024: about half a minute; the naive version is timed once.',
-  bestLive: 'GFLOP/s, best in your browser', spLive: 'speed-up in your browser', bestRec: n => `GFLOP/s, C on ${n} cores`, frRec: 'of the 256-bit FMA peak of those cores', frHid: 'of the 256-bit FMA peak: after you answer <a href="#p-peak">“How close to the peak?”</a>',
+  bestLive: 'GFLOP/s, best in your browser', spLive: 'speed-up in your browser', bestRec: n => `GFLOP/s, C on ${n} cores`, frRec: 'of the 256-bit <a href="glossary.html#g-fma">FMA</a> peak of those cores', frHid: 'of the 256-bit <a href="glossary.html#g-fma">FMA</a> peak: after you answer <a href="#p-peak">“How close to the peak?”</a>',
   notYet: 'not measured yet', noWorkers: 'workers unavailable', skipped: 'skipped',
   thStep: 'step', thLive: 'browser', thMs: 'time', thErr: 'error', thRec: n => `C, n = ${n}`,
   cap: (cpu, cc) => `Recorded: ${cpu}, ${cc}, one thread except step 7 (${THR} threads). Browser: JavaScript computes in float64 on float32 arrays; WebAssembly in float32. The dashed vertical lines are the record's peak model, in pairs: 1 core and ${THR} cores; in each pair the left line is 256-bit FMAs and the right one 512-bit.`,
@@ -85,7 +85,7 @@ const L = ru ? {
   rcCap: (sk, t) => `Hollow points: version skipped${sk ? ` (${sk})` : ''}. Dashed at the top: the peak model, 1 core and ${t} cores, 256-bit FMAs.`,
   vers: {naive: 'naive', ikj: 'ikj', blocked: 'blocked', packed: 'packed', ukr_c: 'ukr_c', ukr_avx2: 'ukr_avx2', ukr_avx2_omp: 'ukr_avx2_omp'},
   gflops: 'GFLOP/s', kib: 'KiB', mib: 'MiB', gbs: 'GB/s', byte: 'B',
-  gateRows: 'Recorded steps 2 to 7 answer', gateWhat: 'the Predict below', gateShow: 'Show anyway', gated: 'C: ? (see the Predict)',
+  gateRows: 'Recorded steps 2 to 7 answer', gateWhat: 'the Predict below', gateRowsPk: 'Recorded steps 5 to 7 answer', gateWhatPk: 'the Predict “How close to the peak?” below', gateShow: 'Show anyway', gated: 'C: ? (see the Predict)',
   missing: 'The record 08-matmul is missing: no recorded values are shown.',
   oneRun: ' (one run: it is too slow to repeat)',
 };
@@ -316,27 +316,25 @@ async function timeAsync(f) {
 /* ---------- hero: the ladder ---------- */
 /* The recorded steps 2 to 7 answer the Predict "swap two loops" below the hero (the ratio of steps 1 and 2 is its
    answer at every n). They stay hidden until that Predict has an answer (common.js fires 'predicted') or the reader
-   opens them; the live bars are never hidden. */
-const PID = 'p-ikj';
+   opens them; the live bars are never hidden. Steps 5 to 7, the recorded best on all cores and its fraction of the
+   peak answer the second Predict, p-peak (the best GFLOP/s over the peak the question gives), so they stay hidden
+   until that one is answered too; the p-ikj gate's "Show anyway" does not open them. */
+const PID = 'p-ikj', PKID = 'p-peak';
 let gOpen = !document.getElementById(PID) || window.G.answered(PID);
-const hid = s => !gOpen && s > 0;
+let pkOpen = !document.getElementById(PKID) || window.G.answered(PKID);
+const hid = s => (!gOpen && s > 0) || (!pkOpen && s >= 4);
 function gateNote() {
-  let p = $('hGate');
-  if (gOpen) { if (p) p.remove(); return; }
-  if (p) return;
-  p = document.createElement('p'); p.className = 'gated'; p.id = 'hGate';
-  p.innerHTML = `<span>${esc(L.gateRows)} <a href="#${PID}">${esc(L.gateWhat)}</a>.</span> <button class="btn sm" type="button">${esc(L.gateShow)}</button>`;
-  p.querySelector('button').onclick = () => openGate();
+  const old = $('hGate'); if (old) old.remove();
+  if (gOpen && pkOpen) return;
+  const [rows, what, id] = gOpen ? [L.gateRowsPk, L.gateWhatPk, PKID] : [L.gateRows, L.gateWhat, PID];
+  const p = document.createElement('p'); p.className = 'gated'; p.id = 'hGate';
+  p.innerHTML = `<span>${esc(rows)} <a href="#${id}">${esc(what)}</a>.</span> <button class="btn sm" type="button">${esc(L.gateShow)}</button>`;
+  p.querySelector('button').onclick = () => { if (gOpen) pkOpen = true; else gOpen = true; redraw(); };
   const leg = $('hF').parentElement.querySelector('.leg');
   (leg || $('hF')).after(p);
 }
-function openGate() { gOpen = true; gateNote(); safe(hero); safe(table); safe(kv); }
-document.addEventListener('predicted', e => { if (e.detail === PID) openGate(); });
-/* the hero's fraction of the peak answers the second Predict, p-peak, at n = 1024; it stays hidden until that one
-   is answered (the p-ikj gate's "Show anyway" does not open it) */
-const PKID = 'p-peak';
-let pkOpen = !document.getElementById(PKID) || window.G.answered(PKID);
-document.addEventListener('predicted', e => { if (e.detail === PKID) { pkOpen = true; safe(kv); } });
+function redraw() { safe(gateNote); safe(hero); safe(table); safe(kv); }
+document.addEventListener('predicted', e => { if (e.detail === PID) gOpen = true; if (e.detail === PKID) pkOpen = true; redraw(); });
 const NS = [256, 512, 1024];
 let hn = 256, live = {}, busy = false;
 seg($('hN'), NS.map(String), 0, i => { if (busy) return; hn = NS[i]; live = {}; $('hSt').textContent = hn === 1024 ? L.slow : ''; safe(hero); safe(table); safe(kv); });
@@ -407,7 +405,7 @@ function kv() {
   const sp = live[0] && live[0].gf && best ? best / live[0].gf : null;
   const rb = recGF('ukr_avx2_omp', hn), p2 = peak('avx2_fma', THR);
   const hk = !gOpen;
-  $('hK').innerHTML = [[best ? fmtGF(best) : '—', L.bestLive], [sp ? '×' + nf(sp, 0) : '—', L.spLive], [rb !== null ? (hk ? '?' : fmtGF(rb)) : '—', L.bestRec(THR)], [rb && p2 ? (hk || !pkOpen ? '?' : pct(rb / p2)) : '—', rb && p2 && !hk && !pkOpen ? L.frHid : L.frRec]]
+  $('hK').innerHTML = [[best ? fmtGF(best) : '—', L.bestLive], [sp ? '×' + nf(sp, 0) : '—', L.spLive], [rb !== null ? (hk || !pkOpen ? '?' : fmtGF(rb)) : '—', L.bestRec(THR)], [rb && p2 ? (hk || !pkOpen ? '?' : pct(rb / p2)) : '—', rb && p2 && !hk && !pkOpen ? L.frHid : L.frRec]]
     .map(a => `<div><b>${a[0]}</b>${a[1]}</div>`).join('');
 }
 $('hCap').textContent = MM.length ? L.cap(CPU, META.compiler || '?') : L.missing;

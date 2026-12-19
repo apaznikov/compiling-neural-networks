@@ -43,5 +43,9 @@
 "themeToLight": "Switch to the light theme",
 "themeToDark": "Switch to the dark theme",
 "theme": "Theme",
-"otherPages": "Also"
+"otherPages": "Also",
+"objPrefix": "O",
+"objChapter": "Chapter",
+"objCan": "Can",
+"goalsTitle": "After this chapter you can"
 }

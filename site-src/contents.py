@@ -2,7 +2,7 @@
 
 Basis (stated on the front page): the English prose of the page at 200 words a minute, plus 1.5 minutes for each
 Predict, 3 for each Think it through, 2 for each interactive panel and 0.5 for each listing or recorded log; rounded up to 5.
-Folded text (<details>) and code are not counted as reading. The Russian pages show the English figure.
+Folded text (<details>), code and the chapter's goals list are not counted as reading. The Russian pages show the English figure.
 A front page that lists the chapters itself (<!--minutes-->) also gets the number of exercises per level (window.EXLV, from
 the data-lv of each problem on exercises.html), so that it can state the exercises' total in the minutes it gives per level.
 build.py calls apply() on the temporary output folder after both languages are built and before the gates.
@@ -13,12 +13,14 @@ import math
 import re
 
 SKIP = re.compile(r"<(pre|code|script|style|svg|nav|footer|details|button|select|textarea)\b.*?</\1>", re.S | re.I)
+GOALS = re.compile(r'<div class="cg">.*?</div>', re.S)
 LABEL = {"en": ("About {0} min", "Chapter", "What it covers", "Minutes", "Total", "{0} h {1} min"),
          "ru": ("Около {0} мин", "Глава", "О чём", "Минут", "Всего", "{0} ч {1} мин")}
 
 
 def minutes(page):
     body = page[page.find("<main"):page.rfind("</main>")] if "<main" in page else page
+    body = GOALS.sub(" ", body)  # the goals under the lead repeat the instructors' objectives; not counted as reading
     words = len(re.findall(r"[A-Za-z0-9][\w'’.-]*", html.unescape(re.sub(r"<[^>]+>", " ", SKIP.sub(" ", body)))))
     n_pred = len(re.findall(r'class="[^"]*\bpredict\b', body))
     n_think = len(re.findall(r'class="[^"]*\bthink\b', body))

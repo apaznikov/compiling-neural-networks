@@ -47,6 +47,7 @@ pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var
 .m{color:var(--mut)}.cap{color:var(--mut);font-size:15px;margin-top:10px}.lbl{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
 .kv:empty,.bars:empty{display:none}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(p,li) span.num{font-family:var(--sans)}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3.2vw,48px);align-items:start}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -78,6 +79,11 @@ pre .c{color:var(--hc);font-style:italic}pre .f{color:var(--hf)}pre .p{color:var
 .hero{background:linear-gradient(90deg,var(--bg) 0 calc(100% - 14px),var(--r) 0)}
 .eyebrow{font-size:15px;color:var(--r);font-weight:700;margin-bottom:10px}
 .lead{font-size:19px;margin-top:16px}
+/* a chapter's goals under the hero's lead (build.py, from objectives.json): a small labelled list */
+.lead-g>p.lead{margin-top:0}
+.cg{margin:6px 0 22px;padding-left:14px;border-left:var(--rule) solid var(--ln)}
+.cg .cg-h{font-size:14px;font-weight:700;line-height:1.4;color:var(--mut);margin:0 0 6px;max-width:none}
+.cg ul{margin:0;padding-left:1.1em;font-size:15px;line-height:1.5}.cg li{margin-bottom:2px}
 .hg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:start}
 
 /* controls */

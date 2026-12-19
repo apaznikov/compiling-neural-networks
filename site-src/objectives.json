@@ -1,0 +1,181 @@
+[
+ {"slug": "demands", "items": [
+  {"n": "1.1",
+   "en": "count the FLOPs and the bytes of a layer and compute its arithmetic intensity",
+   "ru": "посчитать ФЛОП и байты слоя и его арифметическую интенсивность"},
+  {"n": "1.2",
+   "en": "place a layer on a roofline and say whether memory or arithmetic limits it",
+   "ru": "поместить слой на модель roofline и сказать, что его ограничивает — память или арифметика"},
+  {"n": "1.3",
+   "en": "compute a layer's arithmetic intensity as a function of its batch size, and the batch at which it reaches a given intensity",
+   "ru": "посчитать арифметическую интенсивность слоя как функцию размера пакета и пакет, при котором она достигает заданного значения"}
+ ]},
+ {"slug": "capture", "items": [
+  {"n": "2.1",
+   "en": "tell what tracing, bytecode capture (TorchDynamo) and export each record, and what each does with a branch on data",
+   "ru": "сказать, что записывают трассировка, захват байткода (TorchDynamo) и экспорт и что каждый делает с ветвлением по данным"},
+  {"n": "2.2",
+   "en": "explain guards and graph breaks, and predict when a compiled function recompiles",
+   "ru": "объяснить охранные условия (guards) и разрывы графа и предсказать, когда скомпилированная функция перекомпилируется"},
+  {"n": "2.3",
+   "en": "read a graph-break report and the constraint errors of <code>torch.export</code>",
+   "ru": "читать отчёт о разрывах графа и ошибки ограничений <code>torch.export</code>"}
+ ]},
+ {"slug": "toyc", "items": [
+  {"n": "3.1",
+   "en": "write programs in the toy language and read its SSA graph",
+   "ru": "писать программы на игрушечном языке и читать их SSA-граф"},
+  {"n": "3.2",
+   "en": "infer shapes under broadcasting and locate a shape error before anything runs",
+   "ru": "выводить формы при расширении форм (broadcasting) и находить ошибку формы до всякого запуска"},
+  {"n": "3.3",
+   "en": "explain how a reference interpreter makes every later pass checkable",
+   "ru": "объяснить, как эталонный интерпретатор делает проверяемым каждый следующий проход"}
+ ]},
+ {"slug": "passes", "items": [
+  {"n": "4.1",
+   "en": "apply constant folding, algebraic simplification, CSE and DCE by hand and say what each leaves for the next",
+   "ru": "вручную применить свёртку констант, алгебраическое упрощение, CSE и DCE и сказать, что каждый оставляет следующему"},
+  {"n": "4.2",
+   "en": "decide whether an algebraic identity is exact in IEEE floating point",
+   "ru": "решить, точно ли алгебраическое тождество в плавающей точке IEEE"},
+  {"n": "4.3",
+   "en": "explain phase ordering and why pipelines repeat passes to a fixed point",
+   "ru": "объяснить задачу порядка фаз и почему конвейеры повторяют проходы, пока граф не перестанет меняться"}
+ ]},
+ {"slug": "fusion", "items": [
+  {"n": "5.1",
+   "en": "count the memory traffic of a chain of operations, fused and unfused",
+   "ru": "посчитать трафик памяти цепочки операций со слиянием и без"},
+  {"n": "5.2",
+   "en": "name the kinds of fusion (elementwise chains, reduction prologues, matmul epilogues) and where each stops",
+   "ru": "назвать виды слияния (цепочки поэлементных операций, прологи редукций, эпилоги умножений матриц) и где каждый останавливается"},
+  {"n": "5.3",
+   "en": "tell legal fusion from profitable fusion, with a recorded case where compiling does not pay",
+   "ru": "отличить допустимое слияние от выгодного, на записанном случае, где компиляция не окупается"}
+ ]},
+ {"slug": "schedules", "items": [
+  {"n": "6.1",
+   "en": "separate an algorithm from its schedule and apply split, reorder, tile, compute_at and parallel",
+   "ru": "отделить алгоритм от расписания и применять split, reorder, tile, compute_at и parallel"},
+  {"n": "6.2",
+   "en": "reason about locality with reuse distance and choose a tile that fits a cache",
+   "ru": "рассуждать о локальности через расстояние повторного использования и выбирать тайл, помещающийся в кэш"},
+  {"n": "6.3",
+   "en": "compute the recomputation and buffer size of a compute_at placement",
+   "ru": "вычислять объём повторных вычислений и размер буфера при compute_at"}
+ ]},
+ {"slug": "polyhedral", "items": [
+  {"n": "7.1",
+   "en": "write a loop nest's iteration domain and its dependence distances",
+   "ru": "записать область итераций гнезда циклов и расстояния его зависимостей"},
+  {"n": "7.2",
+   "en": "test a transformation for legality (every transformed distance lexicographically positive, that is, with a positive first nonzero component)",
+   "ru": "проверить преобразование на допустимость (все преобразованные расстояния лексикографически положительны, то есть первая ненулевая компонента положительна)"},
+  {"n": "7.3",
+   "en": "use skewing to make a stencil tileable and find the loops that may run in parallel",
+   "ru": "скосом сделать трафарет (stencil) пригодным для тайлинга и найти циклы, которые можно выполнять параллельно"}
+ ]},
+ {"slug": "matmul", "items": [
+  {"n": "8.1",
+   "en": "name the bottleneck that each step from three loops to a packed micro-kernel removes",
+   "ru": "называть, какое узкое место убирает каждый шаг от трёх циклов до упакованного микроядра"},
+  {"n": "8.2",
+   "en": "compute a machine's peak and a micro-kernel's register budget and intensity",
+   "ru": "посчитать пик машины, бюджет регистров и интенсивность микроядра"},
+  {"n": "8.3",
+   "en": "measure a version against the machine's peak and explain the result",
+   "ru": "измерить версию относительно пика машины и объяснить результат"}
+ ]},
+ {"slug": "mlir", "items": [
+  {"n": "9.1",
+   "en": "read <code>linalg</code> operations, their indexing maps and iterator types",
+   "ru": "читать операции <code>linalg</code>, их отображения индексов и типы итераторов"},
+  {"n": "9.2",
+   "en": "name the stage at which bufferisation, loops, vectors and the LLVM dialect each appear, and what each adds",
+   "ru": "называть стадию, на которой появляются буферизация, циклы, векторы и диалект LLVM, и что добавляет каждая"},
+  {"n": "9.3",
+   "en": "read a transform-dialect schedule and say which tiles, fusions and vector operations it produces",
+   "ru": "читать расписание на диалекте transform и называть, какие тайлы, слияния и векторные операции оно даёт"}
+ ]},
+ {"slug": "codegen", "items": [
+  {"n": "10.1",
+   "en": "decide whether a loop can be vectorised from its dependences and aliasing",
+   "ru": "решить по зависимостям и псевдонимам, можно ли векторизовать цикл"},
+  {"n": "10.2",
+   "en": "decide when a floating-point reduction may be vectorised, and model its time from the latency of its additions",
+   "ru": "решить, когда редукцию в плавающей точке можно векторизовать, и смоделировать её время по задержке сложений"},
+  {"n": "10.3",
+   "en": "read vectoriser remarks and the assembly of a small loop",
+   "ru": "читать замечания векторизатора и ассемблер небольшого цикла"}
+ ]},
+ {"slug": "gpu", "items": [
+  {"n": "11.1",
+   "en": "map a tiled matmul onto a grid of programs and count its waves",
+   "ru": "разложить умножение матриц с тайлами на сетку программ и посчитать его волны"},
+  {"n": "11.2",
+   "en": "read Triton's recorded stages and say what each one adds, from the program over blocks to the mma instructions",
+   "ru": "читать записанные стадии Triton и называть, что добавляет каждая, от программы над блоками до инструкций mma"},
+  {"n": "11.3",
+   "en": "budget shared memory and registers for a tile configuration and say when tensor cores are used",
+   "ru": "рассчитать разделяемую память и регистры для конфигурации тайлов и сказать, когда используются тензорные ядра"}
+ ]},
+ {"slug": "autotune", "items": [
+  {"n": "12.1",
+   "en": "size a search space and compare search strategies on a fixed budget of measurements",
+   "ru": "оценить размер пространства поиска и сравнить стратегии поиска при заданном бюджете замеров"},
+  {"n": "12.2",
+   "en": "find the configurations that cannot run, and say how many repetitions a timing needs",
+   "ru": "находить конфигурации, которые не могут запуститься, и определять, сколько повторов нужно замеру"},
+  {"n": "12.3",
+   "en": "compute when tuning pays for itself",
+   "ru": "посчитать, когда настройка окупается"},
+  {"n": "12.4",
+   "en": "fit a cost model to measurements and judge it by rank correlation",
+   "ru": "подбирать модель стоимости по измерениям и оценивать её ранговой корреляцией"}
+ ]},
+ {"slug": "shapes", "items": [
+  {"n": "13.1",
+   "en": "say what generated code depends on when a shape is symbolic, and choose shape buckets",
+   "ru": "сказать, от чего зависит сгенерированный код при символьной форме, и выбрать корзины форм"},
+  {"n": "13.2",
+   "en": "quantise a tensor to int8 and compare the low-precision float formats",
+   "ru": "квантовать тензор в int8 и сравнить форматы с плавающей точкой малой точности"},
+  {"n": "13.3",
+   "en": "plan buffer reuse and trade memory for recomputation with checkpoints",
+   "ru": "спланировать повторное использование буферов и обменять память на пересчёт контрольными точками"}
+ ]},
+ {"slug": "attention", "items": [
+  {"n": "14.1",
+   "en": "compute the memory and traffic of naive attention, and explain what fusion alone can and cannot change in them",
+   "ru": "посчитать память и трафик наивного внимания и объяснить, что в них может и чего не может изменить одно слияние"},
+  {"n": "14.2",
+   "en": "derive the online-softmax update and the tiled (FlashAttention) algorithm",
+   "ru": "вывести обновление онлайн softmax и алгоритм с тайлами (FlashAttention)"},
+  {"n": "14.3",
+   "en": "count the blocks a causal mask lets a tiled kernel skip",
+   "ru": "посчитать блоки, которые причинная маска позволяет ядру с тайлами пропустить"}
+ ]},
+ {"slug": "compilers", "items": [
+  {"n": "15.1",
+   "en": "place XLA, TVM, IREE, Triton, TorchInductor and TensorRT on one pipeline",
+   "ru": "расположить XLA, TVM, IREE, Triton, TorchInductor и TensorRT на одном конвейере"},
+  {"n": "15.2",
+   "en": "partition a graph for an accelerator without creating a cycle",
+   "ru": "разбить граф на разделы для ускорителя, не создав цикла"},
+  {"n": "15.3",
+   "en": "obtain each compiler's intermediate output, choose a compiler for a deployment and say how each handles dynamic shapes",
+   "ru": "получить промежуточный вывод каждого компилятора, выбрать компилятор для развёртывания и сказать, как каждый обращается с динамическими формами"}
+ ]},
+ {"slug": "workshop", "items": [
+  {"n": "16.1",
+   "en": "write a model in the toy language, run the whole toy pipeline on it and read every stage",
+   "ru": "написать модель на игрушечном языке, прогнать на ней весь игрушечный конвейер и прочитать каждый этап"},
+  {"n": "16.2",
+   "en": "write a new pass that keeps the contract between passes and passes the checks",
+   "ru": "написать новый проход, который соблюдает контракт между проходами и проходит проверки"},
+  {"n": "16.3",
+   "en": "extend the toy compiler with an operation and keep its Python twin in parity",
+   "ru": "расширить игрушечный компилятор операцией и сохранить паритет с его двойником на Python"}
+ ]}
+]

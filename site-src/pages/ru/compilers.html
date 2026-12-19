@@ -181,7 +181,7 @@
 <h2 id="recorded">Записано: torch.compile на GPU</h2>
 <div class="g2">
 <div>
-<h3>Умножение из предсказания</h3>
+<h3>Умножение из вопроса «Предскажите»</h3>
 <p>Выход Inductor для <code>gelu(x @ W + b)</code>, 4096 × 1024 на 1024 × 4096 в fp16, скомпилированного в режиме по умолчанию, приведён в <a href="gpu.html#recorded">главе 11</a>. Произведение вычисляет <code>extern_kernels.mm</code>, вызов ATen и через него cuBLAS. Смещение и GELU вычисляет одно порождённое ядро Triton, <code>triton_poi_fused_add_gelu_0</code>, которое работает на месте в буфере произведения (<code>buf1 = buf0</code>, план буферов главы 13 в настоящем компиляторе). <span class="tag rec">записано</span></p>
 </div>
 <div>

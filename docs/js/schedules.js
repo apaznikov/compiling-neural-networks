@@ -299,7 +299,7 @@ const L = ru ? {
   work: 'вычислений bx', store: 'буфер bx, чисел', missC: 'промахов (1 КиБ)',
   same: 'Одинаковый результат: расхождение', race: 'гонка',
   sideL: 'Слева', sideR: 'Справа', vsRef: 'с интерпретатором', first: '1-е',
-  gateA: 'Число промахов отвечает на', gateB: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно',
+  gateA: 'Число промахов подсказывает ответ на', gateB: 'вопрос «Предскажите» ниже', gateShow: 'Показать всё равно',
   us: 'мкс', ms: 'мс', k: 'тыс.', M: 'млн', vec: w => w === '1' ? 'T=64, ширина вектора 1 (выкл.)' : `T=64, ширина вектора ${w}`,
 } : {
   algs: ['Matmul', 'Two-stage blur'],
@@ -324,7 +324,7 @@ const L = ru ? {
   work: 'bx computations', store: 'bx buffer, floats', missC: 'misses (1 KiB)',
   same: 'Same result: difference', race: 'race',
   sideL: 'Left', sideR: 'Right', vsRef: 'against the interpreter', first: '1st',
-  gateA: 'The miss count answers', gateB: 'the Predict below', gateShow: 'Show anyway',
+  gateA: 'The miss count hints at the answer to', gateB: 'the Predict below', gateShow: 'Show anyway',
   us: 'µs', ms: 'ms', k: 'k', M: 'M', vec: w => w === '1' ? 'T=64, vector width 1 (off)' : `T=64, vector width ${w}`,
 };
 const kb = L.kb;
