@@ -23,6 +23,7 @@ import sys
 
 import contents
 import gates
+import glosslink
 from highlight import WRAP, highlight, wrap_lines
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -200,6 +201,44 @@ def expand(body, T, page):
     return body
 
 
+# The learning objectives, one list per chapter in site-src/objectives.json, are the single source of two things: the
+# table on the instructors' page (<!--objectives--> there) and the short "After this chapter you can" list each chapter
+# shows under its lead paragraph. Each item is a fragment that completes "The student can" and "you can".
+OBJECTIVES = {o["slug"]: o["items"] for o in json.loads((SRC / "objectives.json").read_text())}
+
+
+def item_list(items, lang, numbered, T):
+    last = len(items) - 1
+    return "".join(f'<li>{f"<span class=\"on\">{T["objPrefix"]}{it["n"]}</span> " if numbered else ""}'
+                   f'{it[lang]}{"." if i == last else ";"}</li>' for i, it in enumerate(items))
+
+
+def objectives_rows(lang, chapters, T):
+    return "\n".join(
+        f'<tr><td data-l="{T["objChapter"]}"><a href="{c["slug"]}.html">{c["n"]}. {html.escape(c[lang][0])}</a></td>'
+        f'<td data-l="{T["objCan"]}"><ol>{item_list(OBJECTIVES[c["slug"]], lang, True, T)}</ol></td></tr>'
+        for c in chapters)
+
+
+def chapter_goals(body, slug, lang, T, page):
+    """Put the chapter's objectives under the lead paragraph of its hero, which is above every Predict of the page
+    (chapters 1, 2 and 4 ask theirs inside the hero). The lead and the list share one wrapper that carries the class
+    "lead", so the pages' grid rules for the lead (its row, its column, its margin) place both, and no rule that counts
+    children (nth-child) sees one more. The heading has no id, so the "On this page" row leaves it out."""
+    items = OBJECTIVES.get(slug)
+    hero = re.search(r'<header class="band hero"[^>]*>', body)
+    lead = re.compile(r'<p class="lead"[^>]*>.*?</p>', re.S).search(body, hero.end()) if hero else None
+    if not items or not lead:
+        fail(f"{page}: no objectives in objectives.json or no lead paragraph in the hero to put them under")
+        return body
+    block = (f'<div class="lead lead-g">{lead.group(0)}\n<div class="cg"><h2 class="cg-h">{T["goalsTitle"]}</h2>'
+             f'<ul>{item_list(items, lang, False, T)}</ul></div></div>')
+    pred = re.search(r'class="[^"]*\bpredict\b', body)
+    if pred and pred.start() < lead.end():
+        fail(f"{page}: a Predict comes before the chapter's goals")
+    return body[:lead.start()] + block + body[lead.end():]
+
+
 def toc(body, T):
     items = re.findall(r'<h2 id="([\w-]+)"[^>]*>(.*?)</h2>', body, re.S)
     if len(items) < 2:
@@ -228,6 +267,12 @@ def build_lang(lang, chapters):
         m = re.match(r"\s*<!--(.*?)-->", raw, re.S)
         meta = json.loads(m.group(1)) if m else {}
         body = expand(raw[m.end():] if m else raw, T, f"{lang}/{slug}")
+        if slug == "instructors":
+            if body.count("<!--objectives-->") != 1:
+                fail(f"{lang}/instructors: the objectives table needs one <!--objectives--> to fill")
+            body = body.replace("<!--objectives-->", objectives_rows(lang, chapters, T))
+        if slug in OBJECTIVES:
+            body = chapter_goals(body, slug, lang, T, f"{lang}/{slug}")
         if STYLE != "site":
             body = restyle_body(body, slug)
         strip = "".join(
@@ -352,6 +397,11 @@ def main():
         build_lang(lang, chapters)
     if STYLE != "site":
         restyle_text()
+    # glossary links at the first use of each term in chapters 4-16 (glosslink.py); GLOSS_REPORT=<file> lists them
+    links, gerrs = glosslink.apply(OUT, chapters, SRC / "glossary-links.json")
+    errors.extend(gerrs)
+    if os.environ.get("GLOSS_REPORT"):
+        pathlib.Path(os.environ["GLOSS_REPORT"]).write_text(json.dumps(links, ensure_ascii=False, indent=1))
     # Russian typography after the rewording tables (they match the plain text)
     for f in (OUT / "ru").glob("*.html"):
         f.write_text(gates.ru_typography(f.read_text()))

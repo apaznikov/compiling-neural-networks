@@ -344,7 +344,7 @@ output t</pre><p>This program gives two kernels, the product with its bias and r
 <div class="xg">
 
 <div class="xp" id="x-schedules-1" data-ch="schedules" data-k="num" data-lv="1">
-<p class="q">A matmul tiled by T in all three loops works on three T × T float32 blocks at a time. What is the largest T for which the three blocks fit together in a 32 KiB L1 cache?</p>
+<p class="q">A matmul tiled by T in all three loops works on three T × T float32 blocks at a time. What is the largest integer T, not necessarily a power of two, for which the three blocks fit together in a 32 KiB L1 cache?</p>
 <div class="xin"><label><span>T</span><input type="text" inputmode="numeric" data-f="t" autocomplete="off"></label></div>
 <details class="reveal"><summary>Hint</summary><p>3 · T² · 4 bytes ≤ 32 768. See <a href="schedules.html#tiling">tiling</a>.</p></details>
 <details class="reveal"><summary>Worked answer</summary><p>T² ≤ 2730.7, so T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> bytes). In practice T is a multiple of the vector width, 32 here, with some room left, because a real cache is set-associative and other data live in it too.</p></details>

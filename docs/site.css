@@ -47,10 +47,17 @@ p,li{max-width:68ch}p{margin:0 0 14px}ul,ol{padding-left:1.3em}li{margin-bottom:
 a{color:var(--sky);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:var(--y)}
 .eyebrow{font:500 14px/1.4 var(--mono);color:var(--r);margin-bottom:14px}.eyebrow::before{content:"// ";content:"// " / ""}
 .lead{font-size:19px;line-height:1.58}
+/* a chapter's goals under the hero's lead (build.py, from objectives.json): a small labelled list, not a card */
+.lead-g>p.lead{margin-bottom:14px}
+.cg{margin:2px 0 22px;padding-left:14px;border-left:2px solid var(--mint)}
+.cg .cg-h{font:500 13px/1.4 var(--mono);letter-spacing:0;color:var(--mut);margin:0 0 6px;max-width:none}
+.cg ul{margin:0;padding-left:1.1em;font-size:15px;line-height:1.5}.cg li{margin-bottom:2px}
 .m{color:var(--mut)}.cap{color:var(--mut);font-size:14.5px;line-height:1.55;margin:10px 0 0}
 .lbl{display:block;font:500 13px/1.4 var(--mono);color:var(--mut);margin:0 0 8px}
 .num,pre,code,kbd,.mono{font-family:var(--mono)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* a number set into running prose keeps the text face (with tabular digits), so the spaces round it stay narrow */
+:is(p,li) span.num{font-family:var(--sans)}
 code{font-size:.9em;color:var(--y);overflow-wrap:break-word}
 kbd{font-size:.85em;border:1px solid var(--frame);border-radius:5px;padding:0 5px}
 pre{margin:0;overflow-x:auto;background:var(--code);border-radius:10px;padding:16px 18px;font-size:13.5px;line-height:1.65;tab-size:4;color:var(--ink)}

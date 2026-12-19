@@ -35,7 +35,7 @@
 <div class="hg">
 <div>
 <h1>Matmul on a CPU</h1>
-<p class="lead">Every tensor compiler meets this loop nest first, with three loops and one multiply-add. The same arithmetic runs tens to over a thousand times faster, depending on the size, once the loops are reordered, tiled to the caches, fed from packed buffers, kept in registers, written in vector instructions and spread over cores. On the recorded machine the last step is <span class="num" id="hX256"></span> times faster than the first at n = 256 and <span class="num" id="hX1024"></span> times faster at n = 1024. <span class="tag rec">recorded</span> Run the ladder. Each step is timed in your browser and set beside the same step in C on a recorded machine.</p>
+<p class="lead">Every tensor compiler meets this loop nest first, with three loops and one multiply-add. The same arithmetic runs many times faster once the loops are reordered, tiled to the caches, fed from packed buffers, kept in registers, written in vector instructions and spread over cores. Run the ladder. Each step is timed in your browser and set beside the same step in C on a recorded machine.</p>
 <div class="lbl" style="margin-top:18px">Matrix size n (n × n float32)</div>
 <div class="row" id="hN"></div>
 <div class="row" style="margin-top:12px"><button class="btn pri" id="hRun" type="button">Run the ladder</button></div>
@@ -210,6 +210,7 @@ for (i) for (k) for (j)  C[i][j] += A[i][k] * B[k][j];   // ikj</pre>
 <div class="w g2">
 <div>
 <h2 id="recorded">The recorded run</h2>
+<p>On the recorded machine the last step of the ladder is <span class="num" id="hX256"></span> times faster than the first at n = 256 and <span class="num" id="hX1024"></span> times faster at n = 1024. <span class="tag rec">recorded</span></p>
 <p>One program, <code>programs/08-matmul/matmul.c</code>, holds all seven versions. It was built with <code>clang -O3 -march=native -fopenmp</code> and run pinned to eight idle cores. Each version is timed as the median of up to seven runs after a warm-up, and checked against a float64 reference on eight rows. Slow versions are skipped at the next size when they would take too long.</p>
 <p>Two things are noted in the record. First, the clock was not fixed. The frequency governor was left as it was, with turbo, so the peak lines are a model at the maximum clock. Second, the plain-C micro-kernel, <code>ukr_c</code>, comes within a few percent of the intrinsics version because clang vectorises it to the same 256-bit FMAs. Neither C version uses the 512-bit units.</p>
 <codefile src="programs/08-matmul/matmul.c" lines="128-138" lang="c"/>

@@ -105,3 +105,5 @@ details.key>p.m{margin:0 0 4px}
   .ho .cols{columns:2}
   @page{margin:12mm}
 }
+/* the Russian title is one long word in Martian Mono; on a phone it takes a size that fits the column */
+:lang(ru) .hero h1{font-size:min(clamp(34px,4.4vw,54px),8.6vw)}

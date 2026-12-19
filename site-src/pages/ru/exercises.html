@@ -1,4 +1,4 @@
-<!--{"title":"Упражнения","desc":"Задачи к каждой главе с проверкой на странице: числа по формулам, по игрушечному компилятору и по записанным прогонам, вопросы с выбором ответа и программы для игрушечного компилятора; а также все ваши предсказания из глав.","js":["toyc.js","exercises.js"]}-->
+<!--{"title":"Упражнения","desc":"Задачи к каждой главе с проверкой на странице: числа по формулам, по игрушечному компилятору и по записанным прогонам, вопросы с выбором ответа и программы для игрушечного компилятора; а также все ваши прогнозы из глав.","js":["toyc.js","exercises.js"]}-->
 <style>
 .xg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:20px;margin-top:18px;align-items:start}
 .xp{border:var(--rule) solid var(--ln);background:var(--s2);color:var(--ink);padding:clamp(14px,2vw,20px);scroll-margin-top:110px}
@@ -60,7 +60,7 @@ pre.msg{white-space:pre-wrap;overflow-wrap:anywhere}
   <div class="row" style="margin-top:12px"><button class="btn" id="xForget" type="button">Забыть мои ответы</button><div role="status" aria-live="polite"><div class="fb" id="xMsg" hidden></div></div></div>
   <noscript><p class="noscript">Задачам нужен JavaScript, чтобы проверять ответы и показывать значения в разобранных ответах.</p></noscript>
 </div>
-<p class="cap">Квадраты обозначают уровень: один — прямой расчёт, два — шаг рассуждения, три — небольшой проект или вывод. Задача уровня 1 занимает около 5 минут, уровня 2 — около 10, уровня 3 — около 20. <a href="#predictions">Предсказания</a>, которые вы сделали в главах, собраны в конце.</p>
+<p class="cap">Квадраты обозначают уровень: один — прямой расчёт, два — шаг рассуждения, три — небольшой проект или вывод. Задача уровня 1 занимает около 5 минут, уровня 2 — около 10, уровня 3 — около 20. <a href="#predictions">Прогнозы</a>, которые вы сделали в главах, собраны в конце.</p>
 </div>
 </header>
 
@@ -344,7 +344,7 @@ output t</pre><p>У этой программы два ядра: умножен�
 <div class="xg">
 
 <div class="xp" id="x-schedules-1" data-ch="schedules" data-k="num" data-lv="1">
-<p class="q">Умножение матриц, разбитое на тайлы T по всем трём циклам, работает одновременно с тремя блоками T × T из float32. При каком наибольшем T три блока вместе помещаются в кэш L1 на 32 КиБ?</p>
+<p class="q">Умножение матриц, разбитое на тайлы T по всем трём циклам, работает одновременно с тремя блоками T × T из float32. При каком наибольшем целом T, не обязательно степени двойки, три блока вместе помещаются в кэш L1 на 32 КиБ?</p>
 <div class="xin"><label><span>T</span><input type="text" inputmode="numeric" data-f="t" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>3 · T² · 4 байта ≤ 32 768. См. раздел <a href="schedules.html#tiling">«Тайлинг: блок, который помещается, и цена мелких блоков»</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>T² ≤ 2730,7, значит T = <span data-v="schedules-1.t"></span> (<span data-v="schedules-1.b"></span> байт). На практике берут кратное ширине вектора, здесь 32, и оставляют запас, потому что настоящий кэш наборно-ассоциативный и в нём живут и другие данные.</p></details>
@@ -370,7 +370,7 @@ output t</pre><p>У этой программы два ядра: умножен�
 </div>
 
 <div class="xp" id="x-schedules-4" data-ch="schedules" data-k="num" data-lv="2">
-<p class="q">Двухступенчатое размытие на 32 × 32, как в модели производителя и потребителя. bx вычисляется at(yo) полосами по 8 строк out. Каждая полоса вычисляет свои 8 строк bx и ещё по одной строке сверху и снизу, кроме краёв изображения. Сколько всего значений bx вычисляется и сколько чисел в буфере bx одной полосы?</p>
+<p class="q">Двухэтапное размытие на 32 × 32, как в модели производителя и потребителя. bx вычисляется at(yo) полосами по 8 строк out. Каждая полоса вычисляет свои 8 строк bx и ещё по одной строке сверху и снизу, кроме краёв изображения. Сколько всего значений bx вычисляется и сколько чисел в буфере bx одной полосы?</p>
 <div class="xin"><label><span>Вычислений bx</span><input type="text" inputmode="numeric" data-f="c" autocomplete="off"></label><label><span>Буфер, чисел</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>4 полосы, между ними 3 границы, и каждая граничная строка вычисляется дважды. См. таблицу пяти размещений в разделе <a href="schedules.html#compute-at">о производителе и потребителе</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>(32 + 2·3) · 32 = <span data-v="schedules-4.c"></span>, на <span data-v="schedules-4.pct"></span> % больше, чем <span data-v="schedules-4.root"></span> у compute_root, при буфере (8 + 2) · 32 = <span data-v="schedules-4.b"></span> чисел вместо <span data-v="schedules-4.root"></span> <span class="tag mod">модель</span>. Тайлы 8 × 8 at(xo) дают те же <span data-v="schedules-4.c"></span> при буфере <span data-v="schedules-4.tb"></span>, потому что граничная полоса тайла шириной всего 8. Полосы по 16 дают <span data-v="schedules-4.c16"></span> при <span data-v="schedules-4.b16"></span> числах, то есть чем крупнее полоса, тем меньше повторов и тем больше буфер. Введите <code>out.split(y, yo, yi, 8)</code> и <code>bx.compute_at(out, yo)</code> в редактор размытия главы 6, чтобы увидеть это число.</p></details>
@@ -397,9 +397,9 @@ output t</pre><p>У этой программы два ядра: умножен�
 <div class="xp" id="x-polyhedral-2" data-ch="polyhedral" data-k="mc" data-lv="1" data-right="b">
 <p class="q"><code>for i, for j: A[i][j] = A[i+1][j-1] + 1;</code> Итерация (i, j) читает A[i+1][j−1], а итерация (i+1, j−1) позже его пишет. Какая это зависимость?</p>
 <div class="opts">
-<button class="btn" type="button" data-o="a"><b>A</b>истинная: чтение после записи</button>
-<button class="btn" type="button" data-o="b"><b>B</b>анти: запись после чтения</button>
-<button class="btn" type="button" data-o="c"><b>C</b>выходная: запись после записи</button>
+<button class="btn" type="button" data-o="a"><b>A</b>истинная зависимость: чтение после записи</button>
+<button class="btn" type="button" data-o="b"><b>B</b>антизависимость: запись после чтения</button>
+<button class="btn" type="button" data-o="c"><b>C</b>зависимость по выходу: запись после записи</button>
 </div>
 <details class="reveal"><summary>Подсказка</summary><p>Какой доступ идёт первым в исходном порядке? См. раздел <a href="polyhedral.html#dependences">«Зависимости: истинные, антизависимости и зависимости по выходу»</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>B, антизависимость. Сначала читается старое значение; запись, которая не должна его обогнать, идёт позже, на расстоянии (1, −1). Она возникает из повторного использования памяти. Запись результатов в новый массив её снимает, а истинную зависимость никакое переименование не снимет.</p></details>
@@ -436,7 +436,7 @@ output t</pre><p>У этой программы два ядра: умножен�
 <div class="xg">
 
 <div class="xp" id="x-matmul-1" data-ch="matmul" data-k="num" data-lv="1">
-<p class="q">Одно ядро на 3,0 ГГц с AVX-512 (16 дорожек float32) и двумя блоками FMA. Каков его пик в float32?</p>
+<p class="q">Одно ядро на 3,0 ГГц с AVX-512 (16 дорожек float32) и двумя устройствами FMA. Каков его пик в float32?</p>
 <div class="xin"><label><span>ГФЛОП/с</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Частота × дорожки × 2 ФЛОП на FMA × число устройств FMA (см. раздел <a href="matmul.html#peak">«Прежде чем читать дальше: насколько близко к пику?»</a>).</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>3,0 × 16 × 2 × 2 = <span data-v="matmul-1.p"></span> ГФЛОП/с <span class="tag mod">модель</span>, то же произведение, что в модели пика записи.</p></details>
@@ -446,7 +446,7 @@ output t</pre><p>У этой программы два ядра: умножен�
 <p class="q">У AVX2 16 векторных регистров по 8 чисел float. Микроядро держит в регистрах блок C размером MR × NR при NR = 24 числа (три вектора), и ему нужен ещё один регистр на каждый вектор B и один для размноженного элемента A. Каково наибольшее MR?</p>
 <div class="xin"><label><span>MR</span><input type="text" inputmode="numeric" data-f="m" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Считайте: MR · 3 аккумуляторов + 3 + 1 ≤ 16. См. раздел <a href="matmul.html#ukernel">«Микроядро: блок C в регистрах»</a>.</p></details>
-<details class="reveal"><summary>Разобранный ответ</summary><p>MR · 3 + 4 ≤ 16 даёт MR = <span data-v="matmul-2.m"></span>, блок 4 × 24 с 12 аккумуляторами, столько же, сколько у записанного 6 × 16. Двенадцать независимых цепочек — больше восьми, которые нужны двум блокам FMA с задержкой около 4 тактов.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>MR · 3 + 4 ≤ 16 даёт MR = <span data-v="matmul-2.m"></span>, блок 4 × 24 с 12 аккумуляторами, столько же, сколько у записанного 6 × 16. Двенадцать независимых цепочек — больше восьми, которые нужны двум устройствам FMA с задержкой около 4 тактов.</p></details>
 </div>
 
 <div class="xp" id="x-matmul-3" data-ch="matmul" data-k="num" data-lv="2">
@@ -657,7 +657,7 @@ output t</pre><p>У этой программы два ядра: умножен�
 <div class="xg">
 
 <div class="xp" id="x-shapes-1" data-ch="shapes" data-k="num" data-lv="2" data-after="p-buckets">
-<p class="q">Пакеты всех размеров от 1 до 64 приходят одинаково часто. Сервер компилирует по версии на каждое кратное 8 (8, 16, …, 64) и дополняет каждый пакет до ближайшего. Какой процент вычисляемых строк — дополнение?</p>
+<p class="q">Пакеты всех размеров от 1 до 64 приходят одинаково часто. Сервер компилирует по версии на каждое кратное 8 (8, 16, …, 64) и дополняет каждый пакет до ближайшего. Какой процент вычисляемых строк — дополнение (padding)?</p>
 <div class="xin"><label><span>Дополнение, %</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
 <details class="reveal"><summary>Подсказка</summary><p>Просуммируйте полезные и вычисляемые строки по 64 размерам. См. <a href="shapes.html#predict">вопрос «Предскажите» главы</a>.</p></details>
 <details class="reveal"><summary>Разобранный ответ</summary><p>Полезных строк <span data-v="shapes-1.u"></span>, вычисляемых <span data-v="shapes-1.c"></span>: дополнение <span data-v="shapes-1.p"></span> %, за 8 компиляций. Степеням двойки нужно было 7 компиляций, и они тратили впустую около четверти. В крупных корзинах лежит большинство пакетов, поэтому потери определяет их шаг.</p></details>
@@ -845,7 +845,7 @@ output y</pre><p>Ядро 1: умножение со смещением и relu.
 
 <section class="band">
 <div class="w">
-<h2 id="predictions">Ваши предсказания</h2>
+<h2 id="predictions">Ваши прогнозы</h2>
 <p>Каждая глава просит предсказать результат, прежде чем его показать. Ответы, которые вы дали, хранятся в этом браузере; здесь они стоят рядом с верными. Вопрос ведёт обратно в его главу.</p>
 <div id="pS" role="status"></div>
 </div>
