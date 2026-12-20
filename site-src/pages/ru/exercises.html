@@ -843,6 +843,94 @@ output y</pre><p>Ядро 1: умножение со смещением и relu.
 </div>
 </section>
 
+<!-- 17 -->
+<section class="band">
+<div class="w">
+<div class="chs">Глава 17 · <a href="autodiff.html">читать главу</a></div>
+<h2 id="ex-autodiff">17. Автоматическое дифференцирование как преобразование графа</h2>
+<div class="xg">
+
+<div class="xp" id="x-autodiff-1" data-ch="autodiff" data-k="num" data-lv="1">
+<p class="q">Слой вычисляет y = x @ W, где x размера 64 × 1024 и W размера 1024 × 4096 во fp32. Его обратный проход получает dy и вычисляет dx и dW. Сколько ГФЛОП делает обратный проход и во сколько раз это больше ФЛОП прямого прохода?</p>
+<div class="xin"><label><span>ГФЛОП</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label><label><span>Во сколько раз больше прямого</span><input type="text" inputmode="decimal" data-f="r" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Одно правило на операцию: см. <a href="autodiff.html#reverse">обратный режим</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>dx = dy @ Wᵀ — это 64 × 4096 на 4096 × 1024, а dW = xᵀ @ dy — 1024 × 64 на 64 × 4096. Каждое произведение — это 2 · 64 · 1024 · 4096 ФЛОП, как прямое, поэтому обратный проход делает <span data-v="autodiff-1.f"></span> ГФЛОП, в <span data-v="autodiff-1.r"></span> раза больше прямого. Отсюда и правило около 6 ФЛОП на параметр на токен при обучении (<a href="demands.html#batch">глава 1</a>).</p></details>
+</div>
+
+<div class="xp" id="x-autodiff-2" data-ch="autodiff" data-k="num" data-lv="2" data-after="p-ckpt">
+<p class="q"><span class="tag rec">записано</span> В записанном шаге обучения немедленное исполнение PyTorch держало для обратного прохода <span data-v="autodiff-2.se"></span> МиБ и заняло <span data-v="autodiff-2.te"></span> мс; контрольные точки на каждом блоке держали <span data-v="autodiff-2.sc"></span> МиБ и заняли <span data-v="autodiff-2.tc"></span> мс. Сколько процентов сохраняемой памяти убрали контрольные точки и сколько процентов времени добавили?</p>
+<div class="xin"><label><span>Убрано памяти, %</span><input type="text" inputmode="decimal" data-f="m" autocomplete="off"></label><label><span>Добавлено времени, %</span><input type="text" inputmode="decimal" data-f="t" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>См. <a href="autodiff.html#step">записанный шаг</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>1 − <span data-v="autodiff-2.sc"></span> / <span data-v="autodiff-2.se"></span> = <span data-v="autodiff-2.m"></span> % памяти убрано ценой <span data-v="autodiff-2.t"></span> % времени. Остаются четыре входа блоков. Лишнее время — это пересчёт каждого блока до GELU: неповторно-входной вариант контрольных точек PyTorch останавливается там, как только снова есть все значения, нужные обратному проходу, поэтому второе матричное произведение не пересчитывается, и цена остаётся около шестой части шага, меньше трети, которую добавил бы полный прямой проход (глава 13).</p></details>
+</div>
+
+<div class="xp" id="x-autodiff-3" data-ch="autodiff" data-k="tc" data-lv="2">
+<p class="q">Напишите программу, для которой <code>grad</code> складывает вклады не менее трёх использований одного значения и суммирует по оси сопряжённое значение расширяемого параметра.</p>
+<div class="tcw"><label class="lbl" for="t-autodiff-3">Ваша программа</label><textarea id="t-autodiff-3" spellcheck="false" autocomplete="off" autocapitalize="off">input x[16, 32]
+param W[32, 32]
+y = tanh(x @ W)
+loss = sum(sum(y, axis=1), axis=0)
+output loss</textarea></div>
+<details class="reveal"><summary>Подсказка</summary><p>Журнал вверху <a href="autodiff.html">главы</a> пишет «has N uses» и «was broadcast», когда <code>grad</code> делает то и другое.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><pre data-lang="toy" data-label="одно из решений">input x[16, 32]
+param W[32, 32]
+param b[32]
+h = tanh(x @ W + b)
+y = h * h + h
+loss = sum(sum(y, axis=1), axis=0)
+output loss</pre><p>h читается трижды (дважды произведением и один раз сложением), поэтому его сопряжённое значение складывает три вклада. b формы [32] прибавляется к матрице [16, 32], поэтому его сопряжённое значение формы [16, 32] суммируется по оси 0.</p></details>
+</div>
+
+<div class="xp" id="x-autodiff-4" data-ch="autodiff" data-k="num" data-lv="2">
+<p class="q">Блок записанного шага главы: x размера 4096 × 1024 во fp32, нормализация слоя, линейный слой на 4096 признаков, GELU, линейный слой обратно на 1024 и остаточное сложение. Немедленное выполнение PyTorch сохраняет для обратного прохода вход блока, выход нормализации слоя, предактивацию и выход GELU. Сколько МиБ это на один блок и на четыре блока?</p>
+<div class="xin"><label><span>МиБ, один блок</span><input type="text" inputmode="decimal" data-f="b" autocomplete="off"></label><label><span>МиБ, четыре блока</span><input type="text" inputmode="decimal" data-f="f" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>У двух из четырёх по 1024 признака, у двух — по 4096. См. <a href="autodiff.html#saved">что читает обратный проход</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>(1024 + 1024 + 4096 + 4096) × 4096 × 4 байта = <span data-v="autodiff-4.b"></span> МиБ на блок, <span data-v="autodiff-4.f"></span> МиБ на четыре. Перехватчики сохраняемых тензоров в записанном шаге насчитали <span data-v="autodiff-4.rec"></span> МиБ при немедленном выполнении.</p></details>
+</div>
+
+</div>
+</div>
+</section>
+
+<!-- 18 -->
+<section class="band alt">
+<div class="w">
+<div class="chs">Глава 18 · <a href="serving.html">читать главу</a></div>
+<h2 id="ex-serving">18. Обслуживание языковых моделей</h2>
+<div class="xg">
+
+<div class="xp" id="x-serving-1" data-ch="serving" data-k="num" data-lv="1">
+<p class="q">У модели 32 слоя с 8 головами ключей и значений по 128, кэш KV во fp16. Сколько КиБ кэша приходится на токен и сколько ГиБ на пакет из 16 последовательностей по 4096 токенов?</p>
+<div class="xin"><label><span>КиБ на токен</span><input type="text" inputmode="decimal" data-f="k" autocomplete="off"></label><label><span>ГиБ</span><input type="text" inputmode="decimal" data-f="g" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>См. <a href="serving.html#kv">кэш KV против его формулы</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>2 × 32 × 8 × 128 × 2 байта = <span data-v="serving-1.k"></span> КиБ на токен. 16 × 4096 токенов занимают <span data-v="serving-1.g"></span> ГиБ, около трёх четвертей весов этой модели во fp16 (10,6 ГиБ). С 32 головами KV вместо 8 было бы вчетверо больше.</p></details>
+</div>
+
+<div class="xp" id="x-serving-2" data-ch="serving" data-k="num" data-lv="2" data-after="p-batch">
+<p class="q"><span class="tag rec">записано</span> При пакете 64 и 1024 токенах в кэше один шаг декодирования записанной модели прочитал <span data-v="serving-2.w"></span> МиБ весов и <span data-v="serving-2.kv"></span> МиБ кэша KV и занял <span data-v="serving-2.ms"></span> мс. С какой скоростью в ГБ/с он перемещал эти байты и какая это доля от 616 ГБ/с по спецификации карты, в %?</p>
+<div class="xin"><label><span>ГБ/с</span><input type="text" inputmode="decimal" data-f="b" autocomplete="off"></label><label><span>% от 616 ГБ/с</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>1 МиБ — это 2²⁰ байт, а 1 ГБ — 10⁹. См. <a href="serving.html#batch">пакеты в шагах декодирования</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>(<span data-v="serving-2.w"></span> + <span data-v="serving-2.kv"></span>) × 2²⁰ байт / <span data-v="serving-2.ms"></span> мс = <span data-v="serving-2.b"></span> ГБ/с, <span data-v="serving-2.p"></span> % от пропускной способности по спецификации. В самой записи <code>gb_per_s</code> равно <span data-v="serving-2.rec"></span>. При примерно трёх четвертях скорости по спецификации шаг ограничен своими байтами, поэтому пакет, который делит веса между последовательностями, так сильно поднимает пропускную способность.</p></details>
+</div>
+
+<div class="xp" id="x-serving-3" data-ch="serving" data-k="num" data-lv="2">
+<p class="q">Три запроса заканчиваются на 100, 300 и 1000 токенах. Какой процент зарезервированной памяти KV занят токенами при страницах по 16 токенов? А если бы каждый запрос резервировал 2048 токенов?</p>
+<div class="xin"><label><span>Страницы по 16, %</span><input type="text" inputmode="decimal" data-f="p" autocomplete="off"></label><label><span>Резерв 2048, %</span><input type="text" inputmode="decimal" data-f="r" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Неполной бывает лишь последняя страница каждого запроса. См. <a href="serving.html#paged">страничное внимание</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Запросы занимают ⌈100/16⌉ + ⌈300/16⌉ + ⌈1000/16⌉ = <span data-v="serving-3.n"></span> страниц, <span data-v="serving-3.t"></span> мест под токены для 1400 токенов: <span data-v="serving-3.p"></span> %. Резерв по 2048 даёт 6144 места: <span data-v="serving-3.r"></span> %.</p></details>
+</div>
+
+<div class="xp" id="x-serving-4" data-ch="serving" data-k="num" data-lv="2">
+<p class="q">Шаг декодирования умножает B строк активаций, по одной на последовательность, на матрицы весов во fp16. Без учёта байт самих активаций какова арифметическая интенсивность весовых произведений при B = 1 и B = 64, в ФЛОП на байт, и с какого пакета она достигает точки перегиба 2080 Ti из главы 14 (около 54 ТФЛОП/с на 616 ГБ/с)?</p>
+<div class="xin"><label><span>ФЛОП/байт при B = 1</span><input type="text" inputmode="decimal" data-f="i1" autocomplete="off"></label><label><span>при B = 64</span><input type="text" inputmode="decimal" data-f="i64" autocomplete="off"></label><label><span>Пакет в точке перегиба</span><input type="text" inputmode="numeric" data-f="b" autocomplete="off"></label></div>
+<details class="reveal"><summary>Подсказка</summary><p>Вес в 2 байта участвует в 2B ФЛОП. См. <a href="demands.html#batch">главу 1, размер пакета</a>.</p></details>
+<details class="reveal"><summary>Разобранный ответ</summary><p>Каждый вес читается один раз (2 байта) и участвует в B умножениях со сложением (2B ФЛОП), так что интенсивность равна B: <span data-v="serving-4.i1"></span> при B = 1 и <span data-v="serving-4.i64"></span> при B = 64. Точка перегиба — <span data-v="serving-4.r"></span> ФЛОП на байт, пакет достигает её начиная с B = <span data-v="serving-4.b"></span>. Ниже неё шаг декодирования ограничен памятью, что и показывают записанные пакеты.</p></details>
+</div>
+
+</div>
+</div>
+</section>
+
 <section class="band">
 <div class="w">
 <h2 id="predictions">Ваши прогнозы</h2>

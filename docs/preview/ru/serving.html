@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обслуживание языковых моделей · Компиляция нейросетей</title>
+<meta name="description" content="Предзаполнение и декодирование, кэш KV, страничное хранение с таблицами блоков, внимание при декодировании, веса int4 и непрерывное формирование пакетов на декодере с формами модели из главы 1, измеренные на GPU Turing.">
+<link rel="alternate" hreflang="en" href="../serving.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('cnn.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+</head>
+<body>
+<div class="pv">Прежний дизайн курса: печатный стиль. <a href="../../ru/serving.html">Курс в текущем дизайне</a></div>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Компиляция нейросетей</a><nav class="strip" aria-label="Главы"><a href="demands.html" title="1. Что нейросеть требует от компьютера" class=""></a><a href="capture.html" title="2. От модели к графу" class=""></a><a href="toyc.html" title="3. Игрушечный компилятор: язык и IR" class=""></a><a href="passes.html" title="4. Проходы по графу" class=""></a><a href="fusion.html" title="5. Слияние операций" class=""></a><a href="schedules.html" title="6. Циклы и расписания" class=""></a><a href="polyhedral.html" title="7. Полиэдральный взгляд" class=""></a><a href="matmul.html" title="8. Умножение матриц на процессоре" class=""></a><a href="mlir.html" title="9. Тензорные IR и MLIR" class=""></a><a href="codegen.html" title="10. Генерация кода" class=""></a><a href="gpu.html" title="11. Генерация кода для GPU" class=""></a><a href="autotune.html" title="12. Автотюнинг и поиск" class=""></a><a href="shapes.html" title="13. Формы, квантизация и память" class=""></a><a href="attention.html" title="14. Внимание как задача компилятора" class=""></a><a href="compilers.html" title="15. Настоящие компиляторы рядом" class=""></a><a href="workshop.html" title="16. Соберите свой" class=""></a><a href="autodiff.html" title="17. Автоматическое дифференцирование как преобразование графа" class=""></a><a href="serving.html" title="18. Обслуживание языковых моделей" class="on"></a></nav><details class="chap"><summary><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="cl">Главы</span></summary><nav class="chapnav" aria-label="Главы"><ol><li><a href="demands.html"><span class="n">1</span>Что нейросеть требует от компьютера</a></li><li><a href="capture.html"><span class="n">2</span>От модели к графу</a></li><li><a href="toyc.html"><span class="n">3</span>Игрушечный компилятор: язык и IR</a></li><li><a href="passes.html"><span class="n">4</span>Проходы по графу</a></li><li><a href="fusion.html"><span class="n">5</span>Слияние операций</a></li><li><a href="schedules.html"><span class="n">6</span>Циклы и расписания</a></li><li><a href="polyhedral.html"><span class="n">7</span>Полиэдральный взгляд</a></li><li><a href="matmul.html"><span class="n">8</span>Умножение матриц на процессоре</a></li><li><a href="mlir.html"><span class="n">9</span>Тензорные IR и MLIR</a></li><li><a href="codegen.html"><span class="n">10</span>Генерация кода</a></li><li><a href="gpu.html"><span class="n">11</span>Генерация кода для GPU</a></li><li><a href="autotune.html"><span class="n">12</span>Автотюнинг и поиск</a></li><li><a href="shapes.html"><span class="n">13</span>Формы, квантизация и память</a></li><li><a href="attention.html"><span class="n">14</span>Внимание как задача компилятора</a></li><li><a href="compilers.html"><span class="n">15</span>Настоящие компиляторы рядом</a></li><li><a href="workshop.html"><span class="n">16</span>Соберите свой</a></li><li><a href="autodiff.html"><span class="n">17</span>Автоматическое дифференцирование как преобразование графа</a></li><li><a href="serving.html" aria-current="page"><span class="n">18</span>Обслуживание языковых моделей</a></li></ol><p><a href="index.html">Обзор</a> · <a href="exercises.html">Упражнения</a> · <a href="glossary.html">Глоссарий</a> · <a href="instructors.html">Преподавателям</a></p></nav></details><a href="exercises.html" class="lang">Упражнения</a><a href="glossary.html" class="lang">Глоссарий</a><a href="instructors.html" class="lang">Преподавателям</a><button class="theme-btn" type="button" aria-label="Включить светлую тему" title="Тема"></button><span class="lang"><a class="lsw" href="../serving.html" hreflang="en" lang="en">EN</a><span class="dot"> · </span><span lang="ru" aria-current="true">RU</span></span></div></header>
+<nav class="toc" aria-label="На этой странице"><div class="w"><a href="#predict">Прежде чем читать дальше: кэш подлиннее</a><a href="#phases">Предзаполнение и декодирование, с кэшем и без</a><a href="#kv">Кэш KV против его формулы</a><a href="#batch">Пакеты в шагах декодирования</a><a href="#paged">Страничное внимание: страницы и таблицы блоков</a><a href="#kernel">Внимание при декодировании: ядро курса с разбиением последовательности</a><a href="#int4">Веса int4: байты против ФЛОП</a><a href="#batching">Статическое и непрерывное формирование пакетов</a><a href="#turing">Что не работает на Turing</a><a href="#think">Подумайте</a><a href="#real">В настоящих серверах и компиляторах</a></div></nav>
+<main id="main">
+
+<style>
+#kGm{overflow-wrap:anywhere}
+.hero h1{overflow-wrap:break-word;hyphens:auto}
+.ctl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:12px}
+.ctl .lbl{margin:0}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
+#hF{min-height:210px}#dF,#bF{min-height:300px}#pgF{min-height:250px}#tlF{min-height:260px}
+.pending{padding:10px 14px;border:var(--rule2) dashed var(--ln);font-size:15px}
+@media(max-width:600px){.ctl{grid-template-columns:6em minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Глава 18</div>
+<div class="hg">
+<div>
+<h1>Обслуживание языковых моделей</h1>
+<div class="lead lead-g"><p class="lead">Языковая модель отвечает в две фазы. <a href="glossary.html#g-prefill">Предзаполнение</a> прогоняет через модель весь промпт сразу, а затем <a href="glossary.html#g-decode">декодирование</a> выдаёт по одному токену за шаг, и каждый шаг прогоняет все слои только на новом токене. Декодированию нужны ключи и значения всех предыдущих токенов, поэтому сервер держит их в <a href="glossary.html#g-kv-cache">кэше KV</a>, который растёт с длиной последовательности и размером пакета. Задайте форму модели и нагрузку ниже и посмотрите, как кэш соотносится с весами и со свободной памятью карты.</p>
+<div class="cg"><h2 class="cg-h">После этой главы вы сможете</h2><ul><li>посчитать размер кэша KV на токен и на последовательность по формам модели и его рост с длиной последовательности и размером пакета;</li><li>отличать предзаполнение от декодирования и вычислять арифметическую интенсивность весовых произведений шага декодирования при заданном пакете;</li><li>описать страничный кэш KV с таблицами блоков, посчитать долю зарезервированной памяти, занятую токенами, при заданном размере страницы и читать ядро внимания при декодировании, которое идёт по таблице блоков;</li><li>посчитать байты и ФЛОП матричного произведения с весами int4 и сравнить статическое и непрерывное формирование пакетов по числу шагов декодирования и шагов слотов.</li></ul></div></div>
+<div class="ctl">
+<span class="lbl" id="hLl">слоёв</span><div id="hL" role="group" aria-labelledby="hLl"></div>
+<span class="lbl" id="hHl">голов KV</span><div id="hH" role="group" aria-labelledby="hHl"></div>
+</div>
+<div class="sl" style="margin-top:12px"><label for="hT">Токенов в последовательности</label><output id="hTo"></output></div>
+<input type="range" id="hT" min="7" max="15" step="1" value="12">
+<div class="sl"><label for="hB">Последовательностей в пакете</label><output id="hBo"></output></div>
+<input type="range" id="hB" min="0" max="7" step="1" value="3">
+<div class="kv" id="hK"></div>
+<p class="cap"><span class="tag mod">модель</span> Формы из главы 1: d_model 4096, 32 <a href="glossary.html#g-head">головы</a> запросов по 128, d_ff 11008, MLP с затвором SiLU, fp16. Кэш KV = 2 (K и V) × слои × головы KV × 128 × 2 байта на токен.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="Память весов и кэша KV против свободной памяти RTX 2080 Ti"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>веса</span><span><i style="background:var(--y)"></i>кэш KV</span><span><i style="background:var(--off)"></i>свободно</span></div></div>
+<p class="cap" id="hC"></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Прежде чем читать дальше: кэш подлиннее</h2>
+<p>Записанная модель — декодер с формами из главы 1 и четырьмя слоями, во fp16 на 2080 Ti. Один шаг декодирования для одной последовательности читает все веса и весь кэш.</p>
+</div>
+<div class="co predict" id="p-cache" data-right="b">
+  <div class="h">Предскажите</div>
+  <p>Как меняется время одного шага декодирования с кэшем от 128 до 4096 токенов в кэше?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Примерно в 32 раза дольше</button>
+    <button class="btn" data-o="b"><b>B</b>Дольше меньше чем на 15 %</button>
+    <button class="btn" data-o="c"><b>C</b>Примерно вдвое дольше</button>
+    <button class="btn" data-o="d"><b>D</b>Короче</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> У модели 1352 МиБ весов и 16 КиБ ключей и значений на токен. Шаг читает все веса при любой длине, а кэш добавляет 2 МиБ при 128 токенах и 64 МиБ при 4096. Байты растут меньше чем на 5 %, а шаг при пакете 1 ограничен памятью (<a href="demands.html#predict">глава 1</a>), поэтому его время должно вырасти на несколько процентов, а не в разы. Запись ниже показывает <span id="pC"></span> % от 128 до 4096 токенов, больше, чем объясняют одни байты. Более поздний прогон измерил внимание при декодировании отдельно: при пакете 1 и 4096 токенах внимание одного слоя заняло <span id="pA"></span> мкс времени GPU против <span id="pA0"></span> при 1024, бо́льшую часть — в ядре, которое объединяет куски (см. <a href="#kernel">внимание при декодировании</a>).</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="phases">Предзаполнение и декодирование, с кэшем и без</h2>
+<p>У модели записи формы слоёв как у модели из <a href="demands.html#block">главы 1</a>: d_model 4096, 32 головы запросов по 128, 8 голов ключей и значений (внимание с <a href="glossary.html#g-gqa">группировкой запросов</a>, четыре головы запросов на голову KV) и MLP на 11 008 с затвором SiLU. У неё четыре слоя вместо 32, случайные веса, нет поворотного кодирования позиций и проекции на словарь. Проекция на словарь из 32 000 слов читала бы на каждом шаге декодирования ещё около 250 МиБ (4096 × 32 000 × 2 байта), так что времена шагов здесь — это времена одних слоёв. Предзаполнение прогоняет каждый слой на всём промпте через SDPA из PyTorch (причинное). Шаг декодирования прогоняет каждый слой на одном токене и читает кэш ядром Triton из <a href="#kernel">раздела о внимании при декодировании</a>.</p>
+<p>Без кэша следующему токену снова нужны ключи и значения всех предыдущих, поэтому программа пересчитывает всю последовательность, то есть делает предзаполнение L + 1 токенов. С кэшем шаг вычисляет ключ и значение нового токена, дописывает их и применяет внимание ко всему кэшу. Программа проверяет, что оба пути дают одинаковый выход внимания в каждом слое и одинаковое скрытое состояние.</p>
+<div data-gate="p-cache">
+<p>С кэшем шаг занял <span id="dC0"></span> мс при 128 токенах и <span id="dC1"></span> мс при 4096. Без кэша шаг занял <span id="dN0"></span> мс и <span id="dN1"></span> мс, так что кэш ускорил шаг в <span id="dS0"></span> и <span id="dS1"></span> раза. Предзаполнение шло со скоростью <span id="dP"></span> токенов в секунду при 4096 токенах, а декодирование при пакете 1 — от <span id="dD0"></span> до <span id="dD1"></span>, в <span id="dPr"></span> раз медленнее при 4096 токенах. Это модель roofline из главы 1. Предзаполнение умножает веса сразу на тысячи токенов и ограничено арифметикой, а декодирование читает каждый вес ради одного токена. Два пути разошлись не больше чем на <span id="dE"></span> в относительных единицах.</p>
+<h3 id="latency">Задержка: первый токен и следующие</h3>
+<p>Пользователь видит два времени. Время до первого токена — это примерно предзаполнение промпта, а время на каждый следующий токен — один шаг декодирования. Таблица вычисляет оба из записи: время предзаполнения для каждой длины промпта и шаг декодирования с таким числом токенов в кэше при пакете 1. Токенов в секунду для одного пользователя — 1000, делённые на шаг в миллисекундах. Пакет удлиняет каждый шаг, как покажет раздел <a href="#batch">«Пакеты в шагах декодирования»</a>; насколько пакеты и расписание откладывают первый токен, здесь не измерено.</p>
+<div class="scroll"><table class="stack" id="ltT"></table></div>
+<p class="cap" id="ltC"><span class="tag rec">записано</span></p>
+</div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="dF" data-gate="p-cache"><svg id="dG" role="img" aria-label="Время одного шага декодирования с кэшем KV и без него в зависимости от числа токенов в кэше, логарифмические оси"></svg></div>
+<div class="leg"><span><i style="background:var(--r)"></i>без кэша: пересчёт последовательности</span><span><i style="background:var(--b)"></i>с кэшем KV</span></div></div>
+<p class="cap" id="dCap"><span class="tag rec">записано</span></p>
+<div data-gate="p-cache"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_serving.tsv">исходная запись: gpu_serving.tsv</a></div><pre><code># device	NVIDIA GeForce RTX 2080 Ti
+# model	decoder, d_model 4096, 32 query heads, 8 key-value heads, head size 128, d_ff 11008 (SiLU-gated), 4 layers, RMSNorm, fp16, random weights, no rotary embedding, no vocabulary projection
+# kv_bytes_per_token	16384 (2 x layers x kv_heads x head_dim x 2 bytes)
+# timing	median of CUDA-event samples after warm-up (common.bench_us), unless a table says wall
+# weight_mib	1352.1 (the layers; the embedding table is read one row per token)
+table	decode
+seq	nocache_ms	cache_ms	speedup	prefill_ms	prefill_tok_per_s	decode_tok_per_s	attn_max_rel_diff	hidden_max_rel_diff	status
+128	6.3848	3.6497	1.7494	5.8128	22020.2481	273.9966	0.0046	0.0017	ok
+256	11.9153	3.6656	3.2506	8.5399	29976.919	272.8054	0.0044	0.002	ok
+512	20.1654	3.6918	5.4622	16.4106	31199.302	270.8712	0.0045	0.0018	ok
+1024	36.094	3.7	9.755	33.0736	30961.2815	270.2668	0.0034	0.0015	ok
+2048	65.9195	3.8092	17.3053	64.9654	31524.469	262.5223	0.0031	0.0016	ok
+4096	139.0101	3.9551	35.1474	138.2408	29629.4649	252.8409	0.0018	0.0014	ok</code></pre></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="kv">Кэш KV против его формулы</h2>
+<p>На каждый токен каждый слой хранит по одному вектору ключа и значения для каждой головы KV, так что токен занимает 2 × слои × головы KV × размер головы × байты. Для записанной модели это 2 × 4 × 8 × 128 × 2 = 16 КиБ на токен, а для полной модели из 32 слоёв 128 КиБ, так что одной последовательности из 4096 токенов нужно 512 МиБ. С 32 головами KV вместо 8 понадобилось бы вчетверо больше. Внимание с группировкой запросов прежде всего уменьшает кэш.</p>
+<p>Запись сравнивает подсчёт распределителя с формулой для трёх способов хранить кэш. Выделенный сразу под самую длинную последовательность, кэш занял ровно столько, сколько даёт формула (<span id="kP"></span> от неё). Наращиваемый через <code>torch.cat</code> по токену за шаг, как делает простой цикл генерации, он в каждой из трёх записанных точек тоже занимал <span id="kC"></span> от формулы. Его пик составил <span id="kCp"></span> от кэша, потому что каждое сцепление держит старый и новый тензор одновременно. Страничная раскладка берёт из пула страницы по 16 токенов по мере роста последовательностей. Её <code>allocated_mib</code> посчитан по таблицам блоков (страниц в работе × 16 токенов), а не прочитан у распределителя, и совпадает с формулой, потому что 512, 1024 и 2048 кратны 16. Экономии памяти от страниц эта таблица не показывает. Что экономят страницы, показывает модель следующего раздела.</p>
+<p>Столбец <code>reserved_mib</code> означает для каждой раскладки своё (всю зарезервированную память для выделенного сразу кэша, её рост за цикл для сцепляемого, пул для страничного), как отмечает README прогона, поэтому страница не сравнивает его между раскладками.</p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="kT"></table></div>
+<p class="cap" id="kCap"><span class="tag rec">записано</span></p>
+<p class="cap">В таблице нет <code>reserved_mib</code>; исходная запись, таблица <code>kv_memory</code>, лежит в <a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_serving.tsv">gpu_serving.tsv</a>.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="batch">Пакеты в шагах декодирования</h2>
+<p>Сервер декодирует много последовательностей за один шаг: токен каждой последовательности становится строкой активаций, и весовые произведения превращаются в матричные с числом строк, равным числу последовательностей. Свой кэш каждая последовательность по-прежнему читает сама. Запись измеряет один шаг декодирования при 1024 токенах в кэше для пакетов от 1 до 64.</p>
+<div class="co predict" id="p-batch" data-right="c">
+  <div class="h">Предскажите</div>
+  <p>Сколько длится один шаг декодирования для 64 последовательностей по сравнению с шагом для одной, при 1024 токенах в кэше у каждой?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>Примерно в 64 раза дольше</button>
+    <button class="btn" data-o="b"><b>B</b>Примерно в 8 раз дольше</button>
+    <button class="btn" data-o="c"><b>C</b>Меньше чем вдвое дольше</button>
+    <button class="btn" data-o="d"><b>D</b>В пределах 5 % от него</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> Веса, 1352 МиБ, читаются один раз за шаг для всех последовательностей в нём. 64 кэша по 1025 токенов (1024 в кэше и новый) добавляют 1025 МиБ, а произведения делают в 64 раза больше арифметики, что при 64 строках всё ещё ниже точки перегиба 2080 Ti. Поэтому шаг читает меньше чем вдвое больше байт, чем шаг при пакете 1, и длится в <span id="pB"></span> раза дольше. Даром он не даётся, потому что кэши растут с пакетом (<a href="demands.html#batch">глава 1, размер пакета</a>).</p></div>
+</div>
+<div data-gate="p-batch">
+<p>Шаг занял <span id="bS0"></span> мс при пакете 1 и <span id="bS1"></span> мс при пакете 64, а пропускная способность выросла с <span id="bT0"></span> до <span id="bT1"></span> токенов в секунду, в <span id="bTr"></span> раза. Веса и кэши вместе читались со скоростью от <span id="bG0"></span> до <span id="bG1"></span> ГБ/с при 616 ГБ/с по спецификации карты. Каждый шаг ограничен байтами, которые он читает, а пакет делит между последовательностями их большую часть, веса.</p>
+</div>
+</div>
+<div>
+<div class="row" id="bSel"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="bF" data-gate="p-batch"><svg id="bG" role="img" aria-label="Время шага декодирования или токены в секунду в зависимости от размера пакета"></svg></div></div>
+<p class="cap" id="bCap"><span class="tag rec">записано</span></p>
+<div data-gate="p-batch"><div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_serving.tsv">исходная запись: gpu_serving.tsv</a></div><pre><code>table	decode_batch
+batch	seq	step_ms	tok_per_s	weight_mib	kv_mib	gb_per_s
+1	1024	3.71	269.5406	1352.1	16	386.6651
+2	1024	3.6875	542.3723	1352.1	32	393.5799
+4	1024	3.8542	1037.8181	1352.1	64.1	385.2678
+8	1024	3.9256	2037.9133	1352.1	128.1	395.3779
+16	1024	4.2096	3800.8071	1352.1	256.2	400.6141
+32	1024	4.6316	6909.1073	1352.1	512.5	422.1325
+64	1024	5.5267	11580.1053	1352.1	1025	450.9964</code></pre></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="paged">Страничное внимание: страницы и таблицы блоков</h2>
+<p>Сервер не знает, каким длинным будет ответ. Если каждый запрос резервирует кэш под самый длинный разрешённый ответ, большая часть этой памяти так и не получит ни одного токена, и на карту помещается меньше запросов. Статья «Efficient Memory Management for Large Language Model Serving with PagedAttention» (vLLM) хранит кэш страницами фиксированного размера, как виртуальная память операционной системы. У каждой последовательности есть таблица блоков со списком её страниц по порядку, новую страницу последовательность берёт, только когда последняя заполнена, а закончившаяся последовательность возвращает свои страницы в пул. Неполной остаётся лишь последняя страница каждой последовательности.</p>
+<p>Модель рядом резервирует память для 1000 запросов, длины которых <code>serving.py</code> берёт из генератора с фиксированным начальным значением как сумму двух равномерных величин, то есть от 32 до 1536 токенов, при максимальной длине 2048. Резерв на максимальную длину заполняет токенами <span id="fR"></span> % зарезервированной памяти. Страницы по 16, 32 и 64 токена поднимают это до <span id="fP"></span> %. Мелкие страницы теряют меньше, но удлиняют таблицу и дают ядру внимания читать более мелкие куски. Рисунок показывает три последовательности в пуле страниц в том порядке, в каком их мог бы выдать сервер.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/serving.py#L271">programs/gpu/serving.py · 271-289</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">class</span> Paged:
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="s">&quot;&quot;</span><span class="s">&quot;K and V in a pool of pages of `page` tokens; each sequence has a list of pages (its block table).&quot;</span><span class="s">&quot;&quot;</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">__init__</span>(self, cfg, num_blocks, page=<span class="n">16</span>):
+</span><span class="ln" style="--i:8"><span class="in">        </span>shape = (num_blocks, cfg[<span class="s">&#x27;kv_heads&#x27;</span>], page, cfg[<span class="s">&#x27;head_dim&#x27;</span>])
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.k = [torch.<span class="f">zeros</span>(shape, device=DEV, dtype=DT) <span class="k">for</span> _ <span class="k">in</span> <span class="f">range</span>(cfg[<span class="s">&#x27;layers&#x27;</span>])]
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.v = [torch.<span class="f">zeros</span>(shape, device=DEV, dtype=DT) <span class="k">for</span> _ <span class="k">in</span> <span class="f">range</span>(cfg[<span class="s">&#x27;layers&#x27;</span>])]
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.page = page
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.free = <span class="f">list</span>(<span class="f">range</span>(num_blocks - <span class="n">1</span>, -<span class="n">1</span>, -<span class="n">1</span>))
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.tables = {}  <span class="c"># sequence id -&gt; pages</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.bt = <span class="k">None</span>
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.max_len = <span class="n">0</span>
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">ensure</span>(self, sid, n_tokens):
+</span><span class="ln" style="--i:8"><span class="in">        </span>t = self.tables.<span class="f">setdefault</span>(sid, [])
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">while</span> <span class="f">len</span>(t) * self.page &lt; n_tokens:
+</span><span class="ln" style="--i:12"><span class="in">            </span>t.<span class="f">append</span>(self.free.<span class="f">pop</span>())
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">release</span>(self, sid):
+</span><span class="ln" style="--i:8"><span class="in">        </span>self.free.<span class="f">extend</span>(<span class="f">reversed</span>(self.tables.<span class="f">pop</span>(sid)))</span></code></pre></div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="pgF"><svg id="pgG" role="img" aria-label="Три последовательности в страницах общего пула и таблица блоков каждой"></svg></div></div>
+<p class="cap"><span class="tag mod">модель</span> Пул страниц, три последовательности и их таблицы блоков.</p>
+<div class="lbl" style="margin-top:14px">Доля зарезервированной памяти KV, занятая токенами</div>
+<div class="bars" id="fB"></div>
+<p class="cap" id="fC"><span class="tag mod">модель</span> Посчитано в <code>serving.py</code> по длинам запросов из генератора с фиксированным начальным значением; результат лежит в записи, но ничего в нём не измерено.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="kernel">Внимание при декодировании: ядро курса с разбиением последовательности</h2>
+<p>При декодировании у каждой последовательности по одному токену запроса на голову. Внимание шага читает каждый ключ и значение из кэша один раз и делает несколько операций с плавающей точкой на байт, что при любом пакете держит его глубоко в области, ограниченной памятью (<a href="demands.html#batch">глава 1</a>). Ядро курса на Triton даёт каждой программе одну последовательность, одну голову KV и головы запросов, которые её делят, и режет последовательность на куски, чтобы программ хватило на 68 <a href="glossary.html#g-sm">SM</a> (разбиение по ключам и значениям, а не по K матричного произведения, как в ядре int4 ниже). Каждая программа держит текущие максимум, сумму и аккумулятор, то есть <a href="glossary.html#g-online-softmax">онлайн softmax</a> из <a href="attention.html#online">главы 14</a>, а второе ядро объединяет куски. Четыре головы запросов, делящие одну голову KV, дополняются до 16 строк, которых требует <code>tl.dot</code>, так что K и V читаются один раз на все четыре. На страничном кэше ядро ищет каждую страницу в таблице блоков и читает по странице за шаг цикла.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/serving.py#L64">programs/gpu/serving.py · 64-111</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="v">@triton.jit</span>
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">decode_attn_kernel</span>(q_ptr, k_ptr, v_ptr, bt_ptr, lens_ptr, pm_ptr, pl_ptr, pa_ptr,
+</span><span class="ln" style="--i:23"><span class="in">                       </span>sm_scale, KVH, max_blocks, chunk,
+</span><span class="ln" style="--i:23"><span class="in">                       </span>s_qb, s_qh, s_kb, s_kh, s_kt,
+</span><span class="ln" style="--i:23"><span class="in">                       </span>G: tl.constexpr, GP: tl.constexpr, D: tl.constexpr, BLOCK_N: tl.constexpr,
+</span><span class="ln" style="--i:23"><span class="in">                       </span>PAGED: tl.constexpr, SPLITS: tl.constexpr):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># One program: one sequence, one key-value head and the G query heads that share it, over one chunk of</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># the sequence (split-K over the sequence, &quot;flash decoding&quot;). The G query rows are padded to GP = 16, the</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># smallest tile tl.dot takes, so the dot products run on the tensor cores; K and V are read once for all G.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>bh = tl.<span class="f">program_id</span>(<span class="n">0</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>sp = tl.<span class="f">program_id</span>(<span class="n">1</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>b = bh // KVH
+</span><span class="ln" style="--i:4"><span class="in">    </span>kvh = bh % KVH
+</span><span class="ln" style="--i:4"><span class="in">    </span>L = tl.<span class="f">load</span>(lens_ptr + b)
+</span><span class="ln" style="--i:4"><span class="in">    </span>start = sp * chunk
+</span><span class="ln" style="--i:4"><span class="in">    </span>end = tl.<span class="f">minimum</span>(start + chunk, L)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_g = tl.<span class="f">arange</span>(<span class="n">0</span>, GP)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_d = tl.<span class="f">arange</span>(<span class="n">0</span>, D)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_n = tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_N)
+</span><span class="ln" style="--i:4"><span class="in">    </span>q = tl.<span class="f">load</span>(q_ptr + b * s_qb + (kvh * G + offs_g)[:, <span class="k">None</span>] * s_qh + offs_d[<span class="k">None</span>, :],
+</span><span class="ln" style="--i:16"><span class="in">                </span>mask=offs_g[:, <span class="k">None</span>] &lt; G, other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>m = tl.<span class="f">full</span>([GP], <span class="f">float</span>(<span class="s">&#x27;-inf&#x27;</span>), tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span>lsum = tl.<span class="f">zeros</span>([GP], tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span>acc = tl.<span class="f">zeros</span>([GP, D], tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> t0 <span class="k">in</span> <span class="f">range</span>(start, end, BLOCK_N):
+</span><span class="ln" style="--i:8"><span class="in">        </span>t = t0 + offs_n
+</span><span class="ln" style="--i:8"><span class="in">        </span>tmask = t &lt; end
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">if</span> PAGED:
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="c"># BLOCK_N is the page size: the page that holds tokens t0 .. t0 + BLOCK_N - 1</span>
+</span><span class="ln" style="--i:12"><span class="in">            </span>blk = tl.<span class="f">load</span>(bt_ptr + b * max_blocks + t0 // BLOCK_N).<span class="f">to</span>(tl.int64)
+</span><span class="ln" style="--i:12"><span class="in">            </span>off = blk * s_kb + kvh * s_kh + offs_n[:, <span class="k">None</span>] * s_kt + offs_d[<span class="k">None</span>, :]
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">else</span>:
+</span><span class="ln" style="--i:12"><span class="in">            </span>off = b * s_kb + kvh * s_kh + t[:, <span class="k">None</span>] * s_kt + offs_d[<span class="k">None</span>, :]
+</span><span class="ln" style="--i:8"><span class="in">        </span>k = tl.<span class="f">load</span>(k_ptr + off, mask=tmask[:, <span class="k">None</span>], other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span>s = tl.<span class="f">dot</span>(q, tl.<span class="f">trans</span>(k)) * sm_scale
+</span><span class="ln" style="--i:8"><span class="in">        </span>s = tl.<span class="f">where</span>(tmask[<span class="k">None</span>, :], s, <span class="f">float</span>(<span class="s">&#x27;-inf&#x27;</span>))
+</span><span class="ln" style="--i:8"><span class="in">        </span>m_new = tl.<span class="f">maximum</span>(m, tl.<span class="f">max</span>(s, <span class="n">1</span>))
+</span><span class="ln" style="--i:8"><span class="in">        </span>alpha = tl.<span class="f">exp</span>(m - m_new)
+</span><span class="ln" style="--i:8"><span class="in">        </span>p = tl.<span class="f">exp</span>(s - m_new[:, <span class="k">None</span>])
+</span><span class="ln" style="--i:8"><span class="in">        </span>lsum = lsum * alpha + tl.<span class="f">sum</span>(p, <span class="n">1</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span>v = tl.<span class="f">load</span>(v_ptr + off, mask=tmask[:, <span class="k">None</span>], other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span>acc = acc * alpha[:, <span class="k">None</span>] + tl.<span class="f">dot</span>(p.<span class="f">to</span>(tl.float16), v)
+</span><span class="ln" style="--i:8"><span class="in">        </span>m = m_new
+</span><span class="ln" style="--i:4"><span class="in">    </span>o = (bh * SPLITS + sp) * GP + offs_g
+</span><span class="ln" style="--i:4"><span class="in">    </span>tl.<span class="f">store</span>(pm_ptr + o, m)
+</span><span class="ln" style="--i:4"><span class="in">    </span>tl.<span class="f">store</span>(pl_ptr + o, lsum)
+</span><span class="ln" style="--i:4"><span class="in">    </span>tl.<span class="f">store</span>(pa_ptr + o[:, <span class="k">None</span>] * D + offs_d[<span class="k">None</span>, :], acc)
+</span><span class="ln" style="--i:0"></span></code></pre></div>
+<p>Запись измеряет ядро на сплошном кэше, на кэшах, нарезанных страницами по 16 и 64 токена и сложенных в перемешанном порядке, и SDPA из PyTorch после повтора голов KV до 32 голов запросов, что и делает модель, когда её ядро внимания не поддерживает группировку голов. Скорости — это эффективная пропускная способность для K и V, байты K и V, делённые на время. Страница показывает строки, где K и V занимают не меньше 512 МиБ.</p>
+<p>В этих строках сплошное ядро читало K и V со скоростью от <span id="aC0"></span> до <span id="aC1"></span> ГБ/с. Страницы по 64 токена заняли <span id="aP64"></span> от его времени, страницы по 16 токенов <span id="aP16"></span>. SDPA с повтором голов заняло в <span id="aS0"></span>–<span id="aS1"></span> раза больше времени. С 32 головами KV вместо 8 при тех же пакете и длине шаг читает вчетверо больше байт и занял в <span id="aG"></span> раза больше времени.</p>
+<p>Дополнительный прогон того же дня измерил ядра тремя способами, каждый пять раз: на вызов из Python, как выше, как граф CUDA, повторяемый без работы хоста, и по событиям устройства в профилировщике. Вторая панель рядом показывает первые два способа для всех измеренных размеров. По времени графа сплошное ядро и страницы по 64 токена читали K и V со скоростью от <span id="kaA0"></span> до <span id="kaA1"></span> ГБ/с в строках от 64 МиБ, кроме двух при 8 головах KV, пакете 1 и 16 384 токенах (<span id="kaX"></span> ГБ/с), а страницы по 16 токенов заняли <span id="kaP0"></span>–<span id="kaP1"></span> от времени сплошного ядра. С 32 головами KV вместо 8 время на GPU выросло в <span id="kaG"></span> раза в парах, где обе строки не меньше 64 МиБ.</p>
+<p>В самой маленькой строке, 4 МиБ, сплошное ядро заняло <span id="kaS0"></span> мкс на GPU и <span id="kaS1"></span> мкс на вызов, так что там бо́льшая часть вызова — работа хоста. При пакете 1 велико и само время на GPU: <span id="ka16"></span> мкс при 4096 токенах (16 МиБ, <span id="ka16g"></span> ГБ/с), а страницы по 16 токенов заняли <span id="kaP4"></span> мкс при 4 МиБ. Главное ядро в этих строках, по записи, — ядро объединения: <span id="kaCb"></span>. При пакете 1 программа режет каждую последовательность на много кусков (64 в строке на 16 МиБ и в строке со страницами по 16 токенов, 16 в сплошной строке на 4 МиБ, по правилу в <code>serving.py</code>; в записи их число не указано), и ядро объединения запускает лишь одну программу на последовательность и голову KV, всего 8. Сколько это занимает, измерено, а почему — нет. То же ядро объясняет две медленные строки при 16 384 токенах: там одно ядро декодирования читало <span id="kaK"></span> ГБ/с. На вызов большинство строк заняло примерно столько же, сколько в первом прогоне (медиана отношения <span id="kaMed"></span>), и README прогона находит, что ускорились лишь строки, которые выбивались уже там.</p>
+</div>
+<div>
+<div class="row" id="aSel"></div>
+<div class="bars" id="aB" style="margin-top:12px"></div>
+<p class="cap" id="aCap"><span class="tag rec">записано</span></p>
+<div id="kaW" hidden><div class="row" id="kaS"></div><div class="bars" id="kaB" style="margin-top:12px"></div><p class="cap" id="kaC"></p></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_serving.tsv">исходная запись: gpu_serving.tsv</a></div><pre><code>table	decode_attention
+layout	kv_heads	batch	seq	status	time_us	kv_mib	gb_per_s	max_abs_diff
+contiguous	8	8	16384	ok	1047.28	512	512.6336	2.028e-05
+paged16	8	8	16384	ok	1120.2559	512	479.2395	1.979e-05
+paged64	8	8	16384	ok	1048.448	512	512.0625	2.028e-05
+sdpa_repeat	8	8	16384	ok	12447.392	512	43.1312	2.022e-05
+contiguous	8	32	4096	ok	1047.024	512	512.7589	4.072e-05
+paged16	8	32	4096	ok	1119.232	512	479.678	4.091e-05
+paged64	8	32	4096	ok	1048.464	512	512.0547	4.072e-05
+sdpa_repeat	8	32	4096	ok	9661.1037	512	55.5703	4.091e-05
+sdpa_repeat	8	32	16384	skipped: repeated K and V over 4 GiB	NA	2048	NA	NA
+contiguous	8	32	16384	ok	3813.136	2048	563.1805	3.43e-05
+paged16	8	32	16384	ok	4104.2719	2048	523.2313	3.43e-05
+paged64	8	32	16384	ok	3809.504	2048	563.7174	3.43e-05
+contiguous	32	8	4096	ok	1044.16	512	514.1654	4.335e-05
+paged16	32	8	4096	ok	1109.68	512	483.807	4.335e-05
+paged64	32	8	4096	ok	1048.096	512	512.2345	4.335e-05
+sdpa_repeat	32	8	4096	ok	2990	512	179.5555	4.207e-05
+contiguous	32	8	16384	ok	3805.056	2048	564.3764	2.038e-05
+paged16	32	8	16384	ok	4090.9438	2048	524.936	2.044e-05
+paged64	32	8	16384	ok	3803.1361	2048	564.6613	2.038e-05
+sdpa_repeat	32	8	16384	ok	11853.1041	2048	181.1748	2.006e-05
+contiguous	32	32	1024	ok	1091.488	512	491.8706	9.887e-05
+paged16	32	32	1024	ok	1201.376	512	446.88	9.887e-05
+paged64	32	32	1024	ok	1129.392	512	475.3628	9.887e-05
+sdpa_repeat	32	32	1024	ok	2994.576	512	179.2811	9.887e-05
+contiguous	32	32	4096	ok	3833.8721	2048	560.1344	4.503e-05
+paged16	32	32	4096	ok	4122.72	2048	520.89	4.661e-05
+paged64	32	32	4096	ok	3834.4641	2048	560.0479	4.503e-05
+sdpa_repeat	32	32	4096	ok	11880.4483	2048	180.7578	4.503e-05
+contiguous	32	32	16384	skipped: K and V over 2 GiB	NA	8192	NA	NA
+paged16	32	32	16384	skipped: K and V over 2 GiB	NA	8192	NA	NA
+paged64	32	32	16384	skipped: K and V over 2 GiB	NA	8192	NA	NA
+sdpa_repeat	32	32	16384	skipped: K and V over 2 GiB	NA	8192	NA	NA</code></pre></div>
+<details class="reveal"><summary>Листинг: <code>gpu_kt_attention.tsv</code>, строки пакета 1 при 8 головах KV</summary><div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn-b/gpu_kt_attention.tsv">исходная запись: gpu_kt_attention.tsv</a></div><pre><code># graph	20 calls captured in one CUDA graph (5 when a call takes 500 us or more), replayed 10 times
+# rows	as serving.py decode_attention (same layouts, sizes and skips); gb_per_s: K and V bytes over the graph time
+table	attention
+layout	kv_heads	batch	seq	wall_us_med	wall_us_min	wall_us_max	graph_us_med	graph_us_min	graph_us_max	prof_us_med	prof_us_min	prof_us_max	main_kernel	main_kernel_us	device_events_per_call	kv_mib	gb_per_s	max_abs_diff	status
+contiguous	8	1	1024	108.42	107.4103	129.4176	27.0933	27.0627	27.1462	26.6656	26.2682	26.8701	combine_kernel	16.7165	2	4	154.8098	6.981e-05	ok
+paged16	8	1	1024	133.516	128.9376	375.304	97.8902	96.567	98.6634	95.141	93.2742	95.2408	combine_kernel	76.0669	2	4	42.847	6.981e-05	ok
+paged64	8	1	1024	115.872	115.584	254.592	26.1403	26.1067	26.2299	25.6852	25.6221	25.782	combine_kernel	16.0444	2	4	160.4534	6.981e-05	ok
+sdpa_repeat	8	1	1024	146.776	146.752	147.792	112.3038	111.5198	142.2381	112.9924	112.8459	113.1376	fmha_cutlassF_f16_aligned_32x128_rf_sm75(PyTorchMemEffAttention::AttentionKernel&lt;cutlass::half_t, cutlass::arch::Sm75, t	57.6945	3	4	37.3478	7.68e-05	ok
+contiguous	8	1	4096	129.872	127.3312	290.504	106.0136	105.9309	106.0386	104.6136	104.3944	104.6884	combine_kernel	61.8587	2	16	158.2553	3.316e-05	ok
+paged16	8	1	4096	127.4208	127.1328	127.8112	105.6251	105.5651	105.6709	104.9967	104.8849	105.269	combine_kernel	61.6761	2	16	158.8374	3.791e-05	ok
+paged64	8	1	4096	133.248	128.1248	405.28	105.9238	105.8789	105.9565	104.6195	104.4337	104.8556	combine_kernel	61.5367	2	16	158.3894	3.316e-05	ok
+sdpa_repeat	8	1	4096	405.568	405.536	405.84	392.6678	392.5374	392.764	399.3079	399.127	399.4572	fmha_cutlassF_f16_aligned_32x128_rf_sm75(PyTorchMemEffAttention::AttentionKernel&lt;cutlass::half_t, cutlass::arch::Sm75, t	210.5894	3	16	42.7262	3.421e-05	ok
+contiguous	8	1	16384	227.3333	227.0027	227.376	198.9381	198.9029	199.0314	197.7341	197.6422	197.8759	decode_attn_kernel	137.2169	2	64	337.3354	1.796e-05	ok
+paged16	8	1	16384	232.064	231.7173	233.3013	203.1448	203.0592	203.4206	203.0339	202.0286	203.8652	decode_attn_kernel	141.4667	2	64	330.3499	2.04e-05	ok
+paged64	8	1	16384	224.768	224.672	225.216	197.0882	197.048	197.1675	196.5626	196.3086	196.9371	decode_attn_kernel	136.1575	2	64	340.5017	1.796e-05	ok
+sdpa_repeat	8	1	16384	1934.32	1933.808	1947.776	1913.8196	1913.5423	1914.4493	1929.8177	1929.3609	1930.3815	void at::native::elementwise_kernel&lt;128, 4, at::native::gpu_kernel_impl_nocast&lt;at::native::direct_copy_kernel_cuda(at::T	1106.2159	3	64	35.0654	2.07e-05	ok</code></pre></div></details>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="int4">Веса int4: байты против ФЛОП</h2>
+<p>При декодировании весовые произведения читают каждый вес ради нескольких строк активаций, поэтому их время — это время чтения весов. Веса в 4 битах вместо 16 читаются вчетверо меньшим числом байт. Арифметика остаётся во fp16: ядро загружает упакованные слова int4, распаковывает и масштабирует их в регистрах и умножает через <code>tl.dot</code>, так что инструкции int4 не нужны и ядро работает на sm_75. Практику описывают статьи «AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration» (как выбирать масштабы) и «MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models» (ядро для такого произведения на новых GPU).</p>
+<p>Модель рядом считает байты и <a href="glossary.html#g-flop">ФЛОП</a> для веса 4096 × 11008 при растущем числе строк M. При M = 1 произведение с int4 читает около четверти байт при тех же ФЛОП, поэтому его <a href="glossary.html#g-intensity">интенсивность</a> вчетверо выше. С ростом M байты весов не меняются, а ФЛОП растут, так что оба варианта сдвигаются по <a href="glossary.html#g-roofline">roofline</a> вправо, и выше точки перегиба работа — это умножения со сложением, которых int4 не уменьшает. Он добавляет распаковку.</p>
+<p>Запись измеряет cuBLAS во fp16, вариант «деквантовать, затем умножить» из операций PyTorch и ядро Triton выше с весами int4 и fp16. cuBLAS перемещал от <span id="iF0"></span> до <span id="iF1"></span> ГБ/с при M = 1, считая веса, x и y; при M = 1 почти всё это веса. Предварительное деквантование, которое записывает веса fp16 в память и читает их снова, заняло в <span id="iD0"></span>–<span id="iD1"></span> раз больше времени, чем cuBLAS, при M до 16.</p>
+<p>Дополнительный прогон измерил четыре варианта как графы CUDA, без работы хоста, и график рядом показывает их в зависимости от M, варианты на Triton — при лучшей конфигурации. Это время GPU на вызов, включая обнуление результата fp32 и его перевод во fp16 у вариантов на Triton; при M = 1 cuBLAS запускает ядро умножения матрицы на вектор (GEMV) на 4096 × 4096 и 4096 × 11008 и тайловое ядро GEMM на 11008 × 4096 (<span id="kGm"></span>). При M = 1 ядро int4 оказалось в <span id="kS1"></span> раза быстрее cuBLAS на 4096 × 11008 и в <span id="kS2"></span> раза на 11008 × 4096. Строки 4096 × 4096 при M = 1, 2 и 16 не используются: эта форма шла первой, в холодном процессе, который заново компилировал ядра для каждого M, после того как GPU стартовал в режиме производительности P8 на 300 МГц (во время прогона частоты не записывались), и README прогона помечает их как смешанные с этими эффектами. При M = 4 и 8 на этой форме int4 был быстрее в <span id="kS4"></span> и <span id="kS8"></span> раза. На двух больших формах он был быстрее при всех M до 32 и медленнее при 64. На 11008 × 4096 он снова быстрее при 96 и 128 (в <span id="kS96"></span> и <span id="kS128"></span> раза), где cuBLAS меняет ядро. Ядро курса на Triton с весами fp16, при лучшей конфигурации для каждого M (выбранной по одному замеру), работало со скоростью от <span id="kC0"></span> до <span id="kC1"></span> от cuBLAS до M = 32 и от <span id="kC2"></span> до <span id="kC3"></span> при M = 64 и 128.</p>
+<p>На вызов каждое обращение к Triton в этом прогоне занимало не меньше <span id="kW0"></span> мкс, больше, чем его время на GPU на 4096 × 4096 при M = 4 и 8 (от <span id="kWg0"></span> до <span id="kWg1"></span> мкс), тогда как времена cuBLAS на вызов отличались от времён графа не больше чем на <span id="kWc"></span> %. На этой форме замер на вызов для вариантов на Triton измеряет в основном работу хоста. Первый прогон измерял и выбирал конфигурации по времени на вызов; почему там время при M = 1 было вдвое больше, чем при M = 4, не показывает ни одна из записей. Начиная с M = 96 cuBLAS медленнее, чем при 64, на каждой форме, и запись показывает, что при M = 96 он переходит на другое тайловое ядро (имена в раскрывающемся блоке ниже). Медленные времена совпадают с этим переходом.</p>
+<details class="reveal"><summary>Ядра cuBLAS при M от 32 до 128</summary><p>Имена из <code>gpu_kt_cublas_kernels.tsv</code>. Эта таблица измеряет те же произведения иначе, чем <code>gpu_kt_int4.tsv</code>, и README прогона оставляет разницу необъяснённой, поэтому страница берёт из неё имена ядер, а времена из другой.</p><div class="scroll"><table class="stack" id="kN"></table></div></details>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/int4.py#L30">programs/gpu/int4.py · 30-60</a><button class="copy" type="button">Копировать</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="v">@triton.jit</span>
+</span><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">wmm_kernel</span>(x_ptr, w_ptr, s_ptr, y_ptr, M, N, K,
+</span><span class="ln" style="--i:15"><span class="in">               </span>s_xm, s_wk, s_wn, s_sk, s_ym,
+</span><span class="ln" style="--i:15"><span class="in">               </span>INT4: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+</span><span class="ln" style="--i:15"><span class="in">               </span>SPLIT_K: tl.constexpr, GROUP: tl.constexpr):
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c"># Program (m, n, s): rows m*BLOCK_M.., columns n*BLOCK_N.., and every SPLIT_K-th BLOCK_K slice of K from s.</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span>pid_m = tl.<span class="f">program_id</span>(<span class="n">0</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>pid_n = tl.<span class="f">program_id</span>(<span class="n">1</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>pid_s = tl.<span class="f">program_id</span>(<span class="n">2</span>)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_m = pid_m * BLOCK_M + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_M)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_n = pid_n * BLOCK_N + tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_N)
+</span><span class="ln" style="--i:4"><span class="in">    </span>offs_k = tl.<span class="f">arange</span>(<span class="n">0</span>, BLOCK_K)
+</span><span class="ln" style="--i:4"><span class="in">    </span>acc = tl.<span class="f">zeros</span>((BLOCK_M, BLOCK_N), dtype=tl.float32)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">for</span> k0 <span class="k">in</span> <span class="f">range</span>(pid_s * BLOCK_K, K, BLOCK_K * SPLIT_K):
+</span><span class="ln" style="--i:8"><span class="in">        </span>kk = k0 + offs_k
+</span><span class="ln" style="--i:8"><span class="in">        </span>x = tl.<span class="f">load</span>(x_ptr + offs_m[:, <span class="k">None</span>] * s_xm + kk[<span class="k">None</span>, :], mask=offs_m[:, <span class="k">None</span>] &lt; M, other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">if</span> INT4:
+</span><span class="ln" style="--i:12"><span class="in">            </span><span class="c"># word kk // 8 of column n holds rows 8*(kk//8) .. 8*(kk//8)+7; row kk is bits 4*(kk % 8) ..</span>
+</span><span class="ln" style="--i:12"><span class="in">            </span>wq = tl.<span class="f">load</span>(w_ptr + (kk // <span class="n">8</span>)[:, <span class="k">None</span>] * s_wk + offs_n[<span class="k">None</span>, :] * s_wn, mask=offs_n[<span class="k">None</span>, :] &lt; N, other=<span class="n">0</span>)
+</span><span class="ln" style="--i:12"><span class="in">            </span>q = (wq &gt;&gt; ((kk % <span class="n">8</span>) * <span class="n">4</span>)[:, <span class="k">None</span>]) &amp; <span class="n">0xF</span>
+</span><span class="ln" style="--i:12"><span class="in">            </span>sc = tl.<span class="f">load</span>(s_ptr + (kk // GROUP)[:, <span class="k">None</span>] * s_sk + offs_n[<span class="k">None</span>, :], mask=offs_n[<span class="k">None</span>, :] &lt; N, other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:12"><span class="in">            </span>w = (q - <span class="n">8</span>).<span class="f">to</span>(tl.float16) * sc
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">else</span>:
+</span><span class="ln" style="--i:12"><span class="in">            </span>w = tl.<span class="f">load</span>(w_ptr + kk[:, <span class="k">None</span>] * s_wk + offs_n[<span class="k">None</span>, :] * s_wn, mask=offs_n[<span class="k">None</span>, :] &lt; N, other=<span class="n">0.0</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span>acc = tl.<span class="f">dot</span>(x, w, acc)
+</span><span class="ln" style="--i:4"><span class="in">    </span>mask = (offs_m[:, <span class="k">None</span>] &lt; M) &amp; (offs_n[<span class="k">None</span>, :] &lt; N)
+</span><span class="ln" style="--i:4"><span class="in">    </span>yp = y_ptr + offs_m[:, <span class="k">None</span>] * s_ym + offs_n[<span class="k">None</span>, :]
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> SPLIT_K == <span class="n">1</span>:
+</span><span class="ln" style="--i:8"><span class="in">        </span>tl.<span class="f">store</span>(yp, acc, mask=mask)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">else</span>:
+</span><span class="ln" style="--i:8"><span class="in">        </span>tl.<span class="f">atomic_add</span>(yp, acc, mask=mask)</span></code></pre></div>
+<details class="reveal"><summary>Листинг: <code>gpu_kt_int4.tsv</code>, 4096 × 11008 при M = 1</summary><div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn-b/gpu_kt_int4.tsv">исходная запись: gpu_kt_int4.tsv</a></div><pre><code># graph	20 calls captured in one CUDA graph (5 when a call takes 500 us or more), replayed 10 times
+# arms	as int4.py; config_source autotuned = best of the grid by graph time (wall time in a dry run), fixed = BM=16 BN=64 BK=64 SPLIT_K=4 at every M up to 16
+# bytes	as int4.py; gb_per_s here uses the graph time
+table	int4
+K	N	M	arm	config	config_source	wall_us_med	wall_us_min	wall_us_max	graph_us_med	graph_us_min	graph_us_max	prof_us_med	prof_us_min	prof_us_max	main_kernel	main_kernel_us	device_events_per_call	mib_moved	gb_per_s	max_rel_err	status
+4096	11008	1	torch_fp16	cuBLAS	cuBLAS	192.56	192.328	193.288	187.6786	187.621	188.879	187.7129	186.7205	188.6303	void gemv2N_kernel&lt;int, int, __half, __half, __half, float, 128, 4, 4, 4, 1, false, cublasGemvParamsEx&lt;int, cublasGemvTe	187.7129	1	86.03	480.6502	0.0003581	ok
+4096	11008	1	torch_dequant_then_matmul	torch ops	torch ops	2881.408	2880.832	2882.8959	2826.6522	2825.0778	2827.3978	2842.485	2842.2707	2843.5448	void at::native::vectorized_elementwise_kernel&lt;4, at::native::CUDAFunctorOnSelf_add&lt;int&gt;, std::array&lt;char*, 2ul&gt; &gt;(int, 	677.3918	7	194.2	72.0408	0.0003784	ok
+4096	11008	1	triton_fp16	BM=16 BN=64 BK=128 SPLIT_K=1	autotuned	179.484	179.28	179.78	161.023	161.0146	161.1203	160.3338	160.1903	160.4936	wmm_kernel	157.6649	3	86.03	560.2164	0.0003581	ok
+4096	11008	1	triton_fp16	BM=16 BN=64 BK=64 SPLIT_K=4	fixed	185.22	185.112	185.664	167.5461	167.509	167.6114	166.6629	166.3269	166.8799	wmm_kernel	163.9879	3	86.07	538.6684	0.0003581	ok
+4096	11008	1	triton_int4	BM=16 BN=64 BK=64 SPLIT_K=8	autotuned	127.0912	126.7584	128.1216	112.5366	112.4778	112.6771	111.7776	111.7234	111.874	wmm_kernel	109.0958	3	22.24	207.2493	0.0003784	ok
+4096	11008	1	triton_int4	BM=16 BN=64 BK=64 SPLIT_K=4	fixed	128.928	128.672	133.132	114.4461	114.3154	114.4698	115.4979	114.0929	115.6204	wmm_kernel	112.7972	3	22.24	203.7915	0.0003784	ok</code></pre></div></details>
+</div>
+<div>
+<div class="sl"><label for="iM">Строк активаций, M</label><output id="iMo"></output></div>
+<input type="range" id="iM" min="0" max="10" step="1" value="0">
+<div class="kv" id="iK"></div>
+<div class="bars" id="iB" style="margin-top:12px"></div>
+<p class="cap" id="iC"></p>
+<div id="kiW" hidden><div class="row" id="kiS" style="margin-top:12px"></div><div class="panel" style="margin-top:10px"><div class="fig" id="kiF"><svg id="kiG" role="img" aria-label="Время ядра четырёх вариантов в зависимости от M"></svg></div></div><p class="cap" id="kiC"></p></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="iT"></table></div>
+<p class="cap" id="iTc"><span class="tag rec">записано</span></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="batching">Статическое и непрерывное формирование пакетов</h2>
+<p>Запросы заканчиваются в разное время. Статическое формирование пакетов принимает группу, ведёт её до конца самого длинного запроса и только потом принимает следующую. В <code>serving.py</code> закончившийся запрос остаётся в группе и вычисляется до её конца, так что каждый статический шаг прогоняет все 16 последовательностей, закончились они или нет. Непрерывное формирование, которое в статье «Orca: A Distributed Serving System for Transformer-Based Generative Models» названо планированием на уровне итераций, отдаёт слот закончившегося запроса новому на следующем же шаге. Страничный кэш делает это дешёвым, ведь новому запросу нужно лишь несколько свободных страниц, а не сплошная область длиной в самый длинный ответ.</p>
+<p>Запись обслуживает 64 запроса с промптами по 128 токенов и длинами ответов от 16 до 512 токенов из генератора с фиксированным начальным значением, не больше 16 одновременно, на страничном кэше. Оба расписания вычисляют одни и те же токены, и программа проверяет, что последние выходы внимания каждого запроса совпадают. Статическому формированию понадобилось шагов декодирования: <span id="sS0"></span>, а шагов слотов (шаг слота — одна последовательность в одном шаге, здесь 16 за шаг): <span id="sSs0"></span>, на <span id="sU"></span> полезных токенов. У непрерывного число шагов составило <span id="sS1"></span>, и каждый из его шагов слотов (их <span id="sSs1"></span>) дал токен. Его пропускная способность оказалась в <span id="sR"></span> раза выше, <span id="sT1"></span> против <span id="sT0"></span> полезных токенов в секунду, по одному прогону каждого.</p>
+<p>Отношение числа шагов равно <span id="sRs"></span>, а отношение пропускных способностей чуть выше. Шаг с меньшим числом активных последовательностей стоит примерно столько же, потому что в нём преобладают веса, и время следует за числом шагов. Непрерывное формирование выполнило ещё и <span id="sP"></span> предзаполнений, по одному на каждый приём, против <span id="sP0"></span>, а запись не отделяет их время от времени шагов.</p>
+</div>
+<div>
+<div class="row" id="tlS"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="tlF"><svg id="tlG" role="img" aria-label="Слоты по шагам декодирования для статического и непрерывного формирования пакетов на нескольких запросах"></svg></div></div>
+<p class="cap" id="tlC"><span class="tag mod">модель</span></p>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_serving.tsv">исходная запись: gpu_serving.tsv</a></div><pre><code>table	batching
+mode	requests	slots	prompt	prefills	decode_steps	slot_steps	useful_tokens	wall_s	useful_tok_per_s	max_rel_diff	status
+static	64	16	128	4	1935	30960	17135	8.5223	2010.6175	0	ok
+continuous	64	16	128	48	1254	17135	17135	5.2864	3241.3404	0.007	ok</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="turing">Что не работает на Turing</h2>
+<p>Системы обслуживания опираются на форматы чисел и ядра, которых у 2080 Ti (sm_75) нет. <code>turing.py</code> вызывает каждый из них и записывает, что произошло. <code>torch.cuda.is_bf16_supported()</code> возвращает True, а без учёта эмуляции False, и матричное умножение bf16 размера 4096 × 4096 заняло в <span id="tB"></span> раза больше времени, чем fp16. Умножения fp8 запускаться отказываются. Целочисленное произведение int8 <code>torch._int_mm</code> работает, но заняло в <span id="tI"></span> раза больше времени, чем произведение fp16 той же формы. Умножение PyTorch с весами int4 здесь не работает. Дополнительный прогон вызвал две его функции по отдельности: упаковка, <code>_convert_weight_to_int4pack</code>, работает, а произведение, <code>_weight_int4pack_mm</code>, падает с «named symbol not found». Почему, запись не показывает. Из четырёх движков SDPA flash и cuDNN не работают, а экономный по памяти и math работают, как и в <a href="attention.html#recorded">главе 14</a>.</p>
+<p>Triton 3.2 показывает ту же границу в коде, который он порождает для sm_75. <code>tl.dot</code> во fp16, int8 или fp8 e5m2 компилируется в инструкции тензорных ядер <code>mma</code>; для fp8 e5m2 запись показывает лишь их число, так что входы, вероятно, сначала переводятся во fp16. bf16 и fp32 с точностью tf32 по умолчанию падают внутри компилятора, fp8 e4m3 для этой архитектуры отвергается, а fp32 с <code>input_precision="ieee"</code> превращается в скалярные инструкции <code>fma</code> (в PTX их <span id="tF"></span>). Поэтому ядра этой главы работают во fp16.</p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="tT"></table></div>
+<p class="cap" id="tC"><span class="tag rec">записано</span></p>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="tD"></table></div>
+<div class="run"><div class="rh"><span><span class="tag rec">записано</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn-b/gpu_kt_int4pack.tsv">исходная запись: gpu_kt_int4pack.tsv</a></div><pre><code>table	int4pack
+step	call	status
+pack	torch._convert_weight_to_int4pack(uint8 4096 x 2048, innerKTiles=8)	runs; packed shape [512, 32, 32, 4] int32
+mm	torch._weight_int4pack_mm(bf16 1 x 4096, int32 zeros 512 x 32 x 32 x 4, group 128, bf16 scales)	error: RuntimeError: CUDA error: named symbol not found</code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Подумайте</h2>
+<div class="co think">
+<p>Сервер выполняет полную 32-слойную модель из главы 1 во fp16 на карте с 24 ГиБ, с 8 головами KV. Каждый запрос может вырасти до 4096 токенов. Сколько запросов поместится, если каждый резервирует свой максимум? Сколько примерно со страницами по 16 токенов, если запросы заполняют ту же долю своего максимума, что и в модели фрагментации выше? И насколько вырастет пропускная способность шага декодирования?</p>
+<details class="reveal"><summary>Ответ</summary><p>Веса 32 слоёв занимают <span id="thW"></span> МиБ (модель вверху страницы), и из 24 ГиБ до всех прочих буферов остаётся <span id="thF"></span> МиБ. Токен занимает 128 КиБ, поэтому запрос на 4096 токенов резервирует 512 МиБ, и помещается запросов: <span id="thR"></span>. Модель фрагментации нашла, что резерв на максимум заполняет токенами лишь <span id="thU0"></span> % памяти, а страницы по 16 — <span id="thU1"></span> %. Со страницами та же память вмещает в <span id="thX"></span> раза больше токенов, то есть около <span id="thN"></span> запросов. Пропускная способность растёт меньше, потому что кэш теперь больше весов. Шаг декодирования читает веса и все хранимые токены: <span id="thB0"></span> МиБ с резервом и <span id="thB1"></span> МиБ со страницами, в <span id="thBr"></span> раза больше. Шаг даёт в <span id="thX2"></span> раза больше токенов (больше, чем <span id="thX3"></span> выше, потому что резервирующие запросы занимают лишь <span id="thRu"></span> из <span id="thF2"></span> МиБ), так что пропускная способность растёт примерно в <span id="thT"></span> раза. Выигрыш в размере пакета равен выигрышу в пропускной способности только пока в байтах шага преобладают веса. Уместить больше запросов — по-прежнему довод статьи о PagedAttention.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">В настоящих серверах и компиляторах</h2>
+<p>Системы обслуживания соединяют всё, о чём эта глава. vLLM ввёл страничный кэш и использует непрерывное формирование пакетов; FlashInfer («FlashInfer: Efficient and Customizable Attention Engine for LLM Inference Serving») даёт ядра внимания при декодировании для страничных и других раскладок кэша. Разбиение ключей шага декодирования между программами со слиянием частичных состояний softmax, как в ядре курса, часто называют flash decoding. Ядра квантования только весов, например у AWQ и MARLIN, деквантуют внутри матричного произведения. Компиляторы входят в эту картину в нескольких местах. <code>torch.compile</code> может скомпилировать шаг декодирования модели, а граф CUDA (<a href="compilers.html#recorded">глава 15</a>) убирает стоимость запусков, важную при пакете 1. Triton пишет ядра внимания и int4, как здесь. FlexAttention (<a href="attention.html#compilers">глава 14</a>) порождает ядра внимания по маске и функции оценок. Глава не касается предзаполнения частями, общих префиксов со страницами, копируемыми при записи, вытеснения запросов и спекулятивного декодирования; <a href="instructors.html#not-covered">страница «Преподавателям»</a> называет, где о них прочитать. Курс о GPU измеряет слитые ядра внимания на той же карте в разделе <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/attention.html">GPU изнутри, «Внимание»</a>.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="Предыдущая и следующая глава"><div class="w pn"><a href="autodiff.html"><span>Назад</span>Автоматическое дифференцирование как преобразование графа</a><a class="nx" href="exercises.html"><span>Дальше</span>Упражнения</a></div></nav>
+<footer class="band ft"><div class="w"><p>Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.</p><p>Текст и схемы — CC BY 4.0, код — MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Исходники, программы и прогоны</a>.</p><p class="fnav"><a href="exercises.html">Упражнения</a> · <a href="glossary.html">Глоссарий</a> · <a href="instructors.html">Преподавателям</a></p><p class="more">Другие курсы: <a href="https://apaznikov.github.io/gpu-from-the-inside/ru/">GPU изнутри</a> · <a href="https://edu.kisp-lab.org/memory-safety-in-hardware/ru/">Безопасность памяти с аппаратными мандатами</a> · <a href="https://apaznikov.github.io/teaching/">все курсы</a>. <a href="https://apaznikov.github.io/">Сайт автора</a>.</p></div></footer>
+<script>window.I18N={"site": "Компиляция нейросетей", "chapter": "Глава {0}", "onThisPage": "На этой странице", "prev": "Назад", "next": "Дальше", "skip": "Перейти к содержанию", "exercises": "Упражнения", "instructors": "Преподавателям", "glossary": "Глоссарий", "home": "Обзор", "recorded": "записано", "model": "модель", "live": "вживую, ваш браузер", "copy": "Копировать", "copied": "Скопировано", "copyFailed": "Не удалось скопировать", "right": "Верно.", "notQuite": "Не совсем.", "source": "исходник", "rawRecord": "исходная запись", "recordedOn": "{0}, {1}", "prefixCut": "префиксы журнала убраны", "noWebGPU": "<b>В этом браузере нет WebGPU.</b> Нужен Chrome или Edge 113+, Safari 26+ или Firefox 141+ на Windows. Страница показывает записанный прогон и модель.", "noAdapter": "<b>Браузер не нашёл видеокарту для WebGPU.</b> Страница показывает записанный прогон и модель.", "unnamedGPU": "безымянная видеокарта", "deviceLost": "<b>Видеокарта сбросила устройство WebGPU.</b> Перезагрузите страницу.", "webgpuOK": "<b>WebGPU работает:</b> {0}.", "webgpuFail": "<b>WebGPU не запустился:</b>", "needsJS": "Этому виджету нужен JavaScript. Записанные результаты — в таблицах на этой странице.", "footer": "Каждое записанное число и листинг на этих страницах скопированы из прогона, хранящегося в репозитории, а не набраны вручную. Живые числа измеряются в вашем браузере и остаются в нём.", "license": "Текст и схемы — CC BY 4.0, код — MIT.", "repo": "Исходники, программы и прогоны", "previewNote": "Прежний дизайн курса: печатный стиль.", "previewLink": "Курс в текущем дизайне", "moreCourses": "Другие курсы: {links} · <a href=\"{all}\">все курсы</a>. <a href=\"{home}\">Сайт автора</a>.", "courseNames": {"gpu-from-the-inside": "GPU изнутри", "memory-safety-in-hardware": "Безопасность памяти с аппаратными мандатами"}, "notQuiteIs": "Не совсем: верный ответ — {0}.", "firstAnswer": "Ваш первый прогноз, он и засчитан: {0}.", "gateNote": "Здесь виден ответ на {0}; сначала ответьте на него.", "gatePredict": "вопрос «Предскажите»", "showAnyway": "Показать всё равно", "navPages": "Предыдущая и следующая глава", "navChapters": "Главы", "themeToLight": "Включить светлую тему", "themeToDark": "Включить тёмную тему", "theme": "Тема", "otherPages": "Ещё", "objPrefix": "Ц", "objChapter": "Глава", "objCan": "Умеет", "goalsTitle": "После этой главы вы сможете"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which roof limits it."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, ФЛОП и байты: сколько стоит слой и какая крыша его ограничивает."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, TorchDynamo (the front end of torch.compile), guards and export: how a Python model becomes a graph, and when it is recompiled."], "ru": ["От модели к графу", "Трассировка, TorchDynamo (входная часть torch.compile), охранные условия и экспорт: как модель на Python становится графом и когда её компилируют заново."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}, {"slug": "autodiff", "n": 17, "en": ["Automatic differentiation as a graph transform", "Reverse mode as a pass over the graph: one adjoint rule per operation, what the backward pass saves or recomputes, and how AOTAutograd partitions a joint graph."], "ru": ["Автоматическое дифференцирование как преобразование графа", "Обратный режим как проход по графу: одно сопряжённое правило на операцию, что обратный проход сохраняет или пересчитывает и как AOTAutograd делит совместный граф."]}, {"slug": "serving", "n": 18, "en": ["Serving language models", "Prefill and decode, the KV cache and its pages, decode attention, int4 weights and continuous batching, measured on a Turing GPU."], "ru": ["Обслуживание языковых моделей", "Предзаполнение и декодирование, кэш KV и его страницы, внимание при декодировании, веса int4 и непрерывное формирование пакетов, измеренные на GPU Turing."]}];</script>
+<script src="../data.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/serving.js"></script>
+</body>
+</html>

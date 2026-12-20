@@ -1,0 +1,244 @@
+<!--{"title":"Serving language models","desc":"Prefill and decode, the KV cache, paged storage with block tables, decode attention, int4 weights and continuous batching, with a decoder of chapter 1's shapes measured on a Turing GPU.","js":["serving.js"]}-->
+<style>
+#kGm{overflow-wrap:anywhere}
+.hero h1{overflow-wrap:break-word;hyphens:auto}
+.ctl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:12px}
+.ctl .lbl{margin:0}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:2px 12px;align-items:center;margin:4px 0}
+.sl output{font:600 15px var(--mono);text-align:right}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
+#hF{min-height:210px}#dF,#bF{min-height:300px}#pgF{min-height:250px}#tlF{min-height:260px}
+.pending{padding:10px 14px;border:var(--rule2) dashed var(--ln);font-size:15px}
+@media(max-width:600px){.ctl{grid-template-columns:6em minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 18</div>
+<div class="hg">
+<div>
+<h1>Serving language models</h1>
+<p class="lead">A language model answers in two phases. Prefill runs the whole prompt through the model at once, and decode then produces one token per step, each step running every layer on the newest token alone. Decode needs the keys and values of every earlier token, so a server keeps them in a KV cache, which grows with the sequence and the batch. Set the shape of the model and the load below and see how the cache compares with the weights and with the card's free memory.</p>
+<div class="ctl">
+<span class="lbl" id="hLl">layers</span><div id="hL" role="group" aria-labelledby="hLl"></div>
+<span class="lbl" id="hHl">KV heads</span><div id="hH" role="group" aria-labelledby="hHl"></div>
+</div>
+<div class="sl" style="margin-top:12px"><label for="hT">Tokens per sequence</label><output id="hTo"></output></div>
+<input type="range" id="hT" min="7" max="15" step="1" value="12">
+<div class="sl"><label for="hB">Sequences in the batch</label><output id="hBo"></output></div>
+<input type="range" id="hB" min="0" max="7" step="1" value="3">
+<div class="kv" id="hK"></div>
+<p class="cap"><span class="tag mod">model</span> Chapter 1's shapes: d_model 4096, 32 query heads of 128, d_ff 11008 with a SiLU-gated MLP, fp16. KV cache = 2 (K and V) × layers × KV heads × 128 × 2 bytes per token.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="Memory of the weights and of the KV cache against the free memory of the RTX 2080 Ti"></svg></div>
+<div class="leg"><span><i style="background:var(--b)"></i>weights</span><span><i style="background:var(--y)"></i>KV cache</span><span><i style="background:var(--off)"></i>free</span></div></div>
+<p class="cap" id="hC"></p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: a longer cache</h2>
+<p>The recorded model is a decoder with chapter 1's shapes and four layers, in fp16 on the 2080 Ti. One decode step for one sequence reads all the weights and the whole cache.</p>
+</div>
+<div class="co predict" id="p-cache" data-right="b">
+  <div class="h">Predict</div>
+  <p>How does the time of one decode step with the cache change from 128 to 4096 cached tokens?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>About 32 times longer</button>
+    <button class="btn" data-o="b"><b>B</b>Under 15 % longer</button>
+    <button class="btn" data-o="c"><b>C</b>About twice as long</button>
+    <button class="btn" data-o="d"><b>D</b>Shorter</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The model holds 1352 MiB of weights and 16 KiB of keys and values per token. A step reads all the weights whatever the length, and the cache adds 2 MiB at 128 tokens and 64 MiB at 4096. The bytes grow by under 5 %, and a step at batch 1 is limited by memory (<a href="demands.html#predict">chapter 1</a>), so its time should grow by a few percent, not by a factor. The record below shows <span id="pC"></span> % from 128 to 4096 tokens, more than the bytes alone account for. A later run measured decode attention alone: at batch 1 and 4096 tokens one layer's attention took <span id="pA"></span> µs of GPU time, against <span id="pA0"></span> at 1024, most of it in the kernel that combines its chunks (see <a href="#kernel">decode attention</a>).</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="phases">Prefill and decode, with and without a cache</h2>
+<p>The model of the record has the layer shapes of the model in <a href="demands.html#block">chapter 1</a>: d_model 4096, 32 query heads of 128, 8 key-value heads (grouped-query attention, four query heads per key-value head), and an MLP of 11 008 with a SiLU gate. It has four layers instead of 32, random weights, no rotary embedding and no vocabulary projection. A projection to a vocabulary of 32 000 would read about 250 MiB more per decode step (4096 × 32 000 × 2 bytes), so the step times here are those of the layers alone. Prefill runs each layer on the whole prompt with PyTorch's SDPA (causal). A decode step runs each layer on one token and reads the cache with the Triton kernel of <a href="#kernel">the decode-attention section</a>.</p>
+<p>Without a cache, the next token needs the keys and values of every earlier token again, so the program recomputes the whole sequence, a prefill of L + 1 tokens. With a cache, the step computes the new token's key and value, appends them, and attends over the cache. The program checks that both paths give the same attention output in every layer and the same hidden state.</p>
+<div data-gate="p-cache">
+<p>With the cache a step took <span id="dC0"></span> ms at 128 tokens and <span id="dC1"></span> ms at 4096. Without it the step took <span id="dN0"></span> ms and <span id="dN1"></span> ms, so the cache made the step <span id="dS0"></span> and <span id="dS1"></span> times faster. Prefill ran at <span id="dP"></span> tokens per second at 4096 tokens, and decode at batch 1 at <span id="dD0"></span> to <span id="dD1"></span>, <span id="dPr"></span> times fewer at 4096 tokens. That is the roofline of chapter 1. Prefill multiplies the weights by thousands of tokens at once and is limited by arithmetic, while decode reads every weight for one token. The two paths differed by at most <span id="dE"></span> in relative terms.</p>
+<h3 id="latency">Latency: the first token and the next ones</h3>
+<p>A user sees two times. The time to the first token is about the prefill of the prompt, and the time per output token is one decode step. The table computes both from the record: the prefill time for each prompt length, and the decode step with that many cached tokens at batch 1. Tokens per second for one user are 1000 divided by the step in milliseconds. Batching lengthens each step, as <a href="#batch">Batching decode steps</a> shows; how batching and scheduling delay the first token is not measured here.</p>
+<div class="scroll"><table class="stack" id="ltT"></table></div>
+<p class="cap" id="ltC"><span class="tag rec">recorded</span></p>
+</div>
+</div>
+<div>
+<div class="panel"><div class="fig" id="dF" data-gate="p-cache"><svg id="dG" role="img" aria-label="Time of one decode step with and without the KV cache against the number of cached tokens, logarithmic"></svg></div>
+<div class="leg"><span><i style="background:var(--r)"></i>without a cache: recompute the sequence</span><span><i style="background:var(--b)"></i>with the KV cache</span></div></div>
+<p class="cap" id="dCap"><span class="tag rec">recorded</span></p>
+<div data-gate="p-cache"><runlog src="runs/latest/gpu_serving.tsv" lines="1,7-9,90-98"/></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="kv">The KV cache against its formula</h2>
+<p>Per token, each layer holds one key and one value vector for each key-value head, so a token takes 2 × layers × KV heads × head size × bytes. For the recorded model that is 2 × 4 × 8 × 128 × 2 = 16 KiB per token, and for the full 32-layer model 128 KiB, so one sequence of 4096 tokens needs 512 MiB. With 32 key-value heads instead of 8, it would need four times as much. Grouped-query attention is first of all a way to make the cache smaller.</p>
+<p>The record compares the allocator's count with the formula for three ways of keeping the cache. Allocated once for the longest sequence, the cache took exactly what the formula gives (<span id="kP"></span> of it). Grown by <code>torch.cat</code> one token per step, as a simple generation loop does, it also held <span id="kC"></span> of the formula at each of the three recorded marks. Its peak was <span id="kCp"></span> times the cache, because each concatenation holds the old and the new tensor at once. The paged layout takes 16-token pages from a pool as the sequences grow. Its <code>allocated_mib</code> is computed from the block tables (pages in use × 16 tokens), not read from the allocator, and it equals the formula because 512, 1024 and 2048 are multiples of 16. This table does not show paging saving memory. What paging saves is in the next section's model.</p>
+<p>The column <code>reserved_mib</code> means a different thing for each layout (the whole reserved memory for the preallocated cache, its growth during the loop for the concatenated one, the pool for the paged one), as the run's README notes, so the page does not compare it across layouts.</p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="kT"></table></div>
+<p class="cap" id="kCap"><span class="tag rec">recorded</span></p>
+<p class="cap">The table leaves out <code>reserved_mib</code>; the raw record, table <code>kv_memory</code>, is in <a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_serving.tsv">gpu_serving.tsv</a>.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="batch">Batching decode steps</h2>
+<p>A server decodes many sequences in one step: the token of each sequence forms one row of the activations, so the weight products become matrix products with as many rows as sequences. Each sequence still reads its own cache. The record measures one decode step at 1024 cached tokens for batches from 1 to 64.</p>
+<div class="co predict" id="p-batch" data-right="c">
+  <div class="h">Predict</div>
+  <p>How long does one decode step for 64 sequences take, compared with a step for one sequence, at 1024 cached tokens each?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>About 64 times as long</button>
+    <button class="btn" data-o="b"><b>B</b>About 8 times as long</button>
+    <button class="btn" data-o="c"><b>C</b>Less than twice as long</button>
+    <button class="btn" data-o="d"><b>D</b>Within 5 % of it</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The weights, 1352 MiB, are read once per step for every sequence in it. 64 caches of 1025 tokens (the 1024 cached and the new one) add 1025 MiB, and the products do 64 times the arithmetic, which at 64 rows is still below the ridge of the 2080 Ti. So the step reads less than twice the bytes of a step at batch 1 and takes <span id="pB"></span> times as long. It is not free, because the caches grow with the batch (<a href="demands.html#batch">chapter 1, batch size</a>).</p></div>
+</div>
+<div data-gate="p-batch">
+<p>The step took <span id="bS0"></span> ms at batch 1 and <span id="bS1"></span> ms at batch 64, and the throughput rose from <span id="bT0"></span> to <span id="bT1"></span> tokens per second, <span id="bTr"></span> times. Weights and caches together moved at <span id="bG0"></span> to <span id="bG1"></span> GB/s, against 616 GB/s specified for the card. Every step is limited by the bytes it reads, and batching shares the largest part of them, the weights.</p>
+</div>
+</div>
+<div>
+<div class="row" id="bSel"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="bF" data-gate="p-batch"><svg id="bG" role="img" aria-label="Decode step time or tokens per second against the batch size"></svg></div></div>
+<p class="cap" id="bCap"><span class="tag rec">recorded</span></p>
+<div data-gate="p-batch"><runlog src="runs/latest/gpu_serving.tsv" lines="99-107"/></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="paged">Paged attention: pages and block tables</h2>
+<p>A server does not know how long an answer will be. If each request reserves cache for the longest answer allowed, most of that memory never holds a token, and fewer requests fit on the card. The paper "Efficient Memory Management for Large Language Model Serving with PagedAttention" (vLLM) stores the cache in fixed-size pages, like an operating system's virtual memory. Each sequence has a block table that lists its pages in order, a sequence takes a new page only when its last one is full, and a finished sequence returns its pages to the pool. Only the last page of each sequence is partly empty.</p>
+<p>The model beside reserves memory for 1000 requests whose lengths <code>serving.py</code> draws from a seeded generator, as the sum of two uniform draws, so from 32 to 1536 tokens, against a maximum length of 2048. Reserving the maximum length per request puts tokens in <span id="fR"></span> % of the reserved memory. Pages of 16, 32 and 64 tokens raise that to <span id="fP"></span> %. Smaller pages waste less but make the table longer and give the attention kernel smaller pieces to read. The figure shows three sequences in a pool of pages, in the order a server might hand them out.</p>
+<codefile src="programs/gpu/serving.py" lang="python" lines="271-289"/>
+</div>
+<div>
+<div class="panel"><div class="fig" id="pgF"><svg id="pgG" role="img" aria-label="Three sequences stored in pages of a shared pool, and each sequence's block table"></svg></div></div>
+<p class="cap"><span class="tag mod">model</span> A pool of pages, three sequences and their block tables.</p>
+<div class="lbl" style="margin-top:14px">Share of reserved KV memory that holds tokens</div>
+<div class="bars" id="fB"></div>
+<p class="cap" id="fC"><span class="tag mod">model</span> Computed by <code>serving.py</code> from seeded request lengths; it is in the record, but nothing in it is measured.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="kernel">Decode attention: the course's split-sequence kernel</h2>
+<p>At decode time each sequence has one query token per head. The attention of a step reads every cached key and value once and does a few floating-point operations per byte, which puts it deep in the memory-bound region at any batch (<a href="demands.html#batch">chapter 1</a>). The course's Triton kernel gives each program one sequence, one key-value head and the query heads that share it, and splits the sequence into chunks so that there are enough programs to fill the 68 SMs (a split along the keys and values, not along the K of a matrix product as in the int4 kernel below). Each program keeps a running maximum, sum and accumulator, the online softmax of <a href="attention.html#online">chapter 14</a>, and a second kernel combines the chunks. The four query heads that share a key-value head are padded to the 16 rows that <code>tl.dot</code> needs, so K and V are read once for all four. On a paged cache the kernel looks up each page in the block table and reads one page per loop step.</p>
+<codefile src="programs/gpu/serving.py" lang="python" lines="64-111"/>
+<p>The record times the kernel on a contiguous cache, on caches cut into pages of 16 and 64 tokens stored in shuffled order, and against PyTorch's SDPA after repeating the key-value heads to the 32 query heads, which is what a model does when its attention kernel does not support grouped heads. The rates are effective K/V bandwidth, the bytes of K and V over the time. The page shows the rows with at least 512 MiB of K and V.</p>
+<p>In those rows the contiguous kernel moved <span id="aC0"></span> to <span id="aC1"></span> GB/s of K and V. Pages of 64 tokens cost <span id="aP64"></span> times its time and pages of 16 tokens <span id="aP16"></span> times. SDPA after repeating the heads took <span id="aS0"></span> to <span id="aS1"></span> times as long. With 32 key-value heads instead of 8, at the same batch and length, a step reads four times the bytes and took <span id="aG"></span> times as long.</p>
+<p>A supplementary run of the same day timed the kernels in three ways, each repeated five times: per call from Python as above, as a CUDA graph replayed without the host's work, and by the profiler's device events. The second panel beside shows the first two for every size it measured. By graph time the contiguous kernel and the 64-token pages moved <span id="kaA0"></span> to <span id="kaA1"></span> GB/s of K and V in the rows of 64 MiB or more, except the two at 8 key-value heads, batch 1 and 16 384 tokens (<span id="kaX"></span> GB/s), and pages of 16 tokens took <span id="kaP0"></span> to <span id="kaP1"></span> times the contiguous time there. With 32 key-value heads instead of 8, the GPU time grew <span id="kaG"></span> times in the pairs where both rows hold 64 MiB or more.</p>
+<p>In the smallest row, 4 MiB, the contiguous kernel took <span id="kaS0"></span> µs on the GPU and <span id="kaS1"></span> µs per call, so there the host's part of a call is most of its time. At batch 1 the GPU time is itself high: <span id="ka16"></span> µs at 4096 tokens (16 MiB, <span id="ka16g"></span> GB/s), and pages of 16 tokens took <span id="kaP4"></span> µs at 4 MiB. In these rows the record names the combine kernel as the main one, <span id="kaCb"></span>. At batch 1 the program splits each sequence into many chunks (64 in the 16 MiB row and the 16-token-page row, 16 in the contiguous 4 MiB row, by the rule in <code>serving.py</code>; the record does not list the count), so the combine kernel runs only one program per sequence and key-value head, 8 in all. How long that takes is measured; why is not. The same kernel accounts for the two slow rows at 16 384 tokens, where the decode kernel alone moved <span id="kaK"></span> GB/s. Per call, most rows took about as long as in the first run (median ratio <span id="kaMed"></span>), and the run's README finds the drops confined to rows that were already out of line there.</p>
+</div>
+<div>
+<div class="row" id="aSel"></div>
+<div class="bars" id="aB" style="margin-top:12px"></div>
+<p class="cap" id="aCap"><span class="tag rec">recorded</span></p>
+<div id="kaW" hidden><div class="row" id="kaS"></div><div class="bars" id="kaB" style="margin-top:12px"></div><p class="cap" id="kaC"></p></div>
+<runlog src="runs/latest/gpu_serving.tsv" lines="10-11,32-35,40-47,64-83"/>
+<details class="reveal"><summary>Listing: <code>gpu_kt_attention.tsv</code>, the batch-1 rows at 8 key-value heads</summary><runlog src="runs/latest/gpu_kt_attention.tsv" lines="8,10-24"/></details>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="int4">Weight-only int4: bytes against FLOPs</h2>
+<p>At decode time the weight products read every weight for a few rows of activations, so their time is the time to read the weights. Storing the weights in 4 bits instead of 16 reads a quarter of the bytes. The arithmetic stays in fp16: the kernel loads packed int4 words, unpacks and scales them in registers, and multiplies with <code>tl.dot</code>, so nothing needs int4 instructions and the kernel runs on sm_75. Papers such as "AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration" (how to choose the scales) and "MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models" (a kernel for this product on newer GPUs) cover the practice.</p>
+<p>The model beside counts bytes and FLOPs for a 4096 × 11008 weight as the number of rows M grows. At M = 1 the int4 product reads about a quarter of the bytes for the same FLOPs, so its intensity is four times higher. As M grows the bytes of the weights stay fixed while the FLOPs grow, so both versions move right on the roofline, and above the ridge the work is the multiply-adds, which int4 does not reduce. It adds the unpacking.</p>
+<p>The record times cuBLAS in fp16, a "dequantise, then multiply" version in PyTorch operations, and the Triton kernel above with int4 and with fp16 weights. cuBLAS moved <span id="iF0"></span> to <span id="iF1"></span> GB/s at M = 1, counting the weights, x and y; at M = 1 the weights are nearly all of it. Dequantising first, which writes the fp16 weights to memory and reads them again, took <span id="iD0"></span> to <span id="iD1"></span> times as long as cuBLAS at M up to 16.</p>
+<p>The supplementary run timed the four arms as CUDA graphs, which leave out the host's work, and the chart beside shows them against M, the Triton arms at their best configuration. The times are GPU time per call, including the Triton arms' zeroing of their fp32 result and its conversion to fp16; at M = 1 cuBLAS runs a matrix–vector (GEMV) kernel on 4096 × 4096 and 4096 × 11008, and a GEMM tile kernel on 11008 × 4096 (<span id="kGm"></span>). At M = 1 the int4 kernel was <span id="kS1"></span> times as fast as cuBLAS on 4096 × 11008 and <span id="kS2"></span> times on 11008 × 4096. The rows of 4096 × 4096 at M = 1, 2 and 16 are left out: that shape ran first, in a cold process that compiled anew for each M, after the GPU started in performance state P8 at 300 MHz (clocks were not logged during the run), and the run's README marks them as confounded. At M = 4 and 8 on that shape int4 was <span id="kS4"></span> and <span id="kS8"></span> times as fast. On the two large shapes it was faster at every M up to 32 and slower at 64. On 11008 × 4096 it was faster again at 96 and 128 (<span id="kS96"></span> and <span id="kS128"></span> times), where cuBLAS changes kernel. The course's fp16 Triton kernel, at its best configuration for each M (chosen from one sample each), ran at <span id="kC0"></span> to <span id="kC1"></span> times cuBLAS's speed up to M = 32, and at <span id="kC2"></span> to <span id="kC3"></span> at M = 64 and 128.</p>
+<p>Per call, every Triton call in this run took at least <span id="kW0"></span> µs, more than its GPU time on 4096 × 4096 at M = 4 and 8 (<span id="kWg0"></span> to <span id="kWg1"></span> µs), while cuBLAS's per-call times stayed within <span id="kWc"></span> % of its graph times. On this shape, timing per call measures mostly the host's work for the Triton arms. The first run timed and chose configurations per call; why its time at M = 1 was twice that at M = 4 neither record shows. From M = 96 cuBLAS is slower than at 64 on every shape, and the record shows it switching to another tile kernel at M = 96 (names in the fold below). The slower times coincide with that switch.</p>
+<details class="reveal"><summary>cuBLAS kernels at M = 32 to 128</summary><p>Names from <code>gpu_kt_cublas_kernels.tsv</code>. That table times the same products differently from <code>gpu_kt_int4.tsv</code>, and the run's README leaves the difference unresolved, so the page takes kernel names from it and times from the other.</p><div class="scroll"><table class="stack" id="kN"></table></div></details>
+<codefile src="programs/gpu/int4.py" lang="python" lines="30-60"/>
+<details class="reveal"><summary>Listing: <code>gpu_kt_int4.tsv</code>, 4096 × 11008 at M = 1</summary><runlog src="runs/latest/gpu_kt_int4.tsv" lines="8,10-13,60-65"/></details>
+</div>
+<div>
+<div class="sl"><label for="iM">Rows of activations, M</label><output id="iMo"></output></div>
+<input type="range" id="iM" min="0" max="10" step="1" value="0">
+<div class="kv" id="iK"></div>
+<div class="bars" id="iB" style="margin-top:12px"></div>
+<p class="cap" id="iC"></p>
+<div id="kiW" hidden><div class="row" id="kiS" style="margin-top:12px"></div><div class="panel" style="margin-top:10px"><div class="fig" id="kiF"><svg id="kiG" role="img" aria-label="Kernel time of the four arms against M"></svg></div></div><p class="cap" id="kiC"></p></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="iT"></table></div>
+<p class="cap" id="iTc"><span class="tag rec">recorded</span></p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="batching">Static and continuous batching</h2>
+<p>Requests end at different times. Static batching admits a group, runs it until its longest request ends, and only then admits the next group. In <code>serving.py</code> a finished request stays in its group and is computed until the group ends, so every static step runs all 16 sequences, finished or not. Continuous batching, called iteration-level scheduling in the paper "Orca: A Distributed Serving System for Transformer-Based Generative Models", refills a finished request's slot at the next step. The paged cache makes that cheap, since a new request needs only a few free pages, not a contiguous region as long as the longest answer.</p>
+<p>The record serves 64 requests with 128-token prompts and seeded answer lengths from 16 to 512 tokens, at most 16 at a time, on the paged cache. Both schedules compute the same tokens, and the program checks that every request's last attention outputs agree. Static batching took <span id="sS0"></span> decode steps and <span id="sSs0"></span> slot-steps, a slot-step being one sequence in one step (here 16 per step), for <span id="sU"></span> useful tokens. Continuous batching took <span id="sS1"></span> steps, and each of its <span id="sSs1"></span> slot-steps produced a token. Its throughput was <span id="sR"></span> times that of static batching, <span id="sT1"></span> against <span id="sT0"></span> useful tokens per second, in one run of each.</p>
+<p>The ratio of steps is <span id="sRs"></span>, and the throughput ratio is a little higher. A step with fewer active sequences costs about the same, since the weights dominate it, so the time follows the steps. Continuous batching also ran <span id="sP"></span> prefills, one for each admission, against <span id="sP0"></span>, and the record does not separate their time from the steps'.</p>
+</div>
+<div>
+<div class="row" id="tlS"></div>
+<div class="panel" style="margin-top:10px"><div class="fig" id="tlF"><svg id="tlG" role="img" aria-label="Slots against decode steps for static and continuous batching of a few requests"></svg></div></div>
+<p class="cap" id="tlC"><span class="tag mod">model</span></p>
+<runlog src="runs/latest/gpu_serving.tsv" lines="124-127"/>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="turing">What does not run on Turing</h2>
+<p>Serving stacks rely on number formats and kernels that the 2080 Ti (sm_75) lacks. <code>turing.py</code> calls each one and records what happened. <code>torch.cuda.is_bf16_supported()</code> returns True, and False when emulation is excluded, and a bf16 matmul of 4096 × 4096 took <span id="tB"></span> times as long as fp16. fp8 matmuls refuse to run. The int8 product <code>torch._int_mm</code> runs but took <span id="tI"></span> times as long as the fp16 product of the same shape. PyTorch's int4 matmul for weights fails here. The supplementary run called its two functions apart: the packing, <code>_convert_weight_to_int4pack</code>, runs, and the product, <code>_weight_int4pack_mm</code>, fails with "named symbol not found". The record does not show why. Of the four SDPA backends, flash and cuDNN fail and the memory-efficient and math ones run, as in <a href="attention.html#recorded">chapter 14</a>.</p>
+<p>Triton 3.2 shows the same boundary in the code it emits for sm_75. A <code>tl.dot</code> in fp16, int8 or fp8 e5m2 compiles to tensor-core <code>mma</code> instructions; for fp8 e5m2 the record shows only their count, so the inputs are probably converted to fp16 first. bf16 and fp32 with the default tf32 precision fail inside the compiler, fp8 e4m3 is rejected for this architecture, and fp32 with <code>input_precision="ieee"</code> becomes scalar <code>fma</code> instructions (<span id="tF"></span> in the PTX). The kernels of this chapter use fp16 for that reason.</p>
+</div>
+<div>
+<div class="scroll"><table class="stack" id="tT"></table></div>
+<p class="cap" id="tC"><span class="tag rec">recorded</span></p>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="tD"></table></div>
+<runlog src="runs/latest/gpu_kt_int4pack.tsv" lines="10-13"/>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<p>A server runs the full 32-layer model of chapter 1 in fp16 on a card with 24 GiB, with 8 key-value heads. Each request may grow to 4096 tokens. How many requests fit if each reserves its maximum? About how many fit with pages of 16 tokens, if the requests fill the same share of their maximum as in the fragmentation model above? And how much does the throughput of a decode step grow?</p>
+<details class="reveal"><summary>Answer</summary><p>The weights of 32 layers take <span id="thW"></span> MiB (the model at the top of the page), which leaves <span id="thF"></span> MiB of 24 GiB before any other buffer. A token takes 128 KiB, so a request of 4096 tokens reserves 512 MiB, and <span id="thR"></span> requests fit. The fragmentation model found that reserving the maximum fills only <span id="thU0"></span> % of the memory with tokens, while pages of 16 fill <span id="thU1"></span> %. With pages, the same memory holds <span id="thX"></span> times as many tokens, so about <span id="thN"></span> requests. The throughput does not grow as much, because the cache is now larger than the weights. A decode step reads the weights and every token held: <span id="thB0"></span> MiB with reservation, <span id="thB1"></span> MiB with pages, <span id="thBr"></span> times as much. The step makes <span id="thX2"></span> times as many tokens (more than the <span id="thX3"></span> above, because the reserved requests use only <span id="thRu"></span> of the <span id="thF2"></span> MiB), so the throughput grows about <span id="thT"></span> times. The gain in batch size is the gain in throughput only while the weights dominate the bytes of a step. Fitting more requests is still the argument of the PagedAttention paper.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real servers and compilers</h2>
+<p>Serving systems combine everything in this chapter. vLLM introduced the paged cache and uses continuous batching; FlashInfer ("FlashInfer: Efficient and Customizable Attention Engine for LLM Inference Serving") provides decode attention kernels for paged and other cache layouts. Splitting the keys of a decode step across programs and merging the partial softmax states, as the course's kernel does, is often called flash decoding. Weight-only quantisation kernels such as those of AWQ and MARLIN dequantise inside the matrix product. Compilers enter at several points. <code>torch.compile</code> can compile the decode step of a model, and a CUDA graph (<a href="compilers.html#recorded">chapter 15</a>) removes the launch cost that matters at batch 1. Triton writes the attention and int4 kernels, as here. FlexAttention (<a href="attention.html#compilers">chapter 14</a>) generates attention kernels from a mask and a score function. The chapter leaves out chunked prefill, prefix sharing with copy-on-write pages, preemption of requests and speculative decoding; the <a href="instructors.html#not-covered">instructors' page</a> names where each is described. The GPU course measures fused attention kernels on the same card in <a href="https://apaznikov.github.io/gpu-from-the-inside/attention.html">GPU from the inside, Attention</a>.</p>
+</div>
+</div>
+</section>

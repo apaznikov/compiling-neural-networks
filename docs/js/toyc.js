@@ -15,13 +15,17 @@
    A graph is {nodes: [...], outputs: [id]}; a node is {id, op, args: [id], shape: [int],
    name, value (const), axis, group}. Every pass returns a new graph and a log; nothing
    mutates its input, so a widget can keep each stage and compare them.
+   grad(g) adds the backward graph (reverse-mode differentiation); its nodes may use three
+   operations the language does not have: step (1 where x > 0, else 0), dgelu (the derivative
+   of gelu) and expand (broadcast a value to the node's shape).
    Exposed as window.TC; the Python twin in programs/toyc/ must give the same answers. */
 {
 const ELT1 = ['neg', 'relu', 'exp', 'log', 'tanh', 'sigmoid', 'sqrt', 'gelu'];
 const ELT2 = ['add', 'sub', 'mul', 'div'];
 const RED = ['sum', 'max', 'mean'];
+const ELTG = ['step', 'dgelu', 'expand'];   // made only by grad
 const SYM = {add: '+', sub: '−', mul: '×', div: '÷', matmul: '@', neg: '−x'};
-const isElt = op => ELT1.includes(op) || ELT2.includes(op);
+const isElt = op => ELT1.includes(op) || ELT2.includes(op) || ELTG.includes(op);
 const isRed = op => RED.includes(op);
 const isLeaf = op => op === 'input' || op === 'param' || op === 'const';
 
@@ -213,7 +217,8 @@ function cse(g0) {
     if (n.op === 'input' || n.op === 'param') continue;
     const comm = n.op === 'add' || n.op === 'mul';
     const args = comm ? n.args.slice().sort((x, y) => x - y) : n.args;
-    const key = n.op + '|' + (n.op === 'const' ? n.value + '|' + n.shape : args.join(',')) + '|' + (n.axis ?? '');
+    // the shape is part of the key: grad makes sums and expands of one value to different shapes
+    const key = n.op + '|' + (n.op === 'const' ? n.value + '|' + n.shape : args.join(',')) + '|' + (n.axis ?? '') + '|' + n.shape;
     if (seen.has(key)) { const k = seen.get(key); log.push(`%${n.id} repeats %${k} (${n.op}): its users now read %${k}`); if (n.name && !g.nodes[k].name) g.nodes[k].name = n.name; redirect(g, n.id, k); }
     else seen.set(key, n.id);
   }
@@ -282,6 +287,99 @@ const groupHasRed = (g, k) => g.nodes.some(n => n.group === k && isRed(n.op));
 const groupHasMatmul = (g, k) => g.nodes.some(n => n.group === k && n.op === 'matmul');
 function unfused(g0) { const g = clone(g0); let k = 0; g.nodes.forEach(n => { n.group = isLeaf(n.op) ? null : k++; }); return g; }
 
+/* grad: reverse-mode differentiation as a graph transform. It returns one graph (the joint graph)
+   that computes the forward outputs and then the gradient of the sum of the first output's elements
+   with respect to every param (every input when there is no param); the gradients are appended to
+   the outputs, named d<name>. softmax and mean are decomposed first. Going over the forward nodes
+   from the last to the first, each node's adjoint dy (the sum of what its users contributed: a value
+   used several times receives one contribution per use) feeds one rule per operation, which adds
+   contributions to the node's arguments. An adjoint smaller than its value stands for its broadcast
+   to the value's shape; one larger than its value (the value was broadcast) is summed back over the
+   broadcast axes. Nodes made here carry bwd: true. */
+const RULE = {add: 'dx += dy; dz += dy', sub: 'dx += dy; dz += −dy', mul: 'dx += dy × z; dz += dy × x',
+  div: 'dx += dy ÷ z; dz += −(dy × y) ÷ z', neg: 'dx += −dy', relu: 'dx += dy × step(y)', exp: 'dx += dy × y',
+  log: 'dx += dy ÷ x', tanh: 'dx += dy × (1 − y × y)', sigmoid: 'dx += dy × y × (1 − y)', sqrt: 'dx += dy × 0.5 ÷ y',
+  gelu: "dx += dy × gelu'(x)", matmul: 'dx += dy @ zᵀ; dz += xᵀ @ dy', transpose: 'dx += dyᵀ',
+  sum: 'dx += dy, broadcast over the summed axis', max: 'dx += dy where x equals the maximum, 0 elsewhere'};
+function grad(g0) {
+  let g = g0;
+  const log = [];
+  if (g.nodes.some(n => n.op === 'softmax' || n.op === 'mean')) { const r = decompose(g); g = r.g; log.push(...r.log); }
+  const nodes = g.nodes.map(n => { const m = {...n, args: n.args.slice(), shape: n.shape.slice()}; delete m.group; return m; });
+  const nf = nodes.length, sh = id => nodes[id].shape, lab = id => label({nodes}, id);
+  const put = (op, args, shape, from, extra = {}) => { const id = nodes.length; nodes.push({...extra, op, args, shape: shape.slice(), id, line: nodes[from].line, bwd: true}); return id; };
+  const cst = (v, from) => put('const', [], [], from, {value: v});
+  const bin = (op, a, b, from) => put(op, [a, b], bcast(sh(a), sh(b), nodes[from].line), from);
+  const un = (op, a, from) => put(op, [a], sh(a), from);
+  const tr = (a, from) => put('transpose', [a], [sh(a)[1], sh(a)[0]], from);
+  const mm = (a, b, from) => put('matmul', [a, b], [sh(a)[0], sh(b)[1]], from);
+  const names = new Set(nodes.filter(n => n.name).map(n => n.name));
+  const dname = nm => { let d = 'd' + nm; while (names.has(d)) d = 'd' + d; names.add(d); return d; };
+  const params = nodes.filter(n => n.op === 'param'), wrt = (params.length ? params : nodes.filter(n => n.op === 'input')).map(n => n.id);
+  // a node needs a gradient when it is a wrt leaf or computed from one
+  const rg = nodes.map(() => false);
+  for (const n of nodes) rg[n.id] = wrt.includes(n.id) || (!isLeaf(n.op) && n.args.some(a => rg[a]));
+  const adj = {}, give = (a, v) => { if (rg[a] && nodes[a].op !== 'const') (adj[a] = adj[a] || []).push(v); };
+  // the adjoint of node i: its contributions added; summed over broadcast axes; with exact, expanded to i's shape
+  function total(i, exact) {
+    const cs = adj[i];
+    let t = cs[0];
+    for (const c of cs.slice(1)) t = bin('add', t, c, i);
+    if (cs.length > 1) log.push(`${lab(i)} has ${cs.length} uses: their contributions are added`);
+    const T = sh(t), X = nodes[i].shape, r = T.length;
+    if (X.length <= r) {
+      const Xp = [...Array(r - X.length).fill(1), ...X];
+      let axes = T.map((d, k) => k).filter(k => T[k] !== 1 && Xp[k] === 1);
+      if (!axes.length && r > X.length && exact) axes = [0];
+      // the last sum takes the value's own shape when it holds as many elements (the same layout)
+      axes.forEach((ax, j) => { const s = sh(t).map((d, k) => k === ax ? 1 : d); t = put('sum', [t], j === axes.length - 1 && size(s) === size(X) ? X : s, i, {axis: ax}); });
+      if (axes.length) log.push(`${lab(i)} was broadcast: its adjoint is summed over axis ${axes.join(', ')}`);
+    }
+    if (exact && sh(t).join() !== X.join()) t = put('expand', [t], X, i);
+    return t;
+  }
+  const out = g.outputs[0];
+  if (rg[out]) { adj[out] = [cst(1, out)]; log.push(`seed: d${lab(out)} = 1, so the result is the gradient of the sum of ${lab(out)}`); }
+  for (let i = nf - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if (!adj[i] || isLeaf(n.op)) continue;
+    if (!(n.op in RULE)) throw new Error(`grad: no rule for ${n.op}`);
+    // exact: a matmul or a transpose needs dy in full; so does an elementwise op that broadcast an argument,
+    // whose contribution to that argument is summed over the output's shape
+    const dy = total(i, n.op === 'matmul' || n.op === 'transpose' || (ELT2.includes(n.op) && n.args.some(a => sh(a).join() !== n.shape.join())));
+    if (nodes[dy].bwd && nodes[dy].op !== 'const' && !nodes[dy].name && n.name) nodes[dy].name = dname(n.name);
+    const [x, z] = n.args;
+    log.push(`%${i} ${n.op}${n.name ? ' ' + n.name : ''}: ${RULE[n.op]}`);
+    switch (n.op) {
+      case 'add': give(x, dy); give(z, dy); break;
+      case 'sub': give(x, dy); if (rg[z]) give(z, un('neg', dy, i)); break;
+      case 'mul': if (rg[x]) give(x, bin('mul', dy, z, i)); if (rg[z]) give(z, bin('mul', dy, x, i)); break;
+      case 'div': if (rg[x]) give(x, bin('div', dy, z, i)); if (rg[z]) give(z, un('neg', bin('div', bin('mul', dy, i, i), z, i), i)); break;
+      case 'neg': give(x, un('neg', dy, i)); break;
+      case 'relu': give(x, bin('mul', dy, un('step', i, i), i)); break;
+      case 'exp': give(x, bin('mul', dy, i, i)); break;
+      case 'log': give(x, bin('div', dy, x, i)); break;
+      case 'tanh': give(x, bin('mul', dy, bin('sub', cst(1, i), bin('mul', i, i, i), i), i)); break;
+      case 'sigmoid': give(x, bin('mul', dy, bin('mul', i, bin('sub', cst(1, i), i, i), i), i)); break;
+      case 'sqrt': give(x, bin('div', bin('mul', dy, cst(0.5, i), i), i, i)); break;
+      case 'gelu': give(x, bin('mul', dy, un('dgelu', x, i), i)); break;
+      case 'matmul': if (rg[x]) give(x, mm(dy, tr(z, i), i)); if (rg[z]) give(z, mm(tr(x, i), dy, i)); break;
+      case 'transpose': give(x, tr(dy, i)); break;
+      case 'sum': give(x, dy); break;
+      case 'max': give(x, bin('mul', dy, bin('sub', cst(1, i), un('step', bin('sub', i, x, i), i), i), i)); break;
+    }
+  }
+  const grads = wrt.map(w => {
+    const t = adj[w] ? total(w, true) : put('expand', [cst(0, w)], nodes[w].shape, w);
+    if (!adj[w]) log.push(`${lab(w)}: the output does not depend on it, its gradient is 0`);
+    if (!nodes[t].name) nodes[t].name = dname(nodes[w].name);
+    return t;
+  });
+  const saved = [...new Set(nodes.filter(n => n.bwd).flatMap(n => n.args).filter(a => a < nf && nodes[a].op !== 'const'))].sort((a, b) => a - b);
+  log.push(`the backward nodes read ${saved.length} forward value${saved.length === 1 ? '' : 's'}: ${saved.map(lab).join(', ') || 'none'}`);
+  return {g: {nodes, outputs: [...g.outputs, ...grads]}, log};
+}
+
 /* kernels: for each group, its nodes, its root (the last node), the values it reads from memory and the ones it writes */
 function kernels(g0) {
   const g = g0.nodes.some(n => n.group !== undefined) ? g0 : unfused(g0), U = users(g), ks = [];
@@ -301,7 +399,7 @@ function kernels(g0) {
 function cost(g0) {
   const g = g0.nodes.some(n => n.group !== undefined) ? g0 : unfused(g0), ks = kernels(g);
   const flopsOf = n => n.op === 'matmul' ? 2 * n.shape[0] * n.shape[1] * g.nodes[n.args[0]].shape[1]
-    : isRed(n.op) ? size(g.nodes[n.args[0]].shape) : n.op === 'transpose' ? 0 : size(n.shape) * ({exp: 4, log: 4, tanh: 6, sigmoid: 6, gelu: 10, sqrt: 2, div: 1}[n.op] || 1);
+    : isRed(n.op) ? size(g.nodes[n.args[0]].shape) : n.op === 'transpose' || n.op === 'expand' ? 0 : size(n.shape) * ({exp: 4, log: 4, tanh: 6, sigmoid: 6, gelu: 10, dgelu: 16, sqrt: 2, div: 1}[n.op] || 1);
   const per = ks.map(k => {
     const flops = k.nodes.reduce((s, i) => s + flopsOf(g.nodes[i]), 0);
     const bytes = 4 * (k.reads.reduce((s, i) => s + size(g.nodes[i].shape), 0) + k.writes.reduce((s, i) => s + size(g.nodes[i].shape), 0));
@@ -335,7 +433,9 @@ function strides(s) { const st = s.map(() => 1); for (let d = s.length - 2; d >=
 // index into a tensor of shape s from a multi-index over the (possibly larger) shape S, with broadcasting
 function bidx(s, S) { const st = strides(s), off = S.length - s.length; return S.map((d, i) => (i < off || s[i - off] === 1) ? 0 : st[i - off]); }
 const UN = {neg: x => -x, relu: x => x > 0 ? x : 0, exp: Math.exp, log: Math.log, tanh: Math.tanh, sigmoid: x => 1 / (1 + Math.exp(-x)), sqrt: Math.sqrt,
-  gelu: x => 0.5 * x * (1 + Math.tanh(0.7978845608 * (x + 0.044715 * x * x * x)))};
+  gelu: x => 0.5 * x * (1 + Math.tanh(0.7978845608 * (x + 0.044715 * x * x * x))), step: x => x > 0 ? 1 : 0,
+  // the derivative of the tanh form of gelu above
+  dgelu: x => { const t = Math.tanh(0.7978845608 * (x + 0.044715 * x * x * x)); return 0.5 * (1 + t) + 0.5 * x * (1 - t * t) * 0.7978845608 * (1 + 0.134145 * x * x); }};
 const BIN = {add: (a, b) => a + b, sub: (a, b) => a - b, mul: (a, b) => a * b, div: (a, b) => a / b};
 function run(g, inputs) {
   const val = [];
@@ -345,6 +445,10 @@ function run(g, inputs) {
     if (n.op === 'const') { val.push(Float32Array.of(n.value)); continue; }
     const out = new Float32Array(N);
     if (UN[n.op]) { const f = UN[n.op], a = A[0]; for (let i = 0; i < N; i++) out[i] = f(a[i]); }
+    else if (n.op === 'expand') {
+      const sa = bidx(g.nodes[n.args[0]].shape, S), st = strides(S);
+      for (let i = 0; i < N; i++) { let ia = 0, r = i; for (let d = 0; d < S.length; d++) { const q = Math.floor(r / st[d]); r -= q * st[d]; ia += q * sa[d]; } out[i] = A[0][ia]; }
+    }
     else if (BIN[n.op]) {
       const f = BIN[n.op], sa = bidx(g.nodes[n.args[0]].shape, S), sb = bidx(g.nodes[n.args[1]].shape, S), st = strides(S);
       for (let i = 0; i < N; i++) { let ia = 0, ib = 0, r = i; for (let d = 0; d < S.length; d++) { const q = Math.floor(r / st[d]); r -= q * st[d]; ia += q * sa[d]; ib += q * sb[d]; } out[i] = f(A[0][ia], A[1][ib]); }
@@ -392,6 +496,10 @@ function scalar(g, k, id, at, lang) {
     case 'sigmoid': return lang === 'wgsl' ? `(1.0 / (1.0 + exp(-${A[0]})))` : `(1${lang === 'c' ? '.0f' : ''} / (1${lang === 'c' ? '.0f' : ''} + ${fn.exp}(-${A[0]})))`;
     case 'gelu': { const h = lang === 'c' ? 'f' : ''; return `(0.5${h} * ${A[0]} * (1${lang === 'js' ? '' : '.0' + h} + ${fn.tanh}(0.7978846${h} * (${A[0]} + 0.044715${h} * ${A[0]} * ${A[0]} * ${A[0]}))))`; }
     case 'transpose': return at(id);
+    case 'expand': return A[0];
+    case 'step': return lang === 'wgsl' ? `select(0.0, 1.0, ${A[0]} > 0.0)` : lang === 'c' ? `(${A[0]} > 0.0f ? 1.0f : 0.0f)` : `(${A[0]} > 0 ? 1 : 0)`;
+    case 'dgelu': { const h = lang === 'c' ? 'f' : '', one = lang === 'js' ? '1' : '1.0' + h, x = A[0], t = `${fn.tanh}(0.7978846${h} * (${x} + 0.044715${h} * ${x} * ${x} * ${x}))`;
+      return `(0.5${h} * (${one} + ${t}) + 0.5${h} * ${x} * (${one} - ${t} * ${t}) * 0.7978846${h} * (${one} + 0.134145${h} * ${x} * ${x}))`; }
     default: return `${fn[n.op]}(${A[0]})`;
   }
   void zero;
@@ -706,6 +814,6 @@ function pipeline(g, on = {}, fuseOpt = {}) {
 // largest absolute difference between two result sets of run() or compileJS()
 function maxDiff(a, b) { let m = 0; for (const k in a) { const x = a[k], y = b[k]; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - y[i])); } return m; }
 
-window.TC = {lex, parse, lower, compile, ParseError, fold, simplify, cse, dce, decompose, fuse, unfused, kernels, cost, plan, run, sample, size,
+window.TC = {lex, parse, lower, compile, ParseError, fold, simplify, cse, dce, decompose, fuse, unfused, grad, kernels, cost, plan, run, sample, size,
   codegenJS, compileJS, codegenC, codegenWGSL, toText, layout, draw, pipeline, maxDiff, label, isElt, isRed};
 }

@@ -113,7 +113,7 @@ const LVMIN = {1: 5, 2: 10, 3: 20}, EXLV = window.EXLV || {};
 const exMin = Object.entries(EXLV).reduce((t, [lv, n]) => t + (LVMIN[lv] || 0) * n, 0), exN = Object.values(EXLV).reduce((a, b) => a + b, 0);
 const hm = m => ru ? `${Math.floor(m / 60)}\u00a0ч ${m % 60}\u00a0мин` : `${Math.floor(m / 60)}\u00a0h ${m % 60}\u00a0min`;
 /* chapter map; a chapter that builds on earlier ones names them (the stretches of the instructors' page) */
-const NEEDS = {4: [3], 5: [3], 8: [6], 9: [6, 8], 11: [8], 14: [5]};
+const NEEDS = {4: [3], 5: [3], 8: [6], 9: [6, 8], 11: [8], 14: [5], 17: [1, 13], 18: [1, 14]};
 safe(() => {
   const nd = c => { const n = NEEDS[c.n]; return n ? `<span class="d nd">${n.length > 1 ? L.needsP : L.needs} ${n.join(ru ? ' и ' : ' and ')}</span>` : ''; };
   $('cM').innerHTML = (window.CHAPTERS || []).map(c => `<li class="${c.new ? 'new' : ''}"><a href="${c.slug}.html"><span class="n">${c.n}</span><span class="t">${esc(c[lang][0])}</span><span class="d">${esc(c[lang][1])}</span>${nd(c)}${mins(c)}</a></li>`).join('')

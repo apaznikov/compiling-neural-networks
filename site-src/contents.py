@@ -1,7 +1,8 @@
 """Minutes per chapter, computed from the built English page, and the contents table of the front page.
 
 Basis (stated on the front page): the English prose of the page at 200 words a minute, plus 1.5 minutes for each
-Predict, 3 for each Think it through, 2 for each interactive panel and 0.5 for each listing or recorded log; rounded up to 5.
+Predict, 3 for each Think it through, 2 for each interactive panel, and for each listing or recorded log 0.5 plus 1 for
+every 20 lines beyond its first 10 when it is in view (not hidden behind a control or folded); rounded up to 5.
 Folded text (<details>), code and the chapter's goals list are not counted as reading. The Russian pages show the English figure.
 A front page that lists the chapters itself (<!--minutes-->) also gets the number of exercises per level (window.EXLV, from
 the data-lv of each problem on exercises.html), so that it can state the exercises' total in the minutes it gives per level.
@@ -25,8 +26,18 @@ def minutes(page):
     n_pred = len(re.findall(r'class="[^"]*\bpredict\b', body))
     n_think = len(re.findall(r'class="[^"]*\bthink\b', body))
     n_panel = len(re.findall(r'class="[^"]*\bpanel\b', body))
-    n_list = body.count('class="codebox') + body.count('class="run"')
-    m = words / 200 + 1.5 * n_pred + 3 * n_think + 2 * n_panel + 0.5 * n_list
+    # a listing costs 0.5 min to glance at, and 1 min more for every 20 lines beyond its first 10 when it is in view:
+    # not for one of several alternatives a control shows one at a time (a wrapper with hidden, class stg, data-s or data-f),
+    # nor one folded in <details>
+    lst = 0.0
+    for m_ in re.finditer(r'<div class="(?:codebox|run)">.*?<pre[^>]*>(.*?)</pre>', body, re.S):
+        lines = m_.group(1).count("\n") + 1
+        before = body[:m_.start()]
+        opener = before[before.rfind("<"):]
+        folded = before.count("<details") > before.count("</details>")
+        alternative = " hidden" in opener or 'class="stg"' in opener or "data-s=" in opener or "data-f=" in opener
+        lst += 0.5 + (0 if alternative or folded else max(0, lines - 10) / 20)
+    m = words / 200 + 1.5 * n_pred + 3 * n_think + 2 * n_panel + lst
     return max(5, int(math.ceil(m / 5.0)) * 5)
 
 
@@ -73,3 +84,20 @@ def apply(out, chapters):
             idx.write_text(idx.read_text().replace("<!--minutes-->", "<script>window.MINS=" + json.dumps(mins)
                                                    + ";window.EXLV=" + json.dumps(levels(out)) + "</script>"))
     return mins
+
+
+def fill_counts(out, chapters):
+    """Counts on the instructors' page, in both languages (also in the print design, which skips apply())."""
+    for lang in ("en", "ru"):
+        d = out if lang == "en" else out / "ru"
+        # the instructors' page states counts that the build knows: chapters, chapters with a recorded run (a listing of
+        # runs/), exercises (problems on exercises.html) and lab assignments (L<n> headings on the page itself)
+        ins = d / "instructors.html"
+        if ins.exists() and "data-count=" in ins.read_text():
+            t = ins.read_text()
+            rec = sum(1 for c in chapters if (d / f'{c["slug"]}.html').exists() and 'class="run"' in (d / f'{c["slug"]}.html').read_text())
+            n_ex = len(re.findall(r'<div class="xp"', (d / "exercises.html").read_text())) if (d / "exercises.html").exists() else 0
+            n_lab = len(re.findall(r'<li><h3>L\d+\.', t))
+            counts = {"chapters": len(chapters), "recorded": rec, "exercises": n_ex, "labs": n_lab}
+            t = re.sub(r'<(b|span) data-count="(\w+)"></\1>', lambda m: f'<{m.group(1)}>{counts[m.group(2)]}</{m.group(1)}>', t)
+            ins.write_text(t)

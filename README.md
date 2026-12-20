@@ -4,8 +4,8 @@ An interactive course on how compilers turn neural-network models into fast code
 C and matrices but have not studied compilers: what a model asks of a machine, how a graph is captured, a toy
 compiler built from the parser up, graph passes, fusion, loop schedules, the polyhedral view, matmul on a CPU,
 MLIR and progressive lowering, code generation, GPU code generation with Triton, autotuning, dynamic shapes and
-quantisation, attention as a compiler problem, and real compilers side by side. Sixteen chapters, exercises graded
-in the browser, a glossary and an instructors' page.
+quantisation, attention as a compiler problem, real compilers side by side, automatic differentiation as a graph
+transform, and serving language models. Exercises graded in the browser, a glossary and an instructors' page.
 
 **Read it at <https://apaznikov.github.io/compiling-neural-networks/>**, or in Russian at
 <https://apaznikov.github.io/compiling-neural-networks/ru/> (English is the original). Its companion course on the
@@ -26,7 +26,7 @@ the pages mark which is which:
 | Path | Contents |
 |---|---|
 | `programs/` | The programs behind the recorded numbers: the toy compiler's Python twin and parity check (`toyc/`), loop schedules, polyhedral transformations, matmul, an MLIR pipeline and vectorisation examples (one folder per chapter, `run.sh`), and the GPU programs (`gpu/`, with their own `run.sh`). `programs/README.md` describes every record. |
-| `runs/2026-12-12/` | The recorded run the site shows: each program's output (`.tsv`), its standard error and exit status (`.err`), compiler output (MLIR stages, LLVM IR, assembly, Triton IR, PTX, SASS, generated Inductor code), checksums, and `README.md` (CPU) and `GPU.md` (GPU) on how it was made. |
+| `runs/2026-12-12/`, `runs/2026-12-20-nn/` | The recorded runs the site shows, one folder per recording session (the second adds the programs of chapters 17 and 18 and a parity run with `grad`): each program's output (`.tsv`), its standard error and exit status (`.err`), compiler output (MLIR stages, LLVM IR, assembly, Triton IR, PTX, SASS, generated Inductor code), checksums, and `README.md` (CPU) and `GPU.md` (GPU) on how it was made. |
 | `site-src/` | The generator (`build.py`, `highlight.py`) and the checks it runs over the built site (`gates.py`); page sources (`pages/en/`, `pages/ru/`), widgets (`js/`), the toy compiler (`js/toyc.js`), interface strings (`i18n/`), the chapter list; the styles (see below); tools in `tools/`; and `AUTHORING.md` on how a chapter is written. |
 | `docs/` | The generated site, served by GitHub Pages: English in `docs/`, Russian in `docs/ru/`, the earlier print design in `docs/preview/`. |
 
@@ -98,5 +98,8 @@ any); with `--require-current` it also exits 2 when the record was made from oth
 than the current ones.
 
 The GPU programs run in a PyTorch container; `runs/2026-12-12/GPU.md` names the image and how the GPU was passed
-in, and `programs/gpu/run.sh` writes the records. A new run lands in `runs/<date>/`; the site always shows the
-latest run directory.
+in, and `programs/gpu/run.sh` writes the records. A new run lands in `runs/<date>/`. The build reads every run directory: a later one adds files beside the earlier
+ones, and a file name found in several comes from the oldest, so that a page keeps the record it was written for (a
+rerun is reached by its dated path, `runs/<date>/<file>`, and as `REC["<stem>@<date>"]`). A directory that holds only
+a pre-registration (`.md` files) is skipped until its records arrive. The parity gate reads the newest
+`toyc_parity.tsv` and requires its `grad_check` rows to be `ok`.

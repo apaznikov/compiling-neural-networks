@@ -190,5 +190,29 @@
    "Соберите свой",
    "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."
   ]
+ },
+ {
+  "slug": "autodiff",
+  "n": 17,
+  "en": [
+   "Automatic differentiation as a graph transform",
+   "Reverse mode as a pass over the graph: one adjoint rule per operation, what the backward pass saves or recomputes, and how AOTAutograd partitions a joint graph."
+  ],
+  "ru": [
+   "Автоматическое дифференцирование как преобразование графа",
+   "Обратный режим как проход по графу: одно сопряжённое правило на операцию, что обратный проход сохраняет или пересчитывает и как AOTAutograd делит совместный граф."
+  ]
+ },
+ {
+  "slug": "serving",
+  "n": 18,
+  "en": [
+   "Serving language models",
+   "Prefill and decode, the KV cache and its pages, decode attention, int4 weights and continuous batching, measured on a Turing GPU."
+  ],
+  "ru": [
+   "Обслуживание языковых моделей",
+   "Предзаполнение и декодирование, кэш KV и его страницы, внимание при декодировании, веса int4 и непрерывное формирование пакетов, измеренные на GPU Turing."
+  ]
  }
 ]

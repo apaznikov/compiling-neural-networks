@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatic differentiation as a graph transform · Compiling neural networks</title>
+<meta name="description" content="Reverse-mode differentiation as a pass over the graph: the toy compiler&#x27;s grad running on the page, what the backward pass saves or recomputes, AOTAutograd&#x27;s joint graph and partitions recorded from PyTorch 2.6, and a training step measured five ways.">
+<link rel="alternate" hreflang="ru" href="ru/autodiff.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f4f1ea'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%23d4301f'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%231f4fa3'/%3E%3Cpath d='M1 15L7 9V15Z' fill='%23f0bd1d'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('cnn.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+</head>
+<body>
+<div class="pv">Earlier design of the course: the print style. <a href="../autodiff.html">The course in its current design</a></div>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="w"><a class="brand" href="index.html">Compiling neural networks</a><nav class="strip" aria-label="Chapters"><a href="demands.html" title="1. What a network asks of a computer" class=""></a><a href="capture.html" title="2. From model to graph" class=""></a><a href="toyc.html" title="3. A toy compiler: language and IR" class=""></a><a href="passes.html" title="4. Graph passes" class=""></a><a href="fusion.html" title="5. Fusion" class=""></a><a href="schedules.html" title="6. Loops and schedules" class=""></a><a href="polyhedral.html" title="7. The polyhedral view" class=""></a><a href="matmul.html" title="8. Matmul on a CPU" class=""></a><a href="mlir.html" title="9. Tensor IRs and MLIR" class=""></a><a href="codegen.html" title="10. Code generation" class=""></a><a href="gpu.html" title="11. GPU code generation" class=""></a><a href="autotune.html" title="12. Autotuning and search" class=""></a><a href="shapes.html" title="13. Shapes, quantisation and memory" class=""></a><a href="attention.html" title="14. Attention as a compiler problem" class=""></a><a href="compilers.html" title="15. Real compilers side by side" class=""></a><a href="workshop.html" title="16. Build your own" class=""></a><a href="autodiff.html" title="17. Automatic differentiation as a graph transform" class="on"></a><a href="serving.html" title="18. Serving language models" class=""></a></nav><details class="chap"><summary><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="cl">Chapters</span></summary><nav class="chapnav" aria-label="Chapters"><ol><li><a href="demands.html"><span class="n">1</span>What a network asks of a computer</a></li><li><a href="capture.html"><span class="n">2</span>From model to graph</a></li><li><a href="toyc.html"><span class="n">3</span>A toy compiler: language and IR</a></li><li><a href="passes.html"><span class="n">4</span>Graph passes</a></li><li><a href="fusion.html"><span class="n">5</span>Fusion</a></li><li><a href="schedules.html"><span class="n">6</span>Loops and schedules</a></li><li><a href="polyhedral.html"><span class="n">7</span>The polyhedral view</a></li><li><a href="matmul.html"><span class="n">8</span>Matmul on a CPU</a></li><li><a href="mlir.html"><span class="n">9</span>Tensor IRs and MLIR</a></li><li><a href="codegen.html"><span class="n">10</span>Code generation</a></li><li><a href="gpu.html"><span class="n">11</span>GPU code generation</a></li><li><a href="autotune.html"><span class="n">12</span>Autotuning and search</a></li><li><a href="shapes.html"><span class="n">13</span>Shapes, quantisation and memory</a></li><li><a href="attention.html"><span class="n">14</span>Attention as a compiler problem</a></li><li><a href="compilers.html"><span class="n">15</span>Real compilers side by side</a></li><li><a href="workshop.html"><span class="n">16</span>Build your own</a></li><li><a href="autodiff.html" aria-current="page"><span class="n">17</span>Automatic differentiation as a graph transform</a></li><li><a href="serving.html"><span class="n">18</span>Serving language models</a></li></ol><p><a href="index.html">Overview</a> · <a href="exercises.html">Exercises</a> · <a href="glossary.html">Glossary</a> · <a href="instructors.html">Instructors</a></p></nav></details><a href="exercises.html" class="lang">Exercises</a><a href="glossary.html" class="lang">Glossary</a><a href="instructors.html" class="lang">Instructors</a><button class="theme-btn" type="button" aria-label="Switch to the light theme" title="Theme"></button><span class="lang"><span lang="en" aria-current="true">EN</span><span class="dot"> · </span><a class="lsw" href="ru/autodiff.html" hreflang="ru" lang="ru">RU</a></span></div></header>
+<nav class="toc" aria-label="On this page"><div class="w"><a href="#reverse">Reverse mode: one rule per operation</a><a href="#saved">What the backward pass reads, and fusing the two passes</a><a href="#predict">Before reading on: recomputing a block</a><a href="#aot">AOTAutograd: a joint graph, then a partition</a><a href="#step">Recorded: one training step, five ways</a><a href="#check">Checking a gradient</a><a href="#think">Think it through</a><a href="#real">In real compilers</a></div></nav>
+<main id="main">
+
+<style>
+.hero h1{overflow-wrap:break-word;hyphens:auto}
+#hF{min-height:440px}
+#src{min-height:190px}
+#hF.old{opacity:.4;filter:grayscale(1)}
+.ctl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:12px}
+.ctl .lbl{margin:0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
+#hLog,#sLog{font-size:13px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+table.rules td:first-child{white-space:nowrap}
+table.rules td:last-child{font-family:var(--mono);font-size:14px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+#stB .br{grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,6em)}
+.stg[hidden]{display:none}
+#ckT td.bad,#ckT td.ok{font-weight:700}#ckT td.bad{color:var(--r)}#ckT td.ok{color:var(--b)}
+@media(max-width:600px){.ctl{grid-template-columns:5.6em minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 17</div>
+<div class="hg">
+<div>
+<h1>Automatic differentiation as a graph transform</h1>
+<div class="lead lead-g"><p class="lead">Training needs the gradient of a loss with respect to every parameter. Reverse-mode differentiation computes all of them in one backward pass, and a compiler can write that pass as more graph. It walks the forward graph from the loss back to the inputs and, for each operation, adds the operations of its derivative. The result is one joint graph that computes the forward pass and then the gradients. The toy compiler's <code>grad</code> does this on the page. Pick a program or edit it, and the joint graph is rebuilt.</p>
+<div class="cg"><h2 class="cg-h">After this chapter you can</h2><ul><li>build the backward graph of a small program by hand: apply one adjoint rule per operation, add the contributions of a value used several times and sum an adjoint over the axes its value was broadcast along;</li><li>count the FLOPs of a backward pass, list the forward values it reads and compute the memory a training step keeps for it, with and without checkpointing;</li><li>read AOTAutograd's joint graph and its forward and backward graphs, and say what a partition saves and what it recomputes;</li><li>check a gradient against central differences of the loss and set the tolerance of the check.</li></ul></div></div>
+<div class="row" id="hPre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program (the gradient is taken of the sum of the first output)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="hMsg"></textarea>
+<div id="hMsg" class="m" aria-live="polite"></div>
+<div class="kv" id="hK"></div>
+<p class="cap"><span class="tag mod">model</span> Counts from the toy compiler: forward operations (softmax and mean <a href="glossary.html#g-decompose">decomposed</a>), operations <code>grad</code> added, forward values that the added operations read, and gradients returned.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="The joint graph: the program's forward operations, dashed, then the backward operations grad added, solid"></svg></div>
+<p class="cap">Dashed outlines: the program's forward operations. Solid: the operations <code>grad</code> added; their colours only tell neighbouring nodes apart. Inputs and parameters are drawn as in every chapter. <span id="hGr"></span></p></div>
+<div class="lbl" style="margin-top:12px">What grad did, rule by rule</div>
+<pre id="hLog"></pre>
+<p class="cap">The log is the one <code>toyc.js</code> writes, which the parity check compares with its Python twin's, so it stays in English. Each line names a node, its operation and the rule applied. "seed" is the starting value 1, "has N uses" adds N contributions, "was <a href="glossary.html#g-broadcast">broadcast</a>" sums an adjoint over a broadcast axis, and the last line lists the forward values the backward nodes read.</p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="reverse">Reverse mode: one rule per operation</h2>
+<p>Write the loss as a chain of operations, <code>L = f(g(h(x)))</code>. The chain rule multiplies their derivatives, and the order of the multiplications decides the cost. Forward mode starts at the input and carries a derivative along with every value, so it needs one pass per input element. Reverse mode starts at the loss, which is one number, and carries back the derivative of the loss with respect to each value. That derivative is the value's <i>adjoint</i>, written <code>dv</code>. One backward pass gives the gradient with respect to every parameter, which is why training uses reverse mode. In the vocabulary of JAX and PyTorch, a reverse-mode rule is a vector–Jacobian product (VJP): it multiplies the adjoint by the operation's Jacobian without forming the Jacobian. Forward mode uses Jacobian–vector products (JVP).</p>
+<p>The transform needs one rule per operation. The rule says how the adjoint of an operation's result becomes contributions to the adjoints of its arguments. For <code>y = x × z</code> it is <code>dx += dy × z</code> and <code>dz += dy × x</code>. For <code>y = x @ W</code> it is <code>dx += dy @ Wᵀ</code> and <code>dW += xᵀ @ dy</code>, two matrix products of the same size as the forward one. The table lists every rule of the toy language. Several rules read a forward value (<code>z</code>, <code>x</code>, the result <code>y</code>), which is why the backward pass must find the forward values again.</p>
+<p><code>grad</code> seeds the adjoint of the loss with 1 and visits the forward nodes from the last to the first. A node's adjoint is the sum of the contributions its users made, so a value used three times gets three contributions, added in the joint graph. A value that was broadcast, such as a bias of shape [256] added to a [64, 256] matrix, receives an adjoint of the larger shape, and <code>grad</code> sums it over the broadcast axis. <a href="glossary.html#g-reduction">Reductions</a> go the other way. The adjoint of <code>sum(x, axis=1)</code> is broadcast back over the summed axis, and <code>max</code> sends it only to the elements that equal the maximum. <code>softmax</code> and <code>mean</code> are decomposed first (<a href="passes.html#dce">chapter 4</a>), so they need no rule of their own. The log at the top of the page shows each step for the chosen program.</p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/site-src/js/toyc.js#L341">site-src/js/toyc.js · 341-371</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:3"><code class="lang-js"><span class="ln" style="--i:2"><span class="in">  </span><span class="k">const</span> out = g.outputs[<span class="n">0</span>];
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">if</span> (rg[out]) { adj[out] = [<span class="f">cst</span>(<span class="n">1</span>, out)]; log.<span class="f">push</span>(`seed: d${<span class="f">lab</span>(out)} = <span class="n">1</span>, so the result is the gradient <span class="k">of</span> the sum <span class="k">of</span> ${<span class="f">lab</span>(out)}`); }
+</span><span class="ln" style="--i:2"><span class="in">  </span><span class="k">for</span> (<span class="k">let</span> i = nf - <span class="n">1</span>; i &gt;= <span class="n">0</span>; i--) {
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">const</span> n = nodes[i];
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> (!adj[i] || <span class="f">isLeaf</span>(n.op)) <span class="k">continue</span>;
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> (!(n.op <span class="k">in</span> RULE)) throw <span class="k">new</span> <span class="f">Error</span>(`grad: no rule <span class="k">for</span> ${n.op}`);
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c">// exact: a matmul or a transpose needs dy in full; so does an elementwise op that broadcast an argument,</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="c">// whose contribution to that argument is summed over the output&#x27;s shape</span>
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">const</span> dy = <span class="f">total</span>(i, n.op === &#x27;matmul&#x27; || n.op === &#x27;transpose&#x27; || (ELT2.<span class="f">includes</span>(n.op) &amp;&amp; n.args.<span class="f">some</span>(a =&gt; <span class="f">sh</span>(a).<span class="f">join</span>() !== n.shape.<span class="f">join</span>())));
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">if</span> (nodes[dy].bwd &amp;&amp; nodes[dy].op !== &#x27;<span class="k">const</span>&#x27; &amp;&amp; !nodes[dy].name &amp;&amp; n.name) nodes[dy].name = <span class="f">dname</span>(n.name);
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">const</span> [x, z] = n.args;
+</span><span class="ln" style="--i:4"><span class="in">    </span>log.<span class="f">push</span>(`%${i} ${n.op}${n.name ? &#x27; &#x27; + n.name : &#x27;&#x27;}: ${RULE[n.op]}`);
+</span><span class="ln" style="--i:4"><span class="in">    </span>switch (n.op) {
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;add&#x27;: <span class="f">give</span>(x, dy); <span class="f">give</span>(z, dy); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;sub&#x27;: <span class="f">give</span>(x, dy); <span class="k">if</span> (rg[z]) <span class="f">give</span>(z, <span class="f">un</span>(&#x27;neg&#x27;, dy, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;mul&#x27;: <span class="k">if</span> (rg[x]) <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, z, i)); <span class="k">if</span> (rg[z]) <span class="f">give</span>(z, <span class="f">bin</span>(&#x27;mul&#x27;, dy, x, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;div&#x27;: <span class="k">if</span> (rg[x]) <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;div&#x27;, dy, z, i)); <span class="k">if</span> (rg[z]) <span class="f">give</span>(z, <span class="f">un</span>(&#x27;neg&#x27;, <span class="f">bin</span>(&#x27;div&#x27;, <span class="f">bin</span>(&#x27;mul&#x27;, dy, i, i), z, i), i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;neg&#x27;: <span class="f">give</span>(x, <span class="f">un</span>(&#x27;neg&#x27;, dy, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;relu&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, <span class="f">un</span>(&#x27;step&#x27;, i, i), i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;exp&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, i, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;log&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;div&#x27;, dy, x, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;tanh&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, <span class="f">bin</span>(&#x27;sub&#x27;, <span class="f">cst</span>(<span class="n">1</span>, i), <span class="f">bin</span>(&#x27;mul&#x27;, i, i, i), i), i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;sigmoid&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, <span class="f">bin</span>(&#x27;mul&#x27;, i, <span class="f">bin</span>(&#x27;sub&#x27;, <span class="f">cst</span>(<span class="n">1</span>, i), i, i), i), i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;sqrt&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;div&#x27;, <span class="f">bin</span>(&#x27;mul&#x27;, dy, <span class="f">cst</span>(<span class="n">0.5</span>, i), i), i, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;gelu&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, <span class="f">un</span>(&#x27;dgelu&#x27;, x, i), i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;matmul&#x27;: <span class="k">if</span> (rg[x]) <span class="f">give</span>(x, <span class="f">mm</span>(dy, <span class="f">tr</span>(z, i), i)); <span class="k">if</span> (rg[z]) <span class="f">give</span>(z, <span class="f">mm</span>(<span class="f">tr</span>(x, i), dy, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;transpose&#x27;: <span class="f">give</span>(x, <span class="f">tr</span>(dy, i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;sum&#x27;: <span class="f">give</span>(x, dy); <span class="k">break</span>;
+</span><span class="ln" style="--i:6"><span class="in">      </span>case &#x27;max&#x27;: <span class="f">give</span>(x, <span class="f">bin</span>(&#x27;mul&#x27;, dy, <span class="f">bin</span>(&#x27;sub&#x27;, <span class="f">cst</span>(<span class="n">1</span>, i), <span class="f">un</span>(&#x27;step&#x27;, <span class="f">bin</span>(&#x27;sub&#x27;, i, x, i), i), i), i)); <span class="k">break</span>;
+</span><span class="ln" style="--i:4"><span class="in">    </span>}
+</span><span class="ln" style="--i:2"><span class="in">  </span>}</span></code></pre></div>
+</div>
+<div>
+<div class="scroll"><table class="stack rules">
+<thead><tr><th>Operation</th><th>Rule (y is the result, dy its adjoint)</th></tr></thead>
+<tbody>
+<tr><td data-l="Operation"><code>y = x + z</code></td><td data-l="Rule">dx += dy; dz += dy</td></tr>
+<tr><td data-l="Operation"><code>y = x − z</code></td><td data-l="Rule">dx += dy; dz += −dy</td></tr>
+<tr><td data-l="Operation"><code>y = x × z</code></td><td data-l="Rule">dx += dy × z; dz += dy × x</td></tr>
+<tr><td data-l="Operation"><code>y = x ÷ z</code></td><td data-l="Rule">dx += dy ÷ z; dz += −(dy × y) ÷ z</td></tr>
+<tr><td data-l="Operation"><code>y = x @ z</code></td><td data-l="Rule">dx += dy @ zᵀ; dz += xᵀ @ dy</td></tr>
+<tr><td data-l="Operation"><code>y = x.T</code></td><td data-l="Rule">dx += dyᵀ</td></tr>
+<tr><td data-l="Operation"><code>relu</code></td><td data-l="Rule">dx += dy × step(y)</td></tr>
+<tr><td data-l="Operation"><code>exp</code></td><td data-l="Rule">dx += dy × y</td></tr>
+<tr><td data-l="Operation"><code>log</code></td><td data-l="Rule">dx += dy ÷ x</td></tr>
+<tr><td data-l="Operation"><code>tanh</code></td><td data-l="Rule">dx += dy × (1 − y × y)</td></tr>
+<tr><td data-l="Operation"><code>sigmoid</code></td><td data-l="Rule">dx += dy × y × (1 − y)</td></tr>
+<tr><td data-l="Operation"><code>sqrt</code></td><td data-l="Rule">dx += dy × 0.5 ÷ y</td></tr>
+<tr><td data-l="Operation"><code>gelu</code></td><td data-l="Rule">dx += dy × dgelu(x)</td></tr>
+<tr><td data-l="Operation"><code>sum</code></td><td data-l="Rule">dx += dy, broadcast over the summed axis</td></tr>
+<tr><td data-l="Operation"><code>max</code></td><td data-l="Rule">dx += dy where x equals the maximum</td></tr>
+</tbody>
+</table></div>
+<p class="cap"><span class="tag mod">model</span> The rules of <code>grad</code> in <code>toyc.js</code> and its Python twin. <code>step</code>, <code>dgelu</code> and <code>expand</code> (a broadcast to a given shape) are operations that only <code>grad</code> creates.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="saved">What the backward pass reads, and fusing the two passes</h2>
+<p>The joint graph's backward operations read some forward values: the input of a matrix product for the weight's gradient, the result of <code>tanh</code> or <code>exp</code> for their own rules. Every such value must still exist when the backward pass reaches it. An <a href="glossary.html#g-eager">eager</a> framework keeps them on a tape (the list of operations it has run, with the values each backward function will need), and a compiler that splits the joint graph into a forward and a backward graph makes them outputs of the first and inputs of the second. The panel lists them for the program chosen at the top, with their sizes in float32.</p>
+<p>A value the backward pass needs can also be computed again from other saved values. That is <a href="shapes.html#train">chapter 13</a>'s <a href="glossary.html#g-checkpoint">checkpointing</a>, done per tensor. <a href="glossary.html#g-recompute">Recomputing</a> an elementwise result costs one more pass over its inputs, and recomputing a matrix product costs its <a href="glossary.html#g-flop">FLOPs</a> again. So a compiler keeps expensive values, recomputes cheap ones, and prefers to keep a small value from which a large one is cheap to rebuild.</p>
+<p>Because the joint graph is an ordinary graph, the passes of chapters 4 and 5 apply to it unchanged, and fusion groups the backward pass's elementwise chains, such as the product of an adjoint with <code>1 − y × y</code>, into kernels as it does the forward pass's. The panel compares the kernels of the forward graph alone with those of the joint graph after the toy pipeline, and counts the kernels that hold operations of both passes. For the six programs of the menu that count is 0, so the toy compiler fuses within each pass. AOTAutograd hands the forward and the backward graph to the back end as two graphs, one to each of two compilers (<code>fw_compiler</code> and <code>bw_compiler</code> of <code>aot_function</code>, in the program below), so no kernel can hold operations of both. There the two passes meet through recomputation. The docstring of <code>min_cut_rematerialization_partition</code> (<code>torch/_functorch/partitioners.py</code>) describes recomputing in the backward graph as a trade of memory bandwidth for computation, and the same file asks, when it chooses what to recompute, whether an operation fuses with its users.</p>
+</div>
+<div>
+<div class="lbl" id="sL"></div>
+<div class="scroll"><table class="stack" id="sT"></table></div>
+<div class="kv" id="sK"></div>
+<p class="cap"><span class="tag mod">model</span> <span id="sC"></span></p>
+</div>
+</div>
+</section>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: recomputing a block</h2>
+<p>The recorded training step below runs four blocks like the one in <a href="demands.html#block">chapter 1</a>'s <a href="glossary.html#g-ffn">FFN</a> half: a layer norm, a linear layer from 1024 to 4096 features, GELU, a linear layer back to 1024, and a residual add, on 4096 tokens in fp32 on the 2080 Ti. Eager PyTorch keeps every activation the backward pass reads. Checkpointing each block (<code>torch.utils.checkpoint</code>) keeps only the block's input and recomputes, from it, what the backward pass needs when the backward pass reaches the block.</p>
+</div>
+<div class="co predict" id="p-ckpt" data-right="b">
+  <div class="h">Predict</div>
+  <p>How long does the checkpointed training step take, compared with the eager one?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>About as long as the eager step</button>
+    <button class="btn" data-o="b"><b>B</b>1.1 to 1.4 times as long</button>
+    <button class="btn" data-o="c"><b>C</b>About twice as long</button>
+    <button class="btn" data-o="d"><b>D</b>About three times as long</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The recorded checkpointed step took <span id="pCk"></span> times as long as the eager one, <span id="pCkMs"></span> ms more. A backward pass does about twice the work of a forward pass (two matrix products for each one of the forward pass), so one more full forward pass would add about a third, as <a href="shapes.html#train">chapter 13</a> estimates. PyTorch's non-reentrant checkpoint, the one the program uses (<code>use_reentrant=False</code>), runs the block's forward again only until every value the backward pass needs exists again, and then stops (the documentation of <code>torch.utils.checkpoint</code> in PyTorch 2.6). In this block that is after the GELU, so the second matrix product is not recomputed. The record agrees: the checkpointed step launched <span id="pKc"></span> kernels against eager's <span id="pKe"></span>, <span id="pKb"></span> more per block, consistent with recomputing a layer norm, a matrix product, its bias and a GELU, one kernel each in the eager step's list (the record does not name the checkpointed step's kernels). Recomputing half of the forward pass's matrix products adds about a sixth, close to the record. Recomputing is not free, because the half it redoes is mostly a matrix product. Nothing is recomputed per gradient. The backward pass rebuilds each block once, uses its activations and frees them.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="aot">AOTAutograd: a joint graph, then a partition</h2>
+<p><code>torch.compile</code> differentiates ahead of time in a stage called AOTAutograd (<a href="capture.html#real">chapter 2</a> names it, <a href="compilers.html">chapter 15</a> places it in the pipeline). It traces the forward function and PyTorch's own backward formulas into one <a href="glossary.html#g-fx-graph">FX graph</a>, the joint graph, whose inputs are the forward inputs (<code>primals</code>) and the incoming gradients (<code>tangents</code>). A partitioner, the function that decides which values cross from one graph to the other, then cuts the joint graph into a forward graph and a backward graph. The values that cross the cut are what the forward graph returns besides its result and what the backward graph takes besides the tangents. These are the saved values (the functorch notebook "AOT Autograd - How to use and optimize?").</p>
+<p>The record runs <code>aot_function</code> on one block at a toy size, 8 tokens and d = 16, with two partitioners. <code>default_partition</code> saves every forward value the backward graph reads. <code>min_cut_rematerialization_partition</code>, the one <code>torch.compile</code> uses, poses the choice as a minimum cut in a graph whose edge capacities come from tensor sizes, and lets the backward graph recompute operations it considers cheap. The program counts as recomputed every backward operation that depends on no tangent, since such an operation computes from saved values alone.</p>
+<p>The two partitions of this block differ in what they keep around the first linear layer. The default one saves the pre-activation <code>add</code> (the matrix product plus the bias), and its backward graph transposes the weights and activations it needs. The min-cut one saves the product <code>mm</code> before the bias and adds the bias again in the backward graph, and it moves the four transposes into the forward graph. A transpose is a view, so saving it keeps its base alive and costs no memory of its own. The table's bytes count a view as if it were a copy, so its totals are not the memory either partition keeps. The step below measures that memory.</p>
+<div class="row" id="aS" style="margin-top:12px"></div>
+<div class="stg" data-s="joint"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff_joint.txt">raw record: gpu_autodiff_joint.txt</a></div><pre><code><span class="k">class</span> <span class="f">joint_helper</span>(torch.nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, primals, tangents):
+        primals_1: <span class="s">&quot;f32[8, 16]&quot;</span>; primals_2: <span class="s">&quot;f32[16]&quot;</span>; primals_3: <span class="s">&quot;f32[16]&quot;</span>; primals_4: <span class="s">&quot;f32[16, 64]&quot;</span>; primals_5: <span class="s">&quot;f32[64]&quot;</span>; primals_6: <span class="s">&quot;f32[64, 16]&quot;</span>; primals_7: <span class="s">&quot;f32[16]&quot;</span>; tangents_1: <span class="s">&quot;f32[8, 16]&quot;</span>; 
+    
+        primals_1, primals_2, primals_3, primals_4, primals_5, primals_6, primals_7, tangents_1, = fx_pytree.<span class="f">tree_flatten_spec</span>([primals, tangents], self._in_spec)
+        <span class="c"># No stacktrace found for following nodes</span>
+        native_layer_norm = torch.ops.aten.native_layer_norm.<span class="f">default</span>(primals_1, [<span class="n">16</span>], primals_2, primals_3, <span class="n">1e-05</span>)
+        getitem: <span class="s">&quot;f32[8, 16]&quot;</span> = native_layer_norm[<span class="n">0</span>]
+        getitem_1: <span class="s">&quot;f32[8, 1]&quot;</span> = native_layer_norm[<span class="n">1</span>]
+        getitem_2: <span class="s">&quot;f32[8, 1]&quot;</span> = native_layer_norm[<span class="n">2</span>];  native_layer_norm = <span class="k">None</span>
+        mm: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(getitem, primals_4)
+        add: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm, primals_5);  mm = primals_5 = <span class="k">None</span>
+        gelu: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.gelu.<span class="f">default</span>(add)
+        mm_1: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(gelu, primals_6)
+        add_1: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm_1, primals_7);  mm_1 = primals_7 = <span class="k">None</span>
+        add_2: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(add_1, primals_1);  add_1 = <span class="k">None</span>
+        sum_1: <span class="s">&quot;f32[1, 16]&quot;</span> = torch.ops.aten.sum.<span class="f">dim_IntList</span>(tangents_1, [<span class="n">0</span>], <span class="k">True</span>)
+        view: <span class="s">&quot;f32[16]&quot;</span> = torch.ops.aten.view.<span class="f">default</span>(sum_1, [<span class="n">16</span>]);  sum_1 = <span class="k">None</span>
+        t: <span class="s">&quot;f32[64, 8]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(gelu);  gelu = <span class="k">None</span>
+        mm_2: <span class="s">&quot;f32[64, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(t, tangents_1);  t = <span class="k">None</span>
+        t_1: <span class="s">&quot;f32[16, 64]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(primals_6);  primals_6 = <span class="k">None</span>
+        mm_3: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(tangents_1, t_1);  t_1 = <span class="k">None</span>
+        gelu_backward: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.gelu_backward.<span class="f">default</span>(mm_3, add);  mm_3 = add = <span class="k">None</span>
+        sum_2: <span class="s">&quot;f32[1, 64]&quot;</span> = torch.ops.aten.sum.<span class="f">dim_IntList</span>(gelu_backward, [<span class="n">0</span>], <span class="k">True</span>)
+        view_1: <span class="s">&quot;f32[64]&quot;</span> = torch.ops.aten.view.<span class="f">default</span>(sum_2, [<span class="n">64</span>]);  sum_2 = <span class="k">None</span>
+        t_2: <span class="s">&quot;f32[16, 8]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(getitem);  getitem = <span class="k">None</span>
+        mm_4: <span class="s">&quot;f32[16, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(t_2, gelu_backward);  t_2 = <span class="k">None</span>
+        t_3: <span class="s">&quot;f32[64, 16]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(primals_4);  primals_4 = <span class="k">None</span>
+        mm_5: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(gelu_backward, t_3);  gelu_backward = t_3 = <span class="k">None</span>
+        native_layer_norm_backward = torch.ops.aten.native_layer_norm_backward.<span class="f">default</span>(mm_5, primals_1, [<span class="n">16</span>], getitem_1, getitem_2, primals_2, primals_3, [<span class="k">True</span>, <span class="k">True</span>, <span class="k">True</span>]);  mm_5 = primals_1 = getitem_1 = getitem_2 = primals_2 = primals_3 = <span class="k">None</span>
+        getitem_3: <span class="s">&quot;f32[8, 16]&quot;</span> = native_layer_norm_backward[<span class="n">0</span>]
+        getitem_4: <span class="s">&quot;f32[16]&quot;</span> = native_layer_norm_backward[<span class="n">1</span>]
+        getitem_5: <span class="s">&quot;f32[16]&quot;</span> = native_layer_norm_backward[<span class="n">2</span>];  native_layer_norm_backward = <span class="k">None</span>
+        
+         <span class="c"># </span>
+        add_3: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(tangents_1, getitem_3);  tangents_1 = getitem_3 = <span class="k">None</span>
+        <span class="k">return</span> pytree.<span class="f">tree_unflatten</span>([add_2, add_3, getitem_4, getitem_5, mm_4, view_1, mm_2, view], self._out_spec)
+        </code></pre></div></div>
+<div class="stg" data-s="dfw" hidden><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff_default_fw.txt">raw record: gpu_autodiff_default_fw.txt</a></div><pre><code><span class="k">class</span> <span class="f">GraphModule</span>(torch.nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, primals_1: <span class="s">&quot;f32[8, 16]&quot;</span>, primals_2: <span class="s">&quot;f32[16]&quot;</span>, primals_3: <span class="s">&quot;f32[16]&quot;</span>, primals_4: <span class="s">&quot;f32[16, 64]&quot;</span>, primals_5: <span class="s">&quot;f32[64]&quot;</span>, primals_6: <span class="s">&quot;f32[64, 16]&quot;</span>, primals_7: <span class="s">&quot;f32[16]&quot;</span>):
+        <span class="c"># No stacktrace found for following nodes</span>
+        native_layer_norm = torch.ops.aten.native_layer_norm.<span class="f">default</span>(primals_1, [<span class="n">16</span>], primals_2, primals_3, <span class="n">1e-05</span>)
+        getitem: <span class="s">&quot;f32[8, 16]&quot;</span> = native_layer_norm[<span class="n">0</span>]
+        getitem_1: <span class="s">&quot;f32[8, 1]&quot;</span> = native_layer_norm[<span class="n">1</span>]
+        getitem_2: <span class="s">&quot;f32[8, 1]&quot;</span> = native_layer_norm[<span class="n">2</span>];  native_layer_norm = <span class="k">None</span>
+        mm: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(getitem, primals_4)
+        add: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm, primals_5);  mm = primals_5 = <span class="k">None</span>
+        gelu: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.gelu.<span class="f">default</span>(add)
+        mm_1: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(gelu, primals_6)
+        add_1: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm_1, primals_7);  mm_1 = primals_7 = <span class="k">None</span>
+        add_2: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(add_1, primals_1);  add_1 = <span class="k">None</span>
+        <span class="k">return</span> (add_2, primals_1, primals_2, primals_3, primals_4, primals_6, getitem, getitem_1, getitem_2, add, gelu)
+        </code></pre></div></div>
+<div class="stg" data-s="dbw" hidden><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff_default_bw.txt">raw record: gpu_autodiff_default_bw.txt</a></div><pre><code><span class="k">class</span> <span class="f">GraphModule</span>(torch.nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, primals_1: <span class="s">&quot;f32[8, 16]&quot;</span>, primals_2: <span class="s">&quot;f32[16]&quot;</span>, primals_3: <span class="s">&quot;f32[16]&quot;</span>, primals_4: <span class="s">&quot;f32[16, 64]&quot;</span>, primals_6: <span class="s">&quot;f32[64, 16]&quot;</span>, getitem: <span class="s">&quot;f32[8, 16]&quot;</span>, getitem_1: <span class="s">&quot;f32[8, 1]&quot;</span>, getitem_2: <span class="s">&quot;f32[8, 1]&quot;</span>, add: <span class="s">&quot;f32[8, 64]&quot;</span>, gelu: <span class="s">&quot;f32[8, 64]&quot;</span>, tangents_1: <span class="s">&quot;f32[8, 16]&quot;</span>):
+        <span class="c"># No stacktrace found for following nodes</span>
+        sum_1: <span class="s">&quot;f32[1, 16]&quot;</span> = torch.ops.aten.sum.<span class="f">dim_IntList</span>(tangents_1, [<span class="n">0</span>], <span class="k">True</span>)
+        view: <span class="s">&quot;f32[16]&quot;</span> = torch.ops.aten.view.<span class="f">default</span>(sum_1, [<span class="n">16</span>]);  sum_1 = <span class="k">None</span>
+        t: <span class="s">&quot;f32[64, 8]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(gelu);  gelu = <span class="k">None</span>
+        mm_2: <span class="s">&quot;f32[64, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(t, tangents_1);  t = <span class="k">None</span>
+        t_1: <span class="s">&quot;f32[16, 64]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(primals_6);  primals_6 = <span class="k">None</span>
+        mm_3: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(tangents_1, t_1);  t_1 = <span class="k">None</span>
+        gelu_backward: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.gelu_backward.<span class="f">default</span>(mm_3, add);  mm_3 = add = <span class="k">None</span>
+        sum_2: <span class="s">&quot;f32[1, 64]&quot;</span> = torch.ops.aten.sum.<span class="f">dim_IntList</span>(gelu_backward, [<span class="n">0</span>], <span class="k">True</span>)
+        view_1: <span class="s">&quot;f32[64]&quot;</span> = torch.ops.aten.view.<span class="f">default</span>(sum_2, [<span class="n">64</span>]);  sum_2 = <span class="k">None</span>
+        t_2: <span class="s">&quot;f32[16, 8]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(getitem);  getitem = <span class="k">None</span>
+        mm_4: <span class="s">&quot;f32[16, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(t_2, gelu_backward);  t_2 = <span class="k">None</span>
+        t_3: <span class="s">&quot;f32[64, 16]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(primals_4);  primals_4 = <span class="k">None</span>
+        mm_5: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(gelu_backward, t_3);  gelu_backward = t_3 = <span class="k">None</span>
+        native_layer_norm_backward = torch.ops.aten.native_layer_norm_backward.<span class="f">default</span>(mm_5, primals_1, [<span class="n">16</span>], getitem_1, getitem_2, primals_2, primals_3, [<span class="k">True</span>, <span class="k">True</span>, <span class="k">True</span>]);  mm_5 = primals_1 = getitem_1 = getitem_2 = primals_2 = primals_3 = <span class="k">None</span>
+        getitem_3: <span class="s">&quot;f32[8, 16]&quot;</span> = native_layer_norm_backward[<span class="n">0</span>]
+        getitem_4: <span class="s">&quot;f32[16]&quot;</span> = native_layer_norm_backward[<span class="n">1</span>]
+        getitem_5: <span class="s">&quot;f32[16]&quot;</span> = native_layer_norm_backward[<span class="n">2</span>];  native_layer_norm_backward = <span class="k">None</span>
+        
+         <span class="c"># </span>
+        add_3: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(tangents_1, getitem_3);  tangents_1 = getitem_3 = <span class="k">None</span>
+        <span class="k">return</span> (add_3, getitem_4, getitem_5, mm_4, view_1, mm_2, view)
+        </code></pre></div></div>
+<div class="stg" data-s="mfw" hidden><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff_mincut_fw.txt">raw record: gpu_autodiff_mincut_fw.txt</a></div><pre><code><span class="k">class</span> <span class="f">GraphModule</span>(torch.nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, primals_1: <span class="s">&quot;f32[8, 16]&quot;</span>, primals_2: <span class="s">&quot;f32[16]&quot;</span>, primals_3: <span class="s">&quot;f32[16]&quot;</span>, primals_4: <span class="s">&quot;f32[16, 64]&quot;</span>, primals_5: <span class="s">&quot;f32[64]&quot;</span>, primals_6: <span class="s">&quot;f32[64, 16]&quot;</span>, primals_7: <span class="s">&quot;f32[16]&quot;</span>):
+        <span class="c"># No stacktrace found for following nodes</span>
+        native_layer_norm = torch.ops.aten.native_layer_norm.<span class="f">default</span>(primals_1, [<span class="n">16</span>], primals_2, primals_3, <span class="n">1e-05</span>)
+        getitem: <span class="s">&quot;f32[8, 16]&quot;</span> = native_layer_norm[<span class="n">0</span>]
+        getitem_1: <span class="s">&quot;f32[8, 1]&quot;</span> = native_layer_norm[<span class="n">1</span>]
+        getitem_2: <span class="s">&quot;f32[8, 1]&quot;</span> = native_layer_norm[<span class="n">2</span>];  native_layer_norm = <span class="k">None</span>
+        mm: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(getitem, primals_4)
+        add: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm, primals_5)
+        gelu: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.gelu.<span class="f">default</span>(add);  add = <span class="k">None</span>
+        mm_1: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(gelu, primals_6)
+        add_1: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm_1, primals_7);  mm_1 = primals_7 = <span class="k">None</span>
+        add_2: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(add_1, primals_1);  add_1 = <span class="k">None</span>
+        t: <span class="s">&quot;f32[64, 8]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(gelu);  gelu = <span class="k">None</span>
+        t_1: <span class="s">&quot;f32[16, 64]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(primals_6);  primals_6 = <span class="k">None</span>
+        t_2: <span class="s">&quot;f32[16, 8]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(getitem);  getitem = <span class="k">None</span>
+        t_3: <span class="s">&quot;f32[64, 16]&quot;</span> = torch.ops.aten.t.<span class="f">default</span>(primals_4);  primals_4 = <span class="k">None</span>
+        <span class="k">return</span> (add_2, primals_1, primals_2, primals_3, primals_5, getitem_1, getitem_2, mm, t, t_1, t_2, t_3)
+        </code></pre></div></div>
+<div class="stg" data-s="mbw" hidden><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff_mincut_bw.txt">raw record: gpu_autodiff_mincut_bw.txt</a></div><pre><code><span class="k">class</span> <span class="f">GraphModule</span>(torch.nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, primals_1: <span class="s">&quot;f32[8, 16]&quot;</span>, primals_2: <span class="s">&quot;f32[16]&quot;</span>, primals_3: <span class="s">&quot;f32[16]&quot;</span>, primals_5: <span class="s">&quot;f32[64]&quot;</span>, getitem_1: <span class="s">&quot;f32[8, 1]&quot;</span>, getitem_2: <span class="s">&quot;f32[8, 1]&quot;</span>, mm: <span class="s">&quot;f32[8, 64]&quot;</span>, t: <span class="s">&quot;f32[64, 8]&quot;</span>, t_1: <span class="s">&quot;f32[16, 64]&quot;</span>, t_2: <span class="s">&quot;f32[16, 8]&quot;</span>, t_3: <span class="s">&quot;f32[64, 16]&quot;</span>, tangents_1: <span class="s">&quot;f32[8, 16]&quot;</span>):
+        <span class="c"># No stacktrace found for following nodes</span>
+        sum_1: <span class="s">&quot;f32[1, 16]&quot;</span> = torch.ops.aten.sum.<span class="f">dim_IntList</span>(tangents_1, [<span class="n">0</span>], <span class="k">True</span>)
+        view: <span class="s">&quot;f32[16]&quot;</span> = torch.ops.aten.view.<span class="f">default</span>(sum_1, [<span class="n">16</span>]);  sum_1 = <span class="k">None</span>
+        mm_2: <span class="s">&quot;f32[64, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(t, tangents_1);  t = <span class="k">None</span>
+        mm_3: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(tangents_1, t_1);  t_1 = <span class="k">None</span>
+        add: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(mm, primals_5);  mm = primals_5 = <span class="k">None</span>
+        gelu_backward: <span class="s">&quot;f32[8, 64]&quot;</span> = torch.ops.aten.gelu_backward.<span class="f">default</span>(mm_3, add);  mm_3 = add = <span class="k">None</span>
+        sum_2: <span class="s">&quot;f32[1, 64]&quot;</span> = torch.ops.aten.sum.<span class="f">dim_IntList</span>(gelu_backward, [<span class="n">0</span>], <span class="k">True</span>)
+        view_1: <span class="s">&quot;f32[64]&quot;</span> = torch.ops.aten.view.<span class="f">default</span>(sum_2, [<span class="n">64</span>]);  sum_2 = <span class="k">None</span>
+        mm_4: <span class="s">&quot;f32[16, 64]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(t_2, gelu_backward);  t_2 = <span class="k">None</span>
+        mm_5: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.mm.<span class="f">default</span>(gelu_backward, t_3);  gelu_backward = t_3 = <span class="k">None</span>
+        native_layer_norm_backward = torch.ops.aten.native_layer_norm_backward.<span class="f">default</span>(mm_5, primals_1, [<span class="n">16</span>], getitem_1, getitem_2, primals_2, primals_3, [<span class="k">True</span>, <span class="k">True</span>, <span class="k">True</span>]);  mm_5 = primals_1 = getitem_1 = getitem_2 = primals_2 = primals_3 = <span class="k">None</span>
+        getitem_3: <span class="s">&quot;f32[8, 16]&quot;</span> = native_layer_norm_backward[<span class="n">0</span>]
+        getitem_4: <span class="s">&quot;f32[16]&quot;</span> = native_layer_norm_backward[<span class="n">1</span>]
+        getitem_5: <span class="s">&quot;f32[16]&quot;</span> = native_layer_norm_backward[<span class="n">2</span>];  native_layer_norm_backward = <span class="k">None</span>
+        
+         <span class="c"># </span>
+        add_3: <span class="s">&quot;f32[8, 16]&quot;</span> = torch.ops.aten.add.<span class="f">Tensor</span>(tangents_1, getitem_3);  tangents_1 = getitem_3 = <span class="k">None</span>
+        <span class="k">return</span> (add_3, getitem_4, getitem_5, mm_4, view_1, mm_2, view)
+        </code></pre></div></div>
+</div>
+<div>
+<div class="lbl">Values the backward graph receives from the forward graph</div>
+<div class="scroll"><table class="stack" id="aT"></table></div>
+<p class="cap" id="aC"><span class="tag rec">recorded</span></p>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/autodiff.py#L55">programs/gpu/autodiff.py · 55-58</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:0"><span class="k">def</span> <span class="f">block</span>(x, ln_w, ln_b, w1, b1, w2, b2):
+</span><span class="ln" style="--i:4"><span class="in">    </span>h = F.<span class="f">layer_norm</span>(x, (x.shape[-<span class="n">1</span>],), ln_w, ln_b)
+</span><span class="ln" style="--i:4"><span class="in">    </span>a = F.<span class="f">gelu</span>(h @ w1 + b1)
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">return</span> a @ w2 + b2 + x</span></code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="step">Recorded: one training step, five ways</h2>
+<p>Four blocks, 4096 tokens, d = 1024 and d_ff = 4096 in fp32 make one training step (forward, the sum as a loss, backward) in five versions: eager PyTorch, <code>aot_function</code> with each partition (its graphs run operation by operation, so they differ from eager in the partition only), checkpointing of every block, and <code>torch.compile</code>. Saved bytes are measured twice: by saved-tensor hooks, which see each storage autograd keeps once (parameters left out), and by the allocator, as the memory still allocated after the forward pass. Kernels are the GPU kernel launches of one step that the profiler records, memory copies and sets left out. Each version's gradients are compared with eager's.</p>
+<div data-gate="p-ckpt">
+<p>Eager PyTorch kept <span id="stE"></span> MiB for the backward pass. Both partitions of <code>aot_function</code> kept the same amount. The toy-sized partitions above suggest why, since the min-cut one keeps the product instead of the pre-activation, and the two have the same size. Checkpointing kept <span id="stC"></span> MiB, the four block inputs, and its peak above the start was the lowest of the five, <span id="stCp"></span> MiB against <span id="stEp"></span> for eager. It took <span id="stCt"></span> times as long as eager.</p>
+<p>The compiled step took <span id="stTt"></span> times as long as eager, launched <span id="stTk"></span> kernels per step against eager's <span id="stEk"></span>, and kept <span id="stTs"></span> MiB, the same as eager. The pre-registration of the run (its predictions, committed before the run as <code>runs/2026-12-20-nn/PREREG.md</code>) had predicted fewer than 0.7 times eager's kernels. The compilation did take effect. The compiled gradients differ from eager's by up to <span id="stTd"></span> in relative terms, where both <code>aot_function</code> arms differ by 0, and the compiled step's peak was <span id="stTp"></span> MiB against eager's <span id="stEp2"></span>. The record counts launches and does not name the kernels.</p>
+<p>A supplementary run of the same day listed them. <code>torch.compile</code> captured the step as <span id="ckU"></span> graph with <span id="ckB"></span> graph breaks. Both versions ran the same <span id="ckN"></span> cuBLAS matrix-product kernels, <span id="ckM"></span> launches per step, which took <span id="ckMe"></span> of eager's <span id="ckTe"></span> ms of GPU time and <span id="ckMc"></span> of the compiled step's <span id="ckTc"></span> ms. The compiled step replaced PyTorch's elementwise and normalisation kernels with <span id="ckK"></span> Triton kernels of its own, launched <span id="ckKl"></span> times per step. In this fp32 step the matrix products took <span id="ckPc"></span> % of the GPU time, and fusion could act only on the rest. Counting memory sets as well, the profiler saw <span id="ckEe"></span> device events per step for eager and <span id="ckEc"></span> for the compiled step; without them that is the <span id="ck1e"></span> and <span id="ck1c"></span> of the first record.</p>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn-b/gpu_kt_compile_kernels.tsv">raw record: gpu_kt_compile_kernels.tsv</a></div><pre><code># step	as autodiff.py: 4 blocks, 4096 tokens, d 1024, d_ff 4096, fp32, forward + sum + backward
+table	dynamo
+counter	key	value
+graph_break	none	0
+stats	calls_captured	28
+stats	unique_graphs	1</code></pre></div>
+<p>The log of <code>torch.compile</code> on the small block shows what its partition saved. Its forward graph, written with decomposed operations (<code>var_mean</code>, <code>erf</code>), returns these saved values: the input x, the layer norm's weight (the parameter its graph multiplies by) and the bias b1, the mean and the reciprocal standard deviation, the product before its bias, and four transposes. Like the min-cut partition of <code>aot_function</code>, it keeps the product and not the pre-activation. It saves as many values as the default partition, where the pre-registration had predicted fewer.</p>
+</div>
+<div class="run"><div class="rh"><span><span class="tag rec">recorded</span> 2026-12-20 · log prefixes cut</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff_compile_log.txt">raw record: gpu_autodiff_compile_log.txt</a></div><pre><code>    def forward(self, primals_1: &quot;f32[8, 16][16, 1]cuda:0&quot;, primals_2: &quot;f32[16][1]cuda:0&quot;, primals_3: &quot;f32[16][1]cuda:0&quot;, primals_4: &quot;f32[16, 64][64, 1]cuda:0&quot;, primals_5: &quot;f32[64][1]cuda:0&quot;, primals_6: &quot;f32[64, 16][16, 1]cuda:0&quot;, primals_7: &quot;f32[16][1]cuda:0&quot;):
+        mul_1: &quot;f32[8, 16][16, 1]cuda:0&quot; = torch.ops.aten.mul.Tensor(mul, primals_3);  mul = None
+        add_1: &quot;f32[8, 16][16, 1]cuda:0&quot; = torch.ops.aten.add.Tensor(mul_1, primals_2);  mul_1 = primals_2 = None
+        mm: &quot;f32[8, 64][64, 1]cuda:0&quot; = torch.ops.aten.mm.default(add_1, primals_4)
+        add_2: &quot;f32[8, 64][64, 1]cuda:0&quot; = torch.ops.aten.add.Tensor(mm, primals_5)
+        permute: &quot;f32[64, 8][1, 64]cuda:0&quot; = torch.ops.aten.permute.default(mul_4, [1, 0]);  mul_4 = None
+        permute_1: &quot;f32[16, 64][1, 16]cuda:0&quot; = torch.ops.aten.permute.default(primals_6, [1, 0]);  primals_6 = None
+        permute_2: &quot;f32[16, 8][1, 16]cuda:0&quot; = torch.ops.aten.permute.default(add_1, [1, 0]);  add_1 = None
+        permute_3: &quot;f32[64, 16][1, 64]cuda:0&quot; = torch.ops.aten.permute.default(primals_4, [1, 0]);  primals_4 = None
+        return (add_5, primals_1, primals_3, primals_5, getitem_1, rsqrt, mm, permute, permute_1, permute_2, permute_3)</code></pre></div>
+</div>
+<div>
+<div class="row" id="stS"></div>
+<div class="panel" style="margin-top:10px"><div class="bars" id="stB" data-gate="p-ckpt"></div></div>
+<p class="cap" id="stCap"><span class="tag rec">recorded</span></p>
+<div data-gate="p-ckpt"><div class="run"><div class="rh"><span><span class="tag rec">recorded</span> NVIDIA GeForce RTX 2080 Ti, 2026-12-20</span><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/runs/2026-12-20-nn/gpu_autodiff.tsv">raw record: gpu_autodiff.tsv</a></div><pre><code># device	NVIDIA GeForce RTX 2080 Ti
+# step	4 blocks, 4096 tokens, d 1024, d_ff 4096, fp32; parameters 128.1 MiB
+table	step
+arm	saved_mib	held_after_forward_mib	peak_above_start_mib	time_ms	kernels	max_rel_diff	status
+eager	640.1	624.1	720.1	68.3274	70	0	ok
+aot_default	640.1	624.1	880.2	68.4221	69	0	ok
+aot_mincut	640.1	624.1	944.2	69.4704	73	0	ok
+checkpoint	64	48	336.1	81.3661	86	0	ok
+compiled	640.1	624.1	672.1	67.1018	71	9.688e-07	ok</code></pre></div></div>
+<div class="codebox"><div class="bar"><a href="https://github.com/apaznikov/compiling-neural-networks/blob/main/programs/gpu/autodiff.py#L157">programs/gpu/autodiff.py · 157-166</a><button class="copy" type="button">Copy</button></div><pre class="wrap" style="--h:2"><code class="lang-python"><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">ckpt</span>(x, *ps):
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">from</span> torch.utils.checkpoint <span class="k">import</span> checkpoint
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(<span class="n">0</span>, <span class="f">len</span>(ps), <span class="n">6</span>):
+</span><span class="ln" style="--i:12"><span class="in">            </span>x = <span class="f">checkpoint</span>(block, x, *ps[i:i + <span class="n">6</span>], use_reentrant=<span class="k">False</span>)
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> x
+</span><span class="ln" style="--i:0">
+</span><span class="ln" style="--i:4"><span class="in">    </span><span class="k">def</span> <span class="f">nop</span>(gm, ex):
+</span><span class="ln" style="--i:8"><span class="in">        </span><span class="k">return</span> <span class="f">make_boxed_func</span>(gm.forward)
+</span><span class="ln" style="--i:4"><span class="in">    </span>arms = [(<span class="s">&#x27;eager&#x27;</span>, model),
+</span><span class="ln" style="--i:12"><span class="in">            </span>(<span class="s">&#x27;aot_default&#x27;</span>, <span class="f">aot_function</span>(model, fw_compiler=nop, bw_compiler=nop, partition_fn=default_partition)),</span></code></pre></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="check">Checking a gradient</h2>
+<p>The toy compiler's <code>grad</code> exists twice, in <code>toyc.js</code> and in its Python twin, and the parity check of <a href="workshop.html">chapter 16</a> compares the two on every program: the <a href="glossary.html#g-ssa">SSA</a> text after each pass, the logs, the cost, the emitted C, and the outputs bit for bit. With <code>grad</code> it also compares the joint graphs of the six programs in <code>programs/toyc/grad/</code> and of every example.</p>
+<div class="co predict" id="p-twin" data-right="c">
+  <div class="h">Predict</div>
+  <p>Suppose the rule for tanh were written as dx += dy × (1 + y × y) in both files at once. What do the twin comparisons (text, logs, C, outputs) report?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>A disagreement in the outputs</button>
+    <button class="btn" data-o="b"><b>B</b>A disagreement in the SSA text</button>
+    <button class="btn" data-o="c"><b>C</b>No disagreement at all</button>
+    <button class="btn" data-o="d"><b>D</b>A failure to compile the emitted C</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The twins agree with each other, and a mistake made in both is agreement. The SSA texts are equal, because both graphs have the same wrong node, the emitted C is equal and compiles, and the outputs are equal bit for bit. The wrong rule changes the gradients of both twins in the same way, so the comparison of their outputs cannot see it. A check of correctness needs a reference computed another way. For a gradient that reference is the derivative of the loss itself, by central differences.</p></div>
+</div>
+<p>Central differences estimate the derivative of the loss along a direction v as <code>(L(x + εv) − L(x − εv)) / 2ε</code>, with an error that shrinks as ε². The analytic gradient gives the same directional derivative as <code>Σ dx · v</code>. <code>parity.py</code> computes the loss in float64 with an evaluator of its own, run on the forward graph that toyc's parser builds, takes ε = 10⁻⁵ and one seeded random direction per gradient, and accepts a gradient when the two differ by at most 10⁻³ of the larger plus 10⁻⁶ × √n for n elements. That floor matters when the true gradient is 0. The loss of <code>grad(mlp)</code> is the sum of a softmax's outputs, the constant 32, so both sides of its four rows are rounding noise and its rows pass only on the floor. Those rows test nothing beyond the floor.</p>
+<div data-gate="p-twin">
+<p>The recorded run has <span id="gcN"></span> such rows, all <code>ok</code>. Outside <code>grad(mlp)</code> the largest relative difference is <span id="gcM"></span>. According to the pre-registration, the check failed twice during development, once on a wrong rule for broadcast operands and once on a tanh rule planted wrong in both twins, which the twin comparison did not see. Those two failures are not in the record. The panel beside repeats the second one in your browser. A second check differentiates the same graphs with <code>torch.autograd</code> in float64, run by <code>autodiff.py</code> on the six programs, with <span id="tqN"></span> gradients, all within a relative difference of <span id="tqM"></span> from toyc's.</p>
+<div class="scroll"><table class="stack" id="gcT"></table></div>
+<p class="cap"><span class="tag rec">recorded</span> <code>toyc_parity.tsv</code> of the run <span id="gcD"></span>, table <code>grad_check</code>, without the rows of <code>grad(mlp)</code>.</p>
+</div>
+</div>
+<div>
+<h3 id="live">Live: central differences in your browser</h3>
+<p>The program chosen at the top is differentiated by <code>grad</code> and run by the toy interpreter in float32. This page then computes the loss in float64 with an evaluator of its own, on the forward graph that toyc's parser builds, at x ± εv for one seeded direction v per gradient, with ε = 10⁻⁵ and the tolerance of <code>parity.py</code>.</p>
+<div class="row"><button class="btn pri" id="ckR" type="button">Check the gradients</button></div>
+<div data-gate="p-twin"><div class="row" id="ckP" style="margin-top:10px"></div></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="ckT"></table></div>
+<p class="cap" id="ckC" role="status" aria-live="polite"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<p>A layer computes <code>y = relu(x @ W + b)</code> and keeps for the backward pass only <code>x</code> and the boolean mask <code>y &gt; 0</code>, one byte per element. Which gradients can its backward pass compute from those, what does it recompute, and how much memory does the mask save over keeping <code>y</code> in fp32?</p>
+<details class="reveal"><summary>Answer</summary><p>The relu rule needs only <code>step(y)</code>, which is the mask, so <code>d(x @ W + b) = dy × mask</code> needs nothing else. From that adjoint, <code>db</code> is its sum over the rows, <code>dW = xᵀ @ d(x @ W + b)</code> needs the saved <code>x</code>, and <code>dx = d(x @ W + b) @ Wᵀ</code> needs <code>W</code>, which is kept anyway as a parameter. Nothing is recomputed, so the mask costs no extra FLOPs. It takes one byte per element where <code>y</code> in fp32 takes four, a quarter of the memory, and a packed bit mask would take a thirty-second. Compilers make this kind of choice when they partition. The min-cut partitioner weighs each candidate by its size, and a small value that carries everything the backward pass needs wins over a large one.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>PyTorch's eager autograd records a tape as the forward pass runs, with one backward function per operation, defined in its <code>derivatives.yaml</code>. AOTAutograd traces those same formulas into the joint graph shown above, so the compiler sees forward and backward together, partitions them with the min-cut partitioner, and hands both graphs to Inductor (the functorch notebook "AOT Autograd - How to use and optimize?"). JAX builds reverse mode from two smaller transforms, linearisation and transposition, as its documentation explains in "The Autodiff Cookbook" and "Autodidax: JAX core from scratch". It differentiates the jaxpr before XLA sees it, and <code>jax.checkpoint</code> marks what to recompute. In all of them the backward pass is a graph that the rest of the compiler optimises like any other, which is the subject of this chapter. The memory that training keeps for the backward pass is treated in <a href="shapes.html#train">chapter 13</a>. The chapter leaves out the optimizer step that uses the gradients, functionalisation of operations that mutate their inputs, mixed precision with loss scaling, and selective checkpointing, which chooses per operation what to save.</p>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="band pn-wrap" aria-label="Previous and next chapter"><div class="w pn"><a href="workshop.html"><span>Previous</span>Build your own</a><a class="nx" href="serving.html"><span>Next</span>Serving language models</a></div></nav>
+<footer class="band ft"><div class="w"><p>Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.</p><p>Text and diagrams CC BY 4.0, code MIT. <a href="https://github.com/apaznikov/compiling-neural-networks">Source, programs and runs</a>.</p><p class="fnav"><a href="exercises.html">Exercises</a> · <a href="glossary.html">Glossary</a> · <a href="instructors.html">Instructors</a></p><p class="more">More courses: <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a> · <a href="https://edu.kisp-lab.org/memory-safety-in-hardware/">Memory Safety with Hardware Capabilities</a> · <a href="https://apaznikov.github.io/teaching/">all courses</a>. <a href="https://apaznikov.github.io/">The author's homepage</a>.</p></div></footer>
+<script>window.I18N={"site": "Compiling neural networks", "chapter": "Chapter {0}", "onThisPage": "On this page", "prev": "Previous", "next": "Next", "skip": "Skip to the content", "exercises": "Exercises", "instructors": "Instructors", "glossary": "Glossary", "home": "Overview", "recorded": "recorded", "model": "model", "live": "live, your browser", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed", "right": "Right.", "notQuite": "Not quite.", "source": "source", "rawRecord": "raw record", "recordedOn": "{0}, {1}", "prefixCut": "log prefixes cut", "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.", "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.", "unnamedGPU": "an unnamed GPU", "deviceLost": "<b>The GPU dropped the WebGPU device.</b> Reload the page.", "webgpuOK": "<b>WebGPU works:</b> {0}.", "webgpuFail": "<b>WebGPU failed to start:</b>", "needsJS": "This widget needs JavaScript. The recorded results are in the tables on this page.", "footer": "Every recorded number and listing on these pages is copied from a run stored in the repository, never typed. Live numbers are measured in your browser and stay there.", "license": "Text and diagrams CC BY 4.0, code MIT.", "repo": "Source, programs and runs", "previewNote": "Earlier design of the course: the print style.", "previewLink": "The course in its current design", "moreCourses": "More courses: {links} · <a href=\"{all}\">all courses</a>. <a href=\"{home}\">The author's homepage</a>.", "notQuiteIs": "Not quite: the answer is {0}.", "firstAnswer": "Your first answer, the one counted: {0}.", "gateNote": "This shows the answer to {0}; answer it first.", "gatePredict": "the Predict", "showAnyway": "Show anyway", "navPages": "Previous and next chapter", "navChapters": "Chapters", "themeToLight": "Switch to the light theme", "themeToDark": "Switch to the dark theme", "theme": "Theme", "otherPages": "Also", "objPrefix": "O", "objChapter": "Chapter", "objCan": "Can", "goalsTitle": "After this chapter you can"};window.CHAPTERS=[{"slug": "demands", "n": 1, "en": ["What a network asks of a computer", "Tensors, operations, FLOPs and bytes: what a layer costs and which roof limits it."], "ru": ["Что нейросеть требует от компьютера", "Тензоры, операции, ФЛОП и байты: сколько стоит слой и какая крыша его ограничивает."]}, {"slug": "capture", "n": 2, "en": ["From model to graph", "Tracing, TorchDynamo (the front end of torch.compile), guards and export: how a Python model becomes a graph, and when it is recompiled."], "ru": ["От модели к графу", "Трассировка, TorchDynamo (входная часть torch.compile), охранные условия и экспорт: как модель на Python становится графом и когда её компилируют заново."]}, {"slug": "toyc", "n": 3, "en": ["A toy compiler: language and IR", "A small tensor language, its parser and its graph IR, running on this page: the course's running example."], "ru": ["Игрушечный компилятор: язык и IR", "Маленький тензорный язык, его разбор и графовое промежуточное представление прямо на странице: сквозной пример курса."]}, {"slug": "passes", "n": 4, "en": ["Graph passes", "Shape inference, constant folding, simplification, CSE and DCE, layout: rewrites that keep the meaning."], "ru": ["Проходы по графу", "Вывод форм, свёртка констант, упрощение, CSE и DCE, раскладка: переписывания, сохраняющие смысл."]}, {"slug": "fusion", "n": 5, "en": ["Fusion", "Elementwise chains, reductions and epilogues in one kernel: what fusion saves and what it costs."], "ru": ["Слияние операций", "Цепочки поэлементных операций, редукции и эпилоги в одном ядре: что слияние экономит и чего стоит."]}, {"slug": "schedules", "n": 6, "en": ["Loops and schedules", "Algorithm versus schedule: split, reorder, tile, vectorise, parallelise, and what each does to the loop nest."], "ru": ["Циклы и расписания", "Алгоритм и расписание: разбиение, перестановка, тайлинг, векторизация и распараллеливание циклов."]}, {"slug": "polyhedral", "n": 7, "en": ["The polyhedral view", "Iteration spaces, dependences and legal transformations: when a compiler may reorder a loop nest."], "ru": ["Полиэдральный взгляд", "Пространства итераций, зависимости и допустимые преобразования: когда компилятору можно переставлять циклы."]}, {"slug": "matmul", "n": 8, "en": ["Matmul on a CPU", "From three loops to a packed micro-kernel on many cores: each step measured, in your browser and in C."], "ru": ["Умножение матриц на процессоре", "От трёх циклов до упакованного микроядра на многих ядрах: каждый шаг измерен в браузере и на C."]}, {"slug": "mlir", "n": 9, "en": ["Tensor IRs and MLIR", "Dialects and progressive lowering, from linalg to loops, vectors and LLVM, with real pipelines and their output."], "ru": ["Тензорные IR и MLIR", "Диалекты и постепенное понижение от linalg к циклам, векторам и LLVM: настоящие конвейеры и их вывод."]}, {"slug": "codegen", "n": 10, "en": ["Code generation", "Vectorisation, register tiling, LLVM and matrix units: how a loop nest becomes machine code."], "ru": ["Генерация кода", "Векторизация, регистровый тайлинг, LLVM и матричные блоки: как гнездо циклов становится машинным кодом."]}, {"slug": "gpu", "n": 11, "en": ["GPU code generation", "Blocks, threads and layouts: Triton, TensorIR and templates, and the code they emit for a real GPU."], "ru": ["Генерация кода для GPU", "Блоки, потоки и раскладки: Triton, TensorIR и шаблоны, и код, который они дают для настоящей видеокарты."]}, {"slug": "autotune", "n": 12, "en": ["Autotuning and search", "Schedule spaces, cost models and search: letting the machine pick the tile sizes."], "ru": ["Автотюнинг и поиск", "Пространства расписаний, модели стоимости и поиск: пусть машина сама выберет размеры тайлов."]}, {"slug": "shapes", "n": 13, "en": ["Shapes, quantisation and memory", "Dynamic shapes, int8 and fp8, buffer reuse and memory planning: the parts of a model that do not fit the clean picture."], "ru": ["Формы, квантизация и память", "Динамические формы, int8 и fp8, повторное использование буферов и планирование памяти: то, что не укладывается в чистую картину."]}, {"slug": "attention", "n": 14, "en": ["Attention as a compiler problem", "Why fused attention was first written by hand, and how compilers learned to generate it."], "ru": ["Внимание как задача компилятора", "Почему слитое внимание сначала писали вручную и как компиляторы научились его порождать."]}, {"slug": "compilers", "n": 15, "en": ["Real compilers side by side", "XLA, TVM, torch.compile, IREE, Triton and MLIR-based stacks: what each one owns."], "ru": ["Настоящие компиляторы рядом", "XLA, TVM, torch.compile, IREE, Triton и стеки на MLIR: за что отвечает каждый."]}, {"slug": "workshop", "n": 16, "en": ["Build your own", "The whole toy compiler in one workshop: write a model, toggle every pass, read the code it emits and run it."], "ru": ["Соберите свой", "Весь игрушечный компилятор в одной мастерской: напишите модель, включайте проходы, читайте и запускайте сгенерированный код."]}, {"slug": "autodiff", "n": 17, "en": ["Automatic differentiation as a graph transform", "Reverse mode as a pass over the graph: one adjoint rule per operation, what the backward pass saves or recomputes, and how AOTAutograd partitions a joint graph."], "ru": ["Автоматическое дифференцирование как преобразование графа", "Обратный режим как проход по графу: одно сопряжённое правило на операцию, что обратный проход сохраняет или пересчитывает и как AOTAutograd делит совместный граф."]}, {"slug": "serving", "n": 18, "en": ["Serving language models", "Prefill and decode, the KV cache and its pages, decode attention, int4 weights and continuous batching, measured on a Turing GPU."], "ru": ["Обслуживание языковых моделей", "Предзаполнение и декодирование, кэш KV и его страницы, внимание при декодировании, веса int4 и непрерывное формирование пакетов, измеренные на GPU Turing."]}];</script>
+<script src="data.js"></script>
+<script src="js/common.js"></script>
+<script src="js/toyc.js"></script><script src="js/autodiff.js"></script>
+</body>
+</html>

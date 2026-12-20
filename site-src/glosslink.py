@@ -1,4 +1,4 @@
-"""Glossary links at first use, in chapters 4-16 of the built site (chapters 1-3 carry links placed by hand).
+"""Glossary links at first use, in chapters 4 and later of the built site (chapters 1-3 carry links placed by hand).
 
 build.py calls apply() on the temporary output folder after the rewording tables and before the Russian typography.
 site-src/glossary-links.json gives, for each glossary entry, a regular expression per language for the words that

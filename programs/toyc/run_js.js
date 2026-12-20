@@ -20,7 +20,13 @@ if (arg === '--error') {
 
 const isGrad = arg === '--grad';
 const src = fs.readFileSync(isGrad ? process.argv[3] : arg, 'utf8');
-const gr = isGrad ? TC.grad(TC.compile(src)) : null;
+let gr = null;
+if (isGrad) {
+  // an operation without a grad rule (one added before its rule is written) is reported, not a crash;
+  // parity.py skips that program only when its Python twin reports the same
+  try { gr = TC.grad(TC.compile(src)); }
+  catch (e) { if (/^grad: no rule for \w+$/.test(e.message)) { process.stdout.write(JSON.stringify({grad_error: e.message})); process.exit(0); } throw e; }
+}
 const g0 = isGrad ? gr.g : TC.compile(src);
 const stages = TC.pipeline(g0);
 if (isGrad) Object.assign(stages[0], {name: 'grad', log: gr.log});

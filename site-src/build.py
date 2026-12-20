@@ -10,7 +10,8 @@ line is a JSON comment with page metadata. The build expands these directives:
 
 It refuses to build when a file a directive names is missing, when two languages
 disagree on the set of pages, or when the output contains a local path.
-Recorded tables from runs/ go to docs/data.js for the widgets.
+Recorded tables from runs/ go to docs/data.js for the widgets. runs/ holds one folder per recording session, named
+by its date (2026-12-12, 2026-12-20-nn); a later folder adds files beside the earlier ones (record_index).
 """
 import html
 import json
@@ -54,6 +55,8 @@ LEAKS = [re.compile(p) for p in (r"/home/\w+", r"\bscratchpad\b") +
          tuple(l.strip() for l in (_local.read_text().splitlines() if _local.exists() else []) if l.strip() and not l.startswith("#"))]
 
 errors = []
+RECORDS = {}  # record file name -> the run folder that supplies it (record_index)
+RERUNS = []   # (file name, run folder): a file a later folder holds again under the same name
 PARTIAL = os.environ.get("PARTIAL") == "1"  # skip missing pages while chapters are being written
 
 
@@ -80,9 +83,46 @@ def fail(msg):
     errors.append(msg)
 
 
+def pending(run):
+    """A folder that holds only .md files (a pre-registration committed before its run) has no records yet: the
+    build skips it, and nothing can reach it. Once it holds a record it is a run like the others and needs its
+    checksum file."""
+    return not any(f.is_file() and f.suffix != ".md" for f in run.iterdir())
+
+
+def all_runs():
+    return sorted(p for p in (ROOT / "runs").glob("*") if p.is_dir() and not pending(p))
+
+
 def latest_run():
-    runs = sorted(p for p in (ROOT / "runs").glob("*") if p.is_dir())
+    runs = all_runs()
     return runs[-1] if runs else None
+
+
+def record_index():
+    """Every record file of every run folder, by file name: the OLDEST folder that holds a name supplies it. A later
+    folder adds the files of new programs beside the earlier ones, so a page's existing numbers keep their source when
+    a run is added (the 2026-12-20-nn run of chapters 17 and 18 adds files beside 2026-12-12). A name that a later
+    folder holds again (toyc_parity.tsv, rerun with grad) is a rerun: it is reachable by its dated path,
+    runs/<date>/<file> in a directive and REC["<stem>@<date>"] in data.js, and the build says which it found."""
+    idx, again = {}, []
+    for run in all_runs():
+        for f in sorted(run.iterdir()):
+            if not f.is_file() or f.name.endswith("SHA256SUMS") or f.suffix == ".md":
+                continue
+            if f.name in idx:
+                again.append((f.name, run))
+                print(f"note: runs/{run.name}/{f.name} is a rerun of runs/{idx[f.name].name}/{f.name}; "
+                      f"runs/latest/{f.name} stays the earlier one", file=sys.stderr)
+            else:
+                idx[f.name] = run
+    return idx, again
+
+
+def run_date(name):
+    """The date a run folder's name starts with (2026-12-20-nn -> 2026-12-20): what a recorded panel shows."""
+    m = re.match(r"\d{4}-\d{2}-\d{2}", name)
+    return m.group(0) if m else name
 
 
 def parse_tsv(path):
@@ -111,12 +151,19 @@ def parse_tsv(path):
 
 
 def data_js():
+    """window.REC: one entry per .tsv record of record_index, with the run folder it came from (so a page can name the
+    date of what it shows), and each rerun under "<stem>@<run folder>"."""
     rec = {}
-    run = latest_run()
-    if run:
-        for p in sorted(run.glob("*.tsv")):
+    for name, run in sorted(RECORDS.items()):
+        p = run / name
+        if p.suffix == ".tsv":
             meta, tables = parse_tsv(p)
-            rec[p.stem] = {"run": run.name, "meta": meta, "tables": tables}
+            rec[p.stem] = {"run": run.name, "date": run_date(run.name), "meta": meta, "tables": tables}
+    for name, run in RERUNS:
+        p = run / name
+        if p.suffix == ".tsv":
+            meta, tables = parse_tsv(p)
+            rec[f"{p.stem}@{run.name}"] = {"run": run.name, "date": run_date(run.name), "meta": meta, "tables": tables}
     return "window.REC=" + json.dumps(rec, separators=(",", ":")) + ";\n"
 
 
@@ -176,7 +223,8 @@ def expand(body, T, page):
         a = attrs(m.group(1))
         src = a["src"]
         if src.startswith("runs/latest/"):
-            run = latest_run()
+            # the folder that supplies this file (record_index); its date labels the listing
+            run = RECORDS.get(src[len("runs/latest/"):])
             src = f"runs/{run.name}/" + src[len("runs/latest/"):] if run else src
         p = ROOT / src
         if not p.exists():
@@ -187,10 +235,20 @@ def expand(body, T, page):
         except ValueError as e:
             fail(f"{page}: runlog {src}: {e}")
             return ""
+        if a.get("strip"):
+            # a log whose every line starts with the logger's prefix (time, process, source file): the prefix is cut, and
+            # the panel says so; nothing else of the record changes
+            rx = re.compile(html.unescape(a["strip"]))
+            miss = [l for l in text.splitlines() if not rx.match(l)]
+            if miss:
+                fail(f"{page}: runlog {src}: strip matches no prefix in {len(miss)} line(s), first {miss[0][:60]!r}")
+            text = "\n".join(rx.sub("", l, count=1) for l in text.splitlines())
         meta, _ = parse_tsv(p) if p.suffix == ".tsv" else ({}, {})
         dev = meta.get("device", a.get("device", ""))
-        date = src.split("/")[1]
+        date = run_date(src.split("/")[1])
         lab = T["recordedOn"].format(html.escape(dev), date) if dev else date
+        if a.get("strip"):
+            lab += " · " + T.get("prefixCut", "log prefixes cut")
         return (f'<div class="run"><div class="rh"><span><span class="tag rec">{T["recorded"]}</span> {lab}</span>'
                 f'<a href="{REPO}/blob/main/{src}">{T["rawRecord"]}: {html.escape(p.name)}</a></div>'
                 f'<pre><code>{highlight(text, a["lang"]) if a.get("lang") else html.escape(text)}</code></pre></div>')
@@ -385,6 +443,12 @@ def swap():
 
 def main():
     chapters = json.loads((SRC / "chapters.json").read_text())
+    for p in sorted((ROOT / "runs").glob("*")):
+        if p.is_dir() and pending(p):
+            print(f"note: runs/{p.name} holds only {', '.join(f.name for f in sorted(p.iterdir())) or 'nothing'}; "
+                  "skipped until it holds records", file=sys.stderr)
+    global RECORDS, RERUNS
+    RECORDS, RERUNS = record_index()
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -397,7 +461,7 @@ def main():
         build_lang(lang, chapters)
     if STYLE != "site":
         restyle_text()
-    # glossary links at the first use of each term in chapters 4-16 (glosslink.py); GLOSS_REPORT=<file> lists them
+    # glossary links at the first use of each term in chapters 4 and later (glosslink.py); GLOSS_REPORT=<file> lists them
     links, gerrs = glosslink.apply(OUT, chapters, SRC / "glossary-links.json")
     errors.extend(gerrs)
     if os.environ.get("GLOSS_REPORT"):
@@ -418,20 +482,45 @@ def main():
         if w.startswith("warning") and not PARTIAL:
             fail("gen_pred: " + w)
     if not PREVIEW:
-        # the toy compiler's recorded parity run must show agreement on every comparison
-        par = latest_run() / "toyc_parity.tsv" if latest_run() else None
-        if par and par.exists():
+        # The toy compiler's NEWEST parity record must show agreement on every comparison, and, since toyc has grad,
+        # a grad_check table whose every row is ok (gradients against central differences, which the twin
+        # comparison cannot replace: a rule wrong in both twins at once agrees with itself). Any exit status of
+        # parity.py other than 0 refuses, so a checker that fails to start cannot read as a pass.
+        pars = [r / "toyc_parity.tsv" for r in all_runs() if (r / "toyc_parity.tsv").exists()]
+        par = pars[-1] if pars else None
+        if par is None:
+            fail("runs/: no toyc_parity.tsv in any run folder")
+        else:
             r = subprocess.run([sys.executable, str(ROOT / "programs" / "toyc" / "parity.py"), "--check-tsv", str(par)],
                                capture_output=True, text=True)
-            if r.returncode == 1:
-                fail(f"{par.relative_to(ROOT)}: the parity record shows a disagreement: {r.stdout.strip()[-300:]}")
+            if r.returncode != 0:
+                fail(f"{par.relative_to(ROOT)}: parity.py --check-tsv exited {r.returncode}: "
+                     f"{(r.stdout + r.stderr).strip()[-300:]}")
+            gc = parse_tsv(par)[1].get("grad_check") or []
+            if not gc:
+                fail(f"{par.relative_to(ROOT)}: no grad_check rows; the newest parity record must check toyc's grad")
+            bad = [f'{x.get("example")}/{x.get("gradient")}' for x in gc if x.get("status") != "ok"]
+            if bad:
+                fail(f"{par.relative_to(ROOT)}: grad_check rows not ok: {', '.join(bad[:5])}")
     if not PREVIEW:
         contents.apply(OUT, chapters)  # minutes under each chapter's title and the contents table on the front page
+    contents.fill_counts(OUT, chapters)  # the instructors' page's counts of chapters, recorded chapters, exercises, labs
     # checks over everything the build wrote (after restyle_text): leaks in every file, links and anchors,
     # scripts, Predict ids and answers in both languages, and the published run's checksums and exit statuses
     errors.extend(gates.check_site(OUT, LEAKS, gates.js_string_ids(SRC / "js")))
     if not PREVIEW:
-        errors.extend(gates.check_records(latest_run()))
+        runs = all_runs()
+        if not runs:
+            errors.append("no run under runs/")
+        for run in runs:  # every folder, not only the newest: each one supplies records
+            errors.extend(gates.check_records(run))
+    # chapter 18 holds places for the supplementary run (runs/2026-12-20-nn-b, records gpu_kt_*): once those records are
+    # in the build, a page that still has a "pending" paragraph or a TODO naming that run is out of date
+    if any(n.startswith("gpu_kt_") for n in RECORDS):
+        for f in sorted(OUT.rglob("*.html")):
+            t = f.read_text()
+            if 'class="pending"' in t or "TODO(runs/2026-12-20-nn-b)" in t:
+                fail(f"{f.relative_to(OUT)}: the gpu_kt_ records are in the build, and the page still holds a pending note or a TODO for them")
     if not _local.exists() and not PREVIEW:
         print("note: no .leak-patterns file; only the generic leak patterns ran", file=sys.stderr)
     if errors:
