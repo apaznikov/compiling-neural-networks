@@ -168,6 +168,11 @@ program's docstring describes its tables; `dryrun.py` is their `--dry` mode (CPU
 Triton's interpreter), for checking them without a GPU. `container.sh` runs a command in the
 PyTorch image of the GPU records on a host whose Docker has no NVIDIA runtime.
 
+`kerneltime.py` (run by `run-kt.sh`, files `gpu_kt_*`) times the operations of `int4.py` and `serving.py`'s decode
+attention three ways (per call, CUDA-graph replay, profiler device time), records the cuBLAS kernels at M = 32 to
+128, torch.compile's kernels and graph breaks for `autodiff.py`'s training step, and the two calls of torch's int4
+matmul separately; `hostload.py` logs the CPUs' load beside it. `container.sh` takes an optional `CPUSET`.
+
 ## A fusion-order case (found by the parity check, fixed)
 
 `fuse` once put a node into a kernel that runs before one of the node's other producers. In

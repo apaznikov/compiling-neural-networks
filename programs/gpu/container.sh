@@ -15,6 +15,9 @@ DRV=${DRIVER_VERSION:-595.71.05}
 LIB=/usr/lib/x86_64-linux-gnu
 opts=(--rm --cpus=8 --network none --hostname gpu --shm-size=2g -u "$(id -u):$(id -g)" -e HOME=/tmp
       -v "$PWD:/w" -w /w)
+# CPUSET (optional) pins the container to those host CPUs, for example CPUSET=40-47; without it the container may
+# run on any CPU, 8 at a time.
+if [ -n "${CPUSET:-}" ]; then opts+=(--cpuset-cpus "$CPUSET"); fi
 if [ -n "${GPUS:-}" ]; then
   for g in $GPUS; do opts+=(--device "/dev/nvidia$g"); done
   opts+=(--device /dev/nvidiactl --device /dev/nvidia-uvm --device /dev/nvidia-uvm-tools)
