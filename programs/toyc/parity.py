@@ -9,8 +9,8 @@ compares with the interpreter. A few malformed programs check that both parsers 
 the same error. The programs in grad/ go through the same comparisons as joint graphs: grad(program)
 and then the passes (their first stage is named grad and holds grad's log); so does grad of every
 example and reproducer, under the name grad(<name>). All their gradients are also checked against
-central finite differences of the loss, computed in float64 by an evaluator in this file that shares
-no code with toyc (table grad_check). The record is TSV on standard output (see programs/README.md);
+central finite differences of the loss, computed in float64 by an evaluator in this file with its own
+arithmetic, on the graph that toyc's parser builds (table grad_check). The record is TSV on standard output (see programs/README.md);
 its meta lines carry the sha256 of toyc.js and toyc.py, so a record can be told from one made with
 other sources.
 

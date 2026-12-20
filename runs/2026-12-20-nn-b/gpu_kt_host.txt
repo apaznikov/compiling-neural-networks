@@ -1,0 +1,10 @@
+before int4pack	05:00:47 UTC	loadavg ['1.06', '1.29', '1.12']	cpus 0-7 (8)	busy since previous: NA (first snapshot)
+after int4pack	05:00:52 UTC	loadavg ['1.05', '1.28', '1.11']	cpus 0-7 (8)	busy since previous: own CPUs 18.8 %, all CPUs 2.0 %
+before cublas_kernels	05:00:52 UTC	loadavg ['1.05', '1.28', '1.11']	cpus 0-7 (8)	busy since previous: own CPUs 13.9 %, all CPUs 1.4 %
+after cublas_kernels	05:00:54 UTC	loadavg ['1.05', '1.28', '1.11']	cpus 0-7 (8)	busy since previous: own CPUs 17.7 %, all CPUs 1.8 %
+before attention	05:00:54 UTC	loadavg ['1.05', '1.28', '1.11']	cpus 0-7 (8)	busy since previous: own CPUs 14.7 %, all CPUs 1.2 %
+after attention	05:02:24 UTC	loadavg ['1.25', '1.30', '1.14']	cpus 0-7 (8)	busy since previous: own CPUs 12.9 %, all CPUs 1.5 %
+before int4	05:02:24 UTC	loadavg ['1.25', '1.30', '1.14']	cpus 0-7 (8)	busy since previous: own CPUs 12.1 %, all CPUs 1.2 %
+after int4	05:06:37 UTC	loadavg ['1.44', '1.37', '1.20']	cpus 0-7 (8)	busy since previous: own CPUs 12.8 %, all CPUs 1.5 %
+before compile_kernels	05:06:37 UTC	loadavg ['1.44', '1.37', '1.20']	cpus 0-7 (8)	busy since previous: own CPUs 12.1 %, all CPUs 1.5 %
+after compile_kernels	05:06:47 UTC	loadavg ['1.53', '1.39', '1.21']	cpus 0-7 (8)	busy since previous: own CPUs 21.8 %, all CPUs 2.5 %

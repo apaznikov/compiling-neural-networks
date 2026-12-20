@@ -56,7 +56,8 @@ Meta: `python`, `numpy`, `node`, `clang`, `c_flags`, `bench_cpu`, `seed`.
 - `grad_check` (records made from 20 Dec 2026 on; meta `grad_check`): `example`, `gradient`,
   `elements`, `finite_difference`, `analytic`, `rel_err`, `status`. For each gradient of a `grad/`
   program: the derivative of the loss along one seeded random direction, by central differences in
-  float64 (an evaluator in `parity.py` that shares no code with toyc), against the gradient that the
+  float64 (an evaluator in `parity.py` with its own float64 arithmetic; it runs on the graph that toyc's parser builds, so a
+  parser or graph bug would affect both sides), against the gradient that the
   joint graph computes in the toyc interpreter, dotted with the same direction; `ok` below 1e-3.
 
 Examples: `dense` (matmul, bias, relu), `dense_dup` (the matmul written twice and an unused value),

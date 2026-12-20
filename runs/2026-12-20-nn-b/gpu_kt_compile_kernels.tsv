@@ -1,0 +1,57 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# repeats	5 (median, min and max of the repeats in each time column)
+# graph	20 calls captured in one CUDA graph (5 when a call takes 500 us or more), replayed 10 times
+# prof	torch.profiler device events of 10 calls, summed per call
+# step	as autodiff.py: 4 blocks, 4096 tokens, d 1024, d_ff 4096, fp32, forward + sum + backward
+table	kernels
+arm	kernel	count_per_step	device_us_per_step
+eager	volta_sgemm_128x128_tn	8	21857.8103
+eager	volta_sgemm_128x128_nt	8	20923.6467
+eager	volta_sgemm_128x128_nn	4	10516.5703
+eager	volta_sgemm_128x64_nn	4	10472.484
+eager	void at::native::vectorized_elementwise_kernel<4, at::native::GeluBackwardCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float, float)#1}, std::array<char*, 3ul> >(int, at::native::GeluBackwardCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float, float)#1}, std::array<char*, 3ul>)	4	1467.6237
+eager	void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<float> const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<float> const&)::{lambda(int)#1})	9	1313.3317
+eager	void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)	4	1002.3237
+eager	void at::native::reduce_kernel<128, 4, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4>)	7	654.047
+eager	void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>)	6	549.322
+eager	void at::native::(anonymous namespace)::layer_norm_grad_input_kernel_vectorized<float, float>(float const*, float const*, float const*, float const*, float const*, float*, int)	3	374.324
+eager	void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<float, float>(int, float, float const*, float const*, float const*, float*, float*, float*)	4	288.1387
+eager	void at::native::(anonymous namespace)::GammaBetaBackwardCUDAKernel_32x32<float, float>(long, long, float const*, float const*, float const*, float const*, float*, float*)	4	265.0667
+eager	void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})	2	58.2823
+eager	void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4>)	2	49.3547
+eager	Memset (Device)	9	7.894
+eager	void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<float>, std::array<char*, 1ul> >(int, at::native::FillFunctor<float>, std::array<char*, 1ul>)	1	1.4613
+compiled	volta_sgemm_128x128_tn	8	21911.6017
+compiled	volta_sgemm_128x128_nt	8	20997.6393
+compiled	volta_sgemm_128x128_nn	4	10591.406
+compiled	volta_sgemm_128x64_nn	4	10546.4043
+compiled	triton_poi_fused_add_gelu_gelu_backward_2	4	1463.1017
+compiled	triton_poi_fused_add_gelu_1	4	988.9803
+compiled	triton_red_fused_sum_3	4	497.375
+compiled	triton_red_fused_native_layer_norm_backward_6	3	203.253
+compiled	triton_per_fused_add_native_layer_norm_native_layer_norm_backward_3	1	187.6263
+compiled	triton_per_fused_add_native_layer_norm_native_layer_norm_backward_8	1	184.3197
+compiled	triton_per_fused_add_native_layer_norm_native_layer_norm_backward_4	1	126.7733
+compiled	triton_red_fused_sum_0	4	126.251
+compiled	triton_per_fused_add_native_layer_norm_backward_5	1	122.261
+compiled	triton_poi_fused_add_5	1	122.1437
+compiled	triton_per_fused_add_native_layer_norm_backward_7	1	121.8553
+compiled	triton_per_fused_add_native_layer_norm_2	1	95.296
+compiled	triton_red_fused_native_layer_norm_native_layer_norm_backward_9	1	68.5863
+compiled	triton_per_fused_native_layer_norm_0	1	64.1487
+compiled	void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4> >(at::native::ReduceOp<float, at::native::func_wrapper_t<float, at::native::sum_functor<float, float, float>::operator()(at::TensorIterator&)::{lambda(float, float)#1}>, unsigned int, float, 4>)	1	39.7653
+compiled	triton_per_fused_sum_1	12	37.6323
+compiled	void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})	1	27.947
+compiled	triton_per_fused_sum_4	4	12.6927
+compiled	void at::native::vectorized_elementwise_kernel<4, at::native::FillFunctor<float>, std::array<char*, 1ul> >(int, at::native::FillFunctor<float>, std::array<char*, 1ul>)	1	1.4823
+compiled	Memset (Device)	1	1.024
+table	dynamo
+counter	key	value
+graph_break	none	0
+stats	calls_captured	28
+stats	unique_graphs	1

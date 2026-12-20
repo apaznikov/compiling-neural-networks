@@ -1,0 +1,30 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# repeats	5 (median, min and max of the repeats in each time column)
+# graph	20 calls captured in one CUDA graph (5 when a call takes 500 us or more), replayed 10 times
+# prof	torch.profiler device events of 10 calls, summed per call
+table	cublas
+K	N	M	kernel	calls_per_matmul	kernel_us_per_matmul
+4096	4096	32	turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_nn	1	90.9178
+4096	4096	32	Memset (Device)	1	0.4769
+4096	4096	64	turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_nn	1	92.2231
+4096	4096	64	Memset (Device)	1	0.4736
+4096	4096	96	turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_nn	1	224.8475
+4096	4096	128	turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_nn	1	210.174
+4096	11008	32	turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_nn	1	179.4218
+4096	11008	32	Memset (Device)	1	0.475
+4096	11008	64	turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_nn	1	218.5145
+4096	11008	96	turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_stages_32x1_nn	1	325.5819
+4096	11008	96	Memset (Device)	1	0.507
+4096	11008	128	turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_stages_32x1_nn	1	328.8315
+4096	11008	128	Memset (Device)	1	0.4767
+11008	4096	32	turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_nn	1	202.7878
+11008	4096	32	Memset (Device)	1	0.467
+11008	4096	64	turing_fp16_s1688gemm_fp16_256x64_ldg8_f2f_stages_32x1_nn	1	206.3316
+11008	4096	64	Memset (Device)	1	0.4671
+11008	4096	96	turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_nn	1	552.248
+11008	4096	128	turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_nn	1	555.5106
