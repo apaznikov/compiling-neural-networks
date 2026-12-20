@@ -177,5 +177,33 @@
   {"n": "16.3",
    "en": "extend the toy compiler with an operation and keep its Python twin in parity",
    "ru": "расширить игрушечный компилятор операцией и сохранить паритет с его двойником на Python"}
+ ]},
+ {"slug": "autodiff", "items": [
+  {"n": "17.1",
+   "en": "build the backward graph of a small program by hand: apply one adjoint rule per operation, add the contributions of a value used several times and sum an adjoint over the axes its value was broadcast along",
+   "ru": "построить обратный граф небольшой программы вручную: применить по одному сопряжённому правилу на операцию, сложить вклады значения, использованного несколько раз, и просуммировать сопряжённое значение по осям, вдоль которых его значение расширялось"},
+  {"n": "17.2",
+   "en": "count the FLOPs of a backward pass, list the forward values it reads and compute the memory a training step keeps for it, with and without checkpointing",
+   "ru": "посчитать ФЛОП обратного прохода, перечислить значения прямого прохода, которые он читает, и посчитать память, которую шаг обучения держит для него, с контрольными точками и без них"},
+  {"n": "17.3",
+   "en": "read AOTAutograd's joint graph and its forward and backward graphs, and say what a partition saves and what it recomputes",
+   "ru": "читать совместный граф AOTAutograd и его прямой и обратный графы и говорить, что разбиение сохраняет и что пересчитывает"},
+  {"n": "17.4",
+   "en": "check a gradient against central differences of the loss and set the tolerance of the check",
+   "ru": "проверить градиент центральными разностями функции потерь и задать допуск этой проверки"}
+ ]},
+ {"slug": "serving", "items": [
+  {"n": "18.1",
+   "en": "compute the size of a KV cache per token and per sequence from a model's shapes, and its growth with the sequence length and the batch",
+   "ru": "посчитать размер кэша KV на токен и на последовательность по формам модели и его рост с длиной последовательности и размером пакета"},
+  {"n": "18.2",
+   "en": "tell prefill from decode and compute the arithmetic intensity of the weight products of a decode step at a given batch",
+   "ru": "отличать предзаполнение от декодирования и вычислять арифметическую интенсивность весовых произведений шага декодирования при заданном пакете"},
+  {"n": "18.3",
+   "en": "describe a paged KV cache with block tables, compute the share of reserved memory that holds tokens for a page size, and read a decode-attention kernel that follows a block table",
+   "ru": "описать страничный кэш KV с таблицами блоков, посчитать долю зарезервированной памяти, занятую токенами, при заданном размере страницы и читать ядро внимания при декодировании, которое идёт по таблице блоков"},
+  {"n": "18.4",
+   "en": "count the bytes and FLOPs of a matrix product with int4 weights, and compare static with continuous batching by their decode steps and slot-steps",
+   "ru": "посчитать байты и ФЛОП матричного произведения с весами int4 и сравнить статическое и непрерывное формирование пакетов по числу шагов декодирования и шагов слотов"}
  ]}
 ]

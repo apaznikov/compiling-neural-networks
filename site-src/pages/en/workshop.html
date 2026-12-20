@@ -181,7 +181,7 @@
 <div id="x0" class="g2">
 <div>
 <p>A new elementwise operation such as <code>abs</code> touches every layer, so the list below is long for such a simple operation. In <code>toyc.js</code>, add it to <code>ELT1</code>, and the parser and the shape rules then accept <code>abs(x)</code> and fusion treats it as elementwise. Give the interpreter its meaning in <code>UN</code>, give constant folding the same function in <code>fold</code>'s table, and give <code>scalar</code> its spelling in each language: <code>Math.abs</code>, <code>fabsf</code>, <code>abs</code>. If it costs more than one FLOP, add it to the table in <code>cost</code>.</p>
-<p>Then make the same changes in the Python twin, <code>programs/toyc/toyc.py</code>, and add an example that uses the operation to <code>programs/toyc/examples/</code>, so the parity check below covers it. A reduction, or an operation with its own loop structure such as a convolution, is more work. It needs its own kernel kind in <code>kernels</code> and its own loop nest in <code>emitKernel</code>.</p>
+<p>Then make the same changes in the Python twin, <code>programs/toyc/toyc.py</code>, and add an example that uses the operation to <code>programs/toyc/examples/</code>, so the parity check below covers it. Parity skips <code>grad</code> for an operation without a grad rule; <a href="autodiff.html#reverse">chapter 17</a> shows how to add one. A reduction, or an operation with its own loop structure such as a convolution, is more work. It needs its own kernel kind in <code>kernels</code> and its own loop nest in <code>emitKernel</code>.</p>
 </div>
 <div>
 <pre data-lang="js" data-label="what changes in toyc.js for abs">const ELT1 = ['neg', 'relu', 'exp', 'log', 'tanh', 'sigmoid', 'sqrt', 'gelu', 'abs'];

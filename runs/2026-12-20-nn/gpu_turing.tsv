@@ -1,0 +1,26 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+table	probes
+probe	status	time_us	fp16_time_us
+bf16_supported	is_bf16_supported() = True, without emulation = False	NA	NA
+bf16_matmul_4096	runs	18152.8158	2430.88
+fp8_scaled_mm_4096	RuntimeError: torch._scaled_mm is only supported on CUDA devices with compute capability >= 9.0 or 8.9, or ROCm MI300+	NA	NA
+int8_int_mm_64x4096x4096	runs	159.0336	74.5856
+int4_weight_int4pack_mm	RuntimeError: CUDA error: named symbol not found	NA	NA
+sdpa_flash_attention_decode	RuntimeError: No available kernel. Aborting execution.	NA	NA
+sdpa_efficient_attention_decode	runs	219.4987	NA
+sdpa_cudnn_attention_decode	RuntimeError: No available kernel. Aborting execution.	NA	NA
+sdpa_math_decode	runs	974.144	NA
+table	triton_dot
+input	status	mma	fma
+fp16	compiles	32	0
+bf16	IndexError: map::at	NA	NA
+fp8e4nv	CompilationError: ^ | ValueError("type fp8e4nv not supported in this architecture. The supported fp8 dtypes are ('fp8e4b15', 'fp8e5')")	NA	NA
+fp8e5	compiles	32	0
+i8	compiles	32	0
+fp32	IndexError: map::at	NA	NA
+fp32 ieee	compiles	0	1024

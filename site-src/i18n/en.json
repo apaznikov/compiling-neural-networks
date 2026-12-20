@@ -20,6 +20,7 @@
 "source": "source",
 "rawRecord": "raw record",
 "recordedOn": "{0}, {1}",
+"prefixCut": "log prefixes cut",
 "noWebGPU": "<b>WebGPU is not available in this browser.</b> It needs Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows. The page shows the recorded run and the model instead.",
 "noAdapter": "<b>The browser found no GPU for WebGPU.</b> The page shows the recorded run and the model instead.",
 "unnamedGPU": "an unnamed GPU",

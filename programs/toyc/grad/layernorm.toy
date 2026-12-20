@@ -1,0 +1,11 @@
+# Layer normalisation; r weights the outputs so that the loss depends on every one
+input x[64, 256]
+input r[64, 256]
+param gamma[256]
+param beta[256]
+mu = mean(x, axis=1)
+d = x - mu
+var = mean(d * d, axis=1)
+y = d / sqrt(var + 0.00001) * gamma + beta
+loss = sum(sum(y * r, axis=1), axis=0)
+output loss

@@ -1,0 +1,11 @@
+# A two-layer perceptron with softmax and cross-entropy (y holds one-hot labels)
+input x[32, 64]
+input y[32, 10]
+param W1[64, 128]
+param b1[128]
+param W2[128, 10]
+param b2[10]
+h = gelu(x @ W1 + b1)
+p = softmax(h @ W2 + b2, axis=1)
+loss = -sum(sum(y * log(p), axis=1), axis=0)
+output loss

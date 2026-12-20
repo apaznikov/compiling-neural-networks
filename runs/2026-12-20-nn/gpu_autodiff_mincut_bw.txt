@@ -1,0 +1,22 @@
+class GraphModule(torch.nn.Module):
+    def forward(self, primals_1: "f32[8, 16]", primals_2: "f32[16]", primals_3: "f32[16]", primals_5: "f32[64]", getitem_1: "f32[8, 1]", getitem_2: "f32[8, 1]", mm: "f32[8, 64]", t: "f32[64, 8]", t_1: "f32[16, 64]", t_2: "f32[16, 8]", t_3: "f32[64, 16]", tangents_1: "f32[8, 16]"):
+        # No stacktrace found for following nodes
+        sum_1: "f32[1, 16]" = torch.ops.aten.sum.dim_IntList(tangents_1, [0], True)
+        view: "f32[16]" = torch.ops.aten.view.default(sum_1, [16]);  sum_1 = None
+        mm_2: "f32[64, 16]" = torch.ops.aten.mm.default(t, tangents_1);  t = None
+        mm_3: "f32[8, 64]" = torch.ops.aten.mm.default(tangents_1, t_1);  t_1 = None
+        add: "f32[8, 64]" = torch.ops.aten.add.Tensor(mm, primals_5);  mm = primals_5 = None
+        gelu_backward: "f32[8, 64]" = torch.ops.aten.gelu_backward.default(mm_3, add);  mm_3 = add = None
+        sum_2: "f32[1, 64]" = torch.ops.aten.sum.dim_IntList(gelu_backward, [0], True)
+        view_1: "f32[64]" = torch.ops.aten.view.default(sum_2, [64]);  sum_2 = None
+        mm_4: "f32[16, 64]" = torch.ops.aten.mm.default(t_2, gelu_backward);  t_2 = None
+        mm_5: "f32[8, 16]" = torch.ops.aten.mm.default(gelu_backward, t_3);  gelu_backward = t_3 = None
+        native_layer_norm_backward = torch.ops.aten.native_layer_norm_backward.default(mm_5, primals_1, [16], getitem_1, getitem_2, primals_2, primals_3, [True, True, True]);  mm_5 = primals_1 = getitem_1 = getitem_2 = primals_2 = primals_3 = None
+        getitem_3: "f32[8, 16]" = native_layer_norm_backward[0]
+        getitem_4: "f32[16]" = native_layer_norm_backward[1]
+        getitem_5: "f32[16]" = native_layer_norm_backward[2];  native_layer_norm_backward = None
+        
+         # 
+        add_3: "f32[8, 16]" = torch.ops.aten.add.Tensor(tangents_1, getitem_3);  tangents_1 = getitem_3 = None
+        return (add_3, getitem_4, getitem_5, mm_4, view_1, mm_2, view)
+        

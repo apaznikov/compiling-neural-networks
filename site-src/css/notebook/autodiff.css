@@ -1,0 +1,27 @@
+/* Automatic differentiation as a graph transform: notebook design.
+   Every figure is one card: its controls on top, the figure or table, its caption at the bottom. A card takes the
+   other green of its band, and what sits inside it (key figures) takes the band's green again. */
+.hg>div:last-child,.w.g2>div:has(table.rules),.w.g2>div:has(>#sT),.w.g2>div:has(>.scroll>#sT),.w.g2>div:has(#aT),.w.g2>div:has(>#stS),.w.g2>div:has(#ckR){
+  border-radius:var(--rad);padding:clamp(16px,1.8vw,20px);background:var(--pan);--card:var(--bg);--halo:var(--pan);align-self:start}
+.alt :is(.w.g2>div:has(>.scroll>#sT),.w.g2>div:has(>#stS)){background:var(--bg);--card:var(--pan);--halo:var(--bg)}
+:where(.hg,.w.g2) .panel{background:none;padding:0;border-radius:0}
+:where(.hg,.w.g2) .cap:last-child{margin-bottom:0}
+#hF{min-height:440px}
+#hF.old{opacity:.4;filter:grayscale(1)}
+#src{min-height:190px;width:100%;white-space:pre;overflow-x:auto}
+#hMsg{margin:8px 0 0;font-size:14px}
+.err{margin-top:8px;padding:10px 14px;border:1px solid var(--r);border-radius:10px;font:500 13.5px/1.5 var(--mono);color:var(--r);background:color-mix(in srgb,var(--r) 8%,var(--card));overflow-wrap:anywhere}
+#hLog,#sLog{font-size:13px;max-height:260px;overflow:auto}
+table.rules td:first-child{white-space:nowrap}
+table.rules td:last-child{font-family:var(--mono);font-size:13.5px}
+.stg[hidden]{display:none}
+#stB .br{grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,6em)}
+#ckT td.ok,#ckT td.bad{font-weight:600}#ckT td.bad{color:var(--r)}#ckT td.ok{color:var(--b)}
+#gcT,#aT,#sT,#ckT{font-size:14px}
+.w.g2>div:has(#ckR) h3{margin-top:0}
+@media(max-width:600px){#stB .br{grid-template-columns:minmax(0,1fr) minmax(0,6em)}}
+.hero h1{font-size:clamp(28px,3.7vw,46px);max-width:none;overflow-wrap:break-word}
+@media(max-width:420px){.hero h1{hyphens:auto}}
+html[lang=ru] .hero h1{font-size:clamp(26px,3vw,40px);hyphens:auto}
+.kv div{hyphens:auto}
+#hLog{white-space:pre-wrap;overflow-wrap:anywhere}

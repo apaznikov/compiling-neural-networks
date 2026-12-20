@@ -19,7 +19,7 @@ html[lang=ru] .idx h1{font-size:clamp(40px,5.4vw,70px)}
 <h1>Compiling neural networks</h1>
 <p class="lead">This course follows a model written in a few lines of Python as it becomes fast machine code. It covers the graph a compiler captures, the passes that rewrite it, the loops it chooses and the code it emits for a CPU or a GPU. In most chapters a small compiler runs in your browser, and its output is set beside the output of real compilers, recorded on real machines.</p>
 <div class="shapes" aria-hidden="true"><i></i><i></i><i></i></div>
-<p class="cap" style="margin-top:18px">The course has sixteen chapters, graded exercises with worked answers, and a page for instructors. It was written in English, and a <a href="ru/index.html">Russian version</a> is available.</p>
+<p class="cap" style="margin-top:18px">Besides the chapters listed below, the course has graded exercises with worked answers and a page for instructors. It was written in English, and a <a href="ru/index.html">Russian version</a> is available.</p>
 </div>
 <div>
 <div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="A two-layer network compiled by the toy compiler: kernels framed in red"></svg></div></div>
@@ -65,8 +65,9 @@ html[lang=ru] .idx h1{font-size:clamp(40px,5.4vw,70px)}
 <li>Write a loop schedule (split, reorder, tile, parallel), test a loop transformation for legality, and explain each step from three loops to a packed matmul micro-kernel.</li>
 <li>Follow a model through MLIR to vector code and through Triton to a GPU kernel, and fit and judge a cost model by rank correlation.</li>
 <li>Place real compilers (TorchInductor, XLA, TVM, IREE, Triton, TensorRT) on one pipeline, get each one's intermediate output, and say how each handles dynamic shapes.</li>
+<li>Build the backward graph of a program as a compiler does, and size the memory and the bytes that serving a language model moves: its KV cache, its pages, its decode kernels and its batches.</li>
 </ol>
-<p class="m">Each chapter lists its objectives under its opening paragraph, and the <a href="instructors.html#objectives">instructors' page</a> collects them all. Minutes in the map below are estimated from the English text at 200 words a minute, plus 1.5 for each Predict, 3 for each Think it through, 2 for each interactive panel and 0.5 for each listing. A level-1 exercise takes about 5 minutes, level 2 about 10, level 3 about 20.</p>
+<p class="m">Each chapter lists its objectives under its opening paragraph, and the <a href="instructors.html#objectives">instructors' page</a> collects them all. Minutes in the map below are estimated from the English text at 200 words a minute, plus 1.5 for each Predict, 3 for each Think it through, 2 for each interactive panel and, for each listing or recorded log, 0.5 plus 1 for every 20 lines beyond its first 10 (one behind a control or folded counts 0.5), rounded up to 5. A level-1 exercise takes about 5 minutes, level 2 about 10, level 3 about 20.</p>
 </div>
 </section>
 
@@ -114,7 +115,7 @@ html[lang=ru] .idx h1{font-size:clamp(40px,5.4vw,70px)}
 <div>
 <h2 id="series">Where it fits</h2>
 <p>This course looks at the compiler. Its companion, <a href="https://apaznikov.github.io/gpu-from-the-inside/">GPU from the inside</a>, looks at the machine the compiler targets: warps, memory coalescing, shared memory, tensor cores, fusion and FlashAttention measured on a real GPU. Chapters here link to the matching chapters there.</p>
-<p>The course leaves out GPU code generation after Ampere, distribution across devices, automatic differentiation as a graph transform and the serving of language models. The <a href="instructors.html#not-covered">instructors' page</a> lists them with where to learn each.</p>
+<p>The course leaves out GPU code generation after Ampere and distribution across devices. The <a href="instructors.html#not-covered">instructors' page</a> lists them with where to learn each.</p>
 </div>
 <div>
 <h2 id="source">Source</h2>

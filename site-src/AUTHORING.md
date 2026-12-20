@@ -47,6 +47,10 @@ y = softmax(h, axis=1)
 output y
 ```
 
+- `TC.grad(g)` → `{g, log}`: reverse-mode differentiation as a graph transform. The returned joint graph computes
+  the forward outputs and then the gradient of the sum of the first output with respect to every param (every input
+  when there is none), appended to the outputs as `d<name>`; the nodes it adds carry `bwd: true` and may use
+  `step`, `dgelu` and `expand`, which only `grad` creates. Its Python twin is `toyc.grad`, in parity.
 - `TC.compile(src)` → graph `{nodes, outputs}`; a node is `{id, op, args, shape, name, value,
   axis, group}`. Parse errors are `TC.ParseError` with `.line`.
 - Passes, each returning `{g, log}` and never mutating their input: `TC.fold`, `TC.simplify`,
@@ -110,9 +114,14 @@ figures carry "about". If a record does not show something, say so.
 ## Recorded data in the page
 
 `G.rec('<record>', '<table>')` returns the rows of one table of a TSV record; `G.recMeta(rec)`
-gives its `# key<TAB>value` lines. A record named `<dir>_<binary>.tsv` in `runs/<date>/` becomes
+gives its `# key<TAB>value` lines. `runs/` holds one folder per recording session; `runs/latest/<file>` in a
+directive means the oldest folder that holds that file, so a later run adds files without changing what an earlier
+chapter shows, and a later file of the same name is named by its folder (`runs/2026-12-20-nn/toyc_parity.tsv`, and
+`window.REC["toyc_parity@2026-12-20-nn"]`). A record named `<dir>_<binary>.tsv` in `runs/<date>/` becomes
 `window.REC['<dir>_<binary>']`. Text records (compiler output, IR dumps) are quoted with
-`<runlog src="runs/latest/…" lang="mlir|llvm|asm|c|python"/>`.
+`<runlog src="runs/latest/…" lang="mlir|llvm|asm|c|python"/>`. A log whose every line starts with a logger's prefix (time,
+process, source file) can be shown without it: `strip="<regex>"` removes the match at the start of each line, the
+number of lines must not change, and the panel says "log prefixes cut".
 
 ## Code
 

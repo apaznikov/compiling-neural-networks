@@ -1,0 +1,12 @@
+gpu	NVIDIA GeForce RTX 2080 Ti
+compute_capability	7.5
+sms	68
+memory_mib	10821
+cuda_driver_api	13020
+torch	2.6.0+cu124
+torch_cuda	12.4
+cudnn	90100
+triton	3.2.0
+python	3.11.11
+gcc	gcc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0
+arch_list	sm_50 sm_60 sm_70 sm_75 sm_80 sm_86 sm_90

@@ -1,0 +1,7 @@
+# One value used three times (its adjoint adds three contributions), a max reduction, tanh and sigmoid
+input x[16, 32]
+param W[32, 32]
+h = tanh(x @ W)
+g = h * h + sigmoid(h) - max(h, axis=1)
+loss = sum(sum(g, axis=1), axis=0)
+output loss

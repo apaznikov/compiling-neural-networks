@@ -23,10 +23,12 @@ import numpy as np
 ELT1 = ['neg', 'relu', 'exp', 'log', 'tanh', 'sigmoid', 'sqrt', 'gelu']
 ELT2 = ['add', 'sub', 'mul', 'div']
 RED = ['sum', 'max', 'mean']
+ELTG = ['step', 'dgelu', 'expand']  # made only by grad: step(x) is 1 where x > 0, dgelu is gelu's derivative,
+                                    # expand broadcasts a value to the node's shape
 
 
 def is_elt(op):
-    return op in ELT1 or op in ELT2
+    return op in ELT1 or op in ELT2 or op in ELTG
 
 
 def is_red(op):
@@ -548,7 +550,8 @@ def cse(g0):
         args = sorted(n['args']) if n['op'] in ('add', 'mul') else n['args']
         mid = (js_str(n['value']) + '|' + jarr(n['shape'])) if n['op'] == 'const' else ','.join(map(str, args))
         ax = n.get('axis')
-        key = n['op'] + '|' + mid + '|' + ('' if ax is None else js_str(ax))
+        # the shape is part of the key: grad makes sums and expands of one value to different shapes
+        key = n['op'] + '|' + mid + '|' + ('' if ax is None else js_str(ax)) + '|' + jarr(n['shape'])
         if key in seen:
             k = seen[key]
             log.append(f"%{n['id']} repeats %{k} ({n['op']}): its users now read %{k}")
@@ -668,6 +671,180 @@ def unfused(g0):
     return g
 
 
+RULE = {'add': 'dx += dy; dz += dy', 'sub': 'dx += dy; dz += −dy', 'mul': 'dx += dy × z; dz += dy × x',
+        'div': 'dx += dy ÷ z; dz += −(dy × y) ÷ z', 'neg': 'dx += −dy', 'relu': 'dx += dy × step(y)',
+        'exp': 'dx += dy × y', 'log': 'dx += dy ÷ x', 'tanh': 'dx += dy × (1 − y × y)',
+        'sigmoid': 'dx += dy × y × (1 − y)', 'sqrt': 'dx += dy × 0.5 ÷ y', 'gelu': "dx += dy × gelu'(x)",
+        'matmul': 'dx += dy @ zᵀ; dz += xᵀ @ dy', 'transpose': 'dx += dyᵀ',
+        'sum': 'dx += dy, broadcast over the summed axis', 'max': 'dx += dy where x equals the maximum, 0 elsewhere'}
+
+
+def grad(g0):
+    """Reverse-mode differentiation as a graph transform (toyc.js grad). Returns (joint graph, log): the
+    forward outputs, then the gradient of the sum of the first output's elements with respect to every
+    param (every input when there is no param), named d<name>. softmax and mean are decomposed first.
+    Going over the forward nodes from the last to the first, a node's adjoint dy (the sum of what its
+    users contributed) feeds one rule per operation, which adds contributions to its arguments. An adjoint
+    smaller than its value stands for its broadcast to the value's shape; one larger than its value (the
+    value was broadcast) is summed over the broadcast axes.
+    Nodes made here carry 'bwd': True."""
+    g, log = g0, []
+    if any(n['op'] in ('softmax', 'mean') for n in g['nodes']):
+        g, dlog = decompose(g)
+        log += dlog
+    nodes = []
+    for n in g['nodes']:
+        m = dict(n, args=list(n['args']), shape=list(n['shape']))
+        m.pop('group', None)
+        nodes.append(m)
+    nf = len(nodes)
+
+    def sh(i):
+        return nodes[i]['shape']
+
+    def lab(i):
+        return label({'nodes': nodes}, i)
+
+    def put(op, args, shape, frm, **extra):
+        i = len(nodes)
+        nodes.append(dict(extra, op=op, args=list(args), shape=list(shape), id=i, line=nodes[frm].get('line'), bwd=True))
+        return i
+
+    def cst(v, frm):
+        return put('const', [], [], frm, value=float(v))
+
+    def bin_(op, a, b, frm):
+        return put(op, [a, b], bcast(sh(a), sh(b), nodes[frm].get('line')), frm)
+
+    def un(op, a, frm):
+        return put(op, [a], sh(a), frm)
+
+    def tr(a, frm):
+        return put('transpose', [a], [sh(a)[1], sh(a)[0]], frm)
+
+    def mm(a, b, frm):
+        return put('matmul', [a, b], [sh(a)[0], sh(b)[1]], frm)
+
+    names = {n['name'] for n in nodes if n.get('name')}
+
+    def dname(nm):
+        d = 'd' + nm
+        while d in names:
+            d = 'd' + d
+        names.add(d)
+        return d
+
+    params = [n['id'] for n in nodes if n['op'] == 'param']
+    wrt = params or [n['id'] for n in nodes if n['op'] == 'input']
+    rg = [False] * nf
+    for n in nodes:
+        rg[n['id']] = n['id'] in wrt or (not is_leaf(n['op']) and any(rg[a] for a in n['args']))
+    adj = {}
+
+    def give(a, v):
+        if rg[a] and nodes[a]['op'] != 'const':
+            adj.setdefault(a, []).append(v)
+
+    def total(i, exact):
+        cs = adj[i]
+        t = cs[0]
+        for c in cs[1:]:
+            t = bin_('add', t, c, i)
+        if len(cs) > 1:
+            log.append(f'{lab(i)} has {len(cs)} uses: their contributions are added')
+        T, X = sh(t), nodes[i]['shape']
+        r = len(T)
+        if len(X) <= r:
+            Xp = [1] * (r - len(X)) + list(X)
+            axes = [k for k in range(r) if T[k] != 1 and Xp[k] == 1]
+            if not axes and r > len(X) and exact:
+                axes = [0]
+            for j, ax in enumerate(axes):
+                s = [1 if k == ax else d for k, d in enumerate(sh(t))]
+                t = put('sum', [t], X if j == len(axes) - 1 and size(s) == size(X) else s, i, axis=ax)
+            if axes:
+                log.append(f"{lab(i)} was broadcast: its adjoint is summed over axis {', '.join(map(str, axes))}")
+        if exact and sh(t) != list(X):
+            t = put('expand', [t], X, i)
+        return t
+
+    out = g['outputs'][0]
+    if rg[out]:
+        adj[out] = [cst(1, out)]
+        log.append(f'seed: d{lab(out)} = 1, so the result is the gradient of the sum of {lab(out)}')
+    for i in range(nf - 1, -1, -1):
+        n = nodes[i]
+        if i not in adj or is_leaf(n['op']):
+            continue
+        op = n['op']
+        if op not in RULE:
+            raise ValueError(f'grad: no rule for {op}')
+        # exact: a matmul or a transpose needs dy in full; so does an elementwise op that broadcast an argument,
+        # whose contribution to that argument is summed over the output's shape
+        dy = total(i, op in ('matmul', 'transpose') or (op in ELT2 and any(sh(a) != n['shape'] for a in n['args'])))
+        if nodes[dy].get('bwd') and nodes[dy]['op'] != 'const' and not nodes[dy].get('name') and n.get('name'):
+            nodes[dy]['name'] = dname(n['name'])
+        x = n['args'][0] if n['args'] else None
+        z = n['args'][1] if len(n['args']) > 1 else None
+        log.append(f"%{i} {op}{' ' + n['name'] if n.get('name') else ''}: {RULE[op]}")
+        if op == 'add':
+            give(x, dy)
+            give(z, dy)
+        elif op == 'sub':
+            give(x, dy)
+            if rg[z]:
+                give(z, un('neg', dy, i))
+        elif op == 'mul':
+            if rg[x]:
+                give(x, bin_('mul', dy, z, i))
+            if rg[z]:
+                give(z, bin_('mul', dy, x, i))
+        elif op == 'div':
+            if rg[x]:
+                give(x, bin_('div', dy, z, i))
+            if rg[z]:
+                give(z, un('neg', bin_('div', bin_('mul', dy, i, i), z, i), i))
+        elif op == 'neg':
+            give(x, un('neg', dy, i))
+        elif op == 'relu':
+            give(x, bin_('mul', dy, un('step', i, i), i))
+        elif op == 'exp':
+            give(x, bin_('mul', dy, i, i))
+        elif op == 'log':
+            give(x, bin_('div', dy, x, i))
+        elif op == 'tanh':
+            give(x, bin_('mul', dy, bin_('sub', cst(1, i), bin_('mul', i, i, i), i), i))
+        elif op == 'sigmoid':
+            give(x, bin_('mul', dy, bin_('mul', i, bin_('sub', cst(1, i), i, i), i), i))
+        elif op == 'sqrt':
+            give(x, bin_('div', bin_('mul', dy, cst(0.5, i), i), i, i))
+        elif op == 'gelu':
+            give(x, bin_('mul', dy, un('dgelu', x, i), i))
+        elif op == 'matmul':
+            if rg[x]:
+                give(x, mm(dy, tr(z, i), i))
+            if rg[z]:
+                give(z, mm(tr(x, i), dy, i))
+        elif op == 'transpose':
+            give(x, tr(dy, i))
+        elif op == 'sum':
+            give(x, dy)
+        elif op == 'max':
+            give(x, bin_('mul', dy, bin_('sub', cst(1, i), un('step', bin_('sub', i, x, i), i), i), i))
+    grads = []
+    for w in wrt:
+        t = total(w, True) if w in adj else put('expand', [cst(0, w)], nodes[w]['shape'], w)
+        if w not in adj:
+            log.append(f'{lab(w)}: the output does not depend on it, its gradient is 0')
+        if not nodes[t].get('name'):
+            nodes[t]['name'] = dname(nodes[w]['name'])
+        grads.append(t)
+    saved = sorted({a for n in nodes if n.get('bwd') for a in n['args'] if a < nf and nodes[a]['op'] != 'const'})
+    log.append(f"the backward nodes read {len(saved)} forward value{'' if len(saved) == 1 else 's'}: "
+               f"{', '.join(lab(a) for a in saved) or 'none'}")
+    return {'nodes': nodes, 'outputs': list(g['outputs']) + grads}, log
+
+
 def _grouped(g0):
     return g0 if any('group' in n for n in g0['nodes']) else unfused(g0)
 
@@ -700,7 +877,7 @@ def kernels(g0):
     return out
 
 
-FLOP_W = {'exp': 4, 'log': 4, 'tanh': 6, 'sigmoid': 6, 'gelu': 10, 'sqrt': 2, 'div': 1}
+FLOP_W = {'exp': 4, 'log': 4, 'tanh': 6, 'sigmoid': 6, 'gelu': 10, 'dgelu': 16, 'sqrt': 2, 'div': 1}
 
 
 def cost(g0):
@@ -714,7 +891,7 @@ def cost(g0):
             return 2 * n['shape'][0] * n['shape'][1] * N[n['args'][0]]['shape'][1]
         if is_red(n['op']):
             return size(N[n['args'][0]]['shape'])
-        if n['op'] == 'transpose':
+        if n['op'] in ('transpose', 'expand'):
             return 0
         return size(n['shape']) * FLOP_W.get(n['op'], 1)
 
@@ -776,8 +953,14 @@ def _gelu64(x):
     return 0.5 * x * (1 + np.tanh(0.7978845608 * (x + 0.044715 * x * x * x)))
 
 
+def _dgelu64(x):
+    t = np.tanh(0.7978845608 * (x + 0.044715 * x * x * x))
+    return 0.5 * (1 + t) + 0.5 * x * (1 - t * t) * 0.7978845608 * (1 + 0.134145 * x * x)
+
+
 UN = {'neg': lambda x: -x, 'relu': lambda x: np.where(x > 0, x, 0.0), 'exp': np.exp, 'log': np.log, 'tanh': np.tanh,
-      'sigmoid': lambda x: 1 / (1 + np.exp(-x)), 'sqrt': np.sqrt, 'gelu': _gelu64}
+      'sigmoid': lambda x: 1 / (1 + np.exp(-x)), 'sqrt': np.sqrt, 'gelu': _gelu64,
+      'step': lambda x: np.where(x > 0, 1.0, 0.0), 'dgelu': _dgelu64}
 BIN = {'add': np.add, 'sub': np.subtract, 'mul': np.multiply, 'div': np.divide}
 
 
@@ -811,6 +994,8 @@ def run(g, inputs):
                 out = acc
             elif n['op'] == 'transpose':
                 out = A[0].T
+            elif n['op'] == 'expand':
+                out = np.broadcast_to(A[0], S)
             elif is_red(n['op']) or n['op'] == 'softmax':
                 s, ax = N[n['args'][0]]['shape'], n['axis']
                 pre, L, post = size(s[:ax]), s[ax], size(s[ax + 1:])
@@ -884,6 +1069,14 @@ def scalar(g, k, i, at):
         return f'(0.5f * {A[0]} * (1.0f + tanhf(0.7978846f * ({A[0]} + 0.044715f * {A[0]} * {A[0]} * {A[0]}))))'
     if op == 'transpose':
         return at(i)
+    if op == 'expand':
+        return A[0]
+    if op == 'step':
+        return f'({A[0]} > 0.0f ? 1.0f : 0.0f)'
+    if op == 'dgelu':
+        x = A[0]
+        t = f'tanhf(0.7978846f * ({x} + 0.044715f * {x} * {x} * {x}))'
+        return f'(0.5f * (1.0f + {t}) + 0.5f * {x} * (1.0f - {t} * {t}) * 0.7978846f * (1.0f + 0.134145f * {x} * {x}))'
     return f'{CFN.get(op, "undefined")}({A[0]})'
 
 

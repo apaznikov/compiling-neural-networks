@@ -17,7 +17,7 @@ first; `run.sh` records their load in `cpu_idle_before.txt`. A whole run takes a
 
 | Directory | Contents |
 |---|---|
-| `toyc/` | `toyc.py`, the Python twin of `site-src/js/toyc.js`; `examples/*.toy`; `repro/*.toy` (a regression test for a fusion-order case, see below); `parity.py` and `run_js.js`, which compare the two |
+| `toyc/` | `toyc.py`, the Python twin of `site-src/js/toyc.js`; `examples/*.toy`; `repro/*.toy` (a regression test for a fusion-order case, see below); `grad/*.toy` (programs with a scalar loss, for `grad`); `parity.py` and `run_js.js`, which compare the two |
 | `06-schedules/` | `blur.c`: the two-stage 3×3 blur under several schedules |
 | `07-polyhedral/` | `skew.c`: legal and illegal orders of a stencil, skewing and tiling |
 | `08-matmul/` | `matmul.c`: seven versions of C = A·B, from three loops to a packed micro-kernel on 8 cores |
@@ -53,10 +53,29 @@ Meta: `python`, `numpy`, `node`, `clang`, `c_flags`, `bench_cpu`, `seed`.
   against the interpreter on the source graph), `ms_median` (median of 21 calls), `status`.
 - `errors`: `case`, `js_message`, `py_message`, `equal` (malformed programs: both parsers must give
   the same message).
+- `grad_check` (records made from 20 Dec 2026 on; meta `grad_check`): `example`, `gradient`,
+  `elements`, `finite_difference`, `analytic`, `rel_err`, `status`. For each gradient of a `grad/`
+  program: the derivative of the loss along one seeded random direction, by central differences in
+  float64 (an evaluator in `parity.py` with its own float64 arithmetic; it runs on the graph that toyc's parser builds, so a
+  parser or graph bug would affect both sides), against the gradient that the
+  joint graph computes in the toyc interpreter, dotted with the same direction; `ok` below 1e-3.
 
 Examples: `dense` (matmul, bias, relu), `dense_dup` (the matmul written twice and an unused value),
 `mlp` (two layers, gelu, softmax), `layernorm`, `attention` (one head), `simplify` (folding,
 identities, a repeated and a dead value), and `repro/fuse_order` (see "A fusion-order case").
+The `grad/` programs (`dense_mse`, `mlp_xent`, `layernorm`, `attention`, `fanout`) end in a scalar
+loss; each goes through every table above as its joint graph: `grad` of the program, then the
+passes (its first stage, named `grad`, holds grad's log). For them the C and the compiled JS are
+compared with the interpreter within 1e-4 of the largest output magnitude, since losses and
+gradients reach thousands.
+
+`grad` (in both implementations) is reverse-mode differentiation as a graph transform. It
+differentiates the sum of the first output's elements with respect to every `param` (every
+`input` when there is none), going over the forward nodes from the last to the first with one
+adjoint rule per operation; a value with several users adds their contributions, and a value that
+was broadcast gets its adjoint summed back over the broadcast axes. The gradients are appended to
+the outputs as `d<name>`. Its backward nodes may use three operations the language does not have:
+`step` (1 where x > 0), `dgelu` (the derivative of gelu) and `expand` (a broadcast to a shape).
 
 ### 06-schedules_blur (programs/06-schedules/blur.c)
 
@@ -139,6 +158,21 @@ of the loop and SLP vectorisers for `loops.c`, first line the command.
 `lscpu.txt`, `tools.txt` (compiler, node, Python, numpy and mlir-opt versions, and the LLVM
 revision), `cpu_idle_before.txt` (`mpstat` of the benchmark processors before the run),
 `SHA256SUMS`.
+
+## GPU programs added for chapters 17 and 18 (programs/gpu, run by run-extra.sh)
+
+`autodiff.py` (AOTAutograd's joint graph and its partitions, a training step five ways, toyc's
+`grad` against `torch.autograd`), `serving.py` (decode with and without a KV cache, KV memory,
+decode attention on a contiguous and a paged cache, static and continuous batching), `int4.py`
+(int4 weight-only matmul in Triton) and `turing.py` (which formats and kernels run on sm_75). Each
+program's docstring describes its tables; `dryrun.py` is their `--dry` mode (CPU, toy sizes,
+Triton's interpreter), for checking them without a GPU. `container.sh` runs a command in the
+PyTorch image of the GPU records on a host whose Docker has no NVIDIA runtime.
+
+`kerneltime.py` (run by `run-kt.sh`, files `gpu_kt_*`) times the operations of `int4.py` and `serving.py`'s decode
+attention three ways (per call, CUDA-graph replay, profiler device time), records the cuBLAS kernels at M = 32 to
+128, torch.compile's kernels and graph breaks for `autodiff.py`'s training step, and the two calls of torch's int4
+matmul separately; `hostload.py` logs the CPUs' load beside it. `container.sh` takes an optional `CPUSET`.
 
 ## A fusion-order case (found by the parity check, fixed)
 

@@ -1,0 +1,13 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+# repeats	5 (median, min and max of the repeats in each time column)
+# graph	20 calls captured in one CUDA graph (5 when a call takes 500 us or more), replayed 10 times
+# prof	torch.profiler device events of 10 calls, summed per call
+table	int4pack
+step	call	status
+pack	torch._convert_weight_to_int4pack(uint8 4096 x 2048, innerKTiles=8)	runs; packed shape [512, 32, 32, 4] int32
+mm	torch._weight_int4pack_mm(bf16 1 x 4096, int32 zeros 512 x 32 x 32 x 4, group 128, bf16 scales)	error: RuntimeError: CUDA error: named symbol not found

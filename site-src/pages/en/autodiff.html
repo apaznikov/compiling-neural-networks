@@ -1,0 +1,213 @@
+<!--{"title":"Automatic differentiation as a graph transform","desc":"Reverse-mode differentiation as a pass over the graph: the toy compiler's grad running on the page, what the backward pass saves or recomputes, AOTAutograd's joint graph and partitions recorded from PyTorch 2.6, and a training step measured five ways.","js":["toyc.js","autodiff.js"]}-->
+<style>
+.hero h1{overflow-wrap:break-word;hyphens:auto}
+#hF{min-height:440px}
+#src{min-height:190px}
+#hF.old{opacity:.4;filter:grayscale(1)}
+.ctl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:12px}
+.ctl .lbl{margin:0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:var(--rule2) solid var(--ln)}
+#hLog,#sLog{font-size:13px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+table.rules td:first-child{white-space:nowrap}
+table.rules td:last-child{font-family:var(--mono);font-size:14px}
+.err{margin-top:8px;padding:8px 12px;border:2px solid var(--r);border-left-width:10px;font-size:15px;background:var(--s2)}
+#stB .br{grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,6em)}
+.stg[hidden]{display:none}
+#ckT td.bad,#ckT td.ok{font-weight:700}#ckT td.bad{color:var(--r)}#ckT td.ok{color:var(--b)}
+@media(max-width:600px){.ctl{grid-template-columns:5.6em minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+<div class="w">
+<div class="eyebrow">Chapter 17</div>
+<div class="hg">
+<div>
+<h1>Automatic differentiation as a graph transform</h1>
+<p class="lead">Training needs the gradient of a loss with respect to every parameter. Reverse-mode differentiation computes all of them in one backward pass, and a compiler can write that pass as more graph. It walks the forward graph from the loss back to the inputs and, for each operation, adds the operations of its derivative. The result is one joint graph that computes the forward pass and then the gradients. The toy compiler's <code>grad</code> does this on the page. Pick a program or edit it, and the joint graph is rebuilt.</p>
+<div class="row" id="hPre" style="margin:16px 0 10px"></div>
+<label class="lbl" for="src">Program (the gradient is taken of the sum of the first output)</label>
+<textarea id="src" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="hMsg"></textarea>
+<div id="hMsg" class="m" aria-live="polite"></div>
+<div class="kv" id="hK"></div>
+<p class="cap"><span class="tag mod">model</span> Counts from the toy compiler: forward operations (softmax and mean decomposed), operations <code>grad</code> added, forward values that the added operations read, and gradients returned.</p>
+</div>
+<div>
+<div class="panel mark"><div class="fig" id="hF"><svg id="hG" role="img" aria-label="The joint graph: the program's forward operations, dashed, then the backward operations grad added, solid"></svg></div>
+<p class="cap">Dashed outlines: the program's forward operations. Solid: the operations <code>grad</code> added; their colours only tell neighbouring nodes apart. Inputs and parameters are drawn as in every chapter. <span id="hGr"></span></p></div>
+<div class="lbl" style="margin-top:12px">What grad did, rule by rule</div>
+<pre id="hLog"></pre>
+<p class="cap">The log is the one <code>toyc.js</code> writes, which the parity check compares with its Python twin's, so it stays in English. Each line names a node, its operation and the rule applied. "seed" is the starting value 1, "has N uses" adds N contributions, "was broadcast" sums an adjoint over a broadcast axis, and the last line lists the forward values the backward nodes read.</p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="reverse">Reverse mode: one rule per operation</h2>
+<p>Write the loss as a chain of operations, <code>L = f(g(h(x)))</code>. The chain rule multiplies their derivatives, and the order of the multiplications decides the cost. Forward mode starts at the input and carries a derivative along with every value, so it needs one pass per input element. Reverse mode starts at the loss, which is one number, and carries back the derivative of the loss with respect to each value. That derivative is the value's <i>adjoint</i>, written <code>dv</code>. One backward pass gives the gradient with respect to every parameter, which is why training uses reverse mode. In the vocabulary of JAX and PyTorch, a reverse-mode rule is a vector–Jacobian product (VJP): it multiplies the adjoint by the operation's Jacobian without forming the Jacobian. Forward mode uses Jacobian–vector products (JVP).</p>
+<p>The transform needs one rule per operation. The rule says how the adjoint of an operation's result becomes contributions to the adjoints of its arguments. For <code>y = x × z</code> it is <code>dx += dy × z</code> and <code>dz += dy × x</code>. For <code>y = x @ W</code> it is <code>dx += dy @ Wᵀ</code> and <code>dW += xᵀ @ dy</code>, two matrix products of the same size as the forward one. The table lists every rule of the toy language. Several rules read a forward value (<code>z</code>, <code>x</code>, the result <code>y</code>), which is why the backward pass must find the forward values again.</p>
+<p><code>grad</code> seeds the adjoint of the loss with 1 and visits the forward nodes from the last to the first. A node's adjoint is the sum of the contributions its users made, so a value used three times gets three contributions, added in the joint graph. A value that was broadcast, such as a bias of shape [256] added to a [64, 256] matrix, receives an adjoint of the larger shape, and <code>grad</code> sums it over the broadcast axis. Reductions go the other way. The adjoint of <code>sum(x, axis=1)</code> is broadcast back over the summed axis, and <code>max</code> sends it only to the elements that equal the maximum. <code>softmax</code> and <code>mean</code> are decomposed first (<a href="passes.html#dce">chapter 4</a>), so they need no rule of their own. The log at the top of the page shows each step for the chosen program.</p>
+<codefile src="site-src/js/toyc.js" lang="js" lines="341-371"/>
+</div>
+<div>
+<div class="scroll"><table class="stack rules">
+<thead><tr><th>Operation</th><th>Rule (y is the result, dy its adjoint)</th></tr></thead>
+<tbody>
+<tr><td data-l="Operation"><code>y = x + z</code></td><td data-l="Rule">dx += dy; dz += dy</td></tr>
+<tr><td data-l="Operation"><code>y = x − z</code></td><td data-l="Rule">dx += dy; dz += −dy</td></tr>
+<tr><td data-l="Operation"><code>y = x × z</code></td><td data-l="Rule">dx += dy × z; dz += dy × x</td></tr>
+<tr><td data-l="Operation"><code>y = x ÷ z</code></td><td data-l="Rule">dx += dy ÷ z; dz += −(dy × y) ÷ z</td></tr>
+<tr><td data-l="Operation"><code>y = x @ z</code></td><td data-l="Rule">dx += dy @ zᵀ; dz += xᵀ @ dy</td></tr>
+<tr><td data-l="Operation"><code>y = x.T</code></td><td data-l="Rule">dx += dyᵀ</td></tr>
+<tr><td data-l="Operation"><code>relu</code></td><td data-l="Rule">dx += dy × step(y)</td></tr>
+<tr><td data-l="Operation"><code>exp</code></td><td data-l="Rule">dx += dy × y</td></tr>
+<tr><td data-l="Operation"><code>log</code></td><td data-l="Rule">dx += dy ÷ x</td></tr>
+<tr><td data-l="Operation"><code>tanh</code></td><td data-l="Rule">dx += dy × (1 − y × y)</td></tr>
+<tr><td data-l="Operation"><code>sigmoid</code></td><td data-l="Rule">dx += dy × y × (1 − y)</td></tr>
+<tr><td data-l="Operation"><code>sqrt</code></td><td data-l="Rule">dx += dy × 0.5 ÷ y</td></tr>
+<tr><td data-l="Operation"><code>gelu</code></td><td data-l="Rule">dx += dy × dgelu(x)</td></tr>
+<tr><td data-l="Operation"><code>sum</code></td><td data-l="Rule">dx += dy, broadcast over the summed axis</td></tr>
+<tr><td data-l="Operation"><code>max</code></td><td data-l="Rule">dx += dy where x equals the maximum</td></tr>
+</tbody>
+</table></div>
+<p class="cap"><span class="tag mod">model</span> The rules of <code>grad</code> in <code>toyc.js</code> and its Python twin. <code>step</code>, <code>dgelu</code> and <code>expand</code> (a broadcast to a given shape) are operations that only <code>grad</code> creates.</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="saved">What the backward pass reads, and fusing the two passes</h2>
+<p>The joint graph's backward operations read some forward values: the input of a matrix product for the weight's gradient, the result of <code>tanh</code> or <code>exp</code> for their own rules. Every such value must still exist when the backward pass reaches it. An eager framework keeps them on a tape (the list of operations it has run, with the values each backward function will need), and a compiler that splits the joint graph into a forward and a backward graph makes them outputs of the first and inputs of the second. The panel lists them for the program chosen at the top, with their sizes in float32.</p>
+<p>A value the backward pass needs can also be computed again from other saved values. That is <a href="shapes.html#train">chapter 13</a>'s checkpointing, done per tensor. Recomputing an elementwise result costs one more pass over its inputs, and recomputing a matrix product costs its FLOPs again. So a compiler keeps expensive values, recomputes cheap ones, and prefers to keep a small value from which a large one is cheap to rebuild.</p>
+<p>Because the joint graph is an ordinary graph, the passes of chapters 4 and 5 apply to it unchanged, and fusion groups the backward pass's elementwise chains, such as the product of an adjoint with <code>1 − y × y</code>, into kernels as it does the forward pass's. The panel compares the kernels of the forward graph alone with those of the joint graph after the toy pipeline, and counts the kernels that hold operations of both passes. For the six programs of the menu that count is 0, so the toy compiler fuses within each pass. AOTAutograd hands the forward and the backward graph to the back end as two graphs, one to each of two compilers (<code>fw_compiler</code> and <code>bw_compiler</code> of <code>aot_function</code>, in the program below), so no kernel can hold operations of both. There the two passes meet through recomputation. The docstring of <code>min_cut_rematerialization_partition</code> (<code>torch/_functorch/partitioners.py</code>) describes recomputing in the backward graph as a trade of memory bandwidth for computation, and the same file asks, when it chooses what to recompute, whether an operation fuses with its users.</p>
+</div>
+<div>
+<div class="lbl" id="sL"></div>
+<div class="scroll"><table class="stack" id="sT"></table></div>
+<div class="kv" id="sK"></div>
+<p class="cap"><span class="tag mod">model</span> <span id="sC"></span></p>
+</div>
+</div>
+</section>
+
+<section class="band blue">
+<div class="w g2">
+<div>
+<h2 id="predict">Before reading on: recomputing a block</h2>
+<p>The recorded training step below runs four blocks like the one in <a href="demands.html#block">chapter 1</a>'s FFN half: a layer norm, a linear layer from 1024 to 4096 features, GELU, a linear layer back to 1024, and a residual add, on 4096 tokens in fp32 on the 2080 Ti. Eager PyTorch keeps every activation the backward pass reads. Checkpointing each block (<code>torch.utils.checkpoint</code>) keeps only the block's input and recomputes, from it, what the backward pass needs when the backward pass reaches the block.</p>
+</div>
+<div class="co predict" id="p-ckpt" data-right="b">
+  <div class="h">Predict</div>
+  <p>How long does the checkpointed training step take, compared with the eager one?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>About as long as the eager step</button>
+    <button class="btn" data-o="b"><b>B</b>1.1 to 1.4 times as long</button>
+    <button class="btn" data-o="c"><b>C</b>About twice as long</button>
+    <button class="btn" data-o="d"><b>D</b>About three times as long</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The recorded checkpointed step took <span id="pCk"></span> times as long as the eager one, <span id="pCkMs"></span> ms more. A backward pass does about twice the work of a forward pass (two matrix products for each one of the forward pass), so one more full forward pass would add about a third, as <a href="shapes.html#train">chapter 13</a> estimates. PyTorch's non-reentrant checkpoint, the one the program uses (<code>use_reentrant=False</code>), runs the block's forward again only until every value the backward pass needs exists again, and then stops (the documentation of <code>torch.utils.checkpoint</code> in PyTorch 2.6). In this block that is after the GELU, so the second matrix product is not recomputed. The record agrees: the checkpointed step launched <span id="pKc"></span> kernels against eager's <span id="pKe"></span>, <span id="pKb"></span> more per block, consistent with recomputing a layer norm, a matrix product, its bias and a GELU, one kernel each in the eager step's list (the record does not name the checkpointed step's kernels). Recomputing half of the forward pass's matrix products adds about a sixth, close to the record. Recomputing is not free, because the half it redoes is mostly a matrix product. Nothing is recomputed per gradient. The backward pass rebuilds each block once, uses its activations and frees them.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="aot">AOTAutograd: a joint graph, then a partition</h2>
+<p><code>torch.compile</code> differentiates ahead of time in a stage called AOTAutograd (<a href="capture.html#real">chapter 2</a> names it, <a href="compilers.html">chapter 15</a> places it in the pipeline). It traces the forward function and PyTorch's own backward formulas into one FX graph, the joint graph, whose inputs are the forward inputs (<code>primals</code>) and the incoming gradients (<code>tangents</code>). A partitioner, the function that decides which values cross from one graph to the other, then cuts the joint graph into a forward graph and a backward graph. The values that cross the cut are what the forward graph returns besides its result and what the backward graph takes besides the tangents. These are the saved values (the functorch notebook "AOT Autograd - How to use and optimize?").</p>
+<p>The record runs <code>aot_function</code> on one block at a toy size, 8 tokens and d = 16, with two partitioners. <code>default_partition</code> saves every forward value the backward graph reads. <code>min_cut_rematerialization_partition</code>, the one <code>torch.compile</code> uses, poses the choice as a minimum cut in a graph whose edge capacities come from tensor sizes, and lets the backward graph recompute operations it considers cheap. The program counts as recomputed every backward operation that depends on no tangent, since such an operation computes from saved values alone.</p>
+<p>The two partitions of this block differ in what they keep around the first linear layer. The default one saves the pre-activation <code>add</code> (the matrix product plus the bias), and its backward graph transposes the weights and activations it needs. The min-cut one saves the product <code>mm</code> before the bias and adds the bias again in the backward graph, and it moves the four transposes into the forward graph. A transpose is a view, so saving it keeps its base alive and costs no memory of its own. The table's bytes count a view as if it were a copy, so its totals are not the memory either partition keeps. The step below measures that memory.</p>
+<div class="row" id="aS" style="margin-top:12px"></div>
+<div class="stg" data-s="joint"><runlog src="runs/latest/gpu_autodiff_joint.txt" lang="python"/></div>
+<div class="stg" data-s="dfw" hidden><runlog src="runs/latest/gpu_autodiff_default_fw.txt" lang="python"/></div>
+<div class="stg" data-s="dbw" hidden><runlog src="runs/latest/gpu_autodiff_default_bw.txt" lang="python"/></div>
+<div class="stg" data-s="mfw" hidden><runlog src="runs/latest/gpu_autodiff_mincut_fw.txt" lang="python"/></div>
+<div class="stg" data-s="mbw" hidden><runlog src="runs/latest/gpu_autodiff_mincut_bw.txt" lang="python"/></div>
+</div>
+<div>
+<div class="lbl">Values the backward graph receives from the forward graph</div>
+<div class="scroll"><table class="stack" id="aT"></table></div>
+<p class="cap" id="aC"><span class="tag rec">recorded</span></p>
+<codefile src="programs/gpu/autodiff.py" lang="python" lines="55-58"/>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="step">Recorded: one training step, five ways</h2>
+<p>Four blocks, 4096 tokens, d = 1024 and d_ff = 4096 in fp32 make one training step (forward, the sum as a loss, backward) in five versions: eager PyTorch, <code>aot_function</code> with each partition (its graphs run operation by operation, so they differ from eager in the partition only), checkpointing of every block, and <code>torch.compile</code>. Saved bytes are measured twice: by saved-tensor hooks, which see each storage autograd keeps once (parameters left out), and by the allocator, as the memory still allocated after the forward pass. Kernels are the GPU kernel launches of one step that the profiler records, memory copies and sets left out. Each version's gradients are compared with eager's.</p>
+<div data-gate="p-ckpt">
+<p>Eager PyTorch kept <span id="stE"></span> MiB for the backward pass. Both partitions of <code>aot_function</code> kept the same amount. The toy-sized partitions above suggest why, since the min-cut one keeps the product instead of the pre-activation, and the two have the same size. Checkpointing kept <span id="stC"></span> MiB, the four block inputs, and its peak above the start was the lowest of the five, <span id="stCp"></span> MiB against <span id="stEp"></span> for eager. It took <span id="stCt"></span> times as long as eager.</p>
+<p>The compiled step took <span id="stTt"></span> times as long as eager, launched <span id="stTk"></span> kernels per step against eager's <span id="stEk"></span>, and kept <span id="stTs"></span> MiB, the same as eager. The pre-registration of the run (its predictions, committed before the run as <code>runs/2026-12-20-nn/PREREG.md</code>) had predicted fewer than 0.7 times eager's kernels. The compilation did take effect. The compiled gradients differ from eager's by up to <span id="stTd"></span> in relative terms, where both <code>aot_function</code> arms differ by 0, and the compiled step's peak was <span id="stTp"></span> MiB against eager's <span id="stEp2"></span>. The record counts launches and does not name the kernels.</p>
+<p>A supplementary run of the same day listed them. <code>torch.compile</code> captured the step as <span id="ckU"></span> graph with <span id="ckB"></span> graph breaks. Both versions ran the same <span id="ckN"></span> cuBLAS matrix-product kernels, <span id="ckM"></span> launches per step, which took <span id="ckMe"></span> of eager's <span id="ckTe"></span> ms of GPU time and <span id="ckMc"></span> of the compiled step's <span id="ckTc"></span> ms. The compiled step replaced PyTorch's elementwise and normalisation kernels with <span id="ckK"></span> Triton kernels of its own, launched <span id="ckKl"></span> times per step. In this fp32 step the matrix products took <span id="ckPc"></span> % of the GPU time, and fusion could act only on the rest. Counting memory sets as well, the profiler saw <span id="ckEe"></span> device events per step for eager and <span id="ckEc"></span> for the compiled step; without them that is the <span id="ck1e"></span> and <span id="ck1c"></span> of the first record.</p>
+<runlog src="runs/latest/gpu_kt_compile_kernels.tsv" lines="10,53-57"/>
+<p>The log of <code>torch.compile</code> on the small block shows what its partition saved. Its forward graph, written with decomposed operations (<code>var_mean</code>, <code>erf</code>), returns these saved values: the input x, the layer norm's weight (the parameter its graph multiplies by) and the bias b1, the mean and the reciprocal standard deviation, the product before its bias, and four transposes. Like the min-cut partition of <code>aot_function</code>, it keeps the product and not the pre-activation. It saves as many values as the default partition, where the pre-registration had predicted fewer.</p>
+</div>
+<runlog src="runs/latest/gpu_autodiff_compile_log.txt" lines="84,93-94,97-98,109-110,113-115" strip="^I1220 [0-9:.]+ [0-9]+ [^ ]+\] \[0/0\] \[__aot_graphs\] "/>
+</div>
+<div>
+<div class="row" id="stS"></div>
+<div class="panel" style="margin-top:10px"><div class="bars" id="stB" data-gate="p-ckpt"></div></div>
+<p class="cap" id="stCap"><span class="tag rec">recorded</span></p>
+<div data-gate="p-ckpt"><runlog src="runs/latest/gpu_autodiff.tsv" lines="1,50-57"/></div>
+<codefile src="programs/gpu/autodiff.py" lang="python" lines="157-166"/>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="w g2">
+<div>
+<h2 id="check">Checking a gradient</h2>
+<p>The toy compiler's <code>grad</code> exists twice, in <code>toyc.js</code> and in its Python twin, and the parity check of <a href="workshop.html">chapter 16</a> compares the two on every program: the SSA text after each pass, the logs, the cost, the emitted C, and the outputs bit for bit. With <code>grad</code> it also compares the joint graphs of the six programs in <code>programs/toyc/grad/</code> and of every example.</p>
+<div class="co predict" id="p-twin" data-right="c">
+  <div class="h">Predict</div>
+  <p>Suppose the rule for tanh were written as dx += dy × (1 + y × y) in both files at once. What do the twin comparisons (text, logs, C, outputs) report?</p>
+  <div class="opts">
+    <button class="btn" data-o="a"><b>A</b>A disagreement in the outputs</button>
+    <button class="btn" data-o="b"><b>B</b>A disagreement in the SSA text</button>
+    <button class="btn" data-o="c"><b>C</b>No disagreement at all</button>
+    <button class="btn" data-o="d"><b>D</b>A failure to compile the emitted C</button>
+  </div>
+  <div class="ans" hidden><p><b class="verdict"></b> The twins agree with each other, and a mistake made in both is agreement. The SSA texts are equal, because both graphs have the same wrong node, the emitted C is equal and compiles, and the outputs are equal bit for bit. The wrong rule changes the gradients of both twins in the same way, so the comparison of their outputs cannot see it. A check of correctness needs a reference computed another way. For a gradient that reference is the derivative of the loss itself, by central differences.</p></div>
+</div>
+<p>Central differences estimate the derivative of the loss along a direction v as <code>(L(x + εv) − L(x − εv)) / 2ε</code>, with an error that shrinks as ε². The analytic gradient gives the same directional derivative as <code>Σ dx · v</code>. <code>parity.py</code> computes the loss in float64 with an evaluator of its own, run on the forward graph that toyc's parser builds, takes ε = 10⁻⁵ and one seeded random direction per gradient, and accepts a gradient when the two differ by at most 10⁻³ of the larger plus 10⁻⁶ × √n for n elements. That floor matters when the true gradient is 0. The loss of <code>grad(mlp)</code> is the sum of a softmax's outputs, the constant 32, so both sides of its four rows are rounding noise and its rows pass only on the floor. Those rows test nothing beyond the floor.</p>
+<div data-gate="p-twin">
+<p>The recorded run has <span id="gcN"></span> such rows, all <code>ok</code>. Outside <code>grad(mlp)</code> the largest relative difference is <span id="gcM"></span>. According to the pre-registration, the check failed twice during development, once on a wrong rule for broadcast operands and once on a tanh rule planted wrong in both twins, which the twin comparison did not see. Those two failures are not in the record. The panel beside repeats the second one in your browser. A second check differentiates the same graphs with <code>torch.autograd</code> in float64, run by <code>autodiff.py</code> on the six programs, with <span id="tqN"></span> gradients, all within a relative difference of <span id="tqM"></span> from toyc's.</p>
+<div class="scroll"><table class="stack" id="gcT"></table></div>
+<p class="cap"><span class="tag rec">recorded</span> <code>toyc_parity.tsv</code> of the run <span id="gcD"></span>, table <code>grad_check</code>, without the rows of <code>grad(mlp)</code>.</p>
+</div>
+</div>
+<div>
+<h3 id="live">Live: central differences in your browser</h3>
+<p>The program chosen at the top is differentiated by <code>grad</code> and run by the toy interpreter in float32. This page then computes the loss in float64 with an evaluator of its own, on the forward graph that toyc's parser builds, at x ± εv for one seeded direction v per gradient, with ε = 10⁻⁵ and the tolerance of <code>parity.py</code>.</p>
+<div class="row"><button class="btn pri" id="ckR" type="button">Check the gradients</button></div>
+<div data-gate="p-twin"><div class="row" id="ckP" style="margin-top:10px"></div></div>
+<div class="scroll" style="margin-top:12px"><table class="stack" id="ckT"></table></div>
+<p class="cap" id="ckC" role="status" aria-live="polite"></p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="w g2">
+<div>
+<h2 id="think">Think it through</h2>
+<div class="co think">
+<p>A layer computes <code>y = relu(x @ W + b)</code> and keeps for the backward pass only <code>x</code> and the boolean mask <code>y &gt; 0</code>, one byte per element. Which gradients can its backward pass compute from those, what does it recompute, and how much memory does the mask save over keeping <code>y</code> in fp32?</p>
+<details class="reveal"><summary>Answer</summary><p>The relu rule needs only <code>step(y)</code>, which is the mask, so <code>d(x @ W + b) = dy × mask</code> needs nothing else. From that adjoint, <code>db</code> is its sum over the rows, <code>dW = xᵀ @ d(x @ W + b)</code> needs the saved <code>x</code>, and <code>dx = d(x @ W + b) @ Wᵀ</code> needs <code>W</code>, which is kept anyway as a parameter. Nothing is recomputed, so the mask costs no extra FLOPs. It takes one byte per element where <code>y</code> in fp32 takes four, a quarter of the memory, and a packed bit mask would take a thirty-second. Compilers make this kind of choice when they partition. The min-cut partitioner weighs each candidate by its size, and a small value that carries everything the backward pass needs wins over a large one.</p></details>
+</div>
+</div>
+<div>
+<h2 id="real">In real compilers</h2>
+<p>PyTorch's eager autograd records a tape as the forward pass runs, with one backward function per operation, defined in its <code>derivatives.yaml</code>. AOTAutograd traces those same formulas into the joint graph shown above, so the compiler sees forward and backward together, partitions them with the min-cut partitioner, and hands both graphs to Inductor (the functorch notebook "AOT Autograd - How to use and optimize?"). JAX builds reverse mode from two smaller transforms, linearisation and transposition, as its documentation explains in "The Autodiff Cookbook" and "Autodidax: JAX core from scratch". It differentiates the jaxpr before XLA sees it, and <code>jax.checkpoint</code> marks what to recompute. In all of them the backward pass is a graph that the rest of the compiler optimises like any other, which is the subject of this chapter. The memory that training keeps for the backward pass is treated in <a href="shapes.html#train">chapter 13</a>. The chapter leaves out the optimizer step that uses the gradients, functionalisation of operations that mutate their inputs, mixed precision with loss scaling, and selective checkpointing, which chooses per operation what to save.</p>
+</div>
+</div>
+</section>

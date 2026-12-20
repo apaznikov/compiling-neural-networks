@@ -6,12 +6,20 @@ two implementations: the SSA text and the log after each pass, kernel counts, th
 model, the buffer plan, the emitted C, the sampled inputs, and the interpreter outputs.
 It then compiles the C that toyc emits with clang -O2, runs it on the same inputs and
 compares with the interpreter. A few malformed programs check that both parsers report
-the same error. The record is TSV on standard output (see programs/README.md); its meta lines carry the
-sha256 of toyc.js and toyc.py, so a record can be told from one made with other sources.
+the same error. The programs in grad/ go through the same comparisons as joint graphs: grad(program)
+and then the passes (their first stage is named grad and holds grad's log); so does grad of every
+example and reproducer, under the name grad(<name>). All their gradients are also checked against
+central finite differences of the loss, computed in float64 by an evaluator in this file with its own
+arithmetic, on the graph that toyc's parser builds (table grad_check). The record is TSV on standard output (see programs/README.md);
+its meta lines carry the sha256 of toyc.js and toyc.py, so a record can be told from one made with
+other sources.
 
 The exit status is 1 when anything disagrees: a pass's text or log, kernel counts, the cost, the plan or the C
 (any *_equal of 0), inputs that are not identical, an outputs or c_run status other than "ok" (python_vs_js must
-be bit-identical), or a parse error reported differently. The same verdict can be read back from a record:
+be bit-identical), a parse error reported differently, or a grad_check status other than "ok". grad of an example
+or reproducer that uses an operation without a grad rule is skipped, with a row in table grad_skipped, when both twins
+report the same missing rule; if only one twin has the rule, or they name different operations, that is a
+disagreement. The programs of grad/ are never skipped. The same verdict can be read back from a record:
 
   python3 programs/toyc/parity.py --check-tsv runs/<date>/toyc_parity.tsv [--require-current]
 
@@ -144,13 +152,78 @@ def run_c(g, inputs, tag):
     return outs, float(r.stdout.strip())
 
 
+def run64(g, inputs):
+    """The forward graph of a source program in float64, written apart from toyc.run (numpy with keepdims):
+    the reference for the finite-difference check of grad."""
+    val = []
+    for n in g['nodes']:
+        op, A = n['op'], [val[a] for a in n['args']]
+        if op in ('input', 'param'):
+            v = np.asarray(inputs[n['name']], np.float64).reshape(n['shape'])
+        elif op == 'const':
+            v = np.float64(n['value'])
+        elif op in ('add', 'sub', 'mul', 'div'):
+            v = {'add': np.add, 'sub': np.subtract, 'mul': np.multiply, 'div': np.divide}[op](A[0], A[1])
+        elif op == 'matmul':
+            v = A[0] @ A[1]
+        elif op == 'transpose':
+            v = A[0].T
+        elif op in ('sum', 'max', 'mean'):
+            v = {'sum': np.sum, 'max': np.max, 'mean': np.mean}[op](A[0], axis=n['axis'], keepdims=True)
+        elif op == 'softmax':
+            e = np.exp(A[0] - np.max(A[0], axis=n['axis'], keepdims=True))
+            v = e / np.sum(e, axis=n['axis'], keepdims=True)
+        else:
+            x = A[0]
+            c = 0.7978845608
+            v = {'neg': lambda: -x, 'relu': lambda: np.maximum(x, 0), 'exp': lambda: np.exp(x), 'log': lambda: np.log(x),
+                 'tanh': lambda: np.tanh(x), 'sigmoid': lambda: 1 / (1 + np.exp(-x)), 'sqrt': lambda: np.sqrt(x),
+                 'gelu': lambda: 0.5 * x * (1 + np.tanh(c * (x + 0.044715 * x ** 3)))}[op]()
+        val.append(v)
+    return val
+
+
+GRAD_EPS = 1e-5
+GRAD_TOL = 1e-3
+GRAD_FLOOR = 1e-6  # times sqrt(elements): float32 noise of a gradient that is 0 in exact arithmetic
+
+
+def grad_check(name, src, joint, inputs, res):
+    """For each differentiated leaf: the derivative of the loss (sum of the first output) along a seeded random
+    direction v, by central differences in float64, against sum(gradient * v) from the toyc run of the joint graph."""
+    fwd = toyc.compile(src)
+    nf = len(toyc.grad(fwd)[0]['outputs']) - len(fwd['outputs'])
+    rows = []
+    for j, o in enumerate(joint['outputs'][len(fwd['outputs']):]):
+        lab = toyc.label(joint, o)
+        leaf = lab[1:] if lab.startswith('d') and lab[1:] in inputs else None
+        if leaf is None:
+            rows.append([name, lab, 0, 'nan', 'nan', 'nan', 'WRONG: no leaf for this gradient'])
+            continue
+        v = np.random.default_rng(100 + j).standard_normal(inputs[leaf].size)
+
+        def loss(sign):
+            x = {k: np.asarray(a, np.float64) for k, a in inputs.items()}
+            x[leaf] = x[leaf] + sign * GRAD_EPS * v
+            return float(np.sum(run64(fwd, x)[fwd['outputs'][0]]))
+        fd = (loss(1) - loss(-1)) / (2 * GRAD_EPS)
+        an = float(np.dot(res[lab].astype(np.float64), v))
+        rel = abs(fd - an) / max(abs(fd), abs(an), 1e-30)
+        # relative, with a floor for a loss that does not depend on the leaf (the sum of a softmax's outputs)
+        ok = abs(fd - an) <= GRAD_TOL * max(abs(fd), abs(an)) + GRAD_FLOOR * inputs[leaf].size ** 0.5
+        rows.append([name, lab, inputs[leaf].size, f'{fd:.6e}', f'{an:.6e}', f'{rel:.2e}', 'ok' if ok else 'WRONG'])
+    assert nf == len(rows)
+    return rows
+
+
 def strip_plan(p):
     return {'assign': {str(k): v for k, v in p['assign'].items()}, 'buffers': p['buffers'], 'naive': p['naive'],
             'planned': p['planned'], 'log': p['log']}
 
 
-def verdict(tables):
-    """Every disagreement in the five tables (lists of row dicts, as in the record), as readable lines."""
+def verdict(tables, grad=False):
+    """Every disagreement in the tables (lists of row dicts, as in the record), as readable lines; with grad, the
+    grad_check table is required too."""
     bad = []
     for r in tables.get('passes', []):
         for k in ('text_equal', 'log_equal'):
@@ -170,7 +243,13 @@ def verdict(tables):
     for r in tables.get('errors', []):
         if str(r['equal']) != '1':
             bad.append(f"errors {r['case']}: the two parsers report different messages")
-    for t in ('passes', 'compile', 'outputs', 'c_run', 'errors'):
+    for r in tables.get('grad_skipped', []):
+        if str(r['equal']) != '1':
+            bad.append(f"grad_skipped {r['example']}: the twins disagree on a missing grad rule ({r['js_message'] or 'none'} / {r['py_message'] or 'none'})")
+    for r in tables.get('grad_check', []):
+        if r['status'] != 'ok':
+            bad.append(f"grad_check {r['example']}/{r['gradient']}: rel_err {r['rel_err']}, status {r['status']}")
+    for t in ('passes', 'compile', 'outputs', 'c_run', 'errors') + (('grad_check',) if grad else ()):
         if not tables.get(t):
             bad.append(f'table {t} is missing or empty')
     return bad
@@ -194,7 +273,7 @@ def read_tsv(path):
 
 def check_tsv(path, require_current):
     meta, tables = read_tsv(path)
-    bad = verdict(tables)
+    bad = verdict(tables, grad='grad_check' in meta)
     for b in bad:
         print('disagrees: ' + b)
     want = {'toyc_js_sha256': sha256(TOYC_JS), 'toyc_py_sha256': sha256(TOYC_PY)}
@@ -221,14 +300,41 @@ def main():
     print('# seed\t1 (toyc sample(), the LCG of toyc.js)')
     print(f'# toyc_js_sha256\t{sha256(TOYC_JS)}')
     print(f'# toyc_py_sha256\t{sha256(TOYC_PY)}')
+    print(f'# grad_check\tcentral differences of the loss in float64, eps {GRAD_EPS}, one seeded normal direction per '
+          f'gradient, ok when |difference| <= {GRAD_TOL} x the larger value + {GRAD_FLOOR} x sqrt(elements)')
 
-    progs = sorted((HERE / 'examples').glob('*.toy')) + sorted((HERE / 'repro').glob('*.toy'))
-    passes, comp, outs, crun, fails = [], [], [], [], []
-    for p in progs:
-        name = p.stem if p.parent.name == 'examples' else 'repro/' + p.stem
-        J = js(str(p))
-        g0 = toyc.compile(p.read_text())
+    base = sorted((HERE / 'examples').glob('*.toy')) + sorted((HERE / 'repro').glob('*.toy'))
+    progs = ([(p, False) for p in base] + [(p, True) for p in sorted((HERE / 'grad').glob('*.toy'))]
+             + [(p, True) for p in base])
+    passes, comp, outs, crun, fails, gchk, gskip = [], [], [], [], [], [], []
+    for p, is_grad in progs:
+        name = p.stem if p.parent.name == 'examples' else p.parent.name + '/' + p.stem
+        if is_grad and p.parent.name != 'grad':
+            name = f'grad({name})'
+        J = js('--grad', str(p)) if is_grad else js(str(p))
+        if is_grad:
+            try:
+                g0, glog = toyc.grad(toyc.compile(p.read_text()))
+                pe = None
+            except ValueError as e:
+                if not str(e).startswith('grad: no rule for '):
+                    raise
+                pe = str(e)
+            je = J.get('grad_error')
+            if je or pe:
+                # an operation without a grad rule: skipped when both twins say so about the same operation
+                skip = p.parent.name != 'grad' and je == pe
+                gskip.append([name, (pe or je).split()[-1], je or '', pe or '', int(skip)])
+                if skip:
+                    print(f'{name}: skipped, no grad rule for {pe.split()[-1]}', file=sys.stderr)
+                else:
+                    fails.append(f'{name}/grad')
+                continue
+        else:
+            g0 = toyc.compile(p.read_text())
         st = toyc.pipeline(g0)
+        if is_grad:
+            st[0] = dict(st[0], name='grad', log=glog)
         for s, sj in zip(st, J['stages']):
             te = toyc.to_text(s['g'], groups=True) == sj['text']
             le = s['log'] == sj['log']
@@ -248,6 +354,13 @@ def main():
         inputs = toyc.sample(g0, 1)
         same_in = all(np.array_equal(inputs[k].view(np.uint32), np.asarray(v, np.float32).view(np.uint32)) for k, v in J['inputs'].items())
         ref = toyc.run(g0, inputs)
+
+        def tol(r):
+            # float32 compiled code against the interpreter: 1e-4 absolute; for the joint graphs, whose losses and
+            # gradients reach thousands, 1e-4 of the largest magnitude when that is above 1
+            return 1e-4 * max(1.0, max(float(np.max(np.abs(v))) for v in r.values())) if is_grad else 1e-4
+        if is_grad:
+            gchk += grad_check(name, p.read_text(), g0, inputs, ref)
         for graph, pyres, jsres in [('source', ref, J['run_source']), ('fused', toyc.run(last, inputs), J['run_fused'])]:
             m, frac = diff(pyres, f32(jsres))
             # the twin and the page's compiler must agree bit for bit, not within a tolerance
@@ -257,13 +370,13 @@ def main():
             outs.append([name, 'fused', 'js_compiled_vs_py_source', int(same_in), 'nan', '0', J['run_compiled']['__error']])
         else:
             m, frac = diff(ref, f32(J['run_compiled']))
-            outs.append([name, 'fused', 'js_compiled_vs_py_source', int(same_in), f'{m:.3e}', f'{frac:.6f}', 'ok' if m < 1e-4 else 'WRONG'])
+            outs.append([name, 'fused', 'js_compiled_vs_py_source', int(same_in), f'{m:.3e}', f'{frac:.6f}', 'ok' if m < tol(ref) else 'WRONG'])
         # C emitted by toyc, unfused and fused, against the interpreter on the source graph
         for tag, g in [('unfused', dec), ('fused', last)]:
             try:
                 res, ms = run_c(g, inputs, f"{name.replace('/', '_')}_{tag}")
                 m, frac = diff(ref, res)
-                status = 'ok' if m < 1e-4 else 'WRONG'
+                status = 'ok' if m < tol(ref) else 'WRONG'
             except subprocess.CalledProcessError as e:
                 m, frac, ms, status = float('nan'), 0.0, float('nan'), 'error: ' + (e.stderr or '').strip().splitlines()[0][:80]
             crun.append([name, tag, len(toyc.kernels(g if tag == 'fused' else toyc.unfused(g))), f'{m:.3e}', f'{frac:.6f}', f'{ms:.4f}', status])
@@ -300,14 +413,26 @@ def main():
     print('case\tjs_message\tpy_message\tequal')
     for r in errs:
         print('\t'.join(map(str, r)))
-    names = ['passes', 'compile', 'outputs', 'c_run', 'errors']
+    print('table\tgrad_check')
+    print('example\tgradient\telements\tfinite_difference\tanalytic\trel_err\tstatus')
+    for r in gchk:
+        print('\t'.join(map(str, r)))
+    if gskip:
+        print('table\tgrad_skipped')
+        print('example\top\tjs_message\tpy_message\tequal')
+        for r in gskip:
+            print('\t'.join(map(str, r)))
+    names = ['passes', 'compile', 'outputs', 'c_run', 'errors', 'grad_check']
     heads = {'passes': 'example stage nodes log_lines text_equal log_equal',
              'compile': 'example kernels_unfused kernels_fused kernels_equal flops bytes_unfused bytes_fused intermediate_unfused intermediate_fused plan_naive plan_planned cost_equal plan_equal c_equal',
              'outputs': 'example graph compare inputs_identical max_abs_diff bit_identical status',
              'c_run': 'example variant kernels max_abs_diff bit_identical ms_median status',
-             'errors': 'case js_message py_message equal'}
-    rows = dict(zip(names, [passes, comp, outs, crun, errs]))
-    bad = verdict({t: [dict(zip(heads[t].split(), map(str, r))) for r in rows[t]] for t in names})
+             'errors': 'case js_message py_message equal',
+             'grad_check': 'example gradient elements finite_difference analytic rel_err status'}
+    rows = dict(zip(names, [passes, comp, outs, crun, errs, gchk]))
+    tabs = {t: [dict(zip(heads[t].split(), map(str, r))) for r in rows[t]] for t in names}
+    tabs['grad_skipped'] = [dict(zip('example op js_message py_message equal'.split(), map(str, r))) for r in gskip]
+    bad = verdict(tabs, grad=True)
     for b in bad:
         print('disagrees: ' + b, file=sys.stderr)
     return 1 if bad or fails else 0

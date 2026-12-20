@@ -1,0 +1,5 @@
+# No param, so grad differentiates with respect to the inputs; the output is a matrix, whose elements it sums
+input x[16, 32]
+input W[32, 8]
+y = tanh((x.T).T @ W) * 2 - exp(-x @ W / 4)
+output y

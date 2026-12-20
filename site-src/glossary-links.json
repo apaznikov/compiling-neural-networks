@@ -3,11 +3,16 @@
 "max": 12,
 "names": ["g-mlir", "g-llvm", "g-tvm", "g-xla", "g-iree", "g-triton", "g-inductor", "g-dynamo", "g-onnx", "g-halide", "g-stablehlo", "g-torch-compile", "g-export", "g-aten", "g-jaxpr", "g-aotautograd", "g-flash", "g-linalg", "g-max-autotune", "g-cuda-graph"],
 "common": ["g-kernel", "g-tensor", "g-loop-nest", "g-toyc", "g-pass", "g-ir", "g-graph-ir", "g-fusion", "g-elementwise", "g-softmax", "g-attention", "g-batch", "g-token", "g-inference"],
-"home": {"g-affine-map": "mlir", "g-head": "attention", "g-checkpoint": "shapes", "g-cost-model": "autotune", "g-kernel": "fusion", "g-llvm": "codegen", "g-reorder": "matmul", "g-parallelise": "matmul", "g-shape-inference": "passes", "g-simd": "codegen", "g-stencil": "polyhedral", "g-tensor-core": "gpu", "g-triton": "gpu", "g-vectorisation": "codegen", "g-verify": "passes", "g-iteration-space": "polyhedral"},
+"home": {"g-affine-map": "mlir", "g-head": "attention", "g-checkpoint": "shapes", "g-cost-model": "autotune", "g-kernel": "fusion", "g-llvm": "codegen", "g-reorder": "matmul", "g-parallelise": "matmul", "g-shape-inference": "passes", "g-simd": "codegen", "g-stencil": "polyhedral", "g-tensor-core": "gpu", "g-triton": "gpu", "g-vectorisation": "codegen", "g-verify": "passes", "g-iteration-space": "polyhedral", "g-adjoint": "autodiff", "g-joint-graph": "autodiff", "g-min-cut": "autodiff", "g-reverse-mode": "autodiff", "g-central-diff": "autodiff", "g-paged-attention": "serving", "g-continuous-batching": "serving", "g-weight-only": "serving", "g-block-table": "serving"},
 "terms": {
+ "g-adjoint": {"en": "adjoints?", "ru": "сопряжённ\\w+ значени\\w+"},
  "g-affine-map": {"en": "affine maps?", "ru": "аффинн\\w+ отображени\\w+"},
  "g-alias": {"en": "alias\\w*", "ru": "псевдоним\\w*|алиасинг\\w*"},
  "g-aotautograd": {"en": "AOTAutograd", "ru": "AOTAutograd"},
+ "g-block-table": {"en": "block tables?", "ru": "таблиц\\w+ блоков"},
+ "g-central-diff": {"en": "central differences", "ru": "центральн\\w+ разност\\w+"},
+ "g-continuous-batching": {"en": "continuous batching", "ru": "непрерывн\\w+ формировани\\w+ пакетов"},
+ "g-gqa": {"en": "grouped-query attention|GQA", "ru": "группировк\\w+ запросов|GQA"},
  "g-intensity": {"en": "arithmetic intensit(?:y|ies)|intensity", "ru": "арифметическ\\w+ интенсивност\\w+|интенсивност\\w+"},
  "g-aten": {"en": "ATen", "ru": "ATen"},
  "g-attention": {"en": "attention", "ru": "внимани\\w+"},
@@ -61,12 +66,15 @@
  "g-iterator-type": {"en": "iterator types?", "ru": "тип\\w* итератор\\w*"},
  "g-jaxpr": {"en": "jaxpr", "ru": "jaxpr"},
  "g-jit": {"en": "JIT(?:-compil\\w+| compil\\w+)?|just-in-time", "ru": "JIT(?:-\\w+)?|just-in-time"},
+ "g-joint-graph": {"en": "joint graphs?", "ru": "совместн\\w+ граф\\w*"},
  "g-kernel": {"en": "kernels?", "ru": "ядр(?:о|а|у|ом|е|ами|ах|ам)(?!\\s+(?:процессор|x86|Sapphire))"},
  "g-kv-cache": {"en": "KV caches?|cache of keys and values", "ru": "кэш\\w* KV|кэш\\w* ключей и значений"},
  "g-layout": {"en": "layouts?", "ru": "раскладк\\w+"},
  "g-linalg": {"en": "linalg", "ru": "linalg"},
  "g-llvm": {"en": "LLVM", "ru": "LLVM"},
  "g-locality": {"en": "locality", "ru": "локальност\\w+"},
+ "g-min-cut": {"en": "min-cut partition\\w*|min-cut", "ru": "минимальн\\w+ разрез\\w*"},
+ "g-paged-attention": {"en": "paged attention|PagedAttention|paged (?:KV )?cache", "ru": "страничн\\w+ внимани\\w+|страничн\\w+ кэш\\w*"},
  "g-reorder": {"en": "loop interchange|interchang\\w+", "ru": "перестановк\\w+ циклов|перестановк\\w+"},
  "g-loop-nest": {"en": "loop nests?", "ru": "гн[её]зд\\w*"},
  "g-lowering": {"en": "lowering|lowered", "ru": "понижени\\w+|понижа\\w+"},
@@ -74,6 +82,7 @@
  "g-memory-planning": {"en": "memory planning", "ru": "планировани\\w+ памяти"},
  "g-memory-bound": {"en": "memory-bound", "ru": "упира\\w+ в памят\\w+"},
  "g-memref": {"en": "memrefs?", "ru": "memref\\w*"},
+ "g-reverse-mode": {"en": "reverse[- ]mode(?: differentiation)?", "ru": "обратн\\w+ режим\\w*"},
  "g-ukernel": {"en": "micro-kernels?", "ru": "микроядр\\w+"},
  "g-mlir": {"en": "MLIR", "ru": "MLIR"},
  "g-occupancy": {"en": "occupancy", "ru": "занятост\\w+"},
@@ -136,6 +145,7 @@
  "g-verify": {"en": "verification against a reference", "ru": "проверк\\w+ по эталону"},
  "g-warp": {"en": "warps?", "ru": "варп\\w*"},
  "g-wave": {"en": "waves?", "ru": "волн\\w+"},
+ "g-weight-only": {"en": "weight-only quanti[sz]ation|weight-only", "ru": "квантизаци\\w+ только весов"},
  "g-xla": {"en": "XLA", "ru": "XLA"}
 },
 "not": {
@@ -162,7 +172,11 @@
  "en/schedules": ["g-region"],
  "ru/schedules": ["g-region", "g-spill", "g-kernel"],
  "en/polyhedral": ["g-region"],
- "ru/polyhedral": ["g-region", "g-wave"]
+ "ru/polyhedral": ["g-region", "g-wave"],
+ "en/serving": ["g-cache", "g-region", "g-recompute", "g-peak", "g-layout", "g-embedding"],
+ "ru/serving": ["g-cache", "g-region", "g-recompute", "g-peak", "g-layout", "g-embedding"],
+ "en/autodiff": ["g-partition"],
+ "ru/autodiff": ["g-partition"]
 },
 "after": {}
 }
