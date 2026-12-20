@@ -1,6 +1,8 @@
 // Run site-src/js/toyc.js under node and print what parity.py compares, as JSON.
 //   node run_js.js program.toy      pipeline stages, logs, kernels, cost, plan, C, outputs
 //   node run_js.js --error program  the parse error message (or null)
+//   node run_js.js --grad program   the same as the first form for TC.grad of the program (the joint graph);
+//                                   its first stage is named grad and carries grad's log
 const fs = require('fs');
 const path = require('path');
 global.window = {};
@@ -16,9 +18,12 @@ if (arg === '--error') {
   process.exit(0);
 }
 
-const src = fs.readFileSync(arg, 'utf8');
-const g0 = TC.compile(src);
+const isGrad = arg === '--grad';
+const src = fs.readFileSync(isGrad ? process.argv[3] : arg, 'utf8');
+const gr = isGrad ? TC.grad(TC.compile(src)) : null;
+const g0 = isGrad ? gr.g : TC.compile(src);
 const stages = TC.pipeline(g0);
+if (isGrad) Object.assign(stages[0], {name: 'grad', log: gr.log});
 const inputs = TC.sample(g0, 1);
 const arr = a => Array.from(a);
 const runAll = g => Object.fromEntries(Object.entries(TC.run(g, inputs)).map(([k, v]) => [k, arr(v)]));

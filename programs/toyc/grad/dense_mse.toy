@@ -1,0 +1,9 @@
+# A dense layer trained against a target: squared error summed over the batch
+input x[64, 128]
+input t[64, 256]
+param W[128, 256]
+param b[256]
+h = relu(x @ W + b)
+e = h - t
+loss = sum(sum(e * e, axis=1), axis=0)
+output loss

@@ -1,0 +1,14 @@
+# One attention head with its three projections as parameters
+input x[64, 32]
+input r[64, 32]
+param Wq[32, 32]
+param Wk[32, 32]
+param Wv[32, 32]
+q = x @ Wq
+k = x @ Wk
+v = x @ Wv
+s = q @ k.T * 0.17677669
+p = softmax(s, axis=1)
+o = p @ v
+loss = sum(sum(o * r, axis=1), axis=0)
+output loss
