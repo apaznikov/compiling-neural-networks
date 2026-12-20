@@ -1,0 +1,320 @@
+# python	3.12.3
+# numpy	1.26.4
+# node	v24.22.1
+# clang	Ubuntu clang version 18.1.3 (1ubuntu1)
+# c_flags	-O2 -std=c11 (no -march: no FMA contraction, so float sums keep the interpreter order)
+# bench_cpu	31
+# seed	1 (toyc sample(), the LCG of toyc.js)
+# toyc_js_sha256	4aad12b9aaa2f1dbea7cdb01ef9bf887db074f829be18efb1ea1654e119b4f3f
+# toyc_py_sha256	ab2ca96c024645c92912f1c5723d5050433430b9dadbb3d2ee34a0eb993e6ee6
+# grad_check	central differences of the loss in float64, eps 1e-05, one seeded normal direction per gradient, ok when |difference| <= 0.001 x the larger value + 1e-06 x sqrt(elements)
+table	passes
+example	stage	nodes	log_lines	text_equal	log_equal
+attention	source	9	0	1	1
+attention	fold	9	0	1	1
+attention	simplify	9	0	1	1
+attention	cse	9	0	1	1
+attention	dce	9	0	1	1
+attention	decompose	13	1	1	1
+attention	fuse	13	2	1	1
+dense	source	6	0	1	1
+dense	fold	6	0	1	1
+dense	simplify	6	0	1	1
+dense	cse	6	0	1	1
+dense	dce	6	0	1	1
+dense	decompose	6	0	1	1
+dense	fuse	6	2	1	1
+dense_dup	source	15	0	1	1
+dense_dup	fold	15	0	1	1
+dense_dup	simplify	15	0	1	1
+dense_dup	cse	15	5	1	1
+dense_dup	dce	9	5	1	1
+dense_dup	decompose	9	0	1	1
+dense_dup	fuse	9	3	1	1
+layernorm	source	13	0	1	1
+layernorm	fold	13	0	1	1
+layernorm	simplify	13	0	1	1
+layernorm	cse	13	0	1	1
+layernorm	dce	13	0	1	1
+layernorm	decompose	17	2	1	1
+layernorm	fuse	17	5	1	1
+mlp	source	11	0	1	1
+mlp	fold	11	0	1	1
+mlp	simplify	11	0	1	1
+mlp	cse	11	0	1	1
+mlp	dce	11	0	1	1
+mlp	decompose	15	1	1	1
+mlp	fuse	15	4	1	1
+simplify	source	19	0	1	1
+simplify	fold	19	1	1	1
+simplify	simplify	19	6	1	1
+simplify	cse	19	2	1	1
+simplify	dce	4	10	1	1
+simplify	decompose	4	0	1	1
+simplify	fuse	4	1	1	1
+repro/fuse_order	source	5	0	1	1
+repro/fuse_order	fold	5	0	1	1
+repro/fuse_order	simplify	5	0	1	1
+repro/fuse_order	cse	5	0	1	1
+repro/fuse_order	dce	5	0	1	1
+repro/fuse_order	decompose	5	0	1	1
+repro/fuse_order	fuse	5	1	1	1
+grad/attention	grad	54	22	1	1
+grad/attention	fold	54	0	1	1
+grad/attention	simplify	54	2	1	1
+grad/attention	cse	54	3	1	1
+grad/attention	dce	49	4	1	1
+grad/attention	decompose	49	0	1	1
+grad/attention	fuse	49	13	1	1
+grad/dense_mse	grad	20	11	1	1
+grad/dense_mse	fold	20	0	1	1
+grad/dense_mse	simplify	20	2	1	1
+grad/dense_mse	cse	20	1	1	1
+grad/dense_mse	dce	17	2	1	1
+grad/dense_mse	decompose	17	0	1	1
+grad/dense_mse	fuse	17	4	1	1
+grad/fanout	grad	35	13	1	1
+grad/fanout	fold	35	0	1	1
+grad/fanout	simplify	35	0	1	1
+grad/fanout	cse	35	5	1	1
+grad/fanout	dce	30	2	1	1
+grad/fanout	decompose	30	0	1	1
+grad/fanout	fuse	30	11	1	1
+grad/inputs_matrix	grad	37	14	1	1
+grad/inputs_matrix	fold	37	1	1	1
+grad/inputs_matrix	simplify	37	2	1	1
+grad/inputs_matrix	cse	37	3	1	1
+grad/inputs_matrix	dce	31	5	1	1
+grad/inputs_matrix	decompose	31	0	1	1
+grad/inputs_matrix	fuse	31	10	1	1
+grad/layernorm	grad	26	11	1	1
+grad/layernorm	fold	26	0	1	1
+grad/layernorm	simplify	26	1	1	1
+grad/layernorm	cse	26	1	1	1
+grad/layernorm	dce	23	1	1	1
+grad/layernorm	decompose	23	0	1	1
+grad/layernorm	fuse	23	7	1	1
+grad/mlp_xent	grad	50	24	1	1
+grad/mlp_xent	fold	50	1	1	1
+grad/mlp_xent	simplify	50	0	1	1
+grad/mlp_xent	cse	50	1	1	1
+grad/mlp_xent	dce	49	0	1	1
+grad/mlp_xent	decompose	49	0	1	1
+grad/mlp_xent	fuse	49	16	1	1
+grad(attention)	grad	40	16	1	1
+grad(attention)	fold	40	0	1	1
+grad(attention)	simplify	40	1	1	1
+grad(attention)	cse	40	1	1	1
+grad(attention)	dce	38	1	1	1
+grad(attention)	decompose	38	0	1	1
+grad(attention)	fuse	38	12	1	1
+grad(dense)	grad	12	6	1	1
+grad(dense)	fold	12	0	1	1
+grad(dense)	simplify	12	1	1	1
+grad(dense)	cse	12	0	1	1
+grad(dense)	dce	10	1	1	1
+grad(dense)	decompose	10	0	1	1
+grad(dense)	fuse	10	2	1	1
+grad(dense_dup)	grad	31	14	1	1
+grad(dense_dup)	fold	31	0	1	1
+grad(dense_dup)	simplify	31	0	1	1
+grad(dense_dup)	cse	31	11	1	1
+grad(dense_dup)	dce	19	11	1	1
+grad(dense_dup)	decompose	19	0	1	1
+grad(dense_dup)	fuse	19	5	1	1
+grad(layernorm)	grad	22	8	1	1
+grad(layernorm)	fold	22	0	1	1
+grad(layernorm)	simplify	22	0	1	1
+grad(layernorm)	cse	22	1	1	1
+grad(layernorm)	dce	21	0	1	1
+grad(layernorm)	decompose	21	0	1	1
+grad(layernorm)	fuse	21	5	1	1
+grad(mlp)	grad	42	19	1	1
+grad(mlp)	fold	42	0	1	1
+grad(mlp)	simplify	42	0	1	1
+grad(mlp)	cse	42	1	1	1
+grad(mlp)	dce	41	0	1	1
+grad(mlp)	decompose	41	0	1	1
+grad(mlp)	fuse	41	13	1	1
+grad(simplify)	grad	33	15	1	1
+grad(simplify)	fold	33	1	1	1
+grad(simplify)	simplify	33	12	1	1
+grad(simplify)	cse	33	6	1	1
+grad(simplify)	dce	7	20	1	1
+grad(simplify)	decompose	7	0	1	1
+grad(simplify)	fuse	7	1	1	1
+grad(repro/fuse_order)	grad	9	4	1	1
+grad(repro/fuse_order)	fold	9	0	1	1
+grad(repro/fuse_order)	simplify	9	0	1	1
+grad(repro/fuse_order)	cse	9	0	1	1
+grad(repro/fuse_order)	dce	9	0	1	1
+grad(repro/fuse_order)	decompose	9	0	1	1
+grad(repro/fuse_order)	fuse	9	1	1	1
+table	compile
+example	kernels_unfused	kernels_fused	kernels_equal	flops	bytes_unfused	bytes_fused	intermediate_unfused	intermediate_fused	plan_naive	plan_planned	cost_equal	plan_equal	c_equal
+attention	9	7	1	561152	246784	181248	90624	57856	66048	40960	1	1	1
+dense	3	1	1	4227072	492544	230400	131072	0	65536	65536	1	1	1
+dense_dup	5	2	1	4259840	754688	361472	262144	65536	131072	131072	1	1	1
+layernorm	11	6	1	115008	791552	397312	263680	66560	132096	131584	1	1	1
+mlp	10	6	1	654144	159528	88872	54528	19200	20480	18944	1	1	1
+simplify	3	2	1	3072	12288	8192	4096	2048	4096	4096	1	1	1
+repro/fuse_order	3	2	1	160	512	384	128	64	128	128	1	1	1
+grad/attention	42	29	1	2461760	1142020	732420	435456	230656	242948	131584	1	1	1
+grad/dense_mse	13	9	1	8536128	1706500	1182212	557312	295168	427268	327940	1	1	1
+grad/fanout	27	16	1	81936	123332	74180	45248	22720	26820	18560	1	1	1
+grad/inputs_matrix	25	15	1	53376	61952	44544	22016	13312	16896	11264	1	1	1
+grad/layernorm	17	10	1	196992	1383940	727556	460544	132352	134404	131584	1	1	1
+grad/mlp_xent	41	25	1	1423393	474332	372956	155524	104836	143280	110340	1	1	1
+grad(attention)	33	21	1	1671168	977664	584448	369664	173056	205824	114944	1	1	1
+grad(dense)	7	5	1	8454144	985088	722944	229376	98304	295936	294912	1	1	1
+grad(dense_dup)	14	9	1	8568832	2033664	1378304	753664	425984	623616	524288	1	1	1
+grad(layernorm)	15	10	1	164160	1186816	792576	394752	197632	265216	198144	1	1	1
+grad(mlp)	35	22	1	1420800	461264	367568	150272	103424	143144	110208	1	1	1
+grad(simplify)	6	5	1	4608	28672	22528	8192	6144	10240	6144	1	1	1
+grad(repro/fuse_order)	6	5	1	288	896	768	256	192	320	256	1	1	1
+table	outputs
+example	graph	compare	inputs_identical	max_abs_diff	bit_identical	status
+attention	source	python_vs_js	1	0.000e+00	1.000000	ok
+attention	fused	python_vs_js	1	0.000e+00	1.000000	ok
+attention	fused	js_compiled_vs_py_source	1	5.960e-08	0.133789	ok
+dense	source	python_vs_js	1	0.000e+00	1.000000	ok
+dense	fused	python_vs_js	1	0.000e+00	1.000000	ok
+dense	fused	js_compiled_vs_py_source	1	8.583e-06	0.566895	ok
+dense_dup	source	python_vs_js	1	0.000e+00	1.000000	ok
+dense_dup	fused	python_vs_js	1	0.000e+00	1.000000	ok
+dense_dup	fused	js_compiled_vs_py_source	1	8.583e-06	0.566895	ok
+layernorm	source	python_vs_js	1	0.000e+00	1.000000	ok
+layernorm	fused	python_vs_js	1	0.000e+00	1.000000	ok
+layernorm	fused	js_compiled_vs_py_source	1	3.576e-07	0.627869	ok
+mlp	source	python_vs_js	1	0.000e+00	1.000000	ok
+mlp	fused	python_vs_js	1	0.000e+00	1.000000	ok
+mlp	fused	js_compiled_vs_py_source	1	1.907e-06	0.059375	ok
+simplify	source	python_vs_js	1	0.000e+00	1.000000	ok
+simplify	fused	python_vs_js	1	0.000e+00	1.000000	ok
+simplify	fused	js_compiled_vs_py_source	1	0.000e+00	1.000000	ok
+repro/fuse_order	source	python_vs_js	1	0.000e+00	1.000000	ok
+repro/fuse_order	fused	python_vs_js	1	0.000e+00	1.000000	ok
+repro/fuse_order	fused	js_compiled_vs_py_source	1	5.960e-08	0.500000	ok
+grad/attention	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad/attention	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad/attention	fused	js_compiled_vs_py_source	1	2.170e-05	0.036772	ok
+grad/dense_mse	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad/dense_mse	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad/dense_mse	fused	js_compiled_vs_py_source	1	3.815e-05	0.125117	ok
+grad/fanout	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad/fanout	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad/fanout	fused	js_compiled_vs_py_source	1	3.815e-06	0.106341	ok
+grad/inputs_matrix	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad/inputs_matrix	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad/inputs_matrix	fused	js_compiled_vs_py_source	1	1.907e-06	0.191964	ok
+grad/layernorm	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad/layernorm	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad/layernorm	fused	js_compiled_vs_py_source	1	1.907e-06	0.647173	ok
+grad/mlp_xent	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad/mlp_xent	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad/mlp_xent	fused	js_compiled_vs_py_source	1	5.531e-05	0.042555	ok
+grad(attention)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(attention)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(attention)	fused	js_compiled_vs_py_source	1	2.384e-07	0.162231	ok
+grad(dense)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(dense)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(dense)	fused	js_compiled_vs_py_source	1	8.583e-06	0.385181	ok
+grad(dense_dup)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(dense_dup)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(dense_dup)	fused	js_compiled_vs_py_source	1	8.583e-06	0.385181	ok
+grad(layernorm)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(layernorm)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(layernorm)	fused	js_compiled_vs_py_source	1	1.907e-06	0.655481	ok
+grad(mlp)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(mlp)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(mlp)	fused	js_compiled_vs_py_source	1	1.907e-06	0.004431	ok
+grad(simplify)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(simplify)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(simplify)	fused	js_compiled_vs_py_source	1	0.000e+00	1.000000	ok
+grad(repro/fuse_order)	source	python_vs_js	1	0.000e+00	1.000000	ok
+grad(repro/fuse_order)	fused	python_vs_js	1	0.000e+00	1.000000	ok
+grad(repro/fuse_order)	fused	js_compiled_vs_py_source	1	2.384e-07	0.625000	ok
+table	c_run
+example	variant	kernels	max_abs_diff	bit_identical	ms_median	status
+attention	unfused	9	5.215e-08	0.177734	0.0797	ok
+attention	fused	7	5.215e-08	0.177734	0.0802	ok
+dense	unfused	3	0.000e+00	1.000000	1.6766	ok
+dense	fused	1	0.000e+00	1.000000	1.6337	ok
+dense_dup	unfused	5	0.000e+00	1.000000	1.6996	ok
+dense_dup	fused	2	0.000e+00	1.000000	1.6140	ok
+layernorm	unfused	11	4.768e-07	0.540405	0.0281	ok
+layernorm	fused	6	4.768e-07	0.540405	0.0237	ok
+mlp	unfused	10	4.470e-07	0.125000	0.1211	ok
+mlp	fused	6	4.470e-07	0.125000	0.1878	ok
+simplify	unfused	3	4.768e-07	0.996094	0.0008	ok
+simplify	fused	2	4.768e-07	0.996094	0.0008	ok
+repro/fuse_order	unfused	3	0.000e+00	1.000000	0.0000	ok
+repro/fuse_order	fused	2	0.000e+00	1.000000	0.0000	ok
+grad/attention	unfused	42	6.676e-06	0.134722	0.3136	ok
+grad/attention	fused	29	6.676e-06	0.134722	0.3137	ok
+grad/dense_mse	unfused	13	2.344e-02	0.995095	2.4256	ok
+grad/dense_mse	fused	9	2.344e-02	0.995095	2.3931	ok
+grad/fanout	unfused	27	3.815e-06	0.487805	0.0113	ok
+grad/fanout	fused	16	3.815e-06	0.487805	0.0126	ok
+grad/inputs_matrix	unfused	25	1.907e-06	0.669643	0.0045	ok
+grad/inputs_matrix	fused	15	1.907e-06	0.669643	0.0049	ok
+grad/layernorm	unfused	17	3.433e-05	0.185185	0.0409	ok
+grad/layernorm	fused	10	3.433e-05	0.185185	0.0332	ok
+grad/mlp_xent	unfused	41	3.624e-05	0.106649	0.3356	ok
+grad/mlp_xent	fused	25	3.624e-05	0.106649	0.3389	ok
+grad(attention)	unfused	33	2.384e-07	0.285889	0.2157	ok
+grad(attention)	fused	21	2.384e-07	0.285889	0.2154	ok
+grad(dense)	unfused	7	0.000e+00	1.000000	2.3862	ok
+grad(dense)	fused	5	0.000e+00	1.000000	2.3909	ok
+grad(dense_dup)	unfused	14	0.000e+00	1.000000	2.4449	ok
+grad(dense_dup)	fused	9	0.000e+00	1.000000	2.4424	ok
+grad(layernorm)	unfused	15	7.629e-06	0.541075	0.0346	ok
+grad(layernorm)	fused	10	7.629e-06	0.541075	0.0462	ok
+grad(mlp)	unfused	35	4.470e-07	0.013293	0.3381	ok
+grad(mlp)	fused	22	4.470e-07	0.013293	0.3398	ok
+grad(simplify)	unfused	6	4.768e-07	0.996094	0.0009	ok
+grad(simplify)	fused	5	4.768e-07	0.996094	0.0009	ok
+grad(repro/fuse_order)	unfused	6	0.000e+00	1.000000	0.0000	ok
+grad(repro/fuse_order)	fused	5	0.000e+00	1.000000	0.0000	ok
+table	errors
+case	js_message	py_message	equal
+undefined_name	line 2: z is not defined	line 2: z is not defined	1
+inner_mismatch	line 3: @: [4,3] times [4,4]: inner sizes 3 and 4 differ	line 3: @: [4,3] times [4,4]: inner sizes 3 and 4 differ	1
+no_broadcast	line 3: shapes [4,3] and [4,2] do not broadcast	line 3: shapes [4,3] and [4,2] do not broadcast	1
+bad_dimension	line 1: a dimension must be a positive integer	line 1: a dimension must be a positive integer	1
+ends_early	line 2: the expression ends too early	line 2: the expression ends too early	1
+axis_range	line 2: axis 2 is out of range	line 2: axis 2 is out of range	1
+unknown_function	line 2: unknown function cosh	line 2: unknown function cosh	1
+trailing_token	line 2: unexpected 'x' at the end of the line	line 2: unexpected 'x' at the end of the line	1
+defined_twice	line 2: x is defined twice	line 2: x is defined twice	1
+table	grad_check
+example	gradient	elements	finite_difference	analytic	rel_err	status
+grad/attention	dWq	1024	-5.191353e+01	-5.191341e+01	2.31e-06	ok
+grad/attention	dWk	1024	-2.959473e+01	-2.959471e+01	4.71e-07	ok
+grad/attention	dWv	1024	-1.615463e+00	-1.615445e+00	1.14e-05	ok
+grad/dense_mse	dW	32768	3.443680e+03	3.443681e+03	2.86e-07	ok
+grad/dense_mse	db	256	-3.054515e+03	-3.054515e+03	7.32e-08	ok
+grad/fanout	dW	1024	5.431676e+01	5.431676e+01	9.44e-08	ok
+grad/inputs_matrix	dx	512	-7.898685e+01	-7.898684e+01	9.41e-08	ok
+grad/inputs_matrix	dW	256	2.893699e+01	2.893699e+01	9.17e-09	ok
+grad/layernorm	dgamma	256	7.444437e+01	7.444437e+01	2.13e-08	ok
+grad/layernorm	dbeta	256	8.229573e+01	8.229573e+01	1.09e-08	ok
+grad/mlp_xent	dW1	8192	-3.471693e+02	-3.471695e+02	4.40e-07	ok
+grad/mlp_xent	db1	128	2.714619e+00	2.714653e+00	1.25e-05	ok
+grad/mlp_xent	dW2	1280	2.350851e+02	2.350852e+02	2.30e-07	ok
+grad/mlp_xent	db2	10	1.028375e+01	1.028375e+01	2.09e-07	ok
+grad(attention)	dq	2048	-1.353053e+00	-1.353053e+00	2.54e-07	ok
+grad(attention)	dk	2048	4.817221e-01	4.817222e-01	1.34e-07	ok
+grad(attention)	dv	2048	-7.913551e+01	-7.913551e+01	3.62e-09	ok
+grad(dense)	dW	32768	-2.320702e+02	-2.320702e+02	1.34e-07	ok
+grad(dense)	db	256	-4.582316e+02	-4.582316e+02	9.46e-11	ok
+grad(dense_dup)	dW	32768	-2.320702e+02	-2.320702e+02	1.34e-07	ok
+grad(dense_dup)	db	256	-4.582316e+02	-4.582316e+02	9.46e-11	ok
+grad(layernorm)	dgamma	256	-1.239138e+02	-1.239138e+02	1.44e-07	ok
+grad(layernorm)	dbeta	256	-1.278718e+03	-1.278718e+03	6.40e-14	ok
+grad(mlp)	dW1	8192	0.000000e+00	1.696827e-06	1.00e+00	ok
+grad(mlp)	db1	128	-1.776357e-10	-2.720543e-07	9.99e-01	ok
+grad(mlp)	dW2	1280	1.776357e-10	-4.916086e-07	1.00e+00	ok
+grad(mlp)	db2	10	0.000000e+00	-6.263236e-08	1.00e+00	ok
+grad(simplify)	dx	512	4.856632e+01	4.856632e+01	1.30e-08	ok
+grad(repro/fuse_order)	dW	16	-9.499465e-01	-9.499464e-01	8.32e-08	ok

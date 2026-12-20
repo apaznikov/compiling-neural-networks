@@ -1,0 +1,19 @@
+class GraphModule(torch.nn.Module):
+    def forward(self, primals_1: "f32[8, 16]", primals_2: "f32[16]", primals_3: "f32[16]", primals_4: "f32[16, 64]", primals_5: "f32[64]", primals_6: "f32[64, 16]", primals_7: "f32[16]"):
+        # No stacktrace found for following nodes
+        native_layer_norm = torch.ops.aten.native_layer_norm.default(primals_1, [16], primals_2, primals_3, 1e-05)
+        getitem: "f32[8, 16]" = native_layer_norm[0]
+        getitem_1: "f32[8, 1]" = native_layer_norm[1]
+        getitem_2: "f32[8, 1]" = native_layer_norm[2];  native_layer_norm = None
+        mm: "f32[8, 64]" = torch.ops.aten.mm.default(getitem, primals_4)
+        add: "f32[8, 64]" = torch.ops.aten.add.Tensor(mm, primals_5)
+        gelu: "f32[8, 64]" = torch.ops.aten.gelu.default(add);  add = None
+        mm_1: "f32[8, 16]" = torch.ops.aten.mm.default(gelu, primals_6)
+        add_1: "f32[8, 16]" = torch.ops.aten.add.Tensor(mm_1, primals_7);  mm_1 = primals_7 = None
+        add_2: "f32[8, 16]" = torch.ops.aten.add.Tensor(add_1, primals_1);  add_1 = None
+        t: "f32[64, 8]" = torch.ops.aten.t.default(gelu);  gelu = None
+        t_1: "f32[16, 64]" = torch.ops.aten.t.default(primals_6);  primals_6 = None
+        t_2: "f32[16, 8]" = torch.ops.aten.t.default(getitem);  getitem = None
+        t_3: "f32[64, 16]" = torch.ops.aten.t.default(primals_4);  primals_4 = None
+        return (add_2, primals_1, primals_2, primals_3, primals_5, getitem_1, getitem_2, mm, t, t_1, t_2, t_3)
+        

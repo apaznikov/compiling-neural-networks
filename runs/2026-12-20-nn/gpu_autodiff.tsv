@@ -1,0 +1,57 @@
+# device	NVIDIA GeForce RTX 2080 Ti
+# sm	7.5
+# sms	68
+# torch	2.6.0+cu124
+# triton	3.2.0
+# cuda	12.4
+table	saved
+partition	value	shape	dtype	bytes	kind
+default	primals_1	8x16	float32	512	input or parameter
+default	primals_2	16	float32	64	input or parameter
+default	primals_3	16	float32	64	input or parameter
+default	primals_4	16x64	float32	4096	input or parameter
+default	primals_6	64x16	float32	4096	input or parameter
+default	getitem	8x16	float32	512	intermediate
+default	getitem_1	8x1	float32	32	intermediate
+default	getitem_2	8x1	float32	32	intermediate
+default	add	8x64	float32	2048	intermediate
+default	gelu	8x64	float32	2048	intermediate
+mincut	primals_1	8x16	float32	512	input or parameter
+mincut	primals_2	16	float32	64	input or parameter
+mincut	primals_3	16	float32	64	input or parameter
+mincut	primals_5	64	float32	256	input or parameter
+mincut	getitem_1	8x1	float32	32	intermediate
+mincut	getitem_2	8x1	float32	32	intermediate
+mincut	mm	8x64	float32	2048	intermediate
+mincut	t	64x8	float32	2048	intermediate
+mincut	t_1	16x64	float32	4096	intermediate
+mincut	t_2	16x8	float32	512	intermediate
+mincut	t_3	64x16	float32	4096	intermediate
+table	recomputed
+partition	operator	count_in_backward
+default	aten.t.default	4
+mincut	aten.add.Tensor	1
+table	toyc
+program	gradient	elements	max_abs_diff	max_abs	rel_diff	status
+grad/attention	dWq	1024	1.025e-05	10.8341	9.465e-07	ok
+grad/attention	dWk	1024	9.975e-06	13.0303	7.655e-07	ok
+grad/attention	dWv	1024	3.291e-06	6.4958	5.066e-07	ok
+grad/dense_mse	dW	32768	3.902e-05	147.3802	2.648e-07	ok
+grad/dense_mse	db	256	3.762e-05	349.1953	1.077e-07	ok
+grad/fanout	dW	1024	2.524e-06	4.1996	6.01e-07	ok
+grad/inputs_matrix	dx	512	1.325e-06	7.0076	1.891e-07	ok
+grad/inputs_matrix	dW	256	1.384e-06	12.1782	1.137e-07	ok
+grad/layernorm	dgamma	256	1.487e-06	16.8843	8.805e-08	ok
+grad/layernorm	dbeta	256	3.576e-07	12.7165	2.812e-08	ok
+grad/mlp_xent	dW1	8192	1.465e-05	15.3924	9.518e-07	ok
+grad/mlp_xent	db1	128	1.232e-05	14.0946	8.743e-07	ok
+grad/mlp_xent	dW2	1280	4.779e-05	31.9331	1.497e-06	ok
+grad/mlp_xent	db2	10	5.621e-06	5.9049	9.519e-07	ok
+# step	4 blocks, 4096 tokens, d 1024, d_ff 4096, fp32; parameters 128.1 MiB
+table	step
+arm	saved_mib	held_after_forward_mib	peak_above_start_mib	time_ms	kernels	max_rel_diff	status
+eager	640.1	624.1	720.1	68.3274	70	0	ok
+aot_default	640.1	624.1	880.2	68.4221	69	0	ok
+aot_mincut	640.1	624.1	944.2	69.4704	73	0	ok
+checkpoint	64	48	336.1	81.3661	86	0	ok
+compiled	640.1	624.1	672.1	67.1018	71	9.688e-07	ok
